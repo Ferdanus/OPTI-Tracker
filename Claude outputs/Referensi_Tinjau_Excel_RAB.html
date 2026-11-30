@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Referensi Tinjau Excel RAB</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<style>
+:root{--bg:#eef1f6;--ink:#1e293b;--mut:#64748b;--line:#e2e8f0;--dk:#1e293b;--grn:#217346;--grn2:#e8f3ec;--blu:#2563eb;--red:#dc2626}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.5 Inter,system-ui,sans-serif;padding:24px 16px 60px}
+.wrap{max-width:1180px;margin:0 auto}
+h1{font-size:1.4rem;margin:0 0 4px}.lead{color:var(--mut);margin:0 0 22px;max-width:820px}
+.opt{margin:0 0 34px}.opt h2{font-size:1.05rem;margin:0 0 2px;display:flex;gap:10px;align-items:center}
+.opt h2 span.k{background:var(--dk);color:#fff;border-radius:8px;padding:1px 10px;font-size:.9rem}
+.opt p.d{color:var(--mut);margin:0 0 10px;max-width:900px}
+.pros{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 0;font-size:.8rem}
+.pros b{padding:3px 10px;border-radius:999px;background:#fff;border:1px solid var(--line);font-weight:600}
+.pros b.g{color:#15803d;border-color:#bbf7d0;background:#f0fdf4}.pros b.r{color:#b45309;border-color:#fde68a;background:#fffbeb}
+/* bingkai layar laptop (skala 1366x768 -> 0.8) */
+.scr{width:1093px;max-width:100%;overflow-x:auto;border-radius:12px;border:1px solid #cbd5e1;background:#fff;box-shadow:0 10px 30px rgba(15,23,42,.12)}
+.fr{width:1093px;height:614px;display:flex;position:relative;overflow:hidden;background:#fff;font-size:12px}
+.side{width:58px;background:#0f1b2d;flex:none;display:flex;flex-direction:column;align-items:center;gap:16px;padding-top:12px}
+.side i{width:22px;height:22px;border-radius:6px;background:#2b3a52;display:block}.side i.on{background:#fff}
+.dr{flex:1;min-width:0;display:flex;flex-direction:column}
+.hd{padding:10px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px}
+.hd b{font-size:14px;display:block}.hd small{color:var(--mut);font-size:11px}
+.x{margin-left:auto;width:26px;height:26px;border-radius:7px;background:#f1f5f9;text-align:center;line-height:26px}
+.stp{display:flex;gap:8px;align-items:center;padding:7px 16px;background:#f8fafc;border-bottom:1px solid var(--line);font-weight:600;color:var(--mut)}
+.stp em{font-style:normal;width:19px;height:19px;border-radius:50%;background:#e2e8f0;display:inline-grid;place-items:center;font-size:10px;margin-right:5px}
+.stp .on{color:var(--ink)}.stp .on em{background:var(--dk);color:#fff}.stp .done em{background:#16a34a;color:#fff}.stp s{text-decoration:none;color:#cbd5e1}
+.body{flex:1;min-height:0;display:flex;flex-direction:column;padding:8px 16px 0;gap:6px}
+.row{display:flex;align-items:center;gap:10px}.row .sp{flex:1}
+.pill{border:1px solid #bbf7d0;background:#f0fdf4;color:#15803d;border-radius:999px;padding:2px 11px;font-weight:700}
+.leg{display:flex;gap:11px;color:var(--mut);font-size:11px}.leg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px}
+.ft{border-top:1px solid var(--line);padding:9px 16px;display:flex;align-items:center;gap:8px;background:#fff}
+.ft .info{margin-right:auto;color:var(--mut)}
+.bt{border:1px solid #cbd5e1;border-radius:999px;padding:5px 14px;font-weight:600;background:#fff}.bt.d{background:var(--dk);border-color:var(--dk);color:#fff}
+/* spreadsheet mock */
+.xg{border:1px solid #cfd8d3;border-radius:6px;overflow:hidden;display:flex;flex-direction:column;min-height:0;flex:1;background:#fff}
+.xt{background:var(--grn);color:#fff;text-align:center;padding:5px;font-weight:600}
+.xtabs{background:var(--grn);display:flex;gap:4px;padding:0 8px}.xtabs span{padding:5px 14px;color:#dff0e6}.xtabs span.on{background:#f3f7f4;color:var(--grn);border-radius:6px 6px 0 0;font-weight:600}
+.rib{display:flex;gap:0;background:#f3f7f4;border-bottom:1px solid #d3ddd7;height:96px}
+.rg{padding:6px 12px;border-right:1px solid #d3ddd7;display:flex;flex-direction:column;justify-content:space-between;min-width:70px}
+.rg .bs{display:flex;gap:10px;align-items:center;flex-wrap:wrap;color:#334155;font-weight:600}.rg .gl{text-align:center;color:var(--mut);font-size:10px}
+.mini{display:flex;align-items:center;gap:2px;background:#f3f7f4;border-bottom:1px solid #d3ddd7;padding:4px 8px;color:#334155;font-weight:700;flex-wrap:wrap}
+.mini u{text-decoration:none;width:1px;height:16px;background:#cbd5d0;margin:0 5px}.mini span{padding:3px 7px;border-radius:5px}.mini span:hover{background:#e0ebe4}
+.mini .rt{margin-left:auto;font-weight:600;color:var(--grn);cursor:pointer}
+.fxb{display:flex;align-items:center;border-bottom:1px solid #d3ddd7;height:26px;background:#fff}.fxb b{width:60px;padding-left:8px;border-right:1px solid #d3ddd7;line-height:26px}.fxb i{padding:0 10px;color:#94a3b8}
+.sc{flex:1;min-height:0;overflow:auto;position:relative}
+table.s{border-collapse:collapse;width:100%;table-layout:fixed;font-size:11.5px}
+table.s th{background:#f1f3f2;border:1px solid #d9dedb;font-weight:600;color:#475569;padding:2px 0;position:sticky;top:0}
+table.s td{border:1px solid #e3e7e5;padding:3px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;height:23px}
+table.s td.rn{background:#f1f3f2;text-align:center;color:#64748b;width:30px}
+table.s td.r{text-align:right;font-variant-numeric:tabular-nums}
+table.s tr.k td{font-weight:700}table.s tr.it td.rn{box-shadow:inset 3px 0 #16a34a}table.s tr.kg td.rn{box-shadow:inset 3px 0 #2563eb}
+.stat{display:flex;align-items:center;gap:10px;background:#f3f7f4;border-top:1px solid #d3ddd7;padding:3px 10px;color:var(--mut);font-size:11px}
+.stat .sp{flex:1}
+.mark{position:absolute;right:6px;top:30%;width:26px;height:56px;border:3px solid var(--red);border-radius:6px;opacity:.0}
+.cut{position:absolute;right:0;top:0;bottom:0;width:36px;background:linear-gradient(90deg,rgba(255,255,255,0),#fff 70%);pointer-events:none}
+/* anotasi */
+.tag{position:absolute;z-index:9;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;border-radius:8px;padding:3px 9px;font-size:11px;font-weight:600;box-shadow:0 4px 12px rgba(0,0,0,.12)}
+/* B: fokus penuh */
+.pillbar{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:20;background:rgba(255,255,255,.97);border:1px solid #cbd5e1;border-radius:22px;box-shadow:0 6px 24px rgba(15,23,42,.18);padding:5px 8px 5px 14px;display:flex;gap:10px;align-items:center;white-space:nowrap}
+.pillbar .stp2{display:flex;gap:6px;align-items:center;font-weight:600;color:var(--mut)}.pillbar .stp2 em{font-style:normal;width:18px;height:18px;border-radius:50%;background:#e2e8f0;display:inline-grid;place-items:center;font-size:10px}
+.pillbar .stp2 .on{color:var(--ink)}.pillbar .stp2 .on em{background:var(--dk);color:#fff}.pillbar .stp2 .done em{background:#16a34a;color:#fff}
+.floatb{position:absolute;right:14px;bottom:12px;z-index:20;background:rgba(255,255,255,.97);border:1px solid #cbd5e1;border-radius:999px;box-shadow:0 4px 14px rgba(15,23,42,.14);padding:4px 10px;display:flex;gap:10px;align-items:center}
+/* C: panel samping */
+.cols{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 250px;grid-template-rows:minmax(0,1fr);gap:12px;padding-bottom:8px}
+.pan{border:1px solid var(--line);border-radius:10px;padding:10px 12px;overflow:auto;background:#fafbfd;display:flex;flex-direction:column;gap:8px}
+.pan h4{margin:0;font-size:12px}.tile{border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:#fff}.tile .l{color:var(--mut);font-size:10.5px;font-weight:600}.tile .v{font-weight:800;font-size:15px}
+.tile.ok{background:#f0fdf4;border-color:#bbf7d0}.tile.ok .v{color:#15803d}
+.chk{border-radius:8px;padding:6px 9px;font-size:11px;border:1px solid}.chk.w{background:#fffbeb;border-color:#fde68a;color:#92400e}.chk.o{background:#f0fdf4;border-color:#bbf7d0;color:#15803d}
+.note{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:0 0 24px;max-width:900px}
+.note b{display:block;margin-bottom:2px}
+.hide{display:none}
+</style></head><body><div class="wrap">
+<h1>Referensi tampilan: Tinjau Excel RAB (langkah Periksa isi)</h1>
+<p class="lead">Masalah di tampilan sekarang: tinggi tabel dibatasi rumus layar dikurangi 360px, sedangkan kepala slide, langkah, legenda, dan ribbon Excel sudah memakan sekitar 4/5 layar. Hasilnya tabel hanya tampak sekitar 8 baris, ada dua scrollbar (slide dan tabel), dan kolom K terpotong sehingga "Rp 10.000.000" tidak terbaca utuh. Di bawah ini ada tiga arah perbaikan. Semua bingkai memakai skala layar laptop 1366x768 supaya kelihatan seberapa lega hasilnya.</p>
+
+<div class="note"><b>Perbaikan yang ikut di semua opsi</b>
+Tabel mengisi seluruh sisa tinggi slide (tanpa batas 360px dan tanpa scrollbar ganda), zoom otomatis "Pas lebar" supaya kolom K tidak terpotong (tombol Fit tetap bisa dipakai), dan lebar kolom angka otomatis menyesuaikan isinya.</div>
+
+<!-- ======================= SEKARANG ======================= -->
+<section class="opt"><h2><span class="k">0</span> Tampilan sekarang (pembanding)</h2>
+<p class="d">Ribbon penuh selalu terbuka dan memakai sekitar 230px. Area tabel yang tersisa kecil.</p>
+<div class="scr"><div class="fr" id="f0"></div></div></section>
+
+<!-- ======================= A ======================= -->
+<section class="opt"><h2><span class="k">A</span> Pita ringkas, tabel lega</h2>
+<p class="d">Judul, langkah, dan tombol tutup digabung jadi satu baris. Ribbon Excel diganti toolbar satu baris yang isinya sama (huruf tebal, rata, bungkus teks, gabung sel, format angka, sisip/hapus, isi, cari). Menu lengkap ala Excel tetap ada: klik "Menu lengkap" untuk membuka dan menutupnya. Cocok kalau kamu ingin perubahan paling kecil dari yang sekarang.</p>
+<div class="scr"><div class="fr" id="fA"></div></div>
+<div class="pros"><b class="g">Tabel sekitar 3x lebih tinggi</b><b class="g">Semua fitur edit tetap ada</b><b class="g">Perubahan paling aman</b><b class="r">Ribbon lengkap butuh satu klik</b></div></section>
+
+<!-- ======================= B ======================= -->
+<section class="opt"><h2><span class="k">B</span> Fokus penuh (seperti Lebarkan RAB)</h2>
+<p class="d">Langkah Periksa isi langsung memakai tabel sepenuh slide, tanpa kepala dan legenda di atasnya. Langkah (1 2 3) dan tombol Lanjut jadi pil melayang yang ringkas, legenda warna pindah ke bar kecil di pojok bawah. Pita menu lengkap hanya muncul saat kamu mulai mengedit sel, sama seperti mode layar penuh tabel RAB yang sudah ada.</p>
+<div class="scr"><div class="fr" id="fB"></div></div>
+<div class="pros"><b class="g">Tabel paling luas</b><b class="g">Gayanya sama dengan Lebarkan RAB</b><b class="r">Legenda dan status ringkas, tidak selalu terlihat</b></div></section>
+
+<!-- ======================= C ======================= -->
+<section class="opt"><h2><span class="k">C</span> Tabel + panel pemeriksaan di samping</h2>
+<p class="d">Tabel di kiri (toolbar ringkas seperti A), dan di kanan ada panel "Hasil pembacaan": jumlah item biaya, jumlah kategori, total, serta daftar "Perlu dicek" yang bisa diklik untuk loncat ke selnya. Legenda warna ikut di panel. Cocok kalau kamu sering mencari sel yang bermasalah. Di layar sempit panel turun ke bawah tabel.</p>
+<div class="scr"><div class="fr" id="fC"></div></div>
+<div class="pros"><b class="g">Tabel tetap tinggi</b><b class="g">Masalah langsung kelihatan dan bisa diklik</b><b class="r">Lebar tabel berkurang sekitar 250px (zoom Fit menyesuaikan)</b></div></section>
+
+<div class="note"><b>Pilihan lain yang bisa digabung</b>
+Tombol "Lebarkan" di dalam slide (seperti RAB) untuk menutup kepala slide dan memakai seluruh layar kapan pun diperlukan. Ini bisa ditambahkan ke A atau C.</div>
+</div>
+
+<script>
+var DATA=[
+ ['k','','Nilai Kontrak:','','','','Rp 10.000.000'],
+ ['','','1. Biaya Operasional','','','','Rp 7.395.000'],
+ ['','','2. Biaya Penunjang Pelayanan Klien','','','','Rp 2.605.000'],
+ ['e','','','','','',''],
+ ['k','No','Kegiatan','Rincian','Satuan Biaya','Biaya','Total Biaya'],
+ ['kg','','A. Biaya Operasional','','','','Rp 7.395.000'],
+ ['it','1','Honorarium Persiapan dan Pengujian:','','','','Rp 3.300.000'],
+ ['it','','1. Persiapan dan penerimaan sampel','2 org x 1 hari','Rp 150.000','Rp 300.000',''],
+ ['it','','2. Pengujian daya serap air (Cobb)','3 org x 2 hari','Rp 250.000','Rp 1.500.000',''],
+ ['it','','3. Pengujian kekuatan tarik','2 org x 3 hari','Rp 250.000','Rp 1.500.000',''],
+ ['it','2','Bahan Habis Pakai:','','','','Rp 1.250.000'],
+ ['it','','1. Kertas uji standar','10 pak','Rp 75.000','Rp 750.000',''],
+ ['it','','2. Larutan pereaksi','5 liter','Rp 100.000','Rp 500.000',''],
+ ['it','3','Perjalanan Dinas:','','','','Rp 2.845.000'],
+ ['it','','1. Transport ke lokasi mitra','2 org PP','Rp 450.000','Rp 900.000',''],
+ ['it','','2. Akomodasi','2 org x 2 malam','Rp 700.000','Rp 1.400.000',''],
+ ['kg','','B. Biaya Penunjang Pelayanan Klien','','','','Rp 2.605.000'],
+ ['it','4','Jasa Pelayanan dan Administrasi:','','','','Rp 2.605.000'],
+ ['it','','1. Administrasi dan pelaporan','1 paket','Rp 1.105.000','Rp 1.105.000',''],
+ ['it','','2. Pengawasan mutu','1 paket','Rp 1.500.000','Rp 1.500.000','']
+];
+var COL=['A','B','C','D','E','F'];
+function sheet(cut){
+ var h='<div class="sc"><table class="s"><colgroup><col style="width:30px"><col style="width:36px"><col style="width:'+(cut?'250':'210')+'px"><col style="width:100px"><col style="width:96px"><col style="width:90px"><col style="width:'+(cut?'110':'96')+'px"></colgroup><thead><tr><th></th>';
+ ['A','B','C','D','E','F'].forEach(function(c){h+='<th>'+c+'</th>'});
+ h+='</tr></thead><tbody>';
+ DATA.forEach(function(r,i){h+='<tr class="'+r[0]+'"><td class="rn">'+(i+1)+'</td>';for(var j=1;j<7;j++){var v=r[j];h+='<td'+(j>=4?' class="r"':'')+'>'+v+'</td>'}h+='</tr>'});
+ return h+'</tbody></table></div>';
+}
+var RIB='<div class="rib"><div class="rg"><div class="bs"><b style="font-size:15px">B</b></div><div class="gl">Huruf</div></div><div class="rg" style="min-width:170px"><div class="bs">&#8801; &#8801; &#8801;<br>Bungkus teks &nbsp; Gabung &#9662;</div><div class="gl">Perataan</div></div><div class="rg" style="min-width:110px"><div class="bs">1. &nbsp; a. &nbsp; &bull;</div><div class="gl">Paragraf</div></div><div class="rg" style="min-width:190px"><div class="bs">Format angka &#9662;<br>Rp &nbsp; % &nbsp; 000 &nbsp; ,0</div><div class="gl">Angka</div></div><div class="rg" style="min-width:140px"><div class="bs">Sisipkan &#9662; &nbsp; Hapus &#9662;</div><div class="gl">Sel</div></div><div class="rg"><div class="bs">Isi &#9662;</div><div class="gl">Pengeditan</div></div></div>';
+var MINI='<div class="mini"><span><b>B</b></span><span>&#8801;</span><span>&#8801;</span><span>&#8801;</span><u></u><span>Bungkus</span><span>Gabung &#9662;</span><u></u><span>Rp</span><span>%</span><span>000</span><span>,0</span><u></u><span>Sisip &#9662;</span><span>Hapus &#9662;</span><span>Isi &#9662;</span><u></u><span>&#128269; Cari</span><span class="rt" data-menu>Menu lengkap &#9662;</span></div>';
+var MINIC=MINI.replace('<span>Bungkus</span>','<span>&#8629;</span>').replace('<span>&#128269; Cari</span>','<span>&#128269;</span>').replace('Menu lengkap','Menu');
+var FX='<div class="fxb"><b>A1</b><i>fx</i></div>';
+var LEG='<div class="leg"><span><i style="background:#16a34a"></i>Item biaya</span><span><i style="background:#2563eb"></i>Kegiatan / lokasi / kategori</span><span><i style="background:#cbd5e1"></i>Dilewati / pembanding</span><span><i style="background:#dc2626"></i>Perlu dicek</span></div>';
+var STEPS='<div class="stp"><span class="done"><em>&#10003;</em>Pilih sheet</span><s>&rsaquo;</s><span class="on"><em>2</em>Periksa isi</span><s>&rsaquo;</s><span><em>3</em>Terapkan</span></div>';
+var SIDE='<div class="side"><i class="on"></i><i></i><i></i><i></i><i></i><i></i></div>';
+var FOOT='<div class="ft"><span class="info">Terbaca <b>2 kategori</b>, total <b>Rp 10.000.000</b>.</span><span class="bt">&lsaquo; Kembali</span><span class="bt d">Lanjut: Terapkan &rsaquo;</span></div>';
+var HD='<div class="hd"><div><b>Tinjau Excel RAB</b><small>RAB_ORD-202603-0011_Pengujian_BCT_ECT.xlsx &middot; 16 KB</small></div><span class="x">&#10005;</span></div>';
+
+function F0(){return SIDE+'<div class="dr">'+HD+STEPS+'<div class="body"><div class="row"><b style="font-size:13px">Isi file Excel</b><span style="color:var(--mut)">Klik sel untuk melihat rumus, ketik untuk mengubah.</span><span class="sp"></span><span class="pill">&#10003; Semua sesuai</span></div>'+LEG+'<div class="xg"><div class="xt">RAB_ORD-202603-0011_Pengujian_BCT_ECT.xlsx</div><div class="xtabs"><span class="on">Beranda</span><span>Tampilan</span></div>'+RIB+FX+sheet(true)+'<div class="cut"></div></div></div>'+FOOT+'</div><span class="tag" style="left:90px;top:520px">hanya ±8 baris tabel terlihat, kolom K terpotong</span>'}
+function FA(){return SIDE+'<div class="dr"><div class="hd" style="padding:8px 16px"><div><b>Tinjau Excel RAB</b><small>RAB_ORD-202603-0011_Pengujian_BCT_ECT.xlsx &middot; 16 KB</small></div><div class="stp" style="background:none;border:0;padding:0 0 0 24px">'+'<span class="done"><em>&#10003;</em>Pilih sheet</span><s>&rsaquo;</s><span class="on"><em>2</em>Periksa isi</span><s>&rsaquo;</s><span><em>3</em>Terapkan</span></div><span class="x">&#10005;</span></div>'+
+ '<div class="body" style="padding-top:6px"><div class="row">'+LEG+'<span class="sp"></span><span class="pill">&#10003; Semua sesuai</span></div><div class="xg">'+MINI+'<div id="ribA" class="hide">'+RIB+'</div>'+FX+sheet(false)+'<div class="stat"><span>Siap</span><span class="sp"></span><span>&#8722; &nbsp;100%&nbsp; + &nbsp; <b>Pas lebar</b></span></div></div></div>'+FOOT+'</div><span class="tag" style="right:30px;top:96px">satu baris toolbar</span>'}
+function FB(){return SIDE+'<div class="dr" style="position:relative"><div class="pillbar"><b>Tinjau Excel RAB</b><span class="stp2"><span class="done"><em>&#10003;</em>Pilih sheet</span> &rsaquo; <span class="on"><em>2</em>Periksa isi</span> &rsaquo; <span><em>3</em>Terapkan</span></span><span class="pill">&#10003; Sesuai</span><span class="bt">&lsaquo; Kembali</span><span class="bt d">Lanjut: Terapkan &rsaquo;</span><span class="x">&#10005;</span></div>'+
+ '<div style="flex:1;min-height:0;display:flex;flex-direction:column;padding-top:0"><div style="height:50px;flex:none;background:#f1f5f9"></div>'+'<div class="xg" style="border:0;border-radius:0">'+FX.replace('height:26px','height:26px')+sheet(false)+'</div></div>'+
+ '<div class="floatb"><span class="leg"><span><i style="background:#16a34a"></i>Item</span><span><i style="background:#2563eb"></i>Kegiatan</span><span><i style="background:#cbd5e1"></i>Dilewati</span><span><i style="background:#dc2626"></i>Perlu dicek</span></span><span>&#8722; 100% + <b>Pas lebar</b></span></div></div>'}
+function FC(){return SIDE+'<div class="dr">'+HD+STEPS+'<div class="body"><div class="cols"><div style="min-width:0;display:flex;flex-direction:column"><div class="xg">'+MINIC+'<div id="ribC" class="hide">'+RIB+'</div>'+FX+sheet(false)+'<div class="stat"><span>Siap</span><span class="sp"></span><span>&#8722; 100% + <b>Pas lebar</b></span></div></div></div>'+
+ '<div class="pan"><h4>Hasil pembacaan</h4><div class="tile ok"><div class="l">Total RAB</div><div class="v">Rp 10.000.000</div></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><div class="tile"><div class="l">Item biaya</div><div class="v">14</div></div><div class="tile"><div class="l">Kategori</div><div class="v">2</div></div></div>'+
+ '<div class="chk o">&#10003; Total sama dengan rekap (Rp 10.000.000)</div><h4 style="margin-top:4px">Perlu dicek (1)</h4><div class="chk w"><b>Baris 12</b> &middot; satuan "liter" tidak seragam. <u style="cursor:pointer">Lihat sel</u></div><h4 style="margin-top:4px">Warna sel</h4>'+LEG.replace('class="leg"','class="leg" style="flex-direction:column;gap:5px"')+'</div></div></div>'+FOOT+'</div><span class="tag" style="right:34px;top:536px">item Perlu dicek bisa diklik</span>'}
+document.getElementById('f0').innerHTML=F0();document.getElementById('fA').innerHTML=FA();document.getElementById('fB').innerHTML=FB();document.getElementById('fC').innerHTML=FC();
+document.addEventListener('click',function(e){var m=e.target.closest('[data-menu]');if(!m)return;var fr=m.closest('.xg');var r=fr.querySelector('[id^=rib]');r.classList.toggle('hide');var kecil=m.textContent.indexOf('lengkap')<0&&m.textContent.indexOf('Tutup')<0;m.innerHTML=r.classList.contains('hide')?(kecil?'Menu &#9662;':'Menu lengkap &#9662;'):'Tutup &#9652;'});
+</script></body></html>

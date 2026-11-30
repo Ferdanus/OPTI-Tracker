@@ -426,7 +426,7 @@ var XL = (function () {
     return h;
   }
   function statHtml() {
-    return '<div class="xl-stat"><span class="xl-st1">Siap</span><span class="xl-st2"></span><span class="xl-stsp"></span><span class="xl-st3"></span><span class="xl-zm"><button type="button" data-act="z-">&minus;</button><input type="range" class="xl-zr" min="50" max="150" step="5" value="100"><button type="button" data-act="z+">+</button><span class="xl-zt">100%</span></span></div>';
+    return '<div class="xl-stat"><span class="xl-st1">Siap</span><span class="xl-st2"></span><span class="xl-stsp"></span><span class="xl-st3"></span><span class="xl-zm"><button type="button" data-act="z-">&minus;</button><input type="range" class="xl-zr" min="50" max="150" step="5" value="100"><button type="button" data-act="z+">+</button><span class="xl-zt">100%</span><button type="button" class="xl-zf" data-act="zfit" title="Sesuaikan lebar tabel dengan layar">Pas lebar</button></span></div>';
   }
 
   /* ---------- tampilan grid ---------- */
@@ -489,6 +489,8 @@ var XL = (function () {
       this.el.fq.addEventListener('input', function () { self.findQ = self.el.fq.value.trim().toLowerCase(); self.findI = -1; self.paintHits(); });
       this.el.fq.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); self.findNext(); } else if (e.key === 'Escape') { self.el.scroll.focus(); } e.stopPropagation(); });
     }
+    if (this.tb && o.mini) { this.pasangMini(); }
+    if (o.fit) { this._fitPending = true; }
     XL.initGlobal();
     this.render();
   };
@@ -899,6 +901,36 @@ var XL = (function () {
     this.findI = (this.findI + 1) % hits.length; this.select(hits[this.findI][0], hits[this.findI][1]);
   };
 
+  /* ---- Pas lebar: zoom supaya seluruh kolom muat di lebar tabel (tidak diperbesar di atas 100%) ---- */
+  G.hitungFit = function () {
+    var s = this.cur(), nat = 42, w = this.el.scroll.clientWidth - 20;   // 20 = lajur gulir vertikal
+    for (var c = 1; c <= s.ncols; c++) { nat += (s.widths[XL.numCol(c)] || 90); }
+    if (this.o.extraCol) { nat += 300; }
+    if (w <= 0 || nat <= 0) return 100;
+    return Math.max(60, Math.min(100, Math.floor(w / nat * 100)));
+  };
+  /* ---- toolbar ringkas satu baris + tombol "Menu lengkap" (pita Excel penuh) ---- */
+  G.pasangMini = function () {
+    var self = this, b = document.createElement('button');
+    b.type = 'button'; b.className = 'xl-mnu'; this._mnu = b;
+    b.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var kecil = !self.root.classList.contains('xl-mini');   // sekarang penuh -> jadi ringkas
+      self.setMini(kecil);
+      try { localStorage.setItem('xl_menu_lengkap', kecil ? '0' : '1'); } catch (er) {}
+    });
+    b.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    var penuh = false; try { penuh = localStorage.getItem('xl_menu_lengkap') === '1'; } catch (er) {}
+    this.setMini(!penuh);
+  };
+  G.setMini = function (on) {
+    var root = this.root, qa = root.querySelector('.xl-qa'), title = root.querySelector('.xl-title'), pane = root.querySelector('.xl-pane[data-pane="home"]'), rt = root.querySelector('.xl-rt'), b = this._mnu;
+    if (!qa || !title || !pane || !rt || !b) return;
+    root.classList.toggle('xl-mini', !!on);
+    if (on) { pane.insertBefore(qa, pane.firstChild); pane.appendChild(b); b.innerHTML = 'Menu lengkap &#9662;'; b.title = 'Tampilkan pita menu lengkap'; }
+    else { title.insertBefore(qa, title.firstChild); rt.appendChild(b); b.innerHTML = 'Menu ringkas &#9652;'; b.title = 'Kembali ke toolbar satu baris'; }
+  };
+
   /* ---- perintah pita ---- */
   G.setZoom = function (p) {
     p = Math.max(50, Math.min(150, Math.round(p))); this.zoom = p / 100;
@@ -939,6 +971,7 @@ var XL = (function () {
       default: if (name.indexOf('seq-') === 0) this.numbering(name.slice(4)); break;
       case 'z-': this.setZoom(Math.round(this.zoom * 100) - 10); break;
       case 'z+': this.setZoom(Math.round(this.zoom * 100) + 10); break;
+      case 'zfit': this.setZoom(this.hitungFit() || 100); break;
       case 'compact': this.compact = !this.compact; this.render(); break;
       case 'freeze': this.toggleFreeze(); break;
       case 'full': { var on = this.root.classList.toggle('xl-fs'); document.documentElement.classList.toggle('xl-fs-lock', on); this.render(); break; }
@@ -997,6 +1030,7 @@ var XL = (function () {
     }
   };
   G.render = function () {
+    if (this._fitPending && this.el.scroll.clientWidth > 80) { this._fitPending = false; var pf = this.hitungFit(); if (pf && pf !== Math.round(this.zoom * 100)) { this.setZoom(pf); return; } }
     var s = this.cur(), wb = this.wb, Z = this.zoom, sh = this.sheet, rowW = Math.round(42 * Z), tw = rowW, h = '<colgroup><col style="width:' + rowW + 'px">';
     for (var c = 1; c <= s.ncols; c++) { var cw = this.colW(c); tw += cw; h += '<col style="width:' + cw + 'px">'; }
     var T = this.el.table, minW = this.o.fill ? Math.max(tw, this.el.scroll.clientWidth - 2) : tw;
@@ -1105,6 +1139,22 @@ var XL = (function () {
   '.xl-dd{position:relative;display:inline-flex}.xl-menu{position:absolute;top:100%;left:0;background:#fff;border:1px solid #d0d0d0;box-shadow:0 4px 14px rgba(0,0,0,.2);z-index:60;min-width:190px;padding:3px 0;display:none}.xl-menu.open{display:block}' +
   '.xl-menu div{padding:5px 14px;cursor:pointer;white-space:nowrap;font-size:12.5px}.xl-menu div:hover{background:#e8e8e8}' +
   '.xl-fq{height:24px;width:120px;border:1px solid #d0d0d0;border-radius:3px;background:#fff;color:#1f2328;padding:0 6px;font:inherit;font-size:12.5px;margin:0}.xl-hits{font-size:12px;color:#605e5c}' +
+  /* toolbar ringkas (satu baris): sama isinya dengan tab Beranda, tanpa judul, tab, dan keterangan grup */
+  '.xl-mnu{margin-left:auto;border:0;background:transparent;color:#217346;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;padding:0 10px;height:26px;white-space:nowrap;border-radius:3px;align-self:center}.xl-mnu:hover{background:#e1e1e1}' +
+  '.xl-rt .xl-mnu{color:#fff;margin:0 0 0 auto;align-self:center}.xl-rt .xl-mnu:hover{background:rgba(255,255,255,.22)}' +
+  '.xlg.xl-mini .xl-title,.xlg.xl-mini .xl-rt{display:none}' +
+  '.xlg.xl-mini .xl-rib{min-height:0}' +
+  '.xlg.xl-mini .xl-pane[data-pane="view"]{display:none!important}' +
+  '.xlg.xl-mini .xl-pane[data-pane="home"]{display:flex!important;flex-wrap:wrap;align-items:center;padding:3px 6px;gap:2px 0}' +
+  '.xlg.xl-mini .xl-qa{padding-right:6px;margin-right:2px;border-right:1px solid #d6d6d6}' +
+  '.xlg.xl-mini .xl-g{flex-direction:row;align-items:center;padding:0 7px;justify-content:flex-start}' +
+  '.xlg.xl-mini .xl-g>.xl-rows{flex-direction:row;align-items:center;gap:2px;flex:0 0 auto;padding-left:0!important}' +
+  '.xlg.xl-mini .xl-g>.xl-row{align-items:center!important}' +
+  '.xlg.xl-mini .xl-cap{display:none}' +
+  '.xlg.xl-mini .xl-rows>.xl-row[style*="max-width"]{display:none}' +
+  '.xlg.xl-mini .xl-big{flex-direction:row;height:26px;min-width:0;padding:0 7px;gap:4px;font-size:12.5px}.xlg.xl-mini .xl-big svg{display:none}' +
+  '.xlg.xl-mini .xl-fq{width:104px}.xlg.xl-mini .xl-hits{font-size:11px;min-width:34px}' +
+  '.xl-zm .xl-zf{width:auto;font-size:12px;font-weight:600;color:#217346;padding:0 6px;border-radius:3px}.xl-zm .xl-zf:hover{background:#e1e1e1}' +
   /* kotak nama + rumus */
   '.xl-bar{display:flex;align-items:center;background:#fff;border-bottom:1px solid #d4d4d4;gap:0}' +
   '.xl-ref{min-width:84px;padding:3px 8px;border-right:1px solid #d4d4d4;font-weight:500;font-size:12.5px;color:#1f2328;background:#fff;text-align:left}' +

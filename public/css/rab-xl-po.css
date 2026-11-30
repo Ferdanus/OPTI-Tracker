@@ -1,0 +1,185 @@
+/* RAB dari file Excel -- gaya bersama untuk halaman PO layanan. Disalin dari form PO OPTI. */
+.rab-pilih-judul { font-size: .72rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #64748b; margin: 6px 0 6px; }
+.rab-pilih-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-bottom: 10px; }
+.rab-pilih-opt { border: 1px solid #cbd5e1; border-radius: 10px; padding: 10px 12px; background: #fff; cursor: pointer; text-align: left; font: inherit; transition: .15s; }
+.rab-pilih-opt:hover { border-color: #1e293b; background: #f8fafc; box-shadow: 0 2px 8px rgba(15,23,42,.06); }
+.rab-pilih-opt b { display: block; font-size: .86rem; color: #0f172a; }
+.rab-pilih-opt span { font-size: .76rem; color: #64748b; }
+/* ---- RAB dari file Excel ---- */
+.rabxl-pilih .rab-pilih-opt.on { border-color: #1e293b; background: #f8fafc; box-shadow: 0 0 0 3px #e2e8f0; }
+.rabxl-drop { border: 2px dashed #cbd5e1; border-radius: 14px; padding: 22px 16px; text-align: center; background: #f8fafc; margin-bottom: 14px; transition: .15s; }
+.rabxl-drop.over { border-color: #1e293b; background: #eef2f7; }
+.rabxl-drop b { display: block; margin-bottom: 2px; font-size: .9rem; }
+.rabxl-drop span.t { font-size: .78rem; color: #64748b; display: block; margin-bottom: 10px; }
+.rabxl-file { display: flex; align-items: center; gap: 12px; border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px 14px; background: #f8fafc; flex-wrap: wrap; margin-bottom: 12px; }
+.rabxl-file .xl { width: 38px; height: 38px; border-radius: 9px; background: #16a34a; color: #fff; display: grid; place-items: center; font-weight: 800; font-size: .72rem; flex: none; }
+.rabxl-file .nm { font-weight: 700; font-size: .88rem; word-break: break-all; }
+.rabxl-file .ds { color: #64748b; font-size: .75rem; }
+.rabxl-file .sp { flex: 1; }
+.rabxl-tag { display: inline-block; font-size: .7rem; font-weight: 700; padding: 2px 9px; border-radius: 999px; border: 1px solid; white-space: nowrap; }
+.rabxl-tag.rab { background: #eff6ff; color: #2563eb; border-color: #bfdbfe; }
+.rabxl-tag.rekap { background: #fffbeb; color: #b45309; border-color: #fde68a; }
+.rabxl-tag.lewati { background: #f1f5f9; color: #64748b; border-color: #e2e8f0; }
+.rabxl-tag.ok { background: #f0fdf4; color: #15803d; border-color: #bbf7d0; }
+.rabxl-hasil { border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; }
+.rabxl-hasil h6 { margin: 0 0 8px; font-size: .88rem; font-weight: 700; }
+.rabxl-row { display: flex; align-items: center; gap: 10px; padding: 5px 0; flex-wrap: wrap; font-size: .82rem; }
+.rabxl-row .n { min-width: 96px; font-weight: 700; }
+.rabxl-row .d { color: #64748b; flex: 1; min-width: 160px; }
+.rabxl-cek { border-radius: 10px; padding: 8px 12px; font-size: .8rem; margin-top: 8px; border: 1px solid; display: flex; gap: 8px; align-items: flex-start; }
+.rabxl-cek.ok { background: #f0fdf4; border-color: #bbf7d0; color: #15803d; }
+.rabxl-cek.warn { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+.rabxl-cek.bad { background: #fef2f2; border-color: #fecaca; color: #b91c1c; }
+.rabxl-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; flex-wrap: wrap; align-items: center; }
+.rabxl-foot .info { margin-right: auto; font-size: .76rem; color: #64748b; }
+.rabxl-galat { background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; border-radius: 10px; padding: 8px 12px; font-size: .8rem; margin-bottom: 12px; }
+.rabxl-sub { font-size: .76rem; color: #64748b; margin-bottom: 8px; }
+.rabxl-xtop { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 14px 0 6px; font-size: .86rem; }
+.rabxl-xtop .xg-pill { margin-left: auto; }
+.rabxl-st { font-size: .74rem; color: #64748b; white-space: nowrap; }
+.rabxl-st.err { color: #b91c1c; }
+.rabxl-legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: .72rem; color: #64748b; margin-bottom: 8px; }
+.rabxl-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+/* Slide kanan: tinjau Excel RAB (3 langkah) sebelum diterapkan */
+body.rabxl-lock { overflow: hidden; }
+.rabxl-dw { position: fixed; top: 0; right: 0; bottom: 0; left: var(--rabxl-kiri, 0px); z-index: 2100; display: none; }
+.rabxl-dw.on { display: block; }
+.rabxl-dw-scrim { position: absolute; inset: 0; background: rgba(15, 23, 42, .5); opacity: 0; transition: opacity .25s; }
+.rabxl-dw.go .rabxl-dw-scrim { opacity: 1; }
+.rabxl-dw-pan { position: absolute; top: 0; right: 0; bottom: 0; width: 100%; background: #fff; display: flex; flex-direction: column; box-shadow: -12px 0 40px rgba(15, 23, 42, .25); transform: translateX(100%); transition: transform .3s cubic-bezier(.2, .8, .2, 1); }
+.rabxl-dw.go .rabxl-dw-pan { transform: none; }
+.rabxl-dw-hd { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid #e2e8f0; flex-wrap: wrap; }
+.rabxl-dw-hd .t { flex: 1; min-width: 0; }
+.rabxl-dw-hd .t b { display: block; font-size: 1rem; color: #0f172a; }
+.rabxl-dw-hd .t .s { display: block; font-size: .76rem; color: #64748b; word-break: break-all; }
+.rabxl-dw-x { border: 0; background: #f1f5f9; width: 32px; height: 32px; border-radius: 8px; font-size: 1rem; cursor: pointer; color: #334155; }
+.rabxl-dw-x:hover { background: #e2e8f0; }
+.rabxl-stp { display: flex; align-items: center; gap: 8px; padding: 10px 18px; border-bottom: 1px solid #e2e8f0; background: #f8fafc; flex-wrap: wrap; }
+.rabxl-stp button { display: inline-flex; align-items: center; gap: 8px; border: 0; background: transparent; font: inherit; font-size: .8rem; font-weight: 600; color: #64748b; cursor: pointer; padding: 2px 4px; }
+.rabxl-stp button em { font-style: normal; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: #e2e8f0; font-size: .72rem; font-weight: 800; }
+.rabxl-stp button.on { color: #0f172a; }
+.rabxl-stp button.on em { background: #1e293b; color: #fff; }
+.rabxl-stp button.done em { background: #16a34a; color: #fff; }
+.rabxl-stp i { font-style: normal; color: #cbd5e1; }
+.rabxl-dw-bd { flex: 1; min-height: 0; overflow: auto; padding: 16px 18px; }
+.rabxl-dw-bd h6 { margin: 0 0 6px; font-size: .92rem; font-weight: 700; }
+.rabxl-dw-ft { border-top: 1px solid #e2e8f0; padding: 12px 18px; background: #fff; }
+.rabxl-dw-ft .rabxl-foot { margin-top: 0; }
+.xg-pick em.rabxl-tag { font-style: normal; margin-left: 2px; }
+.rabxl-dw-bd .rabxl-xtop { margin-top: 4px; }
+@media (prefers-reduced-motion: reduce) { .rabxl-dw-pan, .rabxl-dw-scrim { transition: none; } }
+.rabxl-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.rabxl-tile { border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px 14px; background: #fff; }
+.rabxl-tile .l { font-size: .72rem; color: #64748b; font-weight: 600; }
+.rabxl-tile .v { font-size: 1.15rem; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; color: #1e293b; }
+.rabxl-tile .s { font-size: .72rem; color: #64748b; margin-top: 2px; }
+.rabxl-tile.ok { background: #f0fdf4; border-color: #bbf7d0; } .rabxl-tile.ok .v { color: #15803d; }
+.rabxl-tile.warn { background: #fffbeb; border-color: #fde68a; } .rabxl-tile.warn .v { color: #b45309; }
+.rabxl-tile.bad { background: #fef2f2; border-color: #fecaca; } .rabxl-tile.bad .v { color: #dc2626; }
+.rabxl-tabrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.rabxl-tabrow .xg-pill { margin-left: auto; }
+.rabxl-prev { border: 1px solid #cfcfcf; border-radius: 8px; overflow: hidden; background: #fff; }
+.rabxl-prev-bar { background: #217346; color: #fff; text-align: center; font-size: 12px; padding: 6px 8px; font-family: "Segoe UI", system-ui, Arial, sans-serif; }
+.rabxl-prev .xlg { border: 0; border-radius: 0; }
+.rabxl-prev .xl-bar { display: none; }
+.rabxl-prev-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 8px 12px; background: #f7f7f7; border-top: 1px solid #e0e0e0; font-size: .8rem; color: #64748b; }
+/* sel Excel yang diubah disorot di pratinjau dokumen (hanya tampilan layar; cetak/PDF tidak ikut) */
+#poLiveSheetContainer td.po-xl-chg { background: #fff3a6 !important; box-shadow: inset 0 0 0 1.5px #f59e0b; position: relative; }
+@media print { #poLiveSheetContainer td.po-xl-chg { background: transparent !important; box-shadow: none !important; } }
+.rabxl-prev-btn { display: inline-flex; gap: 8px; flex-wrap: wrap; }
+/* Edit tabel langsung di tab Excel + tombol Lebarkan/Kecilkan */
+.rabxl-xtool { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 8px; }
+.rabxl-xbtn { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.rabxl-xban { border-radius: 10px; padding: 7px 12px; font-size: .78rem; background: #f8fafc; border: 1px solid #e2e8f0; color: #475569; }
+.rabxl-xban.edit { background: #fff7ed; border-color: #fed7aa; color: #9a3412; }
+.rabxl-xtool .rabxl-st.busy { color: #92400e; }
+/* Layar penuh tabel Excel (Lebarkan): meluncur dari kanan; preview dokumen bisa dimunculkan di samping */
+#rabXlTiles2 { display: none; }
+#rabXlPXl:not(.rabxl-fs) .rabxl-fshd { display: contents; }
+#rabXlPXl:not(.rabxl-fs) .rabxl-fshd > :not(.rabxl-xtool) { display: none; }
+#rabXlPXl.rabxl-fs:not([hidden]) { position: fixed; inset: 0; z-index: 1050; background: #f1f5f9; display: flex; flex-direction: column; gap: 10px; padding: 14px 18px; overflow: hidden; transform: translateX(100%); transition: transform .32s cubic-bezier(.22,.8,.3,1), right .25s ease; }
+#rabXlPXl.rabxl-fs.go { transform: none; }
+#rabXlPXl.rabxl-fs.rabxl-fswith { right: calc(34vw + 28px); }
+#rabXlPXl.rabxl-fs .rabxl-fshd { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+#rabXlPXl.rabxl-fs .rabxl-fshd b { font-size: 1.05rem; }
+#rabXlPXl.rabxl-fs #rabXlTiles2 { display: block; flex: 0 1 auto; min-width: 0; }
+#rabXlPXl.rabxl-fs #rabXlTiles2 .rabxl-tiles { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+#rabXlPXl.rabxl-fs #rabXlTiles2 .rabxl-tile { display: inline-flex; align-items: baseline; gap: 6px; padding: 3px 12px; border-radius: 999px; }
+#rabXlPXl.rabxl-fs #rabXlTiles2 .rabxl-tile .l { font-size: .72rem; }
+#rabXlPXl.rabxl-fs #rabXlTiles2 .rabxl-tile .v { font-size: .86rem; margin-top: 0; }
+#rabXlPXl.rabxl-fs #rabXlTiles2 .rabxl-tile .s { display: none; }
+#rabXlPXl.rabxl-fs .rabxl-prev-bar { display: none; }
+#rabXlPXl.rabxl-fs .rabxl-lebar { display: none; }
+#rabXlPXl.rabxl-fs .rabxl-prev { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+#rabXlPXl.rabxl-fs .rabxl-prev .xg-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+#rabXlPXl.rabxl-fs #rabXlGrid { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+#rabXlPXl.rabxl-fs #rabXlGrid .xlg { flex: 1; min-height: 0; }
+#rabXlPXl.rabxl-fs #rabXlGrid .xl-scroll { max-height: none !important; flex: 1; min-height: 0; }
+#poPreviewCol.rabxl-fsprev { display: block !important; position: fixed; top: 14px; right: 14px; bottom: 14px; width: 34vw; max-width: none; flex: none; padding: 0; z-index: 1051; }
+#poPreviewCol.rabxl-fsprev .po-live-card { position: static; height: 100%; }
+#poPreviewCol.rabxl-fsprev .po-live-viewport { height: calc(100% - 56px); min-height: 0; }
+body.rabxl-fslock { overflow: hidden; }
+html.rabxl-fslock { overflow: hidden !important; }
+/* Fokus penuh: tabel memakai seluruh layar; toolbar berupa pil ringkas melayang yang bentuknya tetap */
+#rabXlPXl.rabxl-fs:not([hidden]) { padding: 0; gap: 0; background: #fff; }
+#rabXlPXl.rabxl-fs .rabxl-fshd { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 30; width: max-content; max-width: calc(100% - 24px); background: rgba(255,255,255,.97); border: 1px solid #cbd5e1; border-radius: 22px; box-shadow: 0 6px 24px rgba(15,23,42,.18); padding: 5px 8px 5px 14px; gap: 8px; }
+#rabXlPXl.rabxl-fs .rabxl-fshd b { font-size: .9rem; }
+#rabXlPXl.rabxl-fs.rabxl-editing .rabxl-fshd { border-color: #fb923c; box-shadow: 0 6px 24px rgba(234,88,12,.28); }
+#rabXlPXl.rabxl-fs .rabxl-xtool { display: contents; }
+#rabXlPXl.rabxl-fs #rabXlStatus3 { display: none; }
+#rabXlPXl.rabxl-fs #rabXlTiles2 .rabxl-tile:not(:first-child), #rabXlPXl.rabxl-fs #rabXlFsNama, #rabXlPXl.rabxl-fs #rabXlFsPv, #rabXlPXl.rabxl-fs #rabXlXBan { display: none; }
+#rabXlPXl.rabxl-fs .rabxl-prev { border: 0; border-radius: 0; }
+#rabXlPXl.rabxl-fs #rabXlGrid .xl-scroll { scrollbar-width: none; }
+#rabXlPXl.rabxl-fs #rabXlGrid .xl-scroll::-webkit-scrollbar { display: none; }
+#rabXlPXl.rabxl-fs .rabxl-prev-foot { position: absolute; right: 14px; bottom: 10px; z-index: 25; padding: 3px 6px; background: rgba(255,255,255,.96); border: 1px solid #cbd5e1; border-radius: 999px; box-shadow: 0 4px 14px rgba(15,23,42,.14); }
+#rabXlPXl.rabxl-fs #rabXlPXlRingkas { display: none; }
+#rabXlFsVbar, #rabXlFsHint { display: none; }
+#rabXlPXl.rabxl-fs #rabXlFsVbar { display: block; position: absolute; right: 3px; top: 56px; bottom: 56px; width: 4px; background: #e2e8f0; border-radius: 3px; z-index: 20; pointer-events: none; }
+#rabXlFsVbar i { position: absolute; left: 0; right: 0; background: #64748b; border-radius: 3px; }
+#rabXlPXl.rabxl-fs #rabXlFsHint { display: block; position: absolute; left: 50%; transform: translateX(-50%); bottom: 46px; z-index: 25; background: rgba(30,41,59,.88); color: #fff; border-radius: 8px; padding: 4px 12px; font-size: .74rem; pointer-events: none; animation: rabxlHint 7s forwards; }
+/* Edit tabel di layar penuh: bar atas menempel (bukan melayang) dan pita menu lengkap ala Excel tampil di bawahnya */
+#rabXlPXl.rabxl-fs.rabxl-editing .rabxl-fshd { position: static; transform: none; width: auto; max-width: none; flex: none; border: 0; border-bottom: 1px solid #fed7aa; border-radius: 0; box-shadow: none; background: #fff7ed; padding: 6px 14px; }
+#rabXlPXl.rabxl-fs.rabxl-editing .rabxl-prev .xl-bar { display: flex; }
+#rabXlPXl.rabxl-fs.rabxl-editing .rabxl-prev-foot, #rabXlPXl.rabxl-fs.rabxl-editing #rabXlFsHint { display: none; }
+@keyframes rabxlHint { 0%, 75% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
+.rabxl-tabrow .rabxl-st { display: none; }
+.rabxl-xhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 0 0 8px; }
+.rabxl-xhead .btn { white-space: nowrap; }
+.rabxl-tabs3 { display: inline-flex; background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 3px; gap: 2px; }
+.rabxl-tabs3 button { border: 0; background: transparent; padding: 6px 16px; border-radius: 8px; font: inherit; font-weight: 700; font-size: .8rem; color: #64748b; cursor: pointer; }
+.rabxl-tabs3 button.on { background: #1e293b; color: #fff; }
+.rabxl-kcard { border: 1px solid #e2e8f0; border-radius: 12px; background: #fff; margin-bottom: 10px; overflow: hidden; }
+.rabxl-kcard .kh { display: flex; align-items: center; gap: 12px; padding: 11px 14px; cursor: pointer; flex-wrap: wrap; }
+.rabxl-kcard .kh.flat { cursor: default; } .rabxl-kcard .kh:not(.flat):hover { background: #f8fafc; }
+.rabxl-kcard .chev { color: #64748b; font-size: .7rem; width: 14px; transition: .15s; } .rabxl-kcard.open .chev { transform: rotate(90deg); }
+.rabxl-kcard .kn { font-weight: 800; font-size: .9rem; flex: 1; min-width: 180px; } .rabxl-kcard .kn small { display: block; font-weight: 500; color: #64748b; font-size: .74rem; margin-top: 1px; }
+.rabxl-kcard .kt { font-weight: 800; font-variant-numeric: tabular-nums; text-align: right; font-size: .92rem; } .rabxl-kcard .kt small { display: block; font-weight: 500; color: #64748b; font-size: .72rem; }
+.rabxl-kcard .kbar { width: 170px; max-width: 100%; } .rabxl-kcard .bs { font-size: .72rem; color: #64748b; margin-top: 3px; }
+.rabxl-kcard .bar { height: 8px; border-radius: 999px; background: #e2e8f0; overflow: hidden; } .rabxl-kcard .bar i { display: block; height: 100%; border-radius: 999px; background: #2563eb; }
+.rabxl-kcard .bar.ok i { background: #16a34a; } .rabxl-kcard .bar.warn i { background: #d97706; } .rabxl-kcard .bar.bad i { background: #dc2626; }
+.rabxl-kcard .kb { display: none; border-top: 1px solid #e2e8f0; padding: 4px 14px 12px; } .rabxl-kcard.open .kb { display: block; }
+.rabxl-kcard .kg { margin-top: 10px; }
+.rabxl-kcard .gh { display: flex; justify-content: space-between; gap: 10px; font-weight: 700; font-size: .82rem; padding: 5px 0; border-bottom: 1px solid #e2e8f0; }
+.rabxl-kcard .gh2 { display: flex; justify-content: space-between; gap: 10px; font-weight: 600; font-size: .78rem; padding: 5px 0 3px 10px; color: #334155; }
+.rabxl-kcard .it { display: grid; grid-template-columns: minmax(0, 1fr) minmax(150px, 230px) 110px; gap: 8px; font-size: .78rem; padding: 4px 0 4px 18px; border-bottom: 1px dashed #eef2f7; }
+.rabxl-kcard .it .q { color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .rabxl-kcard .it .j { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.rabxl-kcard .go { cursor: pointer; } .rabxl-kcard .go:hover { background: #fefce8; }
+.rabxl-doc { border: 1px solid #e2e8f0; border-radius: 10px; overflow: auto; max-height: 460px; background: #fff; }
+table.rabxl-doctbl { border-collapse: collapse; width: 100%; font-size: .8rem; margin: 0; }
+table.rabxl-doctbl th { position: sticky; top: 0; background: #f1f5f9; z-index: 2; text-align: left; font-size: .72rem; color: #64748b; padding: 7px 10px; border-bottom: 1px solid #cbd5e1; }
+table.rabxl-doctbl th.n, table.rabxl-doctbl td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.rabxl-doctbl td { padding: 6px 10px; border-bottom: 1px solid #eef2f7; }
+table.rabxl-doctbl tr.k td { background: #1e293b; color: #fff; font-weight: 800; }
+table.rabxl-doctbl tr.g td { background: #eff6ff; font-weight: 700; } table.rabxl-doctbl tr.g2 td { background: #f8fafc; font-weight: 600; padding-left: 22px; }
+table.rabxl-doctbl tr.i td:first-child { padding-left: 34px; } table.rabxl-doctbl td.q { color: #64748b; }
+table.rabxl-doctbl tr.t td { background: #f1f5f9; font-weight: 800; border-top: 2px solid #cbd5e1; }
+table.rabxl-doctbl tr[data-r] { cursor: pointer; } table.rabxl-doctbl tr[data-r]:hover td { background: #fefce8; }
+.rabxl-bawah { display: flex; gap: 8px; align-items: center; margin-top: 12px; color: #94a3b8; font-size: .76rem; flex-wrap: wrap; }
+.rabxl-link { border: 0; background: transparent; padding: 0; font: inherit; color: #64748b; text-decoration: underline; cursor: pointer; }
+.rabxl-peringatan { border: 1px solid #fde68a; background: #fffbeb; color: #92400e; border-radius: 10px; padding: 10px 14px; font-size: .8rem; margin-bottom: 12px; }
+.rabxl-goto { border: 0; background: transparent; padding: 0; font: inherit; font-weight: 700; text-decoration: underline; color: inherit; cursor: pointer; }
+.rabxl-detail summary { cursor: pointer; font-size: .78rem; color: #475569; margin-top: 6px; }
+.rabxl-detail ul { margin: 6px 0 0; padding-left: 18px; font-size: .78rem; color: #475569; }
+.rab-modebar { display: flex; align-items: center; gap: 8px; font-size: .8rem; color: #334155; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 6px 10px; margin: 2px 0 10px; }
+.rab-modebar b { color: #0f172a; }
+.rab-modebar a { margin-left: auto; color: #64748b; cursor: pointer; text-decoration: underline; }

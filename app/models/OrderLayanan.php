@@ -564,6 +564,15 @@ class OrderLayanan extends \DB\SQL\Mapper {
         if ($pksAda) {
             $pkKolom .= " (SELECT kk.status FROM pks_kontrak kk WHERE kk.po_id = pk.id LIMIT 1) AS pk_pks_status,";
         }
+        // PKS siap dikerjakan Humas: ada PO order ini yang sudah diverifikasi Tim Mitra tetapi PKS-nya belum selesai (aturan yang sama dengan daftar PKS).
+        // Dihitung dari SEMUA PO order ini (bukan hanya PO pertama yang dipakai kolom pk_*), supaya order dengan lebih dari satu PO tetap terbaca.
+        $pksSiapSql = '';
+        if (isset($pkAda['tervalidasi_mitra_at']) && isset($pkAda['kontrak_dibuat_at'])) {
+            $pksSiapSql = " (SELECT COUNT(*) FROM po_kegiatan ph WHERE ph.order_id = o.id AND ph.tervalidasi_mitra_at IS NOT NULL AND ph.kontrak_dibuat_at IS NULL" . (class_exists('PoSchema') ? \PoSchema::bukanSertifikasi('ph') : '') . ") AS pks_siap_humas,";
+            if ($pksAda) {
+                $pksSiapSql .= " (SELECT COUNT(*) FROM pks_kontrak kk JOIN po_kegiatan ph2 ON ph2.id = kk.po_id WHERE ph2.order_id = o.id AND ph2.kontrak_dibuat_at IS NULL AND kk.status = 'draft') AS pks_draf_humas,";
+            }
+        }
         $sql = "SELECT o.*, 
                        c.nmcustomer AS nama_perusahaan, c.pt_cv, 
                        COALESCE(NULLIF(c.contactperson_opti, ''), NULLIF(c.contactperson, ''), c.nama_pribadi, '-') AS pic,
@@ -572,7 +581,7 @@ class OrderLayanan extends \DB\SQL\Mapper {
                        COALESCE(NULLIF(c.alamatcustomer_baru, ''), c.alamatcustomer, '-') AS alamat,
                        p.id AS po_id, p.nomor_po, p.status AS status_po, p.biaya AS biaya_po,
                        p.target_mulai AS po_target_mulai, p.target_selesai AS po_target_selesai,
-                       pk.id AS pk_id," . $pkKolom . "
+                       pk.id AS pk_id," . $pkKolom . $pksSiapSql . "
                        sp.id AS surat_penawaran_id, sp.status_respon_klien, sp.nomor_surat AS nomor_penawaran,
                        sp.tanggal_surat AS penawaran_tanggal_surat, sp.updated_at AS penawaran_updated_at,
                        sp.file_penawaran_ttd, sp.file_bukti_persetujuan, sp.surat_kesanggupan_bayar,
@@ -928,32 +937,29 @@ class OrderLayanan extends \DB\SQL\Mapper {
                     return $r('Review Hasil Revisi PPK', 'Menunggu review Ketua Tim', 'katim', true, $baca('ppk_dibaca_at', 'Ketua Tim'), 'Revisi PPK BLU');
             }
             if (!empty($o['pk_validasi_keuangan_at'])) {
-                // Disetujui PPK BLU belum berarti aktif: menunggu PO bertanda tangan (Ketua Tim) -> PO Aktif menunggu kontrak (Humas) -> lengkap (BAST terbuka).
+                // Disetujui PPK BLU = PO Aktif langsung (PO bertanda tangan opsional, tidak lagi jadi langkah): PO Aktif menunggu PKS (Humas) -> Laporan Akhir -> BAST.
                 // Order lama yang kolomnya belum ada (kunci pk_po_ttd_file tidak ada) tetap tampil 'PO Aktif'.
                 if (array_key_exists('pk_po_ttd_file', $o)) {
-                    if (empty($o['pk_po_ttd_file'])) {
-                        return $r('Menunggu Tanda Tangan', 'Ketua Tim mencetak PO, menandatangani, lalu meng-upload PO bertanda tangan', 'katim_ttd', true, null, 'Menunggu Tanda Tangan', 'rose');
-                    }
                     if (array_key_exists('pk_kontrak_dibuat_at', $o) && empty($o['pk_kontrak_dibuat_at'])) {
-                        // PO bertanda tangan sudah di-upload, PKS belum selesai: Penyusunan PKS (draf sudah disimpan) atau PO Ditandatangani (PKS belum dimulai)
+                        // PO sudah aktif, PKS belum selesai: Penyusunan PKS (draf sudah disimpan) atau PO Aktif (PKS belum dimulai)
                         if (strtolower(trim((string) ($o['pk_pks_status'] ?? ''))) === 'draft') {
                             return $r('Penyusunan PKS', 'Draf PKS sudah disimpan, Humas menyelesaikan PKS', 'humas_kontrak', true, $baca('kontrak_dibaca_at', 'Humas', 'tervalidasi_mitra_at'), 'Penyusunan PKS', 'blue');
                         }
-                        return $r("PO Ditandatangani \u{00B7} Menunggu PKS", 'PO bertanda tangan sudah di-upload, Humas membuat PKS', 'humas_kontrak', true, $baca('kontrak_dibaca_at', 'Humas', 'tervalidasi_mitra_at'), 'PO Ditandatangani', 'emerald');
+                        return $r("PO Aktif \u{00B7} Menunggu PKS", 'PO disetujui PPK BLU dan sudah aktif, Humas membuat PKS', 'humas_kontrak', true, $baca('kontrak_dibaca_at', 'Humas', 'tervalidasi_mitra_at'), 'PO Aktif', 'emerald');
                     }
                     // PKS sudah dibuat: urutan berikutnya Laporan Akhir lalu BAST (BAST baru terbuka kalau Laporan Akhir selesai)
                     if (array_key_exists('laporan_akhir_selesai_at', $o) && empty($o['laporan_akhir_selesai_at'])) {
                         return $r('Penyusunan Laporan Akhir', 'PKS sudah dibuat, Laporan Akhir belum diselesaikan', '', false, null, 'Penyusunan Laporan Akhir', 'blue');
                     }
-                    if (in_array(strtolower(trim((string) ($o['status_bast'] ?? ''))), array('proses_ttd', 'dikirim'), true)) {   // 'proses_ttd' = OptiBast::ST_KIRIM (sudah dikirim Ketua Tim, menunggu nomor Humas)
-                        // BAST sudah dikirim Ketua Tim: bola ada di Humas (isi nomor BAST). Penanda baca = kapan Humas pertama kali membuka BAST ini.
+                    if (in_array(strtolower(trim((string) ($o['status_bast'] ?? ''))), array('proses_ttd', 'dikirim'), true)) {   // 'proses_ttd' = OptiBast::ST_KIRIM (sudah dikirim Ketua Tim, menunggu Humas menyelesaikan)
+                        // BAST sudah dikirim Ketua Tim: bola ada di Humas (pilih pejabat yang mengetahui lalu selesaikan BAST). Penanda baca = kapan Humas pertama kali membuka BAST ini.
                         $bcBast = null;
                         if (array_key_exists('bast_dibuka_at', $o)) {
                             $tb = trim((string) $o['bast_dibuka_at']);
                             if ($tb !== '' && (strpos($tb, '0000') === 0 || !strtotime($tb))) { $tb = ''; }
                             $bcBast = array('belum' => ($tb === ''), 'teks' => ($tb === '' ? 'belum dibuka Humas' : 'dibuka Humas ' . $jam($tb)));
                         }
-                        return $r('Menunggu Nomor BAST', 'BAST sudah dikirim, menunggu nomor dari Humas', 'humas_bast', false, $bcBast, 'Menunggu Nomor BAST', 'blue');
+                        return $r('Menunggu Humas', 'BAST sudah dikirim, menunggu Humas menyelesaikan', 'humas_bast', false, $bcBast, 'Menunggu Humas', 'blue');
                     }
                     return $r('Penyusunan BAST', 'Laporan Akhir selesai, BAST sedang disusun', '', false, null, 'Penyusunan BAST', 'blue');
                 }
@@ -1205,6 +1211,21 @@ class OrderLayanan extends \DB\SQL\Mapper {
                     'keterangan_sub'    => 'Klien: ' . (!empty($o['nama_perusahaan']) ? $o['nama_perusahaan'] : 'Mitra'),
                     'keterangan_detail' => 'Surat penawaran TTD atau persetujuan klien belum diunggah',
                     'keterangan_icon'   => 'bi-file-earmark-arrow-up text-warning',
+                    'aksi_badge' => 'bg-warning-subtle text-warning-emphasis border border-warning-subtle'
+                ];
+            }
+
+            // Berkas deal sudah lengkap, tetapi Tim Mitra belum menekan "Disposisi ke Keuangan": order BELUM masuk ke Keuangan
+            if (($o['status_keuangan'] ?? '') !== 'menunggu_pembayaran') {
+                return [
+                    'label' => 'Menunggu Disposisi',
+                    'class' => 'status-pill status-pill-amber',
+                    'icon'  => 'bi-send-fill',
+                    'user'  => 'Tim Mitra Industri',
+                    'keterangan_aksi'   => 'Disposisi ke Keuangan',
+                    'keterangan_sub'    => 'Klien: ' . (!empty($o['nama_perusahaan']) ? $o['nama_perusahaan'] : 'Mitra'),
+                    'keterangan_detail' => 'Menunggu Tim Mitra mendisposisikan order ke Tim Keuangan',
+                    'keterangan_icon'   => 'bi-send text-warning',
                     'aksi_badge' => 'bg-warning-subtle text-warning-emphasis border border-warning-subtle'
                 ];
             }
@@ -2635,10 +2656,8 @@ class OrderLayanan extends \DB\SQL\Mapper {
 
                 $isStageBayar = in_array($r['stage_label'] ?? '', ['Menunggu Bayar', 'Perlu Pembayaran']);
 
-                $isDeal = in_array($r['status'] ?? '', ['disetujui', 'penawaran_deal'])
-                    || ($r['status_penawaran'] ?? '') === 'deal'
-                    || ($r['status_respon_klien'] ?? '') === 'deal'
-                    || in_array($r['status_keuangan'] ?? '', ['menunggu_pembayaran', 'terbayar_sebagian']);
+                // Order baru jadi tugas Keuangan setelah Tim Mitra menekan "Disposisi ke Keuangan" (status_keuangan terisi); DEAL saja belum cukup
+                $isDeal = in_array($r['status_keuangan'] ?? '', ['menunggu_pembayaran', 'terbayar_sebagian']);
                 $belumLunas = ($r['status_keuangan'] ?? '') !== 'lunas' && (empty($r['disposisi_katim_at']) || ($r['status_keuangan'] ?? '') === 'terbayar_sebagian');   // bayar sebagian tetap jadi tugas Keuangan walau sudah diteruskan ke Ketua Tim
                 if ($isDeal && $belumLunas && ($r['status'] ?? '') !== 'selesai' && ($r['status'] ?? '') !== 'ditolak') {
                     $isTask = true;
@@ -2656,10 +2675,18 @@ class OrderLayanan extends \DB\SQL\Mapper {
                     $reason = 'PO bertanda tangan sudah di-upload, menunggu Humas membuat PKS';
                     $badge = 'Buat PKS';
                 
-                } elseif ($pmHumas === 'humas_bast') {
+                } elseif ($pmHumas === 'humas_bast' || in_array(strtolower(trim((string) ($r['status_bast'] ?? ''))), array('proses_ttd', 'dikirim'), true)) {
+                    // BAST masuk tugas Humas begitu Ketua Tim mengirimnya (status BAST 'proses_ttd'), tanpa menunggu posisi PO yang lain
                     $isTask = true;
-                    $reason = 'BAST sudah dikirim Ketua Tim, menunggu Humas mengisi nomor BAST';
-                    $badge = 'Beri Nomor BAST';
+                    $reason = 'BAST sudah dikirim Ketua Tim, menunggu Humas menyelesaikan BAST';
+                    $badge = 'Selesaikan BAST';
+                } elseif (((int) ($r['pks_siap_humas'] ?? 0)) > 0
+                    && !in_array((string) ($r['status'] ?? ''), array('selesai', 'ditolak', 'batal'), true)) {
+                    // PKS sudah bisa dikerjakan sejak Tim Mitra ACC, walau PO masih di PPK BLU / menunggu TTD (PO belum Aktif). Tidak bergantung pada posisi PO (po_pemegang): order yang masih di tahap sampel / SPM pun tetap dihitung, sama dengan daftar PKS.
+                    $isTask = true;
+                    $sudahDraf = (((int) ($r['pks_draf_humas'] ?? 0)) > 0);
+                    $reason = $sudahDraf ? 'Draf PKS sudah disimpan, lanjutkan dan selesaikan PKS' : 'PO sudah diverifikasi Tim Mitra, PKS bisa mulai dibuat';
+                    $badge = $sudahDraf ? 'Lanjut PKS' : 'Buat PKS';
                 }
             } elseif (in_array($userRole, ['ppk', 'ppk_blu', 'pejabat'], true)) {
                 if ((string) ($r['po_pemegang'] ?? '') === 'ppk') {

@@ -399,16 +399,14 @@ try {
         if ($role === 'ketua_tim' || $role === 'kepala_lab_lingkungan') {
             // Ketua Tim tidak menyusun PO, jadi badge Daftar PO = jumlah PO di tab "Perlu Tindakan" divisinya (menunggu review / keputusan / review revisi Ketua Tim),
             // bukan order yang belum dibuatkan PO (itu pekerjaan Ketua Pelaksana).
+            // PO bertanda tangan sekarang opsional (tab Menunggu Tanda Tangan kosong), jadi PO yang sudah disetujui tetapi belum ada berkas TTD tidak ikut dihitung.
             $sqlPo = "SELECT o.jenis_layanan_opti AS divisi, COUNT(DISTINCT p.id) AS c
                       FROM po_kegiatan p
                       JOIN order_layanan o ON o.id = p.order_id
                       WHERE o.ketua_pelaksana_id IS NOT NULL
                         AND o.jenis_layanan_opti IN ('lingkungan', 'selulosa')
                         AND ((p.status = 'terkirim' AND p.validasi_keuangan_at IS NULL AND COALESCE(p.status_review, '') NOT IN ('disetujui', 'perlu_revisi'))
-                             OR (COALESCE(p.status_review, '') = 'disetujui' AND COALESCE(p.ppk_status, '') IN ('minta', 'katim_kerja', 'katim_review'))
-                             OR ((p.validasi_keuangan_at IS NOT NULL OR p.status = 'disetujui')
-                                 AND NOT (COALESCE(p.status_review, '') = 'perlu_revisi' OR (COALESCE(p.status_review, '') = 'disetujui' AND COALESCE(p.ppk_status, '') IN ('minta', 'katim_kerja', 'ketupel_kerja', 'katim_review')))
-                                 AND (p.po_ttd_file IS NULL OR p.po_ttd_file = '')))"
+                             OR (COALESCE(p.status_review, '') = 'disetujui' AND COALESCE(p.ppk_status, '') IN ('minta', 'katim_kerja', 'katim_review')))"
                    . \PoSchema::bukanSertifikasi('p');
             $paramsPo = array();
             if (in_array($layanan, array('selulosa', 'lingkungan'))) {
@@ -422,7 +420,7 @@ try {
             $notifPo[strtolower($r['divisi'])] = (int)$r['c'];
         }
 
-        // Ketua Pelaksana (tim_kerja): badge Daftar PO = angka tombol "Perlu Tindakan" = PO Masuk (dihitung di atas) + Revisi miliknya + Menunggu Tanda Tangan
+        // Ketua Pelaksana (tim_kerja): badge Daftar PO = angka tombol "Perlu Tindakan" = PO Masuk (dihitung di atas) + Revisi miliknya (Menunggu Tanda Tangan sudah tidak dihitung: PO TTD opsional)
         if ($role === 'tim_kerja') {
             $sqlPerlu = "SELECT o.jenis_layanan_opti AS divisi, COUNT(DISTINCT p.id) AS c
                          FROM po_kegiatan p
@@ -432,9 +430,6 @@ try {
                            AND (
                                 (o.ketua_pelaksana_id = ? AND (p.status IN ('draft', 'terkirim', 'disetujui_mitra', 'disetujui') OR p.validasi_keuangan_at IS NOT NULL)
                                  AND (COALESCE(p.status_review, '') = 'perlu_revisi' OR (COALESCE(p.status_review, '') = 'disetujui' AND COALESCE(p.ppk_status, '') = 'ketupel_kerja')))
-                                OR ((p.validasi_keuangan_at IS NOT NULL OR p.status = 'disetujui')
-                                    AND NOT (COALESCE(p.status_review, '') = 'perlu_revisi' OR (COALESCE(p.status_review, '') = 'disetujui' AND COALESCE(p.ppk_status, '') IN ('minta', 'katim_kerja', 'ketupel_kerja', 'katim_review')))
-                                    AND (p.po_ttd_file IS NULL OR p.po_ttd_file = ''))
                            )"
                       . \PoSchema::bukanSertifikasi('p') . " GROUP BY o.jenis_layanan_opti";
             foreach ($this->db->exec($sqlPerlu, array(1 => (int)$userId)) as $r) {

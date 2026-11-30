@@ -361,6 +361,13 @@
 /* Tim Pelaksana (4): sama seperti form PO Sertifikasi */
 .tim-av { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%; color: #fff; font-size: .68rem; font-weight: 700; flex: none; }
 .tim-nm { display: flex; align-items: center; gap: 9px; min-height: 31px; }
+/* Uraian Tugas Spesifik memakai editor teks yang sama dengan bagian lain; di sel tabel dibuat lebih ringkas */
+#tabelTim tbody td { vertical-align: top; }
+#tabelTim td:nth-child(3) { min-width: 260px; }
+#bodyTim .tim-ed .po-editor-toolbar { padding: 0.2rem 0.3rem; }
+#bodyTim .tim-ed .po-editor-content { min-height: 64px; padding: 0.5rem 0.7rem; }
+.tim-lebar-btn { display: none; }
+@media (max-width: 991.98px) { .tim-lebar-btn { display: none !important; } }
 .tim-ctl { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .tim-mv { border: 0; background: transparent; width: 26px; height: 28px; border-radius: 6px; color: #94a3b8; padding: 0; line-height: 1; }
 .tim-mv:hover { background: #f1f5f9; color: #334155; }
@@ -782,13 +789,38 @@ body .po-editor-wrap { transition: border-color .35s ease, box-shadow .35s ease;
 .jadwal-modern-table td.cell-check.is-checked input[type="checkbox"] {
     accent-color: #0f172a;
 }
-.jadwal-modern-table td.cell-libur-disabled {
-    cursor: not-allowed !important;
-    background-color: #fff1f2 !important;
-    user-select: none !important;
+.jadwal-modern-table td.cell-libur {
+    background-color: #fff1f2;
+    user-select: none;
 }
-.jadwal-modern-table td.cell-libur-disabled:hover {
-    background-color: #fff1f2 !important;
+.jadwal-modern-table td.cell-libur:hover {
+    background-color: #ffe4e6;
+}
+.jadwal-modern-table td.cell-libur .libur-l {
+    display: block;
+    font-size: 9.5px;
+    font-weight: 700;
+    line-height: 1;
+    color: #dc2626;
+    opacity: .65;
+    margin-top: 2px;
+    pointer-events: none;
+}
+.jadwal-modern-table td.cell-libur input[type="checkbox"] {
+    border-color: #fca5a5;
+}
+/* hari libur yang dicentang (lembur): gelap dengan huruf L putih, sama dengan di preview / PDF */
+.jadwal-modern-table td.cell-libur.is-checked {
+    background-color: #334155 !important;
+}
+.jadwal-modern-table td.cell-libur.is-checked input[type="checkbox"] {
+    display: none;
+}
+.jadwal-modern-table td.cell-libur.is-checked .libur-l {
+    color: #fff;
+    opacity: 1;
+    font-size: 12px;
+    margin-top: 0;
 }
 .jadwal-modern-table td.cell-action {
     width: 44px;
@@ -824,6 +856,20 @@ html.silopti-embed.pa-pin { overflow: hidden !important; scroll-behavior: auto !
 .po-sticky-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .6rem 1rem; margin-top: 1.25rem; }
 .po-sticky-bar > div { display: flex; align-items: center; gap: .5rem; flex-wrap: nowrap; }
 .po-sticky-bar .btn { white-space: nowrap; }
+/* Tombol Simpan Draft (sama dengan PKS): gelap + titik berdenyut = ada yang perlu disimpan; putih + centang = draft sudah tersimpan (tidak bisa diklik) */
+#btnDraft { border-radius: 999px; transition: background-color .2s, color .2s, border-color .2s, transform .1s; }
+#btnDraft:active:not(.po-ds-bersih) { transform: scale(.98); }
+#btnDraft.po-ds-kotor { background: #111827; border-color: #111827; color: #fff; }
+#btnDraft.po-ds-kotor:hover { background: #000; border-color: #000; color: #fff; }
+#btnDraft.po-ds-bersih { background: #fff; border-color: #dbe0e7; color: #64748b; cursor: default; box-shadow: none; }
+#btnDraft.po-ds-bersih:hover, #btnDraft.po-ds-bersih:active, #btnDraft.po-ds-bersih:focus { background: #fff; border-color: #dbe0e7; color: #64748b; box-shadow: none; }
+#btnDraft .po-ds-l { display: inline-flex; align-items: center; gap: .5rem; animation: poDsIn .25s ease; }
+#btnDraft .po-ds-d { width: 8px; height: 8px; border-radius: 50%; background: #fff; flex: none; animation: poDsP 1.6s ease-in-out infinite; }
+#btnDraft .po-ds-s { width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: poDsSpin .7s linear infinite; flex: none; }
+@keyframes poDsIn { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+@keyframes poDsP { 0%, 100% { box-shadow: 0 0 0 0 rgba(255,255,255,.5); } 50% { box-shadow: 0 0 0 5px rgba(255,255,255,0); } }
+@keyframes poDsSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { #btnDraft .po-ds-l, #btnDraft .po-ds-d, #btnDraft .po-ds-s { animation: none; } }
 @media (max-width: 575.98px) {
     .po-sticky-bar > div { flex-wrap: wrap; width: 100%; }
     .po-sticky-bar > div .btn { flex: 1 1 auto; justify-content: center; }
@@ -832,6 +878,12 @@ html.silopti-embed.pa-pin { overflow: hidden !important; scroll-behavior: auto !
 .po-split-layout {
     position: relative;
     transition: all 0.25s ease;
+}
+/* Split View: form kiri + preview kanan mulai dari lebar jendela 992px (sebelumnya 1200px). Dengan begitu laptop berlayar kecil atau berskala Windows 125-150% tidak perlu mengecilkan zoom browser; di bawah 992px tampilan menumpuk ke bawah */
+@media (min-width: 992px) {
+    #poSplitWrapper > .po-col-form { flex: 0 0 auto; width: 58.33333333%; }
+    #poSplitWrapper > .po-col-prev { flex: 0 0 auto; width: 41.66666667%; }
+    .po-sticky-bar .po-hide-split { display: none !important; }
 }
 .po-view-switcher .po-mode-btn {
     border: none;
@@ -1031,6 +1083,7 @@ html.silopti-embed.pa-pin { overflow: hidden !important; scroll-behavior: auto !
 .rabxl-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
 /* Slide kanan: tinjau Excel RAB (3 langkah) sebelum diterapkan */
 body.rabxl-lock { overflow: hidden; }
+html.rabxl-lock { overflow: hidden !important; }
 .rabxl-dw { position: fixed; top: 0; right: 0; bottom: 0; left: var(--rabxl-kiri, 0px); z-index: 2100; display: none; }
 .rabxl-dw.on { display: block; }
 .rabxl-dw-scrim { position: absolute; inset: 0; background: rgba(15, 23, 42, .5); opacity: 0; transition: opacity .25s; }
@@ -1050,10 +1103,42 @@ body.rabxl-lock { overflow: hidden; }
 .rabxl-stp button.on em { background: #1e293b; color: #fff; }
 .rabxl-stp button.done em { background: #16a34a; color: #fff; }
 .rabxl-stp i { font-style: normal; color: #cbd5e1; }
+/* Periksa isi: judul dan langkah satu baris; tabel mengisi seluruh sisa layar (tanpa batas tinggi dan tanpa gulir ganda) */
+.rabxl-dw-hd { padding: 10px 18px; }
+.rabxl-dw-hd .rabxl-stp { border: 0; background: transparent; padding: 0; margin: 0 auto 0 14px; flex: 0 1 auto; }
+.rabxl-hint { display: none; }
+@media (min-width: 1500px) { .rabxl-dw-pan.st2 .rabxl-hint { display: inline; } }
+.rabxl-dw-pan.st2 .rabxl-dw-bd { display: flex; flex-direction: column; overflow: hidden; padding-top: 8px; padding-bottom: 10px; }
+.rabxl-dw-pan.st2 #rabXlP2:not([hidden]) { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.rabxl-dw-pan.st2 .rabxl-xtop { margin: 0 0 8px; flex: none; }
+.rabxl-dw-pan.st2 .rabxl-xtop .rabxl-legend { margin: 0; }
+.rabxl-dw-pan.st2 .xg-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.rabxl-dw-pan.st2 #rabXlGrid { flex: 1; min-height: 0; }
+.rabxl-dw-pan.st2 #rabXlGrid .xl-scroll { max-height: none !important; flex: 1; min-height: 0; }
 .rabxl-dw-bd { flex: 1; min-height: 0; overflow: auto; padding: 16px 18px; }
 .rabxl-dw-bd h6 { margin: 0 0 6px; font-size: .92rem; font-weight: 700; }
 .rabxl-dw-ft { border-top: 1px solid #e2e8f0; padding: 12px 18px; background: #fff; }
 .rabxl-dw-ft .rabxl-foot { margin-top: 0; }
+.rabxl-dw-ft { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.rabxl-ftr { flex: 1; min-width: 0; }
+.rabxl-ftl { display: none; }
+.rabxl-dw-pan.st2 .rabxl-dw-ft { flex-wrap: nowrap; padding: 0 18px 0 0; background: #f3f3f3; border-top: 1px solid #d6d6d6; }
+.rabxl-dw-pan.st2 .rabxl-ftl { display: flex; align-items: center; gap: 14px; flex: 1 1 auto; min-width: 0; }
+.rabxl-dw-pan.st2 .rabxl-ftl .xl-tabs { flex: 0 1 auto; min-width: 0; background: transparent; border-top: 0; padding: 0 0 0 8px; align-self: stretch; align-items: flex-end; }
+.rabxl-dw-pan.st2 .rabxl-ftl .xl-stat { flex: 1 1 auto; min-width: 0; background: transparent; border-top: 0; padding: 0; gap: 12px; flex-wrap: nowrap; }
+.rabxl-dw-pan.st2 .rabxl-ftl .xl-stat .xl-st1, .rabxl-dw-pan.st2 .rabxl-ftl .xl-stat .xl-st2, .rabxl-dw-pan.st2 .rabxl-ftl .xl-stat .xl-st3 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto; }
+.rabxl-dw-pan.st2 .rabxl-ftl .xl-stat .xl-stsp { flex: 1 1 0; min-width: 0; }
+.rabxl-dw-pan.st2 .rabxl-ftl .xl-stat .xl-zm { flex: none; }
+.rabxl-dw-pan.st2 .rabxl-ftl .xg-pill { flex: none; margin-left: 0; }
+.rabxl-dw-pan.st2 .rabxl-ftr { flex: none; }
+.rabxl-dw-pan.st2 .rabxl-ftr .rabxl-foot { flex-wrap: nowrap; padding: 6px 0; white-space: nowrap; }
+.rabxl-dw-pan.st2 .rabxl-ftr .rabxl-foot .info { margin-right: 10px; }
+.rabxl-dw-pan.st2 .rabxl-dw-bd { padding-bottom: 0; }
+.rabxl-dw-pan.st2 .xg-wrap > .xlg { border-bottom-left-radius: 0; border-bottom-right-radius: 0; border-bottom: 0; }
+.rabxl-dw-pan.st2 .rabxl-xtop:empty { display: none; }
+.xlg .xl-bar .rabxl-legend { margin: 0 0 0 14px; flex: none; flex-wrap: nowrap; white-space: nowrap; font-size: .72rem; gap: 12px; }
+@media (max-width: 1100px) { .xlg .xl-bar .rabxl-legend { display: none; } }
+@media (max-width: 1250px) { .rabxl-dw-pan.st2 .rabxl-dw-ft { flex-wrap: wrap; } .rabxl-dw-pan.st2 .rabxl-ftr { flex: 1 1 100%; } .rabxl-dw-pan.st2 .rabxl-ftr .rabxl-foot { justify-content: flex-end; padding: 6px 0 8px; } }
 .xg-pick em.rabxl-tag { font-style: normal; margin-left: 2px; }
 .rabxl-dw-bd .rabxl-xtop { margin-top: 4px; }
 @media (prefers-reduced-motion: reduce) { .rabxl-dw-pan, .rabxl-dw-scrim { transition: none; } }
@@ -1066,7 +1151,14 @@ body.rabxl-lock { overflow: hidden; }
 .rabxl-tile.warn { background: #fffbeb; border-color: #fde68a; } .rabxl-tile.warn .v { color: #b45309; }
 .rabxl-tile.bad { background: #fef2f2; border-color: #fecaca; } .rabxl-tile.bad .v { color: #dc2626; }
 .rabxl-tabrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
-.rabxl-tabrow .xg-pill { margin-left: auto; }
+.rabxl-tabrow .xg-pill { margin-left: auto; order: 1; }
+.rabxl-tabaksi { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; order: 2; }
+.rabxl-tabaksi[hidden] { display: none; }
+.rabxl-mchip { display: inline-flex; align-items: center; gap: 5px; background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412; border-radius: 999px; padding: 3px 11px; font-size: .74rem; font-weight: 700; cursor: help; white-space: nowrap; }
+#rabXlPXl:not(.rabxl-fs) #rabXlXBan, #rabXlPXl:not(.rabxl-fs) .rabxl-xtool, #rabXlPXl:not(.rabxl-fs) .rabxl-prev-bar { display: none; }
+#rabXlPXl:not(.rabxl-fs) .rabxl-prev .xl-scroll { max-height: max(420px, calc(100vh - 250px)) !important; }
+#rabXlPXl.rabxl-fs .rabxl-mchip { display: none; }
+#rabXlPXlRingkas { min-width: 0; overflow-wrap: anywhere; }
 .rabxl-prev { border: 1px solid #cfcfcf; border-radius: 8px; overflow: hidden; background: #fff; }
 .rabxl-prev-bar { background: #217346; color: #fff; text-align: center; font-size: 12px; padding: 6px 8px; font-family: "Segoe UI", system-ui, Arial, sans-serif; }
 .rabxl-prev .xlg { border: 0; border-radius: 0; }
@@ -1127,7 +1219,16 @@ html.rabxl-fslock { overflow: hidden !important; }
 #rabXlFsVbar i { position: absolute; left: 0; right: 0; background: #64748b; border-radius: 3px; }
 #rabXlPXl.rabxl-fs #rabXlFsHint { display: block; position: absolute; left: 50%; transform: translateX(-50%); bottom: 46px; z-index: 25; background: rgba(30,41,59,.88); color: #fff; border-radius: 8px; padding: 4px 12px; font-size: .74rem; pointer-events: none; animation: rabxlHint 7s forwards; }
 /* Edit tabel di layar penuh: bar atas menempel (bukan melayang) dan pita menu lengkap ala Excel tampil di bawahnya */
-#rabXlPXl.rabxl-fs.rabxl-editing .rabxl-fshd { position: static; transform: none; width: auto; max-width: none; flex: none; border: 0; border-bottom: 1px solid #fed7aa; border-radius: 0; box-shadow: none; background: #fff7ed; padding: 6px 14px; }
+#rabXlPXl.rabxl-fs.rabxl-editing .rabxl-fshd { position: static; transform: none; width: auto; max-width: none; flex: none; border: 0; border-bottom: 1px solid #e2e8f0; border-radius: 0; box-shadow: none; background: #fff; padding: 8px 14px; gap: 10px; min-height: 50px; flex-wrap: nowrap; }
+#rabXlPXl.rabxl-fs.rabxl-editing .rabxl-fshd #rabXlFsPill { order: 1; }
+#rabXlPXl.rabxl-fs.rabxl-editing .rabxl-fshd #rabXlEditBox { order: 2; display: inline-flex; gap: 8px; }
+#rabXlPXl.rabxl-fs.rabxl-editing .rabxl-fshd #rabXlFsPv { order: 3; }
+#rabXlPXl.rabxl-fs.rabxl-editing .rabxl-fshd #rabXlFsTutup { order: 4; }
+#rabXlPXl.rabxl-fs.rabxl-editing .xl-stat { flex-wrap: nowrap; gap: 12px; padding: 0 14px 0 6px; }
+#rabXlPXl.rabxl-fs.rabxl-editing .xl-stat .xl-bar { flex: 1 1 auto; min-width: 0; border: 1px solid #d6d6d6; border-radius: 4px; margin: 3px 0; }
+#rabXlPXl.rabxl-fs.rabxl-editing .xl-stat .xl-stsp { display: none; }
+#rabXlPXl.rabxl-fs.rabxl-editing .xl-stat .xl-st1, #rabXlPXl.rabxl-fs.rabxl-editing .xl-stat .xl-st2, #rabXlPXl.rabxl-fs.rabxl-editing .xl-stat .xl-st3 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto; }
+#rabXlPXl.rabxl-fs.rabxl-editing .xl-stat .xl-zm { flex: none; }
 #rabXlPXl.rabxl-fs.rabxl-editing .rabxl-prev .xl-bar { display: flex; }
 #rabXlPXl.rabxl-fs.rabxl-editing .rabxl-prev-foot, #rabXlPXl.rabxl-fs.rabxl-editing #rabXlFsHint { display: none; }
 @keyframes rabxlHint { 0%, 75% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
@@ -1192,7 +1293,7 @@ table.rabxl-doctbl tr[data-r] { cursor: pointer; } table.rabxl-doctbl tr[data-r]
             </p>
         </div>
     </div>
-    <div class="d-flex align-items-center gap-2"> 
+    <div class="d-flex align-items-center gap-2 flex-wrap justify-content-end"> 
         <!-- Mode Switcher -->
         <div class="btn-group p-1 bg-light border rounded-pill shadow-xs po-view-switcher" role="group" aria-label="Mode Tampilan">
             <button type="button" class="btn btn-sm rounded-pill px-3 py-1 fw-semibold po-mode-btn active" id="btnModeSplit" onclick="switchPoViewMode('split')" title="Tampilan berdampingan form dan live preview PDF">
@@ -1207,6 +1308,9 @@ table.rabxl-doctbl tr[data-r] { cursor: pointer; } table.rabxl-doctbl tr[data-r]
         </div>
     </div>
 </div>
+
+<!-- Baris tab (Perlu diisi / Terisi otomatis) + pengalih tampilan; diisi skrip PoTabs, kosong = tidak tampil -->
+<div class="pt-bar" id="ptBar"><div class="pt-host" id="ptHost"></div></div>
 
 <check if="{{ @revisi_konteks }}">
     <style>
@@ -1224,6 +1328,9 @@ table.rabxl-doctbl tr[data-r] { cursor: pointer; } table.rabxl-doctbl tr[data-r]
         .rv-item .rv-bag { display: inline-block; font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; color: #92400e; background: #fef3c7; border-radius: 6px; padding: 1px 6px; margin-right: 6px; }
         .rv-item.done label span.t { text-decoration: line-through; color: #64748b; }
         .rv-item a { font-size: .75rem; white-space: nowrap; }
+        /* "Ke bagian": kartu diluncurkan ke atas layar (di bawah bilah judul), bukan ke tengah, supaya catatan di bawah judul kartu langsung kelihatan */
+        .po-card { scroll-margin-top: 104px; }
+        html.silopti-embed .po-card { scroll-margin-top: 12px; }
         .rv-inline { margin: 0 16px 12px; border-left: 3px solid #f59e0b; background: #fffbeb; border-radius: 8px; padding: 8px 12px; font-size: .84rem; }
         .rv-inline.done { border-left-color: #059669; background: #ecfdf5; }
         .rv-inline .rv-row { display: flex; gap: 8px; align-items: flex-start; }
@@ -1259,7 +1366,7 @@ table.rabxl-doctbl tr[data-r] { cursor: pointer; } table.rabxl-doctbl tr[data-r]
 
 <div class="row g-4 po-split-layout" id="poSplitWrapper">
     <!-- KOLOM KIRI: FORM PETUNJUK OPERASIONAL -->
-    <div class="col-12 col-xl-7 transition-all" id="poFormCol">
+    <div class="col-12 po-col-form transition-all" id="poFormCol">
         <form id="formPo" action="{{ @po ? @BASE . '/po-kegiatan/' . @po.id . '/update' : @BASE . '/po-kegiatan/simpan' }}" method="POST">
             <input type="hidden" name="csrf_token" value="{{ @csrf_token }}">
             <input type="hidden" name="order_id" value="{{ @po ? @po.order_id : @order.id }}">
@@ -1906,19 +2013,27 @@ table.rabxl-doctbl tr[data-r] { cursor: pointer; } table.rabxl-doctbl tr[data-r]
                   
                 </div>
             </div>
-            <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 shadow-xs d-inline-flex align-items-center gap-1.5" id="btnTambahTim">
-                <i class="bi bi-people-fill"></i> <span>Pilih dari daftar pegawai</span>
-            </button>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 shadow-xs d-inline-flex align-items-center gap-1.5" id="btnTambahTim">
+                    <i class="bi bi-people-fill"></i> <span>Pilih dari daftar pegawai</span>
+                </button>
+                <button type="button" class="btn btn-sm btn-dark rounded-pill px-3 tim-lebar-btn align-items-center gap-1" id="btnTimLebarkan" onclick="timLebarkan(true)" title="Tampilan Form saja, preview ditutup" style="display:none;">
+                    <i class="bi bi-arrows-angle-expand"></i> <span>Lebarkan</span>
+                </button>
+                <button type="button" class="btn btn-sm btn-dark rounded-pill px-3 tim-lebar-btn align-items-center gap-1" id="btnTimKecilkan" onclick="timLebarkan(false)" title="Kembali ke tampilan Split (form + preview)" style="display:none;">
+                    <i class="bi bi-arrows-angle-contract"></i> <span>Kecilkan</span>
+                </button>
+            </div>
         </div>
         <div class="po-card-body">
             <div class="po-table-wrap">
                 <table class="table po-table align-middle mb-0" id="tabelTim">
                     <thead>
                         <tr>
-                            <th style="width: 240px;">Nama Pegawai</th>
-                            <th style="width: 220px;">Jabatan</th>
+                            <th style="width: 190px;">Nama Pegawai</th>
+                            <th style="width: 170px;">Jabatan</th>
                             <th>Uraian Tugas Spesifik</th>
-                            <th style="width: 96px;"></th>
+                            <th style="width: 90px;"></th>
                         </tr>
                     </thead>
                     <tbody id="bodyTim"></tbody>
@@ -2031,9 +2146,6 @@ table.rabxl-doctbl tr[data-r] { cursor: pointer; } table.rabxl-doctbl tr[data-r]
             <div class="d-flex gap-2 align-items-center flex-wrap">
                 <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 shadow-xs d-inline-flex align-items-center gap-1.5" id="btnTambahTahap">
                     <i class="bi bi-diagram-3"></i> <span>Tambah Tahap</span>
-                </button>
-                <button type="button" class="btn btn-sm btn-dark rounded-pill px-3 shadow-xs d-inline-flex align-items-center gap-1.5" id="btnTambahKegiatanTop">
-                    <i class="bi bi-plus-lg"></i> <span>Tambah Kegiatan</span>
                 </button>
             </div>
         </div>
@@ -2149,6 +2261,7 @@ table.rabxl-doctbl tr[data-r] { cursor: pointer; } table.rabxl-doctbl tr[data-r]
     <!-- 7. PENANDATANGANAN -->
     <!-- ======================================================== -->
     <include href="petunjuk_operasional/_penandatangan.html" />
+    <include href="petunjuk_operasional/_tab_po.html" />
     <include href="petunjuk_operasional/_tema_po_warna.html" />
     <include href="petunjuk_operasional/_dialog_nomor_po.html" />
     <div class="po-card" id="poCardTtd">
@@ -2172,13 +2285,13 @@ table.rabxl-doctbl tr[data-r] { cursor: pointer; } table.rabxl-doctbl tr[data-r]
             <a href="{{ @dari == 'index' ? (@BASE . '/po-kegiatan') : (@revisi_konteks ? (@dari == 'daftar' ? (@BASE . '/po-kegiatan/daftar') : (@BASE . '/po-kegiatan')) : (@BASE . '/po-kegiatan?divisi=' . @order.jenis_layanan_opti)) }}" class="po-kembali btn btn-outline-secondary px-3.5 py-2 rounded-pill shadow-xs fw-semibold">
                 <i class="bi bi-arrow-left me-1"></i> Batal / Kembali
             </a>
-            <button type="button" class="btn btn-outline-primary btn-sm px-3 py-1.5 rounded-pill shadow-xs fw-semibold d-inline-flex align-items-center gap-1.5 d-xl-none" onclick="switchPoViewMode('preview')">
+            <button type="button" class="btn btn-outline-primary btn-sm px-3 py-1.5 rounded-pill shadow-xs fw-semibold d-inline-flex align-items-center gap-1.5 po-hide-split" onclick="switchPoViewMode('preview')">
                 <i class="bi bi-file-earmark-pdf"></i> <span>Lihat Preview</span>
             </button>
         </div>
         <div class="d-flex align-items-center gap-2">
             <button type="button" id="btnDraft" class="btn btn-outline-secondary px-4 py-2 rounded-pill shadow-xs fw-semibold">
-                <i class="bi bi-save me-1.5"></i> Simpan Draft
+                <span class="po-ds-l"><i class="bi bi-save"></i>Simpan sebagai Draft</span>
             </button>
             <button type="button" id="btnKirim" class="btn btn-primary px-4.5 py-2 rounded-pill shadow-sm fw-bold d-inline-flex align-items-center gap-2">
                 <i class="bi bi-send-fill"></i> <span>Kirim Petunjuk Operasional</span>
@@ -2189,7 +2302,7 @@ table.rabxl-doctbl tr[data-r] { cursor: pointer; } table.rabxl-doctbl tr[data-r]
 </div><!-- /#poFormCol -->
 
 <!-- KOLOM KANAN: REAL-TIME LIVE PREVIEW PDF / A4 -->
-<div class="col-12 col-xl-5 transition-all" id="poPreviewCol">
+<div class="col-12 po-col-prev transition-all" id="poPreviewCol">
     <div class="po-live-card">
         <!-- Live Toolbar -->
         <div class="po-live-toolbar po-tb">
@@ -4204,10 +4317,15 @@ window.addEventListener('scroll', tutupPilihUkuran, true);
 window.addEventListener('resize', tutupPilihUkuran);
 
 function initAllPoEditors() {
-    document.querySelectorAll('.po-editor-wrap').forEach(function (wrap) {
+    document.querySelectorAll('.po-editor-wrap').forEach(initPoEditor);
+}
+
+function initPoEditor(wrap) {
+    {
         var ta = wrap.querySelector('textarea');
         var editorEl = wrap.querySelector('.po-editor-content');
-        if (!ta || !editorEl) return;
+        if (!ta || !editorEl || wrap._poSiap) return;
+        wrap._poSiap = true;   // editor yang dibuat belakangan (mis. baris Tim Pelaksana) cukup disiapkan sekali
 
         // Inisialisasi konten dari nilai textarea
         if (ta.value && ta.value.trim() !== '') {
@@ -4276,7 +4394,7 @@ function initAllPoEditors() {
                 }
             }
         });
-    });
+    }
 }
 
 function rupiah(n) { return 'Rp ' + (Math.round(n) || 0).toLocaleString('id-ID'); }
@@ -4671,6 +4789,167 @@ function segarkanKosongTim() {
     }
 }
 
+/* Teks bernomor yang ditempel/diketik manual ("1. ...", "a. ...", "- ...") dijadikan daftar sungguhan (ol/ul),
+   supaya tampilannya sama dengan daftar dari tombol toolbar: nomor menggantung rapi dan tidak melebar di sel tabel. */
+function daftarkanTeksBernomor(root) {
+    var RE_ANGKA = /^\s*(\d{1,3})[.)]\s+/, RE_HURUF = /^\s*([a-zA-Z])[.)]\s+/, RE_BULLET = /^\s*[\u2022\u25CF\u25AA\-\u2013*]\s+/;
+    function jenisDari(t) {
+        if (RE_ANGKA.test(t)) return { j: 'ol', re: RE_ANGKA };
+        if (RE_HURUF.test(t)) return { j: 'ola', re: RE_HURUF };
+        if (RE_BULLET.test(t)) return { j: 'ul', re: RE_BULLET };
+        return null;
+    }
+    var INLINE = /^(B|I|U|STRONG|EM|SPAN|FONT|SUB|SUP)$/;
+    var units = [], cur = null;
+    function tutup() { if (cur && cur.nodes.length) { units.push(cur); } cur = null; }
+    Array.prototype.slice.call(root.childNodes).forEach(function (n) {
+        if (n.nodeType === 1 && /^(DIV|P)$/.test(n.nodeName) && !n.querySelector('ol,ul,table,div,p')) { tutup(); units.push({ nodes: [n], blok: true }); }
+        else if (n.nodeType === 1 && n.nodeName === 'BR') { tutup(); }
+        else if (n.nodeType === 3 || (n.nodeType === 1 && INLINE.test(n.nodeName))) { if (!cur) { cur = { nodes: [] }; } cur.nodes.push(n); }
+        else { tutup(); units.push({ nodes: [n], lain: true }); }
+    });
+    tutup();
+    function teksUnit(u) { return u.nodes.map(function (n) { return n.textContent; }).join(''); }
+    var ada = units.some(function (u) { return !u.lain && jenisDari(teksUnit(u)); });
+    if (!ada) { return false; }
+
+    function buangPenanda(u, re) {   // hapus penanda dari awal teks (bisa tersebar di beberapa node)
+        var t = teksUnit(u), m = re.exec(t); if (!m) return;
+        var sisa = m[0].length;
+        u.nodes.forEach(function (n) {
+            if (sisa <= 0) return;
+            var w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT, null, false), tn;
+            var daftar = []; if (n.nodeType === 3) { daftar.push(n); } else { while ((tn = w.nextNode())) { daftar.push(tn); } }
+            daftar.forEach(function (x) {
+                if (sisa <= 0) return;
+                var potong = Math.min(sisa, x.nodeValue.length);
+                x.nodeValue = x.nodeValue.substring(potong); sisa -= potong;
+            });
+        });
+    }
+    function isiUnit(u) {
+        var d = document.createElement('div');
+        u.nodes.forEach(function (n) { if (u.blok) { d.innerHTML += n.innerHTML; } else { d.appendChild(n.cloneNode(true)); } });
+        return d.innerHTML;
+    }
+    var out = document.createDocumentFragment(), lst = null, lstJenis = '', liTerakhir = null;
+    units.forEach(function (u) {
+        var t = u.lain ? '' : teksUnit(u), info = u.lain ? null : jenisDari(t);
+        if (info) {
+            if (!lst || lstJenis !== info.j) {
+                lst = document.createElement(info.j === 'ul' ? 'ul' : 'ol');
+                if (info.j === 'ola') { lst.className = 'list-alpha'; lst.setAttribute('type', 'a'); }
+                lstJenis = info.j; out.appendChild(lst);
+            }
+            buangPenanda(u, info.re);
+            liTerakhir = document.createElement('li'); liTerakhir.innerHTML = isiUnit(u);
+            lst.appendChild(liTerakhir);
+        } else if (lst && liTerakhir && !u.lain && /^\s*[a-z]/.test(t)) {   // lanjutan baris yang terpotong
+            liTerakhir.innerHTML += ' ' + isiUnit(u).replace(/^\s+/, '');
+        } else {
+            lst = null; liTerakhir = null;
+            if (u.lain) { out.appendChild(u.nodes[0].cloneNode(true)); }
+            else { var dv = document.createElement('div'); dv.innerHTML = isiUnit(u); out.appendChild(dv); }
+        }
+    });
+    root.innerHTML = '';
+    root.appendChild(out);
+    return true;
+}
+
+function rapikanDaftarUraian(ce, ta) {
+    var sebelum = ce.innerHTML;
+    daftarkanTeksBernomor(ce);
+    // span sisa tempelan: kosong, atau hanya membawa ukuran huruf bawaan editor (rem) -> dilepas supaya ukuran ikut standar dokumen
+    Array.prototype.slice.call(ce.querySelectorAll('span')).forEach(function (sp) {
+        var st = (sp.getAttribute('style') || '').trim();
+        var kosong = !sp.firstChild;
+        var hanyaRem = /^font-size:\s*[\d.]+rem;?$/i.test(st) && !sp.querySelector('*');
+        if (kosong) { sp.parentNode.removeChild(sp); }
+        else if (hanyaRem || st === '') {
+            if (st === '' && sp.attributes.length) { return; }
+            while (sp.firstChild) { sp.parentNode.insertBefore(sp.firstChild, sp); }
+            sp.parentNode.removeChild(sp);
+        }
+    });
+    if (ce.innerHTML !== sebelum) {
+        syncEditorToTextarea(ce, ta);
+        return true;
+    }
+    return false;
+}
+
+/* Editor teks untuk kolom Uraian Tugas Spesifik: toolbar disalin dari editor yang sudah ada di form, isi tersimpan di textarea tp_uraian[] */
+function buatEditorUraianTim(nilai) {
+    var v = String(nilai == null ? '' : nilai);
+    if (v.trim() !== '' && !/<[a-z!\/]/i.test(v)) {   // teks polos lama: jaga baris barunya
+        v = v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\r?\n/g, '<br>');
+    }
+    var wrap = document.createElement('div');
+    wrap.className = 'po-editor-wrap tim-ed';
+    var src = document.querySelector('.po-editor-wrap:not(.tim-ed) .po-editor-toolbar');
+    var ta = document.createElement('textarea');
+    ta.name = 'tp_uraian[]'; ta.className = 'd-none'; ta.value = v;
+    if (!src) {   // cadangan: tanpa toolbar tetap bisa mengetik
+        var ce0 = document.createElement('div');
+        ce0.className = 'po-editor-content'; ce0.setAttribute('contenteditable', 'true');
+        ce0.setAttribute('data-placeholder', 'Jelaskan tugas/tanggung jawab yang akan dilakukan');
+        wrap.appendChild(ce0); wrap.appendChild(ta);
+        initPoEditor(wrap);
+        pasangEditorUraianTim(ce0, ta);
+        return wrap;
+    }
+    var tbEl = src.cloneNode(true);
+    tbEl.querySelectorAll('.btn-table-action').forEach(function (b) { b.style.display = 'none'; });
+    tbEl.querySelectorAll('.is-active').forEach(function (b) { b.classList.remove('is-active'); });
+    var fw = tbEl.querySelector('.fs-wrap'); if (fw) { fw.classList.remove('open'); }
+    var fm = tbEl.querySelector('.fs-menu'); if (fm) { fm.classList.remove('open'); fm.innerHTML = ''; }
+    var fv = tbEl.querySelector('.fs-val'); if (fv) { fv.textContent = PO_UKURAN_BAWAAN + ' pt'; }
+    var ce = document.createElement('div');
+    ce.className = 'po-editor-content'; ce.setAttribute('contenteditable', 'true');
+    ce.setAttribute('data-placeholder', 'Jelaskan tugas/tanggung jawab yang akan dilakukan');
+    wrap.appendChild(tbEl); wrap.appendChild(ce); wrap.appendChild(ta);
+    initPoEditor(wrap);
+    pasangEditorUraianTim(ce, ta);
+    return wrap;
+}
+
+/* Tempel teks bernomor di editor uraian: jadi daftar sungguhan; teks lama yang sudah bernomor ikut dirapikan saat form dibuka */
+function pasangEditorUraianTim(ce, ta) {
+    ce.addEventListener('paste', function (e) {
+        var cd = e.clipboardData || window.clipboardData;
+        var teks = cd ? cd.getData('text/plain') : '';
+        if (!teks || !/(^|\n)\s*(\d{1,3}[.)]|[a-zA-Z][.)]|[\u2022\u25CF\u25AA\-\u2013*])\s+\S/.test(teks)) { return; }   // tanpa penanda: tempel biasa
+        e.preventDefault();
+        var html = teks.replace(/\r/g, '').split('\n').filter(function (l) { return l.trim() !== ''; }).map(function (l) {
+            return '<div>' + l.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</div>';
+        }).join('');
+        document.execCommand('insertHTML', false, html);
+        rapikanDaftarUraian(ce, ta);
+        try {   // kursor di akhir isi
+            var r = document.createRange(); r.selectNodeContents(ce); r.collapse(false);
+            var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+        } catch (er) {}
+    });
+    rapikanDaftarUraian(ce, ta);
+}
+
+/* Lebarkan = pindah ke tampilan Form saja (preview ditutup); Kecilkan = kembali ke Split. Tidak mengubah pilihan tampilan yang tersimpan. */
+function timLebarkan(on) {
+    var kartu = document.getElementById('tabelTim');
+    kartu = kartu && kartu.closest ? kartu.closest('.po-card') : null;
+    var atas0 = kartu ? kartu.getBoundingClientRect().top : 0;
+    window.switchPoViewMode(on ? 'form' : 'split', true);
+    // Layar tidak boleh melompat: kartu Tim Pelaksana dijaga tetap di posisi yang sama di layar
+    function jaga() {
+        if (!kartu) { return; }
+        var d = kartu.getBoundingClientRect().top - atas0;
+        if (Math.abs(d) > 1) { window.scrollBy(0, d); }
+    }
+    jaga();
+    setTimeout(jaga, 250);
+}
+
 function tambahBarisTim(data) {
     data = data || {};
     var tr = document.createElement('tr');
@@ -4703,10 +4982,7 @@ function tambahBarisTim(data) {
     tdTugas.appendChild(inTugas);
 
     var tdUraian = document.createElement('td');
-    var inUraian = document.createElement('input');
-    inUraian.type = 'text'; inUraian.name = 'tp_uraian[]'; inUraian.className = 'form-control form-control-sm';
-    inUraian.placeholder = 'Jelaskan tugas/tanggung jawab yang akan dilakukan'; inUraian.value = data.uraian_tugas || '';
-    tdUraian.appendChild(inUraian);
+    tdUraian.appendChild(buatEditorUraianTim(data.uraian_tugas || ''));
 
     var tdCtl = document.createElement('td'); tdCtl.className = 'text-end';
     var ctl = document.createElement('span'); ctl.className = 'tim-ctl';
@@ -6434,7 +6710,7 @@ function rabXlFileKartu(statusHtml, tombolHtml) {
     return '<div class="rabxl-file"><span class="xl">XLS</span><div><div class="nm">' + escHtmlRab(rabXl.nama) + '</div><div class="ds">' + (rabXl.ukuran ? rabXlUkuran(rabXl.ukuran) : '') + '</div></div><span class="sp"></span>' + statusHtml + tombolHtml + '</div>';
 }
 /* ---------- Tampilan Excel di form: pilih sheet -> tabel lebar dengan rumus hidup; catatan lewat tombol ringkas + laci ---------- */
-var RAB_XL_JS = RAB_XL_BASE + '/public/js/rab-sheet.js?v=5';
+var RAB_XL_JS = RAB_XL_BASE + '/public/js/rab-sheet.js?v=6';
 function rabXlPustaka(cb) {
     if (window.XL) { cb(); return; }
     if (rabXl.pustaka) { rabXl.pustaka.push(cb); return; }
@@ -6558,7 +6834,7 @@ function rabXlLompat(sheet, baris) {
 function rabXlBuatGrid(mount) {
     var dp = rabXlDipilih(); var awal = rabXl.sheetNama && rabXl.wb.order.indexOf(rabXl.sheetNama) >= 0 ? rabXl.sheetNama : (dp[0] || rabXl.wb.order[0]);
     rabXl.xg = new XL.Grid({
-        mount: mount, wb: rabXl.wb, sheet: awal, fill: true, maxHeight: (rabXl.drawer ? Math.max(240, window.innerHeight - 360) : 400), readonly: (rabXl.tahap === 'terapkan' && !rabXl.edit), toolbar: (rabXl.tahap !== 'terapkan' || !!(rabXl.edit && rabXl.fs)), title: rabXl.nama || 'Tabel Excel',
+        mount: mount, wb: rabXl.wb, sheet: awal, fill: true, mini: !!(rabXl.drawer || (rabXl.edit && rabXl.fs)), fit: !!rabXl.drawer, maxHeight: (rabXl.drawer ? 0 : 400), readonly: (rabXl.tahap === 'terapkan' && !rabXl.edit), toolbar: (rabXl.tahap !== 'terapkan' || !!(rabXl.edit && rabXl.fs)), title: rabXl.nama || 'Tabel Excel',
         tabList: rabXlDipilih,
         tabBadge: function (n) {
             var s = rabXlInfoSheet(n), bad = (rabXlPeranBaris().bad[n]) || {}, ada = Object.keys(bad).length;
@@ -6569,9 +6845,27 @@ function rabXlBuatGrid(mount) {
         onChange: rabXlCatatUbah
     });
     rabXl.xg.edited = rabXl.edited || {}; rabXl.xg.render();
+    if (rabXl.drawer) { rabXlSusunBar(); } else if (rabXl.fs && rabXl.edit) { rabXlSusunFs(); }
     if (rabXl.tahap === 'terapkan' && rabXl.xg.el.tabs && rabXlDipilih().length <= 1) { rabXl.xg.el.tabs.style.display = 'none'; }
 }
 
+// Layar penuh + Edit tabel: baris formula pindah ke bar bawah (sebelah Siap dan zoom) supaya tabel lebih tinggi
+function rabXlSusunFs() {
+    var g = rabXl.xg; if (!g || !g.tb) return;
+    var bar = g.root.querySelector('.xl-bar'), stat = g.root.querySelector('.xl-stat');
+    if (bar && stat && bar.parentNode !== stat) { stat.insertBefore(bar, stat.firstChild); }
+}
+// Panel Tinjau: tab sheet + zoom + status + pill + ringkasan/tombol jadi satu bar di bawah, legenda pindah ke baris formula
+function rabXlSusunBar() {
+    var g = rabXl.xg, L = document.getElementById('rabXlFtL'); if (!g || !L) return;
+    L.querySelectorAll('.xl-tabs,.xl-stat').forEach(function (n) { n.parentNode.removeChild(n); });
+    var ref = document.getElementById('rabXlStatus');
+    var stat = g.root.querySelector('.xl-stat');
+    if (g.el.tabs) { L.insertBefore(g.el.tabs, L.firstChild); g.el.tabs.style.display = ''; }
+    if (stat) { L.insertBefore(stat, ref); }
+    var lg = document.getElementById('rabXlLegend'), bar = g.root.querySelector('.xl-bar');
+    if (lg && bar) { bar.appendChild(lg); }
+}
 function rabXlBangun() {
     if (!document.getElementById('rabXlGrid')) return;
     rabXlPustaka(function () {
@@ -6644,6 +6938,7 @@ function rabXlLangkahTanda() {
         b.querySelector('em').textContent = n < st ? '✓' : String(n);
     });
     for (var i = 1; i <= 3; i++) { var p = document.getElementById('rabXlP' + i); if (p) p.hidden = (i !== st); }
+    var pan = d.querySelector('.rabxl-dw-pan'); if (pan) { pan.classList.remove('st1', 'st2', 'st3'); pan.classList.add('st' + st); }
 }
 function rabXlLangkah(n) {
     n = Math.max(1, Math.min(3, n));
@@ -6683,7 +6978,7 @@ function rabXlDrawerGambar() {
     var buka = !!(rabXl.drawer && rabXl.tahap === 'dibaca' && rabXl.hasil && !rabXl.busy && rabXl.mode === 'excel');
     if (!buka) {
         if (d.classList.contains('on')) {
-            d.classList.remove('go'); document.body.classList.remove('rabxl-lock');
+            d.classList.remove('go'); document.body.classList.remove('rabxl-lock'); document.documentElement.classList.remove('rabxl-lock');
             clearTimeout(d._tm); d._tm = setTimeout(function () { if (!d.classList.contains('go')) { d.classList.remove('on'); d.innerHTML = ''; } }, 300);
         }
         return;
@@ -6693,17 +6988,16 @@ function rabXlDrawerGambar() {
     var st = rabXl.langkah || 1, e = escHtmlRab;
     var stp = '';
     for (var i = 1; i <= 3; i++) { stp += (i > 1 ? '<i>›</i>' : '') + '<button type="button" data-lg="' + i + '" class="' + (i === st ? 'on' : (i < st ? 'done' : '')) + '"><em>' + (i < st ? '✓' : i) + '</em>' + RABXL_LANGKAH[i - 1] + '</button>'; }
-    d.innerHTML = '<div class="rabxl-dw-scrim" id="rabXlDwScrim"></div><div class="rabxl-dw-pan" role="dialog" aria-modal="true" aria-label="Tinjau Excel RAB">'
-        + '<div class="rabxl-dw-hd"><div class="t"><b>Tinjau Excel RAB</b><span class="s">' + e(rabXl.nama || 'Excel') + (rabXl.ukuran ? ' · ' + rabXlUkuran(rabXl.ukuran) : '') + '</span></div><span class="rabxl-tag rekap">Belum diterapkan</span><button type="button" class="rabxl-dw-x" id="rabXlDwX" aria-label="Tutup">✕</button></div>'
-        + '<div class="rabxl-stp">' + stp + '</div>'
+    d.innerHTML = '<div class="rabxl-dw-scrim" id="rabXlDwScrim"></div><div class="rabxl-dw-pan st' + st + '" role="dialog" aria-modal="true" aria-label="Tinjau Excel RAB">'
+        + '<div class="rabxl-dw-hd"><div class="t"><b>Tinjau Excel RAB</b><span class="s">' + e(rabXl.nama || 'Excel') + (rabXl.ukuran ? ' · ' + rabXlUkuran(rabXl.ukuran) : '') + '</span></div><div class="rabxl-stp">' + stp + '</div><span class="rabxl-tag rekap">Belum diterapkan</span><button type="button" class="rabxl-dw-x" id="rabXlDwX" aria-label="Tutup">✕</button></div>'
         + '<div class="rabxl-dw-bd">' + (rabXl.galat ? '<div class="rabxl-galat">' + e(rabXl.galat) + '</div>' : '')
         + '<div id="rabXlP1"' + (st === 1 ? '' : ' hidden') + '><h6>Pilih sheet yang dipakai</h6><div class="rabxl-sub">Centang sheet yang mau dipakai, sheet lain diabaikan. Tabel biaya dan Rekap biasanya sudah tercentang otomatis.</div><div class="xg-picks" id="rabXlPicks"></div></div>'
-        + '<div id="rabXlP2"' + (st === 2 ? '' : ' hidden') + '><div class="rabxl-xtop"><b>Isi file Excel</b><span class="rabxl-sub" style="margin:0">Klik sel untuk melihat rumus, ketik untuk mengubah. Angka lain ikut berubah.</span><span class="rabxl-st" id="rabXlStatus"></span><button type="button" class="xg-pill ok" id="rabXlPill">Memeriksa...</button></div>'
-        + '<div class="rabxl-legend"><span><i style="background:#16a34a"></i>Item biaya</span><span><i style="background:#2563eb"></i>Kegiatan / lokasi / kategori</span><span><i style="background:#cbd5e1"></i>Dilewati / pembanding</span><span><i style="background:#dc2626"></i>Perlu dicek</span></div>'
+        + '<div id="rabXlP2"' + (st === 2 ? '' : ' hidden') + '><div class="rabxl-xtop">'
+        + '<div class="rabxl-legend" id="rabXlLegend" title="Hijau: item biaya. Biru: kegiatan / lokasi / kategori. Abu-abu: dilewati / pembanding. Merah: perlu dicek. Klik sel untuk melihat rumus, ketik untuk mengubah."><span><i style="background:#16a34a"></i>Item biaya</span><span><i style="background:#2563eb"></i>Kegiatan / kategori</span><span><i style="background:#cbd5e1"></i>Dilewati</span><span><i style="background:#dc2626"></i>Perlu dicek</span></div></div>'
         + '<div class="xg-wrap" id="rabXlWrap"><div id="rabXlGrid"></div><div id="rabXlKosong" class="rabxl-galat" hidden style="margin:0">Belum ada sheet yang dicentang.</div></div></div>'
         + '<div id="rabXlP3"' + (st === 3 ? '' : ' hidden') + '></div></div>'
-        + '<div class="rabxl-dw-ft" id="rabXlFoot"></div></div>';
-    d.classList.add('on'); document.body.classList.add('rabxl-lock');
+        + '<div class="rabxl-dw-ft"><div class="rabxl-ftl" id="rabXlFtL"><span class="rabxl-st" id="rabXlStatus"></span><button type="button" class="xg-pill ok" id="rabXlPill">Memeriksa...</button></div><div class="rabxl-ftr" id="rabXlFoot"></div></div></div>';
+    d.classList.add('on'); document.body.classList.add('rabxl-lock'); document.documentElement.classList.add('rabxl-lock');
     if (sudahBuka) { d.classList.add('go'); } else { void d.offsetWidth; clearTimeout(d._go); d._go = setTimeout(function () { d.classList.add('go'); }, 30); }
     d.querySelector('#rabXlDwScrim').addEventListener('click', rabXlDrawerTutup);
     d.querySelector('#rabXlDwX').addEventListener('click', rabXlDrawerTutup);
@@ -6762,6 +7056,7 @@ function rabXlTab(t) {
     document.querySelectorAll('#rabXlTabs [data-xt]').forEach(function (b) { b.classList.toggle('on', b.dataset.xt === t); });
     var m = { ring: 'rabXlPRing', rinci: 'rabXlPRinci', xl: 'rabXlPXl' };
     Object.keys(m).forEach(function (k) { var e = document.getElementById(m[k]); if (e) e.hidden = (k !== t); });
+    var sl = document.getElementById('rabXlTabAksi'); if (sl) { sl.hidden = (t !== 'xl'); }
     if (t === 'xl' && rabXl.xg) { rabXl.xg.render(); if (rabXl.laci) rabXl.laci.paint(); }
 }
 // Ringkasan angka + kartu kategori + tabel rincian, dihitung dari hasil bacaan terbaru
@@ -6771,7 +7066,7 @@ function rabXlTerapIsi() {
     var banding = (nk !== null && nk !== undefined) ? nk : (pk > 0 ? pk : null), sel = banding === null ? null : hs.total - banding, nKat = (hs.kategori || []).length, nItem = 0;
     (hs.kategori || []).forEach(function (k) { ((k.ringkas && k.ringkas.kegiatan) || []).forEach(function (g) { nItem += g.items.length; g.grup.forEach(function (x) { nItem += x.items.length; }); }); });
     var perlu = N.perlu.length, selKls = sel === null ? '' : (Math.abs(sel) < 1 ? 'ok' : 'warn');
-    var frg = document.getElementById('rabXlPXlRingkas'); if (frg) { frg.textContent = nKat + ' kategori · ' + rupiah(hs.total || 0); }
+    var frg = document.getElementById('rabXlPXlRingkas'); if (frg) { frg.textContent = (rabXl.nama ? rabXl.nama + ' · ' : '') + nKat + ' kategori · ' + rupiah(hs.total || 0); }
     var tilesH = '<div class="rabxl-tiles">' +
         '<div class="rabxl-tile"><div class="l">Total RAB</div><div class="v">' + rupiah(hs.total) + '</div><div class="s">' + nKat + ' kategori' + (nItem ? ' · ' + nItem + ' item' : '') + '</div></div>' +
         '<div class="rabxl-tile"><div class="l">Nilai Kontrak</div><div class="v">' + (banding === null ? '-' : rupiah(banding)) + '</div><div class="s">' + ((nk !== null && nk !== undefined) ? 'dari file Excel' : 'dari penerimaan di form') + '</div></div>' +
@@ -6865,8 +7160,8 @@ function rabXlEditGambar() {
     }
     if (!box) return;
     box.innerHTML = rabXl.edit
-        ? '<button type="button" class="btn btn-sm btn-outline-dark rounded-pill px-3" id="rabXlEditBatal">Batal</button><button type="button" class="btn btn-sm btn-dark rounded-pill px-3" id="rabXlEditSimpan">Simpan perubahan</button>'
-        : '<button type="button" class="btn btn-sm btn-dark rounded-pill px-3" id="rabXlEditMulai">Edit tabel</button>';
+        ? '<span class="rabxl-mchip" title="Mode edit. Klik sel lalu ketik, atau klik dua kali. Enter pindah ke baris bawah. Isi RAB di form baru berubah setelah kamu tekan Simpan perubahan.">&#9679; Mode edit</span><button type="button" class="btn btn-sm btn-outline-dark rounded-pill px-3" id="rabXlEditBatal">Batal</button><button type="button" class="btn btn-sm btn-dark rounded-pill px-3" id="rabXlEditSimpan">Simpan perubahan</button>'
+        : '<button type="button" class="btn btn-sm btn-dark rounded-pill px-3" id="rabXlEditMulai" title="Tabel hanya dibaca. Tekan untuk mengubah angka.">Edit tabel</button>';
     var m = box.querySelector('#rabXlEditMulai'), b = box.querySelector('#rabXlEditBatal'), s = box.querySelector('#rabXlEditSimpan');
     if (m) m.addEventListener('click', rabXlEditMulai);
     if (b) b.addEventListener('click', rabXlEditBatal);
@@ -6915,6 +7210,12 @@ function rabXlEditBatal() {
     } else { rabXl.status = ''; rabXlStatusGambar(); }
 }
 /* ---------- Lebarkan: tabel Excel meluncur dari kanan memenuhi layar. Preview dokumen bisa dimunculkan di samping lewat tombol di dalamnya ---------- */
+// Tombol Edit / Batal / Simpan / Lebarkan: di tampilan biasa ikut baris tab, di layar penuh ikut bar atas
+function rabXlAksiPindah(fs) {
+    var xt = document.querySelector('#rabXlPXl .rabxl-xtool'), sl = document.getElementById('rabXlTabAksi'); if (!xt || !sl) return;
+    var tujuan = fs ? xt : sl;
+    ['rabXlStatus2', 'rabXlEditBox', 'rabXlLebarBox'].forEach(function (id) { var n = document.getElementById(id); if (n && n.parentNode !== tujuan) { tujuan.appendChild(n); } });
+}
 function rabXlLebarGambar() {
     var box = document.getElementById('rabXlLebarBox'), pv = document.getElementById('rabXlFsPv'), tt = document.getElementById('rabXlFsTutup'), nm = document.getElementById('rabXlFsNama');
     if (box) {
@@ -6976,6 +7277,7 @@ function rabXlFsSet(on, cepat) {
         if (x) { if (cepat) { x.classList.remove('rabxl-fs'); } else { setTimeout(function () { var y = document.getElementById('rabXlPXl'); if (y && !rabXl.fs) { y.classList.remove('rabxl-fs'); } }, 340); } }
     }
     if (on && !rabXl.edit && rabXl.xg && rabXl.wb && rabXl.tahap === 'terapkan') { rabXl._fsAuto = true; rabXlEditMulai(); }
+    rabXlAksiPindah(!!rabXl.fs);
     rabXlRibbonSinkron();
     rabXlLebarGambar(); rabXlFsRender(360);
 }
@@ -6998,19 +7300,21 @@ function rabXlTerapHtml() {
     }
     h += '<div id="rabXlTiles"></div>';
     h += '<div class="rabxl-tabrow"><div class="rabxl-tabs3" id="rabXlTabs"><button type="button" data-xt="ring">Ringkasan</button><button type="button" data-xt="rinci">Rincian</button><button type="button" data-xt="xl">Excel</button></div>' +
-         '<span class="rabxl-st" id="rabXlStatus"></span><button type="button" class="xg-pill ok" id="rabXlPill">Memeriksa...</button></div>';
+         '<span class="rabxl-st" id="rabXlStatus"></span><button type="button" class="xg-pill ok" id="rabXlPill">Memeriksa...</button><span class="rabxl-tabaksi" id="rabXlTabAksi" hidden></span></div>';
     h += '<div id="rabXlPRing"></div>';
     h += '<div id="rabXlPRinci" hidden><div class="rabxl-doc"><table class="rabxl-doctbl" id="rabXlDoc"></table></div></div>';
     var nKatP = (rabXl.hasil.kategori || []).length;
     h += '<div id="rabXlPXl" hidden><div class="rabxl-fshd"><b>Excel RAB</b><span class="rabxl-sub" style="margin:0" id="rabXlFsNama"></span><span class="rabxl-st" id="rabXlStatus3"></span><div id="rabXlTiles2"></div><div class="rabxl-xtool"><div class="rabxl-xban" id="rabXlXBan" style="flex:1 1 280px"></div><span class="rabxl-st" id="rabXlStatus2"></span><span class="rabxl-xbtn" id="rabXlEditBox"></span><span class="rabxl-lebar" id="rabXlLebarBox"></span></div><span style="flex:1"></span><span id="rabXlFsPill"></span><span id="rabXlFsPv"></span><button type="button" class="btn btn-sm btn-outline-dark rounded-pill px-3" id="rabXlFsTutup">Kecilkan (Esc)</button></div>' +
          '<div class="rabxl-prev"><div class="rabxl-prev-bar" id="rabXlPrevBar"></div><div class="xg-wrap" id="rabXlWrap"><div id="rabXlGrid"></div></div>' +
-         '<div class="rabxl-prev-foot"><span id="rabXlPXlRingkas">' + nKatP + ' kategori · ' + rupiah(rabXl.hasil.total || 0) + '</span><span class="rabxl-prev-btn">' +
+         '<div class="rabxl-prev-foot"><span id="rabXlPXlRingkas">' + (rabXl.nama ? escHtmlRab(rabXl.nama) + ' · ' : '') + nKatP + ' kategori · ' + rupiah(rabXl.hasil.total || 0) + '</span><span class="rabxl-prev-btn">' +
          '<a class="btn btn-sm btn-outline-dark rounded-pill px-3" href="' + RAB_XL_BASE + '/po-rab-excel/' + escHtmlRab(rabXl.token) + '?unduh=1">Unduh</a>' +
          '</span></div></div><div id="rabXlFsVbar"><i></i></div><div id="rabXlFsHint">Gulir: roda mouse, panah, atau PageUp / PageDown</div></div>';
     h += '<div class="rabxl-bawah"><button type="button" class="rabxl-link" id="rabXlUbahSheet">Ubah sheet yang dipakai</button><span>·</span><button type="button" class="rabxl-link" id="rabXlManual">Perlu mengubah tanpa Excel? Edit manual (lanjutan)</button></div>';
     return h;
 }
 function rabXlTerapPasang(p) {
+    rabXlAksiPindah(!!rabXl.fs);
+    var slAksi = document.getElementById('rabXlTabAksi'); if (slAksi) { slAksi.hidden = (rabXl.tab !== 'xl'); }
     var q = function (s) { return p.querySelector(s); };
     if (q('#rabXlKembali')) q('#rabXlKembali').addEventListener('click', function () {
         if (!window.confirm('RAB akan diisi ulang dari file Excel, jadi perubahan manual di kotak isian akan hilang. Lanjutkan?')) return;
@@ -7334,18 +7638,18 @@ function muatKolomJadwal(callback) {
             jadwalKolomCache = data.kolom || [];
             jadwalBulanHeader = data.bulan_header || [];
 
-            // Bersihkan centang yang kolomnya sudah tidak ada ATAU merupakan hari libur
+            // Bersihkan centang yang kolomnya sudah tidak ada. Centang di hari libur (lembur) tetap dipertahankan.
             groups.forEach(function (g) {
                 g.kegiatan.forEach(function (k) {
                     k.tanda = (k.tanda || []).filter(function (key) {
-                        return jadwalKolomCache.some(function (col) { return col.key === key && !col.libur; });
+                        return jadwalKolomCache.some(function (col) { return col.key === key; });
                     });
                 });
             });
 
             var chunks = getJadwalChunks(jadwalKolomCache, 16);
             var modeText = data.mode === 'harian'
-                ? '<i class="bi bi-calendar-date text-primary me-1"></i> Durasi &le; 1 bulan &rarr; Mode Harian per Tanggal (L = Hari Libur &bull; Otomatis Terkunci)'
+                ? '<i class="bi bi-calendar-date text-primary me-1"></i> Durasi &le; 1 bulan &rarr; Mode Harian per Tanggal (L = Hari Libur &bull; boleh dicentang kalau ada lembur)'
                 : ''; // mode mingguan: tanpa teks info
             
             var modeInfo = document.getElementById('jadwalModeInfo');
@@ -7647,6 +7951,12 @@ function bukaMenuTambahBagian(headEl, gIdx, cIdx, chunks) {
             var kg = groups[gIdx].kegiatan[parseInt(b.dataset.pil, 10)]; if (!kg) return;
             if (!kg.bagian) kg.bagian = [];
             if (kg.bagian.indexOf(cIdx) === -1) kg.bagian.push(cIdx);
+            // baris kosong (belum diberi nama, belum dicentang) yang hanya ada di Bagian ini dibuang supaya tidak tersisa di atas kegiatan lanjutan
+            var gk = groups[gIdx].kegiatan;
+            for (var q = gk.length - 1; q >= 0; q--) {
+                var x = gk[q];
+                if (x !== kg && String(x.nama || '').trim() === '' && !(x.tanda || []).length && (x.bagian || []).length === 1 && x.bagian[0] === cIdx) { gk.splice(q, 1); }
+            }
             renderJadwal(); jadwalSegarkanPratinjau();
         });
     });
@@ -7774,8 +8084,11 @@ function renderJadwal() {
                     tdEmpty.colSpan = chunk.kolom.length + 2;
                     tdEmpty.className = 'text-center text-muted py-3.5 small';
                     tdEmpty.innerHTML = jadwalModeBagian
-                        ? '<i class="bi bi-info-circle me-1"></i> Belum ada kegiatan di bagian ini. <button type="button" class="btn btn-xs btn-link text-primary p-0 ms-1 fw-semibold" onclick="tambahKegiatanDiBagian(' + gIdx + ', ' + cIdx + ')">+ Tambah Kegiatan</button>'
+                        ? '<i class="bi bi-info-circle me-1"></i> Belum ada kegiatan di bagian ini. <button type="button" class="btn btn-xs btn-link text-primary p-0 ms-1 fw-semibold jadwal-kosong-tambah">+ Tambah Kegiatan</button>'
                         : '<i class="bi bi-info-circle me-1"></i> Belum ada kegiatan pada tahap ini. <button type="button" class="btn btn-xs btn-link text-primary p-0 ms-1 fw-semibold" onclick="tambahKegiatan(' + gIdx + ')">+ Tambah Kegiatan</button>';
+                    // Di mode Bagian, tombol ini membuka menu yang sama dengan "Tambah Kegiatan" di judul Bagian (baru atau lanjutan), bukan langsung menambah baris kosong
+                    var lnkKosong = tdEmpty.querySelector('.jadwal-kosong-tambah');
+                    if (lnkKosong && chunkHead) { lnkKosong.addEventListener('click', function (ev) { ev.stopPropagation(); bukaMenuTambahBagian(chunkHead, gIdx, cIdx, chunks); }); }
                     trEmpty.appendChild(tdEmpty);
                     tbody.appendChild(trEmpty);
                 } else {
@@ -7817,19 +8130,10 @@ function renderJadwal() {
                             var td = document.createElement('td');
                             td.className = 'cell-check';
 
-                            // OTOMATIS: Kolom Hari Libur TIDAK BISA DICEKLIS / DI-INPUT
+                            // Hari libur (L) tetap bisa dicentang, untuk kegiatan yang lembur di hari libur
                             if (k.libur) {
-                                td.classList.add('cell-libur-disabled');
-                                td.title = 'Hari Libur (Terkunci / Tidak dapat diceklis)';
-                                var spanLibur = document.createElement('span');
-                                spanLibur.className = 'text-danger fw-bold';
-                                spanLibur.style.fontSize = '9.5px';
-                                spanLibur.style.opacity = '0.65';
-                                spanLibur.style.userSelect = 'none';
-                                spanLibur.textContent = 'L';
-                                td.appendChild(spanLibur);
-                                tr.appendChild(td);
-                                return; // Skip checkbox & drag events
+                                td.classList.add('cell-libur');
+                                td.title = 'Hari libur. Klik kalau ada lembur.';
                             }
 
                             var isChecked = (keg.tanda || []).indexOf(k.key) !== -1;
@@ -7872,6 +8176,12 @@ function renderJadwal() {
                             });
 
                             td.appendChild(cb);
+                            if (k.libur) {
+                                var spanLibur = document.createElement('span');
+                                spanLibur.className = 'libur-l';
+                                spanLibur.textContent = 'L';
+                                td.appendChild(spanLibur);
+                            }
                             tr.appendChild(td);
                         });
 
@@ -8140,9 +8450,6 @@ document.addEventListener('DOMContentLoaded', function () {
         btnBersihkanCentang.addEventListener('click', bersihkanSemuaCentangJadwal);
     }
 
-    var btnKegTop = document.getElementById('btnTambahKegiatanTop');
-    if (btnKegTop) btnKegTop.addEventListener('click', function () { tambahKegiatanKeGroupTerakhir(); });
-
     var inDurasiBulan = document.getElementById('jadwalDurasiBulan');
     if (inDurasiBulan) {
         inDurasiBulan.addEventListener('input', function () {
@@ -8384,6 +8691,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var btnDraft = document.getElementById('btnDraft');
     if (btnDraft) {
         btnDraft.addEventListener('click', function () {
+            if (btnDraft.classList.contains('po-ds-bersih') || btnDraft.classList.contains('po-ds-proses')) { return; }   // draft sudah tersimpan / sedang menyimpan
             var inpAksi = document.getElementById('inputAksi');
             if (inpAksi) inpAksi.value = 'draft';
             if (!cekTahunPo()) { return; }
@@ -8391,6 +8699,49 @@ document.addEventListener('DOMContentLoaded', function () {
             if (formPo) formPo.requestSubmit();
         });
     }
+
+    // ---- Tombol Simpan Draft: berubah sesuai keadaan (sama dengan PKS) ----
+    (function () {
+        var b = document.getElementById('btnDraft'), fm = document.getElementById('formPo');
+        if (!b || !fm) { return; }
+        var sudahDraft = !!(poData && poData.status === 'draft');
+        var dirty = false, menyimpan = false, base = null, tm = null;
+        function sig() {
+            try {
+                var arr = [];
+                new FormData(fm).forEach(function (v, k) { if (typeof v === 'string' && k !== 'aksi') { arr.push(k + '=' + v); } });
+                return arr.join('&');
+            } catch (e) { return ''; }
+        }
+        function gambar() {
+            var bersih = !dirty && sudahDraft && !menyimpan;
+            b.classList.toggle('po-ds-bersih', bersih);
+            b.classList.toggle('po-ds-kotor', !bersih);
+            b.classList.toggle('po-ds-proses', menyimpan);
+            b.setAttribute('aria-disabled', bersih ? 'true' : 'false');
+            b.innerHTML = menyimpan ? '<span class="po-ds-l"><span class="po-ds-s"></span>Menyimpan...</span>'
+                : bersih ? '<span class="po-ds-l"><i class="bi bi-check2"></i> Draft tersimpan</span>'
+                : '<span class="po-ds-l">' + (dirty ? '<span class="po-ds-d"></span>' : '<i class="bi bi-save"></i>') + 'Simpan sebagai Draft</span>';
+        }
+        function cek() {
+            if (base === null) { return; }
+            var d = sig() !== base;
+            if (d !== dirty) { dirty = d; gambar(); }
+        }
+        function jadwalkan() { clearTimeout(tm); tm = setTimeout(cek, 500); }
+        ['input', 'change', 'click', 'keyup'].forEach(function (ev) { fm.addEventListener(ev, jadwalkan); });
+        setTimeout(function () { base = sig(); }, 2200);   // isian awal form (termasuk baris yang dibuat skrip) sudah siap
+        fm.addEventListener('submit', function (e) {
+            setTimeout(function () {
+                var ak = document.getElementById('inputAksi');
+                if (!e.defaultPrevented && ak && ak.value === 'draft') {
+                    menyimpan = true; gambar();
+                    setTimeout(function () { menyimpan = false; gambar(); }, 20000);   // pengaman kalau halaman tidak berpindah
+                }
+            }, 0);
+        });
+        gambar();
+    })();
 
     // ---- Tombol Kirim nonaktif sampai semua kolom wajib terisi + indikator kelengkapan (kanan bawah) ----
     (function () {
@@ -8474,6 +8825,30 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         });
         perbarui();
+    })();
+    
+    // ---- Tab "Perlu diisi" / "Terisi otomatis" (komponen bersama PoTabs). Mode revisi juga ditabkan: catatan revisi yang belum diperbaiki ikut dihitung di chip tab. ----
+    (function () {
+        if (!window.PoTabs) { return; }
+        var modeRevisi = '{{ @revisi_konteks }}' !== '';
+        PoTabs.mount({
+            sufiks: modeRevisi ? ' perlu dicek' : ' kosong',
+            kartu: Array.prototype.slice.call(document.querySelectorAll('#formPo .po-card')),
+            oto: ['Informasi Utama PO', 'Dasar Pelaksanaan', 'Lokasi'],
+            headSel: '.po-card-header h6',
+            host: document.getElementById('ptHost'),
+            bar: document.getElementById('ptBar'),
+            formEl: document.getElementById('poFormCol'),
+            hitung: function () {
+                window.POSENYAP = (window.POSENYAP || 0) + 1;   // senyap: hanya menghitung, tidak menandai kolom
+                try {
+                    var a = validasiFieldWajib().concat(validasiTtd());
+                    try { if (!rabStatus().ok) { var kr = document.getElementById('boxKpiSelisih'); if (kr) { a.push(kr); } } } catch (x) {}
+                    if (modeRevisi) { Array.prototype.forEach.call(document.querySelectorAll('#formPo .rv-inline:not(.done)'), function (b) { a.push(b); }); }   // catatan revisi yang belum dicentang
+                    return a;
+                } finally { window.POSENYAP--; }
+            }
+        });
     })();
     
 var btnKirim = document.getElementById('btnKirim');
@@ -8809,7 +9184,7 @@ window.resetLiveZoom = function() {
     window.applyLiveZoom(1.0, false);
 };
 
-window.switchPoViewMode = function(mode) {
+window.switchPoViewMode = function(mode, tanpaSimpan) {
     var formCol = document.getElementById('poFormCol');
     var previewCol = document.getElementById('poPreviewCol');
     var btnSplit = document.getElementById('btnModeSplit');
@@ -8828,14 +9203,20 @@ window.switchPoViewMode = function(mode) {
         if (btnPreview) btnPreview.classList.add('active');
     } else {
         mode = 'split';
-        if (formCol) formCol.className = 'col-12 col-xl-7 transition-all';
-        if (previewCol) previewCol.className = 'col-12 col-xl-5 transition-all d-block';
+        if (formCol) formCol.className = 'col-12 po-col-form transition-all';
+        if (previewCol) previewCol.className = 'col-12 po-col-prev transition-all d-block';
         if (btnSplit) btnSplit.classList.add('active');
     }
 
-    try {
-        localStorage.setItem('po_view_mode', mode);
-    } catch (e) {}
+    if (!tanpaSimpan) {
+        try {
+            localStorage.setItem('po_view_mode', mode);
+        } catch (e) {}
+    }
+
+    var bLeb = document.getElementById('btnTimLebarkan'), bKec = document.getElementById('btnTimKecilkan');
+    if (bLeb) bLeb.style.display = (mode === 'split') ? 'inline-flex' : 'none';
+    if (bKec) bKec.style.display = (mode === 'form') ? 'inline-flex' : 'none';
 
     setTimeout(function () {
         if (window.currentZoomMode === 'fit') {
@@ -9118,7 +9499,7 @@ window.addEventListener('resize', function () {
 // Restore saved view mode preference
 var savedViewMode = 'split';
 try {
-    savedViewMode = localStorage.getItem('po_view_mode') || (window.innerWidth < 1200 ? 'form' : 'split');
+    savedViewMode = localStorage.getItem('po_view_mode') || (window.innerWidth < 992 ? 'form' : 'split');
 } catch (e) {}
 
 if (savedViewMode) {
@@ -9536,7 +9917,7 @@ setTimeout(function () {
         });
         document.addEventListener('click', function (e) {
             var go = e.target.closest ? e.target.closest('[data-rvgo]') : null;
-            if (go) { e.preventDefault(); var k = kartu[go.getAttribute('data-rvgo')]; if (k) { k.scrollIntoView({ behavior: 'smooth', block: 'center' }); } return; }
+            if (go) { e.preventDefault(); var k = kartu[go.getAttribute('data-rvgo')]; if (k) { k.scrollIntoView({ behavior: 'smooth', block: 'start' }); } return; }
             if (e.target.closest && e.target.closest('#rvTog')) {
                 var open = !list.classList.contains('open'); list.classList.toggle('open', open);
                 var b = document.getElementById('rvTog'); b.textContent = open ? 'Sembunyikan' : 'Lihat semua'; b.setAttribute('aria-expanded', open ? 'true' : 'false');

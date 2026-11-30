@@ -1,7 +1,7 @@
 <!--
     app/views/humas/bast.html
-    Halaman BAST di menu Humas: BAST yang sudah dikirim Ketua Tim (tab Perlu Nomor) dan yang sudah selesai (tab Selesai).
-    Humas membuka BAST lewat tombol "Isi Nomor": memberi nomor urut, memilih pejabat yang mengetahui, lalu Selesai.
+    Halaman BAST di menu Humas: BAST yang sudah dikirim Ketua Tim (tab Perlu Tindakan) dan yang sudah selesai (tab Selesai).
+    Nomor BAST = nomor PKS (otomatis, tidak ada langkah memberi nomor). Humas membuka BAST lewat tombol "Lihat BAST": memilih pejabat yang mengetahui, lalu Selesai.
     Fragment (dirender di dalam layout lewat BastController::halamanHumas()). Class berawalan "dbh-", id berawalan "dbh".
 -->
 <style>
@@ -79,8 +79,27 @@
     @media (max-width: 575.98px) { .dbh-sa select { width: 100%; max-width: none; } .dbh-sa { flex: 1 1 100%; } }
     .dbh-tw { overflow-x: auto; }
     /* Header, ukuran huruf, dan padding tabel mengikuti Bootstrap .table (sama dengan halaman PKS) */
-    table.dbh-t { width: 100%; min-width: 760px; }
+    table.dbh-t { width: 100%; min-width: 0; }
     .dbh-t td { vertical-align: middle; }
+    .dbh-t td:nth-child(2) { white-space: nowrap; }
+    .dbh-t td:nth-child(3) .fw-bold { white-space: nowrap; }
+    .dbh-t td:nth-child(4), .dbh-t th:nth-child(4) { min-width: 260px; }
+    .dbh-t th:last-child, .dbh-t td:last-child { min-width: 190px; text-align: center; }
+    .dbh-t .dbh-act { justify-content: center; gap: 4px; }
+    .dbh-t .dbh-act .dbh-b:not(.ic) { min-width: 104px; justify-content: center; padding-left: .6rem; padding-right: .6rem; }
+    /* Bar "Sebelumnya 1 Berikutnya" menempel di kiri supaya tidak ikut bergeser waktu tabel digeser ke samping (sama dengan halaman PKS) */
+    .dbh-tw > .table-pagination-nav { position: sticky; left: 0; z-index: 4; }
+    /* Kolom No dan No. & Tgl Order terkunci saat tabel digeser ke samping (seperti freeze panes di Excel), sama dengan halaman PKS. Layar sempit (< 768px) tidak dikunci. */
+    @media (min-width: 768px) {
+        .dbh-t th:nth-child(-n+2), .dbh-t td:nth-child(-n+2) { position: sticky; z-index: 2; }
+        .dbh-t th:nth-child(-n+2) { z-index: 3; background-color: #f8f9fa; }
+        .dbh-t td:nth-child(-n+2) { background-color: var(--bs-table-bg, #fff); }
+        .dbh-t tbody tr.dbh-unread td:nth-child(-n+2) { background-color: #f8fafc; }
+        .dbh-t th:nth-child(1), .dbh-t td:nth-child(1) { left: 0; box-sizing: border-box; width: 52px; min-width: 52px; max-width: 52px; padding-left: .5rem !important; padding-right: .5rem !important; white-space: nowrap; }
+        .dbh-t th:nth-child(2), .dbh-t td:nth-child(2) { left: 52px; }
+        .dbh-t th:nth-child(2)::after, .dbh-t td:nth-child(2)::after { content: ''; position: absolute; top: 0; bottom: 0; right: -9px; width: 9px; pointer-events: none; opacity: 0; transition: opacity .15s ease; background: linear-gradient(to right, rgba(15, 23, 42, .14), rgba(15, 23, 42, 0)); }
+        .dbh-tw.po-scrolled .dbh-t th:nth-child(2)::after, .dbh-tw.po-scrolled .dbh-t td:nth-child(2)::after { opacity: 1; }
+    }
     .dbh-t .dbh-c { text-align: center; }
     .dbh-t .ord { font-weight: 700; }
     .dbh-t .pt { font-weight: 600; }
@@ -130,7 +149,7 @@
                         <div class="err" id="dbhRentangErr" hidden>Bulan awal tidak boleh setelah bulan akhir.</div>
                     </div>
                     <div class="note" data-pp="semua">Semua data ditampilkan tanpa batas bulan.</div>
-                    <div class="note">Berlaku untuk BAST Selesai (tanggal BAST). Yang Perlu Nomor selalu tampil semua.</div>
+                    <div class="note">Berlaku untuk BAST Selesai (tanggal BAST). Yang Perlu Tindakan selalu tampil semua.</div>
                 </div>
             </div>
             <button type="button" class="dbh-rst" id="dbhReset" title="Reset filter" aria-label="Reset filter" hidden><i class="bi bi-arrow-counterclockwise"></i></button>
@@ -167,7 +186,7 @@
     function namaDivisi(r) { return DIVISI[r.layanan_kode] || r.layanan || 'Belum Ditentukan'; }
 
     /* ---------- filter (pola sama dengan halaman PKS) ---------- */
-    /* Periode hanya berlaku untuk BAST Selesai (tanggal BAST). Yang Perlu Nomor selalu tampil semua supaya tidak ada yang tersembunyi. */
+    /* Periode hanya berlaku untuk BAST Selesai (tanggal BAST). Yang Perlu Tindakan selalu tampil semua supaya tidak ada yang tersembunyi. */
     function idxBulan(y, m) { return y * 12 + m; }
     function lolosPeriode(r, tabIni) {
         if (tabIni !== 'selesai' || S.mode === 'semua') { return true; }
@@ -232,6 +251,21 @@
             '<div class="text-dark d-flex align-items-start gap-1.5 mb-1" style="font-size: 0.95rem;"><i class="bi bi-building text-secondary flex-shrink-0 mt-0.5" style="font-size: 0.95rem;"></i><span class="text-dark fw-bold" style="line-height: 1.35;">' + esc(r.perusahaan || '-') + '</span></div>' +
             '<div class="fw-normal text-secondary mb-1" style="font-size: 0.8rem; line-height: 1.4;" title="' + esc(r.judul) + '">' + esc(r.judul || '-') + '</div>';
     }
+    /* kolom No. PKS (= No. BAST): nomor + alur waktu BAST, bentuk sama dengan kolom No. PKS di halaman PKS */
+    function nomorCell(r) {
+        function dj(s) { var m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(s || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) : null; }
+        function lm(a, z) { var mn = Math.max(0, Math.round((z - a) / 60000)), h = Math.floor(mn / 60), hr = Math.floor(h / 24); return hr >= 1 ? hr + ' hari' + (h % 24 ? ' ' + (h % 24) + ' jam' : '') : (h >= 1 ? h + ' jam' + (mn % 60 ? ' ' + (mn % 60) + ' mnt' : '') : mn + ' menit'); }
+        function tt(d) { return d.getDate() + ' ' + BLN[d.getMonth()] + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+        function sub(t, tebal) { return '<div class="' + (tebal ? 'text-dark fw-semibold' : 'text-muted') + '" style="font-size:.69rem;line-height:1.25;white-space:nowrap;">' + t + '</div>'; }
+        var no = r.nomor_bast || r.pks_nomor;
+        var h = no ? '<div class="font-monospace fw-bold text-nowrap" style="font-size: 0.78rem; color: #1e293b;" title="Nomor BAST sama dengan nomor PKS">' + esc(no) + '</div>' : '<div class="text-muted fst-italic" style="font-size: 0.72rem;">Belum ada nomor</div>';
+        var a = dj(r.dikirim_at), buka = dj(r.dibuka_at), z = r.st === 'selesai' ? dj(r.selesai_at) : null;
+        if (!a) { return h + '<div style="margin-top:3px;">' + sub('Disusun Ketua Tim') + '</div>'; }
+        return h + '<div style="margin-top:3px;">' + sub('Dikirim ' + tt(a)) +
+            (buka ? sub('Dibuka Humas ' + tt(buka)) : (r.st === 'perlu' ? '<div class="text-warning-emphasis fw-bold" style="font-size:.69rem;line-height:1.25;">Belum dibuka Humas</div>' : '')) +
+            (z ? sub('Selesai ' + tt(z)) : '') +
+            sub(z ? 'Pengerjaan ' + lm(a, z) : 'Berjalan ' + lm(a, new Date()), true) + '</div>';
+    }
     function biayaCell(r) {
         var h = '<div class="fw-bold text-dark small">Rp ' + esc(r.eb_acuan || '0') + '</div>';
         if (r.eb_terbayar) { h += '<div class="text-success" style="font-size: 0.725rem;">' + (r.eb_lunas ? '<i class="bi bi-check2 me-1"></i>' : '') + 'Terbayar Rp ' + esc(r.eb_terbayar) + '</div>'; }
@@ -243,7 +277,9 @@
                            : '<div class="dbh-baca belum"><i class="bi bi-envelope me-1"></i>Belum dibuka Humas</div>';
     }
     function statusAlur(r) {
-        if (r.st === 'perlu') { return '<span class="dbh-chip alur"><i class="bi bi-hourglass-split"></i> Menunggu Nomor BAST</span>'; }
+        /* sama dengan halaman PKS: pil Status Alur disalin dari Daftar Order (tahap order saat ini); tanpa data order kembali ke pil BAST */
+        if (r.ket_stage_label) { return '<div class="d-flex flex-column align-items-center justify-content-center"><span class="' + esc(r.ket_stage_class) + '" style="white-space: nowrap;">' + esc(r.ket_stage_label) + '</span></div>'; }
+        if (r.st === 'perlu') { return '<span class="dbh-chip alur"><i class="bi bi-hourglass-split"></i> Menunggu Humas</span>'; }
         if (r.st === 'draft') { return '<span class="dbh-chip"><i class="bi bi-pencil-square"></i> Disusun Ketua Tim</span>'; }
         return '<span class="dbh-chip alur ok"><i class="bi bi-check2-circle"></i> BAST Selesai</span>';
     }
@@ -269,21 +305,26 @@
     function tipAksi(r, tombol) { return tombol; }   /* kotak "Status BAST di Humas" dihapus (permintaan Kaa) */
     function detailBtn(r) { return '<a class="dbh-b ic" href="' + esc(r.url_order) + '" title="Detail order" aria-label="Detail order"><i class="bi bi-box-arrow-up-right"></i></a>'; }
     function aksiHtml(r) {
-        /* tombol utama membuka slide BAST (tampilan seperti slide PO); Isi Nomor ada di dock bawah slide */
-        return tipAksi(r, '<button type="button" class="dbh-b' + (r.st === 'perlu' ? ' pri' : '') + '" data-lihat="' + r.id + '"><i class="bi bi-file-earmark-text"></i> Lihat BAST</button>') + detailBtn(r);
+        /* tombol utama membuka slide BAST (tampilan seperti slide PO); tombol Selesaikan BAST ada di dock bawah slide */
+        /* urutan tombol sama dengan halaman PKS: bisa diedit = Edit BAST di depan, ikon mata (Lihat BAST), lalu Detail; belum bisa diedit = Lihat BAST di depan, tempat kosong tak terlihat (supaya Detail tetap sejajar), lalu Detail */
+        var mata = '<button type="button" class="dbh-b ic" data-lihat="' + r.id + '" title="Lihat BAST" aria-label="Lihat BAST"><i class="bi bi-eye"></i></button>';
+        if (r.boleh_edit) {
+            return tipAksi(r, '<a class="dbh-b pri" href="' + esc(r.url_isi) + '"><i class="bi bi-pencil-square"></i> Edit BAST</a>') + mata + detailBtn(r);
+        }
+        return tipAksi(r, '<button type="button" class="dbh-b" data-lihat="' + r.id + '"><i class="bi bi-eye"></i> Lihat BAST</button>') + '<span class="dbh-b ic" style="visibility:hidden;" aria-hidden="true"></span>' + detailBtn(r);
     }
     function cariBast(id) { var a = DATA.perlu.concat(DATA.draft, DATA.selesai); for (var i = 0; i < a.length; i++) { if (String(a[i].id) === String(id)) { return a[i]; } } return null; }
     /* konfigurasi tampilan slide: badge, info, alur, dan dock tombol aksi (kontrak/_slide_chrome.html) */
     function chromeBast(r) {
         var meta = 'Divisi <b>' + esc(namaDivisi(r)) + '</b>' + (r.katim ? ' &middot; Ketua Tim <b>' + esc(r.katim) + '</b>' : '') +
             (r.dikirim_at ? ' &middot; Dikirim ' + esc(tgl(r.dikirim_at, true)) : '') + (r.dibuka_at ? ' &middot; Dibuka Humas ' + esc(tgl(r.dibuka_at, true)) : '');
-        var steps = ['Laporan Akhir selesai', 'BAST disusun Ketua Tim', 'Nomor BAST (Humas)', 'BAST selesai'];
+        var steps = ['Laporan Akhir selesai', 'BAST disusun Ketua Tim', 'Humas menyelesaikan', 'BAST selesai'];
         if (r.st === 'perlu') {
-            return { pill: 'Menunggu Nomor BAST', draft: true, unduhLabel: 'Unduh BAST', meta: meta, steps: steps, c: 3, note: 'BAST sudah dikirim Ketua Tim. Humas mengisi nomor BAST, lalu BAST selesai.',
-                dock: { hint: '<i class="bi bi-hourglass-split"></i> BAST sudah dikirim Ketua Tim. <b>Isi nomor BAST</b> untuk menyelesaikannya.', label: 'Isi Nomor BAST', icon: 'bi-pencil-square', href: r.url_isi } };
+            return { pill: 'Menunggu Humas', draft: true, unduhLabel: 'Unduh BAST', meta: meta, steps: steps, c: 3, note: 'BAST sudah dikirim Ketua Tim. Nomor BAST otomatis sama dengan nomor PKS. Humas memilih pejabat yang mengetahui, lalu BAST selesai.',
+                dock: { hint: '<i class="bi bi-hourglass-split"></i> BAST sudah dikirim Ketua Tim. Nomor BAST <b>' + esc(r.nomor_bast || r.pks_nomor || '-') + '</b> (sama dengan nomor PKS). <b>Pilih pejabat yang mengetahui</b> untuk menyelesaikannya.', label: 'Selesaikan BAST', icon: 'bi-pencil-square', href: r.url_isi } };
         }
         if (r.st === 'draft') {
-            return { pill: 'Disusun Ketua Tim', draft: true, unduhLabel: 'Unduh BAST', meta: meta, steps: steps, c: 2, note: 'BAST masih disusun Ketua Tim. Humas mengisi nomor setelah BAST dikirim.',
+            return { pill: 'Disusun Ketua Tim', draft: true, unduhLabel: 'Unduh BAST', meta: meta, steps: steps, c: 2, note: 'BAST masih disusun Ketua Tim. Humas menyelesaikannya setelah BAST dikirim.',
                 dock: { hint: '<i class="bi bi-pencil-square"></i> Belum dikirim Ketua Tim' + (r.katim ? ' (' + esc(r.katim) + ')' : '') + '.' } };
         }
         return { pill: 'BAST Selesai', pillOk: true, unduhLabel: 'Unduh BAST', meta: meta, steps: steps, c: 5, note: 'Semua langkah selesai.',
@@ -310,7 +351,7 @@
     function baris(r, i) {
         var alur = tab !== 'perlu';   // tab Perlu Tindakan: kolom Status Alur dan Keterangan tidak ditampilkan (sama dengan PKS)
         var ord = orderCell(r);
-        return '<tr' + (r.st === 'perlu' && !r.dibuka_at ? ' class="dbh-unread"' : '') + '><td class="dbh-c dbh-sub">' + (i + 1) + '</td><td>' + ord + '</td><td>' + judulCell(r) + '</td>' +
+        return '<tr' + (r.st === 'perlu' && !r.dibuka_at ? ' class="dbh-unread"' : '') + '><td class="dbh-c dbh-sub">' + (i + 1) + '</td><td>' + ord + '</td><td>' + nomorCell(r) + '</td><td>' + judulCell(r) + '</td>' +
             '<td class="dbh-c"><span class="badge rounded-pill bg-light text-dark border px-2 py-1 fw-semibold text-nowrap" style="font-size:.75rem;">' + esc(namaDivisi(r)) + '</span></td>' +
             '<td style="white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;">' + biayaCell(r) + '</td>' +
             (alur ? '<td class="dbh-c">' + statusAlur(r) + '</td>' : '') + '<td>' + keterangan(r) + '</td>' +
@@ -327,14 +368,14 @@
                 ' <span class="dbh-tchip' + (k === 'perlu' && n > 0 ? ' dg' : '') + '">' + n + '</span></button>';
         }).join('');
         var alur = tab !== 'perlu';
-        var kepala = '<tr><th class="dbh-c" style="width:40px;">No</th><th style="width:155px;">No. &amp; Tgl Order</th><th style="min-width:260px;">Judul Kegiatan &amp; Klien</th><th class="dbh-c" style="width:110px;">Divisi OPTI</th><th style="width:150px;text-align:right;">Estimasi Biaya</th>' +
-            (alur ? '<th class="dbh-c" style="width:170px;">Status Alur</th>' : '') + '<th style="min-width:190px;">Keterangan</th><th>Aksi</th></tr>';
+        var kepala = '<tr><th class="dbh-c" style="width:44px;">No</th><th style="width:155px;">No. &amp; Tgl Order</th><th style="width:170px;" title="Nomor BAST sama dengan nomor PKS">No. PKS</th><th style="min-width:260px;">Judul Kegiatan &amp; Klien</th><th class="dbh-c" style="width:110px;">Divisi OPTI</th><th style="width:150px;text-align:right;">Estimasi Biaya</th>' +
+            (alur ? '<th class="dbh-c" style="width:170px;">Status Alur</th>' : '') + '<th style="min-width:190px;">Keterangan</th><th class="dbh-c" style="width:220px;">Aksi</th></tr>';
         $('dbhTabel').innerHTML = '<thead class="bg-light">' + kepala + '</thead><tbody>' + rows.map(baris).join('') + '</tbody>';
         $('dbhTabel').hidden = !rows.length;
         var k = $('dbhKosong');
         k.hidden = !!rows.length;
         if (!rows.length) {
-            var pesan = { semua: 'Belum ada BAST.', perlu: 'Belum ada BAST yang menunggu nomor. BAST muncul di sini setelah Ketua Tim mengirimnya.', draft: 'Tidak ada BAST yang sedang disusun Ketua Tim.', selesai: 'Belum ada BAST yang selesai.' }[tab];
+            var pesan = { semua: 'Belum ada BAST.', perlu: 'Belum ada BAST yang menunggu Humas. BAST muncul di sini setelah Ketua Tim mengirimnya.', draft: 'Tidak ada BAST yang sedang disusun Ketua Tim.', selesai: 'Belum ada BAST yang selesai.' }[tab];
             k.innerHTML = '<i class="bi ' + (tab === 'selesai' ? 'bi-archive' : 'bi-inbox') + '"></i>' + (filterAktif() && semua.length ? 'Tidak ada BAST yang cocok dengan filter ini.' : pesan);
         }
         $('dbhReset').hidden = !filterAktif();
@@ -390,6 +431,8 @@
     document.addEventListener('focusin', function (e) { var t = e.target.closest ? e.target.closest('.dbh-tip') : null; if (t) { tipBuka(t); } });
     document.addEventListener('focusout', tipTutup);
     window.addEventListener('scroll', tipTutup, true);
+    /* tandai wadah tabel yang sedang bergeser ke samping (untuk bayangan di tepi kolom terkunci) */
+    document.addEventListener('scroll', function (e) { var t = e.target; if (t && t.classList && t.classList.contains('dbh-tw')) { t.classList.toggle('po-scrolled', t.scrollLeft > 2); } }, true);
     isiFilter();
     gambar();
 })();

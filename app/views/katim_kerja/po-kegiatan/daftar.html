@@ -1289,7 +1289,8 @@
             if (PJT_MODE && p.pjt_saya) { h = ['info', 'bi-info-circle', '<b>Anda diminta memberi pandangan sebagai PJT.</b> Beri catatan pada bagian yang perlu diperbaiki lalu tekan <b>Kirim masukan</b>, catatan masuk ke Ketua Tim. Jika sudah sesuai, tekan <b>ACC</b>.']; }
             else if (LIHAT) { h = ['info', 'bi-eye', 'Tampilan lihat saja. Status PO: <b>' + esc(posisi(p).teks) + '</b>.']; }
             else if (ROLE === 'katim') {
-                if (p.status === 'menunggu_review') { h = ['info', 'bi-info-circle', 'Beri catatan pada bagian yang perlu diperbaiki. Catatan berstatus <b>draf</b> sampai Anda menekan <b>Minta revisi</b>. Anda dapat mengubah PO, dengan menekan <b>Edit PO</b>. Jika sudah sesuai, tekan tombol <b>Setujui</b>.']; }
+                if (p.pic_sendiri && (p.status === 'menunggu_review' || p.status === 'direvisi')) { h = ['info', 'bi-person-check', '<b>PO ini disusun sendiri oleh Ketua Tim selaku PIC.</b> Tahap review Ketua Tim tidak diperlukan. PO dapat langsung diteruskan ke Tim Mitra, dengan konfirmasi terlebih dahulu.']; }
+                else if (p.status === 'menunggu_review') { h = ['info', 'bi-info-circle', 'Beri catatan pada bagian yang perlu diperbaiki. Catatan berstatus <b>draf</b> sampai Anda menekan <b>Minta revisi</b>. Anda dapat mengubah PO, dengan menekan <b>Edit PO</b>. Jika sudah sesuai, tekan tombol <b>Setujui</b>.']; }
                 else if (p.status === 'direvisi') { h = ['info', 'bi-info-circle', '<b>' + esc(pm) + ' sudah mengirim revisi.</b> Cek ulang bagian yang dicatat. Kalau sudah sesuai, setujui. Kalau belum, buka kembali catatannya atau tambah catatan baru.']; }
                 else if (p.status === 'perlu_revisi') { h = ['warn', 'bi-hourglass-split', 'Menunggu <b>' + esc(pm) + '</b> memperbaiki ' + op + ' catatan. Anda akan melihat revisinya di tab Review revisi.']; }
                 else if (p.ppk_status) { h = ['warn', 'bi-clipboard2-check', 'PO ini sedang <b>direvisi atas permintaan PPK BLU</b> (putaran ' + p.ronde_ppk + '). Kelola di halaman <a href="' + BASE + '/po-revisi-ppk">Revisi PPK BLU</a>.']; }
@@ -1312,7 +1313,7 @@
             var op = cnt('terbuka'), dr = cnt('draf'), tot = op + dr, hint = '', btns = '', hintHtml = '';
             if (p.status === 'draft') {   // draft: hanya tombol Edit PO (bila berhak); PO belum dikirim jadi belum ada review
                 $('rvwDock').style.display = '';
-                $('rvwDock').innerHTML = '<div class="hintline">PO masih draft dan belum dikirim ke Ketua Tim.</div><div class="acts">' + (EDIT_DRAFT ? '<button type="button" class="rvw-btn pri" data-act="edit"><i class="bi bi-pencil"></i>Edit PO</button>' : '') + '</div>';
+                $('rvwDock').innerHTML = '<div class="hintline">' + (p.pic_sendiri ? 'PO masih draft dan belum dikirim.' : 'PO masih draft dan belum dikirim ke Ketua Tim.') + '</div><div class="acts">' + (EDIT_DRAFT ? '<button type="button" class="rvw-btn pri" data-act="edit"><i class="bi bi-pencil"></i>Edit PO</button>' : '') + '</div>';
                 return;
             }
             if (PJT_MODE && p.pjt_saya) {   // PJT: tambah catatan per bagian, lalu ACC atau Kirim masukan ke Ketua Tim
@@ -1340,6 +1341,11 @@
                             ((detail && detail.pjt_opsi && detail.pjt_opsi.length) ? '<span class="rvw-pjtpick"><select id="rvwPjtSel" aria-label="Pilih PJT"><option value="">PJT (opsional)</option>' + detail.pjt_opsi.map(function (o) { return '<option value="' + o.id + '">' + esc(o.nama) + '</option>'; }).join('') + '</select><button type="button" class="rvw-btn" data-act="libatpjt"><i class="bi bi-person-plus"></i>Libatkan lagi</button></span>' : '');
                     } else if (detail && detail.pjt_opsi && detail.pjt_opsi.length) {
                         hintHtml = '<span>' + esc(hint) + '</span><span class="rvw-pjtpick"><select id="rvwPjtSel" aria-label="Pilih PJT"><option value="">PJT (opsional)</option>' + detail.pjt_opsi.map(function (o) { return '<option value="' + o.id + '">' + esc(o.nama) + '</option>'; }).join('') + '</select><button type="button" class="rvw-btn" data-act="libatpjt"><i class="bi bi-person-plus"></i>Libatkan PJT</button></span>';
+                    }
+                    if (p.pic_sendiri) {   // Ketua Tim Selulosa = PIC order: tidak ada review, Setujui diganti Disposisi ke Tim Mitra
+                        hintHtml = ''; hint = 'Pembuat PO ini sekaligus pemegangnya, sehingga tombol Setujui tidak tersedia.';
+                        btns = '<button type="button" class="rvw-btn" data-act="edit"><i class="bi bi-pencil"></i>Edit PO</button>' +
+                               '<button type="button" class="rvw-btn pri" data-act="disposisi"' + (p.tanpa_deal ? ' disabled title="Surat Penawaran order ini belum DEAL"' : '') + '><i class="bi bi-send-check"></i>Disposisi ke Tim Mitra</button>';
                     }
                 } else if (p.status === 'perlu_revisi') { hint = 'Menunggu ' + namaRingkas(p.pembuat) + ' memperbaiki ' + op + ' catatan.'; }
                 else if (p.ppk_status) { hint = 'Sedang direvisi atas permintaan PPK BLU.'; btns = '<a class="rvw-btn pri" href="' + BASE + '/po-revisi-ppk"><i class="bi bi-clipboard2-check"></i>Buka Revisi PPK BLU</a>'; }
@@ -1663,6 +1669,11 @@
                 dialog({ judul: 'Kirim permintaan revisi?', pesan: n + ' catatan akan dikirim ke ' + pm + '. PO berstatus Sedang dikerjakan sampai dikirim ulang.', ya: 'Kirim', ikon: 'bi-send', warna: 'warn' }).then(function (h) {
                     if (h !== 'ya') { return; }
                     post(URL_PO(id) + '/minta-revisi', {}).then(function (j) { selesaiAksi(j, 'Permintaan revisi dikirim ke ' + pm + '.'); }).catch(gagal);
+                });
+            } else if (act === 'disposisi') {
+                dialog({ judul: 'Teruskan PO ke Tim Mitra?', pesan: 'PO ini disusun langsung oleh Ketua Tim selaku PIC, sehingga tahap review Ketua Tim tidak diperlukan. PO akan diteruskan ke Tim Mitra untuk diverifikasi. Tindakan ini akan tercatat pada tab Alur dan tidak dapat dibatalkan dari sini.', ya: 'Ya, teruskan', ikon: 'bi-send-check', warna: 'ok' }).then(function (h) {
+                    if (h !== 'ya') { return; }
+                    post(URL_PO(id) + '/setujui', { buang_draf: 1 }).then(function (j) { selesaiAksi(j, 'PO diteruskan ke Tim Mitra.'); }).catch(gagal);
                 });
             } else if (act === 'setujui') {
                 var nDraf = cnt('draf');   // Katim berubah pikiran: catatan draf yang belum dikirim boleh dibuang saat menyetujui
@@ -2036,11 +2047,11 @@
             if (p.kontrak_oleh) { mk.push(['Dibuat oleh', p.kontrak_oleh, 'n']); }
             if (p.kontrak_at) { mk.push(['Tanggal selesai', f(p.kontrak_at), 'n']); }
             return dokKartu({ kunci: 'po_ttd', ikon: 'bi-pen-fill', warna: 'success', label: 'PO Bertanda Tangan', sub: 'PO yang sudah ditandatangani Ketua Tim, diunggah dari Tahap 8 detail order',
-                    ada: adaTtd, badge: 'Sudah di TTD', kosong: 'Belum di TTD', bukaAwal: true, url: adaTtd ? (p.url_ttd || '') : '',
+                    ada: adaTtd, badge: 'Sudah di TTD', kosong: 'Belum diunggah', bukaAwal: true, url: adaTtd ? (p.url_ttd || '') : '',
                     ket: adaTtd ? '' : 'Menunggu Ketua Tim meng-upload PO yang sudah ditandatangani (Tahap 8 detail order). Setelah itu PO diteruskan ke Humas untuk dibuatkan kontrak.', meta: mt }) +
                 dokKartu({ kunci: 'pks', ikon: 'bi-journal-text', warna: 'primary', label: 'Kontrak (PKS)', sub: 'Perjanjian Kerja Sama yang dibuat Humas dari PO ini',
                     ada: adaKon, badge: 'PKS Telah Dibuat', kosong: 'Belum Dibuat', bukaAwal: true, url: adaKon ? (p.kontrak_url || '') : '',
-                    ket: adaKon ? '' : (adaTtd ? 'PO sudah di-TTD. Menunggu Humas membuat kontrak (PKS).' : 'Kontrak baru bisa dibuat Humas setelah PO bertanda tangan diunggah.'), meta: adaKon ? mk : [] });
+                    ket: adaKon ? '' : (adaTtd ? 'PO sudah di-TTD. Menunggu Humas membuat kontrak (PKS).' : 'Kontrak (PKS) bisa dibuat Humas setelah PO diverifikasi Tim Mitra.'), meta: adaKon ? mk : [] });
         }
         function mapKartu(p) {
             if (!p) { return ''; }   // kartu Map Kendali tampil untuk semua peran (Ketua Pelaksana, Superadmin, dst.)

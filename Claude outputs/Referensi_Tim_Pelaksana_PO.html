@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Referensi Tim Pelaksana PO</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+:root{--bg:#f5f6fa;--card:#fff;--ink:#1e2433;--mut:#6b7488;--line:#e4e8f0;--pri:#2f4a8a;--pri-s:#eaf0ff;--red:#d9363e;--warn:#fff7e0;--warn-i:#8a5a00}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,system-ui,sans-serif;padding:24px 16px 60px}
+.wrap{max-width:1020px;margin:0 auto}h1{font-size:1.25rem;margin:0 0 4px}h2{font-size:1.02rem;margin:0}p.sub{color:var(--mut);margin:0 0 22px}
+.opt{background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:22px;overflow:hidden}
+.oh{display:flex;gap:12px;align-items:flex-start;padding:16px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.oh .tag{background:var(--pri);color:#fff;font-weight:700;border-radius:8px;padding:2px 10px;font-size:.85rem}
+.oh .t{flex:1;min-width:240px}.oh .t span{display:block;color:var(--mut);font-size:.84rem;margin-top:2px}
+.pc{display:flex;gap:18px;padding:10px 18px;background:#fafbfe;border-bottom:1px solid var(--line);font-size:.82rem;flex-wrap:wrap}
+.pc b{display:block;margin-bottom:2px}.pc .p b{color:#18794e}.pc .c b{color:#b4540a}.pc>div{flex:1;min-width:220px}
+.stage{padding:18px;overflow-x:auto}
+.av{width:30px;height:30px;border-radius:50%;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:.72rem;flex:none}
+.nm{display:flex;align-items:center;gap:10px;font-weight:600}
+select,input,textarea{font:inherit;border:1px solid var(--line);border-radius:8px;padding:7px 10px;background:#fff;color:var(--ink);width:100%}
+textarea{resize:none;overflow:hidden;line-height:1.45}
+select:focus,input:focus,textarea:focus{outline:2px solid #c9d8ff;border-color:var(--pri)}
+.ctl{display:flex;gap:8px;align-items:center;color:#9aa3b5}.ctl .d{border:1px solid #f0b4b8;color:var(--red);border-radius:8px;padding:4px 8px;font-size:.8rem}
+table{width:100%;border-collapse:collapse}th{font-size:.7rem;letter-spacing:.04em;text-transform:uppercase;color:var(--mut);text-align:left;padding:8px;border-bottom:1px solid var(--line)}td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+.pegawai{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px}
+.pegawai .r1{display:grid;grid-template-columns:minmax(150px,1.2fr) minmax(160px,1fr) auto;gap:12px;align-items:center}
+.pegawai .r2{margin-top:10px}
+.lbl{font-size:.7rem;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;margin-bottom:3px;display:block}
+.badge{display:inline-block;border-radius:999px;padding:1px 9px;font-size:.72rem;font-weight:600}
+.b-aud{background:#e9f7ef;color:#18794e}.b-ang{background:#eef0f6;color:#505a72}.b-ket{background:var(--pri-s);color:var(--pri)}
+.chipbtn{border:1px dashed #b9c4dd;border-radius:8px;background:#fafcff;color:var(--pri);padding:6px 10px;font-size:.82rem;cursor:pointer;width:100%;text-align:left}
+.ur-prev{color:var(--ink);cursor:pointer;display:block;border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.note{background:var(--warn);color:var(--warn-i);border-radius:10px;padding:10px 14px;margin:0 18px 18px;font-size:.85rem}
+.split{display:grid;grid-template-columns:1.4fr 1fr;gap:14px;min-width:760px}.fake{background:#e9ebf1;border-radius:10px;min-height:150px;display:flex;align-items:center;justify-content:center;color:var(--mut);font-size:.8rem}
+.aud{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;padding:18px}
+.ac{border:1px solid var(--line);border-radius:12px;padding:12px 14px}.ac h3{margin:0 0 4px;font-size:.92rem}.ac small{color:var(--mut)}
+.ac .ex{margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+</style></head><body><div class="wrap">
+<h1>Referensi tampilan Tim Pelaksana (form PO)</h1>
+<p class="sub">Tiga cara melebarkan kolom Uraian Tugas Spesifik, dan tiga cara menambah Auditor. Isian di bawah bisa diketik untuk mencoba. Data pegawai memakai contoh dari layar Kaa.</p>
+
+<!-- ===== A ===== -->
+<section class="opt"><div class="oh"><span class="tag">A</span><div class="t"><h2>Kartu per anggota, uraian di baris bawah</h2><span>Nama, jabatan, dan tombol di baris atas. Uraian tugas memanjang penuh di bawahnya dan membesar otomatis saat diketik.</span></div></div>
+<div class="pc"><div class="p"><b>Kelebihan</b>Uraian selalu selebar kartu, tetap nyaman di Split View. Teks panjang tidak terpotong.</div><div class="c"><b>Kekurangan</b>Satu anggota memakan dua baris, jadi daftar 6 orang lebih panjang ke bawah.</div></div>
+<div class="stage" id="A"></div></section>
+
+<!-- ===== B ===== -->
+<section class="opt"><div class="oh"><span class="tag">B</span><div class="t"><h2>Tetap tabel, kolom diseimbangkan, uraian 2 baris</h2><span>Nama dan Jabatan dirampingkan, tombol naik/turun/hapus jadi satu menu, sisa lebar untuk Uraian. Uraian berupa kotak 2 baris yang membesar otomatis.</span></div></div>
+<div class="pc"><div class="p"><b>Kelebihan</b>Bentuk paling mirip sekarang, perubahannya kecil dan risikonya rendah.</div><div class="c"><b>Kekurangan</b>Di Split View yang sempit, uraian hanya sedikit lebih lebar. Paling terasa di layar besar atau mode Form Saja.</div></div>
+<div class="stage"><table id="B"><thead><tr><th style="width:190px">Nama</th><th style="width:150px">Jabatan</th><th>Uraian tugas spesifik</th><th style="width:44px"></th></tr></thead><tbody></tbody></table></div></section>
+
+<!-- ===== C ===== -->
+<section class="opt"><div class="oh"><span class="tag">C</span><div class="t"><h2>Ringkas, uraian dibuka saat diklik</h2><span>Tabel tetap padat. Uraian tampil satu baris ringkas; klik untuk membuka kotak lebar di bawah barisnya, klik lagi untuk menutup.</span></div></div>
+<div class="pc"><div class="p"><b>Kelebihan</b>Daftar tetap pendek, cocok kalau kebanyakan anggota tidak butuh uraian panjang.</div><div class="c"><b>Kekurangan</b>Satu klik tambahan untuk mengisi, dan uraian yang kosong kurang terlihat.</div></div>
+<div class="stage"><table id="C"><thead><tr><th style="width:200px">Nama</th><th style="width:160px">Jabatan</th><th>Uraian tugas spesifik</th><th style="width:96px"></th></tr></thead><tbody></tbody></table></div></section>
+
+<!-- ===== Auditor ===== -->
+<section class="opt"><div class="oh"><span class="tag" style="background:#18794e">Auditor</span><div class="t"><h2>Cara menambah Auditor</h2><span>Daftar jabatan sekarang diambil dari Master Jabatan Pelaksana per layanan, jadi ini bisa dibuat tanpa mengubah struktur form.</span></div></div>
+<div class="aud">
+<div class="ac"><h3>1. Jabatan biasa</h3><small>Tambahkan "Auditor" di Master Jabatan Pelaksana. Langsung muncul di pilihan Jabatan, tanpa perubahan kode.</small><div class="ex"><select style="max-width:190px"><option>Auditor</option><option>Anggota</option></select></div></div>
+<div class="ac"><h3>2. Jabatan + lencana warna</h3><small>Sama seperti nomor 1, tetapi di dokumen dan form Auditor diberi lencana hijau, dan otomatis diurutkan tepat di bawah Anggota.</small><div class="ex"><span class="badge b-ket">Ketua Pelaksana</span><span class="badge b-ang">Anggota</span><span class="badge b-aud">Auditor</span></div></div>
+<div class="ac"><h3>3. Kolom "Peran tambahan"</h3><small>Jabatan struktural (Ketua, Anggota) tetap, dan ada pilihan peran kedua: Auditor, Teknisi, Analis, dll. Satu orang bisa Anggota sekaligus Auditor.</small><div class="ex"><select style="max-width:130px"><option>Anggota</option></select><select style="max-width:130px"><option>Auditor</option><option>Teknisi</option><option>Analis</option></select></div></div>
+</div><div class="note">Pilihan 1 dan 2 paling ringan. Pilihan 3 paling fleksibel, tetapi menambah satu kolom lagi di form, jadi sebaiknya dipasangkan dengan tampilan A.</div></section>
+
+<script>
+var ORANG=[["Dodiet Prastyo","Penanggung Jawab","#2f7391","Bertanggung jawab atas mutu hasil pengujian dan pelaporan kepada mitra."],["Rina Masriani","Ketua Tim","#7a3fe0",""],["Ari Purnomoaji","Ketua Pelaksana","#7a3fe0",""],["aji bakwan","Anggota","#3b7d44",""],["Teddy Kardiansyah","Anggota","#4036c9",""],["Yogi Afiyan","Auditor","#2a3547","Melakukan audit mutu dokumen dan hasil uji sebelum laporan diterbitkan."]];
+var JAB=["Penanggung Jawab","Ketua Tim","Ketua Pelaksana","Anggota","Auditor"];
+function ini(n){var p=n.trim().split(/\s+/);return (p[0][0]+(p[1]?p[1][0]:'')).toUpperCase()}
+function sel(v){return '<select>'+JAB.map(function(j){return '<option'+(j===v?' selected':'')+'>'+j+'</option>'}).join('')+'</select>'}
+function ctl(){return '<span class="ctl">&#8963; &#8964; <span class="d">Hapus</span></span>'}
+function av(o){return '<span class="av" style="background:'+o[2]+'">'+ini(o[0])+'</span>'}
+function ta(v,rows){return '<textarea rows="'+(rows||1)+'" placeholder="Jelaskan tugas/tanggung jawab yang akan dilakukan">'+v+'</textarea>'}
+document.getElementById('A').innerHTML=ORANG.map(function(o){return '<div class="pegawai"><div class="r1"><div class="nm">'+av(o)+o[0]+'</div><div>'+sel(o[1])+'</div>'+ctl()+'</div><div class="r2"><span class="lbl">Uraian tugas spesifik</span>'+ta(o[3],1)+'</div></div>'}).join('');
+document.querySelector('#B tbody').innerHTML=ORANG.map(function(o){return '<tr><td><div class="nm">'+av(o)+'<span style="font-size:.85rem">'+o[0]+'</span></div></td><td>'+sel(o[1])+'</td><td>'+ta(o[3],2)+'</td><td><span class="ctl">&#8942;</span></td></tr>'}).join('');
+document.querySelector('#C tbody').innerHTML=ORANG.map(function(o,i){var t=o[3]||'';return '<tr data-i="'+i+'"><td><div class="nm">'+av(o)+'<span style="font-size:.85rem">'+o[0]+'</span></div></td><td>'+sel(o[1])+'</td><td><span class="ur-prev" data-tog="'+i+'">'+(t?t:'<span style="color:#9aa3b5">+ Tambah uraian</span>')+'</span></td><td>'+ctl()+'</td></tr>'}).join('');
+function grow(t){t.style.height='auto';t.style.height=t.scrollHeight+'px'}
+document.addEventListener('input',function(e){if(e.target.tagName==='TEXTAREA'){grow(e.target)}});
+document.querySelectorAll('textarea').forEach(grow);
+document.addEventListener('click',function(e){var s=e.target.closest('[data-tog]');if(!s){return}var tr=s.closest('tr'),nx=tr.nextElementSibling;
+ if(nx&&nx.classList.contains('open')){nx.remove();return}
+ var r=document.createElement('tr');r.className='open';var td=document.createElement('td');td.colSpan=4;td.innerHTML=ta(ORANG[+s.getAttribute('data-tog')][3],2);r.appendChild(td);tr.parentNode.insertBefore(r,tr.nextSibling);grow(td.firstChild);td.firstChild.focus()});
+</script></div></body></html>

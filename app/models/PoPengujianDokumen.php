@@ -192,6 +192,11 @@ class PoPengujianDokumen
             'transport' => self::num(isset($p['rab_transport']) ? $p['rab_transport'] : 0),
             'induk'     => array(),
         );
+        // RAB dari file Excel (sama dengan PO OPTI): hanya dipakai bila berkasnya masih ada di server
+        if (class_exists('RabExcelLayanan')) {
+            $sumberXl = \RabExcelLayanan::dariPost($p);
+            if ($sumberXl) { $S['rab']['sumber'] = $sumberXl; }
+        }
         $katNama = (isset($p['kat_nama']) && is_array($p['kat_nama'])) ? $p['kat_nama'] : array();
         $sub = function ($kunci, $i) use ($p) {
             return (isset($p[$kunci]) && is_array($p[$kunci]) && isset($p[$kunci][$i]) && is_array($p[$kunci][$i])) ? array_values($p[$kunci][$i]) : array();
@@ -605,12 +610,14 @@ class PoPengujianDokumen
         $baris = function ($n, $f) use ($lh, $tp, $off) { return $n * $f * $lh + 2 * $tp + $off; };
 
         $total = self::$kal['fix'];
+        // RAB dari Excel: bagian 5 punya halaman sendiri, halaman ini hanya berisi bagian 6 (Estimasi)
+        $xl = (self::sumberExcel($S) !== null);
         // judul bagian 5 (tanpa margin atas) + jarak 5
-        $total += 11 * 4 / 3 * 1.35 + 5;
+        if (!$xl) { $total += 11 * 4 / 3 * 1.35 + 5; }
 
         // tabel RAB: baris tetap = a, Penerimaan, 3 item, b, Total pengeluaran
-        $total += $baris(1, $fs) * 7;
-        foreach ($S['rab']['induk'] as $d1) {
+        if (!$xl) { $total += $baris(1, $fs) * 7; }
+        foreach ($xl ? array() : $S['rab']['induk'] as $d1) {
             $total += $baris(1, $fs);
             if ($d1['tipe'] === 'perjalanan') {
                 // judul perjalanan (baris biasa) + baris biaya yang dirapatkan (padding atas / bawah 1px)
@@ -632,8 +639,8 @@ class PoPengujianDokumen
             }
         }
 
-        // judul bagian 6 (margin atas 18 + 5)
-        $total += 18 + 11 * 4 / 3 * 1.35 + 5;
+        // judul bagian 6 (margin atas 18 + 5; tanpa margin atas bila sudah di halaman sendiri)
+        $total += ($xl ? 0 : 18) + 11 * 4 / 3 * 1.35 + 5;
 
         // tabel estimasi
         $e = $S['estimasi'];
@@ -818,8 +825,137 @@ class PoPengujianDokumen
         return $out;
     }
 
+
+    /* ------------------------------------------------------------------ */
+    /* RAB dari file Excel: bagian 5 = isi sheet Excel apa adanya (sama   */
+    /* dengan PO OPTI), dipotong per baris ke beberapa halaman; bagian 6  */
+    /* (Estimasi) tetap di halaman "pv2".                                 */
+    /* ------------------------------------------------------------------ */
+
+    /** Sumber Excel yang berkasnya masih ada di server; null bila PO tidak memakai Excel / berkas hilang. */
+    protected static function sumberExcel(array $S)
+    {
+        if (empty($S['rab']['sumber']) || !is_array($S['rab']['sumber']) || !class_exists('RabExcelLayanan')) { return null; }
+        $sm = $S['rab']['sumber'];
+        $path = \RabExcelLayanan::jalur(isset($sm['token']) ? $sm['token'] : '');
+        return ($path !== '' && is_file($path)) ? $sm : null;
+    }
+
+    /** Lebar tiap kolom tabel Excel (pecahan 0..1) dari <colgroup>. */
+    protected static function lebarKolomExcel($colgroup)
+    {
+        $w = array();
+        if (preg_match_all('#<col\b[^>]*width:\s*([0-9.]+)%#', $colgroup, $m)) {
+            foreach ($m[1] as $x) { $w[] = ((float) $x) / 100; }
+        }
+        return $w;
+    }
+
+    /** Perkiraan tinggi satu baris (px) dari teks sel terpanjangnya; tepi bawah kecil diberi cadangan. */
+    protected static function tinggiBarisExcel($tr, array $lebar, $lebarTabel)
+    {
+        if (!preg_match_all('#<td\b([^>]*)>(.*?)</td>#s', $tr, $m, PREG_SET_ORDER)) { return 14.0; }
+        $kol = 0; $tinggi = 0.0;
+        foreach ($m as $c) {
+            $attr = $c[1];
+            $span = preg_match('#colspan="(\d+)"#', $attr, $q) ? max(1, (int) $q[1]) : 1;
+            $w = 0.0;
+            for ($i = 0; $i < $span; $i++) { $w += isset($lebar[$kol + $i]) ? $lebar[$kol + $i] : (1 / max(1, count($lebar))); }
+            $kol += $span;
+            $fs = preg_match('#font-size:\s*([0-9.]+)pt#', $attr, $q) ? (float) $q[1] : 7.5;
+            $fpx = $fs * 4 / 3;
+            if (preg_match('#height:\s*0#', $attr)) { continue; }   // baris pengatur lebar kolom (tinggi 0)
+            $tebal = (strpos($attr, 'font-weight:bold') !== false);
+            $nowrap = (strpos($attr, 'nowrap') !== false);
+            $teks = html_entity_decode(strip_tags(preg_replace('#<br\s*/?>#i', "\n", $c[2])), ENT_QUOTES, 'UTF-8');
+            $cpl = max(1, (int) floor(($w * $lebarTabel - 8) / ($fpx * ($tebal ? 0.56 : 0.5))));
+            $baris = 0;
+            foreach (explode("\n", $teks) as $seg) { $baris += $nowrap ? 1 : max(1, (int) ceil(mb_strlen($seg, 'UTF-8') / $cpl)); }
+            $tinggi = max($tinggi, $baris * $fpx * 1.25 + 3);
+        }
+        return max(4.0, $tinggi);
+    }
+
+    /**
+     * Potong HTML sheet Excel (satu atau beberapa <table>) menjadi potongan per halaman.
+     * Hasil: array halaman, tiap halaman = HTML <table> hasil potongan (kolom, lebar, dan gaya sel tidak diubah).
+     */
+    protected static function potongTabelExcel($html, $kapPertama, $kap)
+    {
+        $halaman = array(); $cur = ''; $sisa = (float) $kapPertama; $adaIsi = false;
+        if (!preg_match_all('#<table\b[^>]*>.*?</table>#s', $html, $tabs)) { return array(); }
+        foreach ($tabs[0] as $ti => $tabel) {
+            if (!preg_match('#^(<table\b[^>]*>)(.*)</table>$#s', $tabel, $b)) { continue; }
+            $buka = $b[1]; $isi = $b[2];
+            $cg = preg_match('#<colgroup>.*?</colgroup>#s', $isi, $q) ? $q[0] : '';
+            preg_match_all('#<tr\b[^>]*>.*?</tr>#s', $isi, $rows);
+            $lebar = self::lebarKolomExcel($cg);
+            // baris pertama yang tingginya 0 = pengatur lebar kolom; ikut di potongan pertama tiap tabel
+            $rowList = $rows[0];
+            $pengatur = '';
+            if ($rowList && preg_match('#height:\s*0#', $rowList[0]) && !preg_match('#data-a=#', $rowList[0])) { $pengatur = array_shift($rowList); }
+            // jangan memotong di tengah sel gabungan baris (rowspan)
+            $terbuka = -1; $potongan = array();
+            $tutup = function () use (&$potongan, &$cur, &$buka, &$cg, &$adaIsi) {
+                if (!$potongan) { return; }
+                $cur .= $buka . $cg . '<tbody>' . implode('', $potongan) . '</tbody></table>';
+                $potongan = array(); $adaIsi = true;
+            };
+            if ($ti > 0 && $adaIsi) { $cur .= '<div style="height:10px"></div>'; $sisa -= 10; }
+            $pertamaTabel = true;
+            foreach ($rowList as $idx => $tr) {
+                $h = self::tinggiBarisExcel($tr, $lebar, 638.0);
+                if ($h > $sisa && $idx > $terbuka && ($potongan || $adaIsi)) {
+                    $tutup();
+                    $halaman[] = $cur; $cur = ''; $sisa = (float) $kap; $adaIsi = false; $pertamaTabel = false;
+                }
+                if (!$potongan && $pengatur !== '') { $potongan[] = $pengatur; }
+                $potongan[] = $tr; $sisa -= $h;
+                if (preg_match_all('#rowspan="(\d+)"#', $tr, $rs)) {
+                    foreach ($rs[1] as $n) { $terbuka = max($terbuka, $idx + (int) $n - 1); }
+                }
+            }
+            $tutup();
+        }
+        if ($cur !== '') { $halaman[] = $cur; }
+        return $halaman;
+    }
+
+    /** Halaman bagian 5 (isi Excel, bisa beberapa halaman) + halaman bagian 6 (Estimasi) bila RAB memakai file Excel; null bila tidak. */
+    protected static function halRabExcel(array $S, array $c, array $v)
+    {
+        $sm = self::sumberExcel($S);
+        if ($sm === null) { return null; }
+        $html = \RabExcelLayanan::html($sm);
+        if (trim($html) === '') { return null; }
+        $judul = '<div class="pp-sec" style="margin-top:0">' . self::noBagian($S, 5) . '.&nbsp;&nbsp; Rencana Anggaran dan Biaya</div>';
+        // tinggi isi bingkai ~988px (layar) / 932px (PDF); dipakai 920 supaya aman, dikurangi tinggi judul pada halaman pertama
+        $potong = self::potongTabelExcel($html, 920 - 30, 920);
+        if (!$potong) { return null; }
+        $out = '';
+        foreach ($potong as $i => $tbl) {
+            $out .= '<div class="pp-page framed" id="pv2x' . ($i + 1) . '"><div class="pp-frame">' . ($i === 0 ? $judul : '') . $tbl . '</div></div>';
+        }
+
+        $e = $S['estimasi'];
+        $judulEst = 'Estimasi Kegiatan Pengambilan Contoh';
+        if ($e['template'] === 'w') {
+            $judulEst .= ' dan Pengujian';
+            $est = self::tabelEstimasiW($e, $c);
+        } else {
+            $est = self::tabelEstimasiP($e, $c);
+        }
+        $st = ' style="--lh:' . $v['lh'] . ';--tp:' . $v['tp'] . 'px;--d:' . $v['d'] . 'pt"';
+        $out .= '<div class="pp-page framed" id="pv2"><div class="pp-frame"' . $st . '>'
+            . '<div class="pp-sec" style="margin-top:0">' . self::noBagian($S, 6) . '.&nbsp;&nbsp; ' . $judulEst . '</div>' . $est
+            . '</div></div>';
+        return $out;
+    }
+
     protected static function halRab(array $S, array $c, array $v)
     {
+        $xl = self::halRabExcel($S, $c, $v);
+        if ($xl !== null) { return $xl; }
         $r = $S['rab'];
         $baris = function ($lbl, $val, $tebal = false, $indent = 0) {
             return '<tr><td></td><td' . ($tebal ? ' class="pp-b"' : '') . ($indent ? ' style="padding-left:' . $indent . 'px"' : '') . '>' . $lbl . '</td>'

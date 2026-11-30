@@ -608,6 +608,7 @@
                 <div class="rvw-dlg-icon" id="rvwDlgIcon"></div>
                 <h5 id="rvwDlgTitle"></h5>
                 <p id="rvwDlgMsg"></p>
+                <select id="rvwDlgSel" class="rvw-dlgtx" aria-label="Pilihan" hidden></select>
                 <textarea id="rvwDlgTx" class="rvw-dlgtx" rows="3" maxlength="300" placeholder="Tulis alasan singkat" hidden></textarea>
                 <div class="rvw-dlg-btns"><button type="button" class="rvw-btn" id="rvwDlgNo">Batal</button><button type="button" class="rvw-btn pri" id="rvwDlgYes">Ya</button></div>
             </div>
@@ -703,7 +704,8 @@
                 case 'ppk_cek': return { di: 'PPK BLU', teks: p.ronde > 0 ? 'Menunggu verifikasi ulang PPK BLU' : 'Menunggu verifikasi PPK BLU', cls: 'ppk' };
                 case 'ppk_minta': return { di: 'Ketua Tim', teks: 'Revisi PPK BLU: menunggu keputusan Ketua Tim', cls: 'rev' };
                 case 'katim_kerja': return { di: 'Ketua Tim', teks: 'Revisi PPK BLU: dikerjakan Ketua Tim', cls: 'rev' };
-                case 'ketupel_kerja': return p.siklus === 'katim'
+                case 'ketupel_kerja': if (p.cadangan_id) { return { di: 'PIC Cadangan', teks: (p.siklus === 'katim' ? 'Perbaikan Ketua Tim ke-' + p.putaran_katim : 'Revisi PPK BLU') + ': dikerjakan PIC Cadangan', cls: p.siklus === 'katim' ? 'kt' : 'rev' }; }
+                    return p.siklus === 'katim'
                     ? { di: 'Ketua Pelaksana', teks: 'Perbaikan Ketua Tim ke-' + p.putaran_katim + ': dikerjakan Ketua Pelaksana', cls: 'kt' }
                     : { di: 'Ketua Pelaksana', teks: 'Revisi PPK BLU: dikerjakan Ketua Pelaksana', cls: 'rev' };
                 case 'katim_review': return p.siklus === 'katim'
@@ -1008,12 +1010,14 @@
         function URL_API(id, bagian) { return PREFIX + '/' + id + '/' + bagian; }
 
         /* ---------- Dialog dan toast ---------- */
-        var dlgResolve = null, dlgTimer = null, dlgFokus = null, dlgAlasan = false;
+        var dlgResolve = null, dlgTimer = null, dlgFokus = null, dlgAlasan = false, dlgPilih = false;
         function dialog(o) {
             return new Promise(function (resolve) {
                 if (dlgResolve) { dlgResolve({ h: 'batal' }); }
                 clearTimeout(dlgTimer);
-                dlgResolve = resolve; dlgFokus = document.activeElement; dlgAlasan = !!o.alasan;
+                dlgResolve = resolve; dlgFokus = document.activeElement; dlgAlasan = !!o.alasan; dlgPilih = !!o.pilihan;
+                var sel = $('rvwDlgSel'); sel.hidden = !o.pilihan; sel.classList.remove('err');
+                if (o.pilihan) { sel.innerHTML = '<option value="">' + esc(o.pilihLabel || 'Pilih') + '</option>' + o.pilihan.map(function (x) { return '<option value="' + x.id + '">' + esc(x.nama) + '</option>'; }).join(''); sel.value = ''; }
                 $('rvwDlgIcon').className = 'rvw-dlg-icon' + (o.warna === 'ok' ? ' ok' : '');
                 $('rvwDlgIcon').innerHTML = '<i class="bi ' + (o.ikon || 'bi-question-circle') + '"></i>';
                 $('rvwDlgTitle').textContent = o.judul; $('rvwDlgMsg').textContent = o.pesan;
@@ -1028,11 +1032,13 @@
             if (!dlgResolve) { return; }
             var tx = $('rvwDlgTx'), alasan = tx.value.trim();
             if (h === 'ya' && dlgAlasan && !alasan) { tx.classList.add('err'); tx.focus(); return; }
+            var selV = $('rvwDlgSel');
+            if (h === 'ya' && dlgPilih && !selV.value) { selV.classList.add('err'); selV.focus(); return; }
             var r = dlgResolve; dlgResolve = null;
             $('rvwDlg').classList.remove('show');
             dlgTimer = setTimeout(function () { $('rvwDlg').hidden = true; }, 160);
             if (dlgFokus && dlgFokus.focus) { try { dlgFokus.focus(); } catch (e) {} }
-            r({ h: h, alasan: alasan });
+            r({ h: h, alasan: alasan, pilih: selV.value, pilihNama: (selV.selectedIndex > 0 ? selV.options[selV.selectedIndex].text : '') });
         }
         var toastTimer;
         function toast(text, galat) {
@@ -1112,6 +1118,16 @@
                 selesai: ['ok', 'bi-check-circle', 'PO sudah diverifikasi PPK BLU pada ' + fmt(p.ppk_valid_at) + '. PO terkunci.']
             };
             h = m[p.state];
+            // PIC Cadangan: Ketua Tim Selulosa yang menjadi PIC order tidak punya Ketua Pelaksana lain, jadi revisi bisa dikerjakan sendiri atau dipegang PIC Cadangan
+            if (R === 'katim' && p.pic_sendiri && !p.ajuan) {
+                if (p.state === 'ppk_minta') { h = ['ppk', 'bi-clipboard2-check', '<b>PPK BLU meminta revisi.</b> Kerjakan sendiri, atau tunjuk PIC Cadangan dari staf Tim Kerja.']; }
+                else if (p.state === 'katim_kerja') { h = ['ppk', 'bi-pencil', '<b>Revisi PPK BLU Anda kerjakan sendiri.</b> Edit PO lewat tombol Edit PO, centang tiap catatan yang selesai, lalu kirim ke PPK BLU. Anda masih bisa menunjuk PIC Cadangan.']; }
+            }
+            if (p.cadangan_id && p.state === 'ketupel_kerja' && !p.ajuan) {
+                h = (R === 'pembuat')
+                    ? ['ppk', 'bi-person-check', '<b>Anda ditunjuk sebagai PIC Cadangan untuk revisi ini.</b> Silakan perbaiki PO lewat tombol Edit PO, centang tiap catatan yang selesai, lalu kirim kembali.']
+                    : ['ppk', 'bi-person-check', '<b>Revisi dipegang PIC Cadangan: ' + esc(pm) + '.</b> PO tidak dapat diedit sampai revisi dikirim atau dikembalikan ke PIC.'];
+            }
             // [BARU] ajuan perbaikan PO setelah disetujui PPK BLU
             if (p.ajuan) {
                 var sendiri = (R === p.ajuan.peran);
@@ -1178,8 +1194,9 @@
                     btns = B('warnb', 'mintaRevisi', 'bi-pencil-square', 'Minta revisi' + (dr ? ' (' + dr + ')' : ''), !dr) + B('green', 'validasi', 'bi-patch-check', 'Setujui', dr > 0);
                 } else { hint = posisi(p).teks + '.'; }
             } else if (ROLE === 'katim') {
-                if (p.state === 'ppk_minta') { hint = 'Pilih siapa yang mengerjakan revisi PPK BLU.'; btns = B('', 'disposisi', 'bi-person-up', 'Disposisi ke ' + esc(namaRingkas(p.pembuat))) + B('pri', 'kerjakan', 'bi-pencil', 'Kerjakan'); }
-                else if (p.state === 'katim_kerja') { hint = sisa; btns = B('', 'disposisi', 'bi-person-up', 'Disposisikan ke ' + esc(namaRingkas(p.pembuat))) + B('', 'edit', 'bi-pencil-square', 'Edit PO') + B('green', 'kirimPpk', 'bi-send', 'Kirim ke PPK BLU', op > 0); }
+                if (p.state === 'ppk_minta') { hint = p.pic_sendiri ? 'Kerjakan sendiri, atau tunjuk PIC Cadangan.' : 'Pilih siapa yang mengerjakan revisi PPK BLU.'; btns = (p.pic_sendiri ? B('', 'tunjukPic', 'bi-person-up', 'Tunjuk PIC Cadangan') : B('', 'disposisi', 'bi-person-up', 'Disposisi ke ' + esc(namaRingkas(p.pembuat)))) + B('pri', 'kerjakan', 'bi-pencil', 'Kerjakan'); }
+                else if (p.state === 'katim_kerja') { hint = sisa; btns = (p.pic_sendiri ? B('', 'tunjukPic', 'bi-person-up', 'Tunjuk PIC Cadangan') : B('', 'disposisi', 'bi-person-up', 'Disposisikan ke ' + esc(namaRingkas(p.pembuat)))) + B('', 'edit', 'bi-pencil-square', 'Edit PO') + B('green', 'kirimPpk', 'bi-send', 'Kirim ke PPK BLU', op > 0); }
+                else if (p.state === 'ketupel_kerja' && p.cadangan_id) { hint = 'Revisi sedang dipegang PIC Cadangan: ' + esc(namaRingkas(p.pembuat)) + '.'; btns = B('', 'kembalikanPic', 'bi-arrow-counterclockwise', 'Kembalikan ke PIC'); }
                 else if (p.state === 'katim_review') {
                     hint = dr ? dr + ' catatan perbaikan siap dikembalikan.' : 'Cek revisi dari ' + esc(namaRingkas(p.pembuat)) + '. Kalau ada yang kurang, tambahkan catatan pada bagiannya.';
                     btns = B('', 'edit', 'bi-pencil-square', 'Edit PO') + B('warnb', 'mintaLagi', 'bi-arrow-counterclockwise', 'Kembalikan ke ' + esc(namaRingkas(p.pembuat)) + (dr ? ' (' + dr + ')' : ''), !dr) + B('green', 'setujuKirim', 'bi-send-check', 'Setujui dan kirim ke PPK BLU', dr > 0);
@@ -1571,7 +1588,13 @@
             } else if (act === 'tarikAjuan') {
                 D({ judul: 'Tarik ajuan perbaikan?', pesan: 'Isi PO dikembalikan seperti sebelum ajuan. Perubahan yang sudah disimpan untuk ajuan ini dibuang.', ya: 'Tarik ajuan', ikon: 'bi-arrow-counterclockwise', warna: 'warn' }).then(function (r) { if (r) { kirim('/po-ajuan/' + id + '/tarik', {}, 'Ajuan ditarik. PO kembali seperti semula.'); } });
             } else if (act === 'kerjakan') {
-                D({ judul: 'Kerjakan revisi sendiri?', pesan: 'Anda mengedit PO sesuai catatan PPK BLU, lalu mengirimnya langsung ke PPK BLU. Anda masih bisa mendisposisikannya ke ' + pm + ' sebelum dikirim.', ya: 'Ya, kerjakan', ikon: 'bi-pencil', warna: 'warn' }).then(function (r) { if (r) { kirim('kerjakan', {}, 'Anda mengerjakan revisi ini.', 'edit'); } });
+                D({ judul: 'Kerjakan revisi sendiri?', pesan: 'Anda mengedit PO sesuai catatan PPK BLU, lalu mengirimnya langsung ke PPK BLU. Anda masih bisa ' + (p.pic_sendiri ? 'menunjuk PIC Cadangan' : 'mendisposisikannya ke ' + pm) + ' sebelum dikirim.', ya: 'Ya, kerjakan', ikon: 'bi-pencil', warna: 'warn' }).then(function (r) { if (r) { kirim('kerjakan', {}, 'Anda mengerjakan revisi ini.', 'edit'); } });
+            } else if (act === 'tunjukPic') {
+                var opsi = (detail && detail.cadangan_opsi) ? detail.cadangan_opsi : [];
+                if (!opsi.length) { toast('Belum ada staf Tim Kerja Selulosa yang dapat ditunjuk.', true); return; }
+                D({ judul: 'Pilih PIC Cadangan', pesan: 'PIC Cadangan mengerjakan revisi PO ini pada putaran ini saja, sedangkan PIC order tidak berubah. Selama revisi dipegang PIC Cadangan, PO tidak dapat diedit oleh Ketua Tim, namun dapat dikembalikan kapan saja.', ya: 'Tunjuk', ikon: 'bi-person-up', warna: 'warn', pilihan: opsi, pilihLabel: 'Pilih staf Tim Kerja', catatan: true, placeholder: 'Catatan untuk PIC Cadangan (opsional)' }).then(function (r) { if (r) { kirim('disposisi', { cadangan_id: r.pilih, catatan: r.alasan }, 'PIC Cadangan ditunjuk: ' + r.pilihNama + '.', 'balik'); } });
+            } else if (act === 'kembalikanPic') {
+                D({ judul: 'Kembalikan ke PIC?', pesan: 'Penugasan PIC Cadangan dilepas dan revisi kembali dikerjakan Ketua Tim. Perubahan yang sudah disimpan tetap ada, dan Anda dapat menunjuk PIC Cadangan lagi kapan saja.', ya: 'Ya, kembalikan', ikon: 'bi-arrow-counterclockwise', warna: 'warn' }).then(function (r) { if (r) { kirim('kembalikan-pic', {}, 'Revisi dikembalikan ke PIC.'); } });
             } else if (act === 'disposisi') {
                 D({ judul: 'Disposisikan ke ' + pm + '?', pesan: pm + ' akan mengedit PO sesuai catatan PPK BLU, lalu mengirimnya kembali ke Anda untuk direview.', ya: 'Ya, disposisikan', ikon: 'bi-person-up', warna: 'warn' }).then(function (r) { if (r) { kirim('disposisi', {}, 'Revisi didisposisikan ke ' + pm + '.', 'balik'); } });
             } else if (act === 'kirimPpk') {
@@ -1643,7 +1666,7 @@
                 ppk_cek: [['Verifikasi atau minta revisi', 'PPK BLU']],
                 ppk_minta: [['Keputusan: kerjakan sendiri atau disposisi', 'Ketua Tim'], ['Kirim revisi', 'Ketua Tim atau Ketua Pelaksana'], ['Verifikasi ulang', 'PPK BLU']],
                 katim_kerja: [['Edit dan kirim revisi ke PPK BLU', 'Ketua Tim'], ['Verifikasi ulang', 'PPK BLU']],
-                ketupel_kerja: [[p.siklus === 'katim' ? 'Edit dan kirim perbaikan' : 'Edit dan kirim revisi', 'Ketua Pelaksana'], ['Review dan kirim ke PPK BLU', 'Ketua Tim'], ['Verifikasi ulang', 'PPK BLU']],
+                ketupel_kerja: [[p.siklus === 'katim' ? 'Edit dan kirim perbaikan' : 'Edit dan kirim revisi', p.cadangan_id ? 'PIC Cadangan' : 'Ketua Pelaksana'], ['Review dan kirim ke PPK BLU', 'Ketua Tim'], ['Verifikasi ulang', 'PPK BLU']],
                 katim_review: [['Review dan kirim ke PPK BLU', 'Ketua Tim'], ['Verifikasi ulang', 'PPK BLU']],
                 selesai: []
             }[p.state];
@@ -1701,6 +1724,7 @@
         document.addEventListener('input', function (e) {
             if (e.target.id === 'rvwCmpText' && e.target.classList.contains('err') && e.target.value.trim()) { e.target.classList.remove('err'); $('rvwCmpErr').hidden = true; }
             if (e.target.id === 'rvwDlgTx' && e.target.value.trim()) { e.target.classList.remove('err'); }
+            if (e.target.id === 'rvwDlgSel' && e.target.value) { e.target.classList.remove('err'); }
         });
         document.addEventListener('keydown', function (e) {
             if (!$('rvwRoot')) { return; }

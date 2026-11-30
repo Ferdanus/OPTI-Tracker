@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo Alur Waktu PKS</title>
+<style>
+  :root { --bg:#f6f8fb; --card:#fff; --line:#e2e8f0; --tx:#0f172a; --mut:#64748b; --navy:#1e293b; --red:#dc2626; --redbg:#fef2f2; --soft:#f1f5f9; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--tx); font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; padding:20px 16px 48px; }
+  h1 { font-size:18px; margin:0 0 4px; }
+  .intro { color:var(--mut); margin:0 0 14px; font-size:13px; max-width:880px; }
+  .bar { display:flex; flex-wrap:wrap; gap:10px 18px; align-items:flex-end; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin-bottom:14px; }
+  .bar label { display:block; font-size:11px; font-weight:700; color:var(--mut); text-transform:uppercase; letter-spacing:.05em; margin-bottom:5px; }
+  .seg { display:inline-flex; background:var(--soft); border-radius:999px; padding:3px; flex-wrap:wrap; }
+  .seg button { font:inherit; font-size:13px; border:0; background:transparent; padding:6px 14px; border-radius:999px; cursor:pointer; color:var(--mut); font-weight:600; }
+  .seg button.on { background:var(--navy); color:#fff; }
+  .tag { display:inline-block; font-size:11px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; padding:3px 10px; border-radius:999px; background:var(--navy); color:#fff; margin:0 0 8px; }
+  .tag.g { background:#e2e8f0; color:#475569; }
+  .blk { margin-bottom:22px; }
+  .note { background:#f8fafc; border:1px dashed #cbd5e1; border-radius:10px; padding:10px 12px; font-size:12.5px; color:#475569; margin-top:10px; max-width:900px; }
+  .note b { color:var(--tx); }
+
+  /* kartu Tahap 9 (tiruan) */
+  .cardx { background:#fff; border:1px solid var(--line); border-radius:12px; overflow:hidden; max-width:900px; }
+  .ch { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:12px 16px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  .ch h6 { margin:0; font-size:14px; display:flex; align-items:center; gap:8px; }
+  .ch .n { background:#e2e8f0; color:var(--navy); border-radius:999px; font-size:11px; font-weight:800; padding:2px 8px; }
+  .bdg { font-size:12px; font-weight:600; padding:3px 10px; border-radius:999px; border:1px solid var(--line); color:#475569; background:#f8fafc; }
+  .bdg.dk { background:var(--navy); color:#fff; border-color:var(--navy); }
+  .cb { padding:16px; }
+  .prog { display:flex; gap:14px; align-items:center; background:#f8fafc; border-radius:10px; padding:12px 14px; }
+  .ring { width:54px; height:54px; border-radius:50%; background:conic-gradient(var(--navy) calc(var(--p) * 1%), #e2e8f0 0); display:grid; place-items:center; flex-shrink:0; }
+  .ring i { width:42px; height:42px; border-radius:50%; background:#f8fafc; display:grid; place-items:center; font-style:normal; font-size:12px; font-weight:800; }
+  .prog b.t { display:block; font-size:13.5px; }
+  .prog small { color:var(--mut); font-size:12px; }
+  .doc { display:flex; gap:14px; }
+  .th { width:84px; height:112px; border:1px solid var(--line); border-radius:6px; background:#fff; padding:8px; flex-shrink:0; }
+  .th i { display:block; height:4px; background:#e2e8f0; border-radius:2px; margin-bottom:5px; }
+  .doc h5 { margin:0 0 2px; font-size:15px; display:flex; align-items:center; gap:7px; }
+  .doc h5 .ck { width:20px; height:20px; border-radius:50%; background:var(--navy); color:#fff; display:grid; place-items:center; font-size:11px; }
+  .dno { font-family:ui-monospace,Consolas,monospace; font-weight:700; font-size:12.5px; color:var(--navy); margin-bottom:8px; }
+  .grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px 16px; font-size:12.5px; }
+  .grid small { display:block; color:var(--mut); font-size:11px; }
+  .grid .nw { background:var(--soft); border-radius:6px; padding:3px 7px; margin:-3px -7px; }
+  .btn { display:inline-block; margin-top:10px; font-size:12.5px; font-weight:700; padding:6px 12px; border-radius:8px; background:var(--navy); color:#fff; }
+
+  /* alur mini (usulan A) */
+  .alur { display:flex; align-items:flex-start; margin-bottom:14px; }
+  .st { flex:0 0 auto; width:150px; text-align:center; position:relative; }
+  .dot { width:28px; height:28px; border-radius:50%; border:2px solid #cbd5e1; background:#fff; margin:0 auto 6px; display:grid; place-items:center; font-size:12px; font-weight:800; color:#94a3b8; }
+  .st.done .dot { background:var(--navy); border-color:var(--navy); color:#fff; }
+  .st.cur .dot { border-color:var(--navy); color:var(--navy); animation:pu 1.6s infinite; }
+  .st.bad .dot { border-color:var(--red); color:var(--red); animation:pr 1.6s infinite; }
+  .st b { display:block; font-size:12.5px; }
+  .st.wait b { color:#94a3b8; font-weight:500; }
+  .st span { display:block; font-size:11.5px; color:var(--mut); font-variant-numeric:tabular-nums; }
+  .st .sx { color:var(--red); font-weight:700; }
+  .ln { flex:1 1 40px; position:relative; height:28px; min-width:40px; }
+  .ln::before { content:""; position:absolute; left:0; right:0; top:13px; height:2px; background:#e2e8f0; }
+  .ln.done::before { background:var(--navy); }
+  .ln em { position:absolute; left:50%; top:3px; transform:translateX(-50%); font-style:normal; font-size:11px; font-weight:700; background:#fff; border:1px solid var(--navy); color:var(--navy); border-radius:999px; padding:1px 8px; white-space:nowrap; }
+  .ln.run em { border-style:dashed; }
+  .ln.bad em { border-color:var(--red); color:var(--red); background:var(--redbg); }
+  .tot { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; background:var(--soft); border-radius:8px; padding:8px 12px; font-size:12.5px; margin-bottom:14px; }
+  .tot b { font-size:13.5px; }
+  @keyframes pu { 0%{ box-shadow:0 0 0 0 rgba(30,41,59,.35);} 100%{ box-shadow:0 0 0 8px rgba(30,41,59,0);} }
+  @keyframes pr { 0%{ box-shadow:0 0 0 0 rgba(220,38,38,.4);} 100%{ box-shadow:0 0 0 8px rgba(220,38,38,0);} }
+  @media (max-width:640px){ .alur { flex-direction:column; align-items:stretch; } .st { width:auto; text-align:left; display:grid; grid-template-columns:34px 1fr; gap:0 8px; } .st .dot { margin:0; grid-row:1 / span 3; } .ln { height:36px; flex:none; } .ln::before { left:13px; right:auto; top:0; bottom:0; width:2px; height:auto; } .ln em { left:34px; top:8px; transform:none; } }
+
+  /* usulan C: halaman PKS */
+  table.t { width:100%; border-collapse:collapse; font-size:12.5px; }
+  .t th { text-align:left; font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--mut); padding:7px 10px; border-bottom:1px solid var(--line); background:#f8fafc; }
+  .t td { padding:10px; vertical-align:top; }
+  .kk1 { font-weight:600; font-size:12.5px; } .kk2 { font-size:11.5px; color:var(--mut); } .kk2 .y { color:var(--red); font-weight:700; } .kk2 .g { color:var(--navy); font-weight:700; }
+  .strip { display:flex; flex-wrap:wrap; gap:6px 18px; background:#f8fafc; border-top:1px solid var(--line); padding:9px 16px; font-size:12px; color:#475569; }
+  .strip b { color:var(--tx); }
+  .slh { padding:12px 16px; border-bottom:1px solid var(--line); }
+  .slh small { text-transform:uppercase; letter-spacing:.06em; font-size:10.5px; color:var(--mut); font-weight:700; }
+  .slh h4 { margin:2px 0 0; font-size:15px; }
+  .two { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); gap:14px; max-width:1100px; align-items:start; }
+  @media (max-width:860px){ .two { grid-template-columns:minmax(0,1fr); } }
+</style>
+</head>
+<body>
+<h1>Waktu pengerjaan PKS: didisposisi, dibuka, dibuat</h1>
+<p class="intro">Dari disposisi (saat Tim Mitra meng-ACC PO dan PKS masuk ke Humas) sampai PKS selesai dibuat, jadi kelihatan berapa menit, jam, atau hari Humas mengerjakannya. Ganti kondisinya di bawah. Semua data fiktif.</p>
+
+<div class="bar">
+  <div><label>Kondisi PKS</label>
+    <div class="seg" id="seg"><button data-s="menunggu">Belum dibuka Humas</button><button data-s="draf">Draf diisi</button><button data-s="selesai" class="on">PKS selesai</button></div>
+  </div>
+</div>
+<div id="out"></div>
+
+<script>
+(function () {
+  var BL = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+  var T = { disp:'2026-11-10T10:15', buka:'2026-11-10T14:40', selesai:'2026-11-12T09:05', now:'2026-11-11T16:00' };
+  var s = 'selesai';
+  function d(x) { return new Date(x); }
+  function p2(n) { return (n < 10 ? '0' : '') + n; }
+  function tj(x) { var t = d(x); return t.getDate() + ' ' + BL[t.getMonth()] + ' ' + p2(t.getHours()) + ':' + p2(t.getMinutes()); }
+  function lama(a, b) {
+    var m = Math.max(0, Math.round((d(b) - d(a)) / 60000)), h = Math.floor(m / 60), hr = Math.floor(h / 24);
+    if (hr >= 1) { return hr + ' hari' + (h % 24 ? ' ' + (h % 24) + ' jam' : ''); }
+    if (h >= 1) { return h + ' jam' + (m % 60 ? ' ' + (m % 60) + ' mnt' : ''); }
+    return m + ' menit';
+  }
+  function akhir() { return s === 'selesai' ? T.selesai : T.now; }
+
+  /* ----- potongan kartu Tahap 9 sesuai kondisi ----- */
+  function badge() { return s === 'selesai' ? '<span class="bdg dk">&#10003; PKS telah dibuat</span>' : '<span class="bdg">Menunggu Humas</span>'; }
+  function isiSekarang(extraGrid, extraProg) {
+    if (s === 'selesai') {
+      return '<div class="doc"><div class="th"><i></i><i style="width:60%"></i><i></i><i></i><i></i><i></i></div><div style="min-width:0;flex:1;"><h5><span class="ck">&#10003;</span>PKS telah dibuat</h5><div class="dno">B/12/PKS/BBSPJIS/XI/2026</div>' +
+        '<div class="grid"><div><small>Dibuat</small>' + tj(T.selesai) + '</div><div><small>Oleh</small>Siti Aminah</div><div><small>Mitra</small>PT Contoh Tissue Makmur</div><div><small>Nomor PO</small>10/PO/BBSPJIS/XI/2026</div>' + (extraGrid || '') + '</div>' +
+        '<span class="btn">Lihat PKS</span></div></div>';
+    }
+    var pct = s === 'draf' ? 58 : 0;
+    return '<div class="prog"><div class="ring" style="--p:' + pct + '"><i>' + pct + '%</i></div><div><b class="t">Menunggu Humas membuat PKS.</b><small>' +
+      (s === 'draf' ? 'Humas sedang mengisi PKS &middot; 7 dari 12 isian wajib terisi' : 'Belum dibuka Humas') + '</small>' + (extraProg || '') + '</div></div>';
+  }
+  function kartu(isi, atas) {
+    return '<div class="cardx"><div class="ch"><h6><span class="n">9</span>Perjanjian Kerja Sama (PKS)</h6>' + badge() + '</div><div class="cb">' + (atas || '') + isi + '</div></div>';
+  }
+
+  /* ----- A: alur mini ----- */
+  function alur() {
+    var buka = s !== 'menunggu', sel = s === 'selesai', now = T.now;
+    var lnA = buka ? lama(T.disp, T.buka) : lama(T.disp, now);
+    var lnB = sel ? lama(T.buka, T.selesai) : (buka ? lama(T.buka, now) : '');
+    var h = '<div class="alur">' +
+      '<div class="st done"><div class="dot">&#10003;</div><b>Didisposisi ke Humas</b><span>' + tj(T.disp) + '</span><span>Diverifikasi Tim Mitra</span></div>' +
+      '<div class="ln ' + (buka ? 'done' : 'bad run') + '"><em>' + (buka ? lnA : 'belum dibuka ' + lnA) + '</em></div>' +
+      '<div class="st ' + (buka ? 'done' : 'bad') + '"><div class="dot">' + (buka ? '&#10003;' : '2') + '</div><b>Dibuka Humas</b><span>' + (buka ? tj(T.buka) : '') + '</span>' + (buka ? '' : '<span class="sx">Belum dibuka</span>') + '</div>' +
+      '<div class="ln ' + (sel ? 'done' : (buka ? 'run' : '')) + '">' + (buka ? '<em>' + lnB + (sel ? '' : ' &middot; berjalan') + '</em>' : '') + '</div>' +
+      '<div class="st ' + (sel ? 'done' : (buka ? 'cur' : 'wait')) + '"><div class="dot">' + (sel ? '&#10003;' : '3') + '</div><b>PKS dibuat</b><span>' + (sel ? tj(T.selesai) : (buka ? 'Sedang diisi' : 'Menunggu')) + '</span></div>' +
+      '</div>' +
+      '<div class="tot"><span>' + (sel ? 'Waktu pengerjaan Humas (sejak didisposisi sampai PKS dibuat)' : 'Sudah berjalan sejak didisposisi') + '</span><b>' + lama(T.disp, akhir()) + '</b></div>';
+    return h;
+  }
+
+  /* ----- B: ditambah ke isi kartu ----- */
+  function barisB() {
+    if (s === 'selesai') {
+      return '<div><small>Didisposisi</small>' + tj(T.disp) + '</div><div><small>Dibuka Humas</small>' + tj(T.buka) + '</div><div class="nw"><small>Waktu pengerjaan</small><b>' + lama(T.disp, T.selesai) + '</b></div>';
+    }
+    return '';
+  }
+  function progB() {
+    var x = '<div style="margin-top:6px;font-size:12px;color:#475569;">Didisposisi <b>' + tj(T.disp) + '</b> &middot; ' + (s === 'menunggu' ? '<b style="color:var(--red)">Belum dibuka Humas</b>' : 'Dibuka <b>' + tj(T.buka) + '</b>') + ' &middot; Berjalan <b>' + lama(T.disp, T.now) + '</b></div>';
+    return x;
+  }
+
+  /* ----- C: halaman PKS ----- */
+  function kolomKet() {
+    var st = s === 'selesai' ? 'PKS selesai' : (s === 'draf' ? 'Draf PKS tersimpan' : 'Menunggu PKS dibuat');
+    var l2 = 'Didisposisi ' + tj(T.disp) + ' &middot; ' + (s === 'selesai' ? '<span class="g">Dibuat ' + tj(T.selesai) + ' (' + lama(T.disp, T.selesai) + ')</span>' : (s === 'menunggu' ? '<span class="y">Belum dibuka Humas ' + lama(T.disp, T.now) + '</span>' : '<span class="g">Berjalan ' + lama(T.disp, T.now) + '</span>'));
+    return '<div class="kk2" style="font-weight:600">Pelaksana: Rina Masriani</div><div class="kk1">' + st + '</div><div class="kk2">' + l2 + '</div>';
+  }
+  function halamanC() {
+    return '<div class="two"><div><div class="cardx" style="max-width:none"><table class="t"><thead><tr><th>No. PKS</th><th>Judul &amp; klien</th><th>Keterangan</th></tr></thead><tbody><tr><td style="font-family:ui-monospace,Consolas,monospace;font-weight:700;color:var(--navy)">' + (s === 'selesai' ? 'B/12/PKS/BBSPJIS/XI/2026' : '<i style="color:var(--mut);font-weight:400">Belum ada nomor</i>') + '</td><td><b>PT Contoh Tissue Makmur</b><div class="kk2">Uji Daya Serap Air</div></td><td>' + kolomKet() + '</td></tr></tbody></table></div></div>' +
+      '<div><div class="cardx" style="max-width:none"><div class="slh"><small>' + (s === 'selesai' ? 'PKS selesai' : 'Draf PKS') + '</small><h4>PT Contoh Tissue Makmur</h4></div><div class="strip"><span>Didisposisi <b>' + tj(T.disp) + '</b></span><span>' + (s === 'menunggu' ? '<b style="color:var(--red)">Belum dibuka</b>' : 'Dibuka <b>' + tj(T.buka) + '</b>') + '</span><span>' + (s === 'selesai' ? 'Dibuat <b>' + tj(T.selesai) + '</b>' : 'Berjalan') + ' &middot; <b>' + lama(T.disp, akhir()) + '</b></span></div><div style="padding:30px 16px;text-align:center;color:#94a3b8;font-size:12px;background:#e2e8f0">(dokumen PKS)</div></div></div></div>';
+  }
+
+  function render() {
+    var o = document.getElementById('out');
+    o.innerHTML =
+      '<div class="blk"><span class="tag g">Sekarang (Detail Order, Tahap 9)</span>' + kartu(isiSekarang()) + '<div class="note">Cuma ada tanggal "Dibuat" setelah selesai. Kapan didisposisi, kapan dibuka, dan berapa lama pengerjaannya tidak kelihatan.</div></div>' +
+      '<div class="blk"><span class="tag">Usulan A &middot; Alur mini di atas kartu</span>' + kartu(isiSekarang(), alur()) + '<div class="note"><b>Mirip alur PO di Tahap 8</b>: tiga langkah, tanggal tiap langkah, dan lama di garis penghubung. Yang paling kelihatan sekilas. Merah cuma kalau belum dibuka. Garis putus-putus artinya masih berjalan.</div></div>' +
+      '<div class="blk"><span class="tag">Usulan B &middot; Ditambah di isi kartu</span>' + kartu(isiSekarang(barisB(), progB())) + '<div class="note"><b>Paling ringan</b>: tidak ada komponen baru. Setelah selesai ada tiga isian tambahan (Didisposisi, Dibuka Humas, Waktu pengerjaan). Sebelum selesai ada satu baris ringkas di bawah status.</div></div>' +
+      '<div class="blk"><span class="tag">Usulan C &middot; Di halaman PKS (kolom Keterangan + slide)</span>' + halamanC() + '<div class="note"><b>Untuk Humas yang bekerja dari halaman PKS</b>: kolom Keterangan memuat didisposisi dan lama pengerjaan, dan slide Lihat PKS punya strip waktu di bawah judul. Bisa digabung dengan A atau B.</div></div>';
+  }
+  document.getElementById('seg').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) { return; }
+    s = b.getAttribute('data-s');
+    this.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); });
+    render();
+  });
+  render();
+})();
+</script>
+</body>
+</html>

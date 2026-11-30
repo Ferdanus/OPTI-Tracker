@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo Berkas PO Belum TTD</title>
+<style>
+  :root { --bg:#f6f8fb; --card:#fff; --line:#e2e8f0; --tx:#0f172a; --mut:#64748b; --navy:#1e293b; --soft:#f1f5f9; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--tx); font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; padding:20px 16px 80px; }
+  h1 { font-size:18px; margin:0 0 4px; }
+  .intro { color:var(--mut); margin:0 0 14px; font-size:13px; max-width:820px; }
+  .row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:12px; }
+  .opts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-bottom:12px; }
+  @media (max-width:820px){ .opts { grid-template-columns:minmax(0,1fr); } }
+  .opt { text-align:left; font:inherit; background:var(--card); border:1.5px solid var(--line); border-radius:12px; padding:10px 12px; cursor:pointer; }
+  .opt:hover { border-color:#94a3b8; }
+  .opt.on { border-color:var(--navy); box-shadow:0 0 0 3px rgba(30,41,59,.10); }
+  .opt .h { display:flex; align-items:center; gap:8px; font-weight:700; font-size:13px; margin-bottom:3px; }
+  .opt .h i { width:22px; height:22px; border-radius:50%; background:var(--soft); color:var(--navy); display:grid; place-items:center; font-style:normal; font-size:11px; flex-shrink:0; }
+  .opt.on .h i { background:var(--navy); color:#fff; }
+  .opt p { margin:0; font-size:12px; color:var(--mut); }
+  .seg { display:inline-flex; border:1px solid var(--line); border-radius:9px; overflow:hidden; background:#fff; }
+  .seg button { font:inherit; font-size:12.5px; font-weight:600; border:0; background:#fff; color:#475569; padding:6px 12px; cursor:pointer; }
+  .seg button.on { background:var(--navy); color:#fff; }
+  .lbl { font-size:12px; color:var(--mut); font-weight:600; }
+  .wrap { max-width:900px; display:flex; flex-direction:column; gap:12px; }
+  .dc { background:#fff; border:1px solid var(--line); border-radius:14px; padding:16px; display:flex; gap:14px; }
+  .dc.kosong { background:#fafbfd; }
+  .dic { width:54px; height:54px; border-radius:12px; background:var(--soft); color:var(--navy); display:grid; place-items:center; flex-shrink:0; }
+  .dic svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  .ch svg { width:14px; height:14px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .dc.kosong .dic { color:#94a3b8; }
+  .db { flex:1; min-width:0; }
+  .dh { display:flex; justify-content:space-between; gap:10px; align-items:flex-start; flex-wrap:wrap; }
+  .dh h6 { margin:0; font-size:16px; font-weight:700; }
+  .sub { color:var(--mut); margin:3px 0 10px; font-size:13px; }
+  .bd { display:inline-flex; align-items:center; gap:5px; font-size:12px; font-weight:600; border:1px solid var(--line); background:var(--soft); border-radius:999px; padding:3px 10px; white-space:nowrap; }
+  .bd.no { background:#fff; color:var(--mut); border-style:dashed; }
+  .bd svg { width:12px; height:12px; }
+  .acts { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .sp { flex:1; }
+  .kb { font:inherit; font-size:13px; font-weight:700; border:1px solid var(--line); background:#fff; color:var(--tx); border-radius:9px; padding:7px 13px; cursor:pointer; display:inline-flex; gap:6px; align-items:center; text-decoration:none; }
+  .kb svg { width:14px; height:14px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  .kb.pri { background:var(--navy); border-color:var(--navy); color:#fff; }
+  .kb[disabled] { opacity:.45; cursor:not-allowed; }
+  .kb.dt { border-color:#94a3b8; }
+  .dt-box { display:none; margin-top:12px; background:#f8fafc; border:1px solid var(--line); border-radius:10px; padding:12px; }
+  .dc.open .dt-box { display:block; }
+  .dc.open .ch { transform:rotate(180deg); }
+  .ch { transition:transform .2s; }
+  .meta { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px 24px; }
+  @media (max-width:600px){ .meta { grid-template-columns:minmax(0,1fr); } }
+  .meta .f { grid-column:1/-1; }
+  .meta .k { display:block; font-size:12.5px; color:var(--mut); }
+  .meta .v { font-weight:700; font-size:13px; }
+  .meta .mono { font-family:ui-monospace,Consolas,monospace; }
+  .info { border-left:3px solid var(--navy); background:#fff; border-radius:0 8px 8px 0; padding:8px 10px; font-size:12.5px; color:#475569; margin-bottom:10px; }
+  .info.mute { border-left-color:#cbd5e1; }
+  .seg2 { display:inline-flex; border:1px solid var(--line); border-radius:9px; overflow:hidden; margin-bottom:10px; }
+  .seg2 button { font:inherit; font-size:12.5px; font-weight:600; border:0; background:#fff; color:#475569; padding:6px 12px; cursor:pointer; display:inline-flex; gap:6px; align-items:center; }
+  .seg2 button.on { background:var(--navy); color:#fff; }
+  .seg2 button[disabled] { opacity:.5; cursor:not-allowed; }
+  .sub-r { border:1px solid var(--line); border-radius:10px; padding:10px 12px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; background:#fff; margin-top:8px; }
+  .sub-r:first-of-type { margin-top:0; }
+  .sub-r .t { flex:1; min-width:180px; }
+  .sub-r .t b { display:block; font-size:13.5px; }
+  .sub-r .t span { font-size:12px; color:var(--mut); }
+  .note { background:#f8fafc; border:1px dashed #cbd5e1; border-radius:10px; padding:10px 12px; font-size:12.5px; color:#475569; margin-top:12px; max-width:900px; }
+  .note b { color:var(--tx); }
+  .pv { position:fixed; inset:0; background:rgba(15,23,42,.45); display:none; align-items:center; justify-content:center; padding:16px; z-index:9; }
+  .pv.on { display:flex; }
+  .pvb { background:#fff; border-radius:14px; width:min(520px,100%); max-height:92vh; overflow:auto; }
+  .pvh { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:10px 14px; border-bottom:1px solid var(--line); font-weight:700; font-size:13.5px; }
+  .pvh button { font:inherit; border:1px solid var(--line); background:#fff; border-radius:8px; padding:4px 10px; cursor:pointer; }
+  .page { margin:14px; background:#fff; border:1px solid #cbd5e1; box-shadow:0 2px 10px rgba(15,23,42,.1); padding:22px 24px; font-family:Georgia,'Times New Roman',serif; font-size:11px; position:relative; min-height:340px; }
+  .page h4 { text-align:center; margin:0 0 10px; font-size:13px; }
+  .ln { height:6px; background:#e2e8f0; border-radius:3px; margin:6px 0; }
+  .ln.s { width:60%; }
+  .ttdrow { display:flex; justify-content:space-between; gap:12px; margin-top:26px; }
+  .ttdbox { text-align:center; flex:1; font-size:10px; }
+  .stamp { display:inline-block; border:2px solid #1e293b; color:#1e293b; font-family:system-ui,sans-serif; font-weight:800; font-size:10px; letter-spacing:.08em; padding:3px 8px; border-radius:4px; transform:rotate(-6deg); margin:6px 0; }
+  .wet { font-family:'Brush Script MT',cursive; font-size:22px; color:#1e3a8a; display:block; margin:4px 0; }
+  .blank { display:block; height:34px; }
+</style>
+</head>
+<body>
+<h1>Tab Berkas: PO yang belum di-TTD</h1>
+<p class="intro">Ini susunan kartu di tab Berkas slide PKS. Pilih salah satu cara menampilkannya, lalu ganti status PO di bawahnya (belum / sudah diunggah TTD-nya). Klik Lihat Pratinjau untuk melihat contoh dokumennya. Data fiktif.</p>
+
+<div class="opts" id="opts"></div>
+<div class="row"><span class="lbl">Status PO bertanda tangan:</span>
+  <span class="seg" id="st"><button data-s="belum" class="on">Belum diunggah</button><button data-s="sudah">Sudah diunggah</button></span>
+</div>
+<div class="wrap" id="wrap"></div>
+<div class="note" id="note"></div>
+
+<div class="pv" id="pv"><div class="pvb"><div class="pvh"><span id="pvt"></span><button id="pvx">Tutup</button></div><div id="pvc"></div></div></div>
+
+<script>
+(function () {
+  var S = {
+    eye:'<svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+    out:'<svg viewBox="0 0 24 24"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5"/></svg>',
+    ch:'<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>',
+    doc:'<svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg>',
+    pen:'<svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg>',
+    ok:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>',
+    no:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 12h12"/></svg>'
+  };
+  var OPT = {
+    A: ['Dua kartu terpisah', 'Kartu "PO" (versi sistem, belum TTD) di atas, lalu kartu "PO Bertanda Tangan" di bawahnya.'],
+    B: ['Satu kartu, ada pilihan versi', 'Satu kartu "Dokumen PO" dengan saklar Belum TTD / Sudah TTD di dalamnya.'],
+    C: ['Satu kartu, dua baris', 'Satu kartu "Dokumen PO" berisi dua baris berkas, masing-masing punya tombol sendiri.']
+  };
+  var CAT = {
+    A: '<b>Paling sejalan dengan kartu lain</b> (Surat Masuk, Proposal, dst. juga satu kartu satu dokumen). Kalau TTD belum diunggah, kartunya tetap tampil abu-abu bertuliskan "Belum Ada", jadi Humas tahu dokumennya memang belum ada.',
+    B: '<b>Paling hemat tempat</b>: kartunya tinggal satu. Kekurangannya, Humas harus klik saklar dulu untuk berpindah versi, dan yang belum diunggah hanya terlihat sebagai tab yang nonaktif.',
+    C: '<b>Dua versi langsung kelihatan</b> tanpa perlu klik apa-apa, tapi kartunya lebih tinggi dan berbeda gaya dari kartu lain.'
+  };
+  var o = 'A', st = 'belum', ver = 'sistem', buka = {};
+
+  var PO_SIS = [['Nomor PO','B/09/PO/BBSPJIS/XI/2026','mono'],['Disetujui Ketua Tim','Rina Masriani, 14 Nov 2026','n'],['Divalidasi PPK BLU','18 Nov 2026','n'],['Berkas Fisik','PO-9_PO_BBSPJIS_XI_2026 (sistem).pdf','f']];
+  var PO_TTD = [['Diunggah oleh','Rina Masriani','n'],['Tanggal unggah','23 Nov 2026','n'],['Berkas Fisik','PO-9_PO_BBSPJIS_XI_2026.pdf','f']];
+
+  function meta(m) { return '<div class="meta">' + m.map(function (x) { return '<div' + (x[2] === 'f' ? ' class="f"' : '') + '><span class="k">' + x[0] + ':</span><span class="v ' + (x[2] === 'mono' ? 'mono' : '') + '">' + x[1] + '</span></div>'; }).join('') + '</div>'; }
+  function btns(key, enabled) {
+    return '<button class="kb pri" data-pv="' + key + '"' + (enabled ? '' : ' disabled') + '>' + S.eye + 'Lihat Pratinjau</button><a class="kb" data-tab="' + key + '"' + (enabled ? '' : ' disabled') + '>' + S.out + 'Buka Tab Baru</a>';
+  }
+  function kartu(id, ikon, judul, sub, ada, badge, kosongTxt, aksi, isi) {
+    var op = buka[id];
+    return '<div class="dc' + (ada ? '' : ' kosong') + (op ? ' open' : '') + '" data-id="' + id + '"><div class="dic">' + S[ikon] + '</div><div class="db">' +
+      '<div class="dh"><h6>' + judul + '</h6><span class="bd' + (ada ? '' : ' no') + '">' + (ada ? S.ok : S.no) + (ada ? badge : kosongTxt) + '</span></div>' +
+      '<p class="sub">' + sub + '</p><div class="acts">' + aksi + '<span class="sp"></span><button class="kb dt" data-dt="' + id + '">Detail ' + '<span class="ch" style="display:inline-flex">' + S.ch + '</span></button></div>' +
+      '<div class="dt-box">' + isi + '</div></div></div>';
+  }
+  function render() {
+    document.getElementById('opts').innerHTML = Object.keys(OPT).map(function (k) { return '<button class="opt' + (k === o ? ' on' : '') + '" data-o="' + k + '"><div class="h"><i>' + k + '</i>' + OPT[k][0] + '</div><p>' + OPT[k][1] + '</p></button>'; }).join('');
+    document.querySelectorAll('#st button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-s') === st); });
+    var sudah = st === 'sudah', h = '';
+    var infoSis = '<div class="info"><i></i>PO versi sistem: sudah disetujui Ketua Tim dan divalidasi PPK BLU, tetapi belum memakai tanda tangan basah.</div>';
+    var infoTtd = sudah ? '' : '<div class="info mute">Menunggu Ketua Tim mengunggah PO bertanda tangan dari Tahap 8 detail order.</div>';
+    if (o === 'A') {
+      h += kartu('po', 'doc', 'PO (Belum Ditandatangani)', 'PO versi sistem, sudah divalidasi PPK BLU, belum memakai tanda tangan basah', true, 'Divalidasi PPK BLU', '', btns('sistem', true), infoSis + meta(PO_SIS));
+      h += kartu('ttd', 'pen', 'PO Bertanda Tangan', 'PO yang sudah ditandatangani Ketua Tim, diunggah dari Tahap 8 detail order', sudah, 'Sudah di TTD', 'Belum Ada', btns('ttd', sudah), sudah ? meta(PO_TTD) : infoTtd);
+    } else if (o === 'B') {
+      var tabs = '<div class="seg2"><button data-ver="sistem" class="' + (ver === 'sistem' || !sudah ? 'on' : '') + '">Belum TTD</button><button data-ver="ttd" class="' + (ver === 'ttd' && sudah ? 'on' : '') + '"' + (sudah ? '' : ' disabled') + '>Sudah TTD</button></div>';
+      var v = (ver === 'ttd' && sudah) ? 'ttd' : 'sistem';
+      var aksi = tabs + '<div style="flex-basis:100%;height:0"></div>' + btns(v, true);
+      h += kartu('po', 'doc', 'Dokumen PO', 'PO versi sistem dan PO bertanda tangan', true, sudah ? 'Sudah di TTD' : 'Belum di TTD', '', aksi, v === 'ttd' ? meta(PO_TTD) : infoSis + meta(PO_SIS) + (sudah ? '' : '<div style="margin-top:10px">' + infoTtd + '</div>'));
+    } else {
+      var rows = '<div class="sub-r"><div class="t"><b>PO versi sistem</b><span>Belum memakai tanda tangan basah &middot; divalidasi PPK BLU 18 Nov 2026</span></div>' + btns('sistem', true) + '</div>' +
+        '<div class="sub-r"' + (sudah ? '' : ' style="background:#fafbfd"') + '><div class="t"><b>PO bertanda tangan</b><span>' + (sudah ? 'Diunggah Rina Masriani &middot; 23 Nov 2026' : 'Belum diunggah oleh Ketua Tim') + '</span></div>' + btns('ttd', sudah) + '</div>';
+      h += kartu('po', 'doc', 'Dokumen PO', 'PO versi sistem dan PO bertanda tangan', true, sudah ? 'Sudah di TTD' : 'Belum di TTD', '', '', rows).replace('class="dc', 'class="dc open').replace('<div class="acts"><span class="sp"></span><button class="kb dt" data-dt="po">Detail', '<div class="acts" style="display:none"><span class="sp"></span><button class="kb dt" data-dt="po">Detail');
+    }
+    document.getElementById('wrap').innerHTML = h;
+    document.getElementById('note').innerHTML = CAT[o];
+  }
+  function preview(k) {
+    var t = k === 'ttd' ? 'PO Bertanda Tangan' : 'PO (Belum Ditandatangani)';
+    document.getElementById('pvt').textContent = t + ' · B/09/PO/BBSPJIS/XI/2026';
+    var page = '<div class="page"><h4>PURCHASE ORDER KEGIATAN</h4><div class="ln"></div><div class="ln"></div><div class="ln s"></div><div class="ln"></div><div class="ln"></div><div class="ln s"></div><div class="ttdrow">' +
+      '<div class="ttdbox">Ketua Tim OPTI<br>' + '<span class="stamp">APPROVE</span>' + (k === 'ttd' ? '<span class="wet">Rina M.</span>' : '<span class="blank"></span>') + '<u>Rina Masriani</u></div>' +
+      '<div class="ttdbox">PPK BLU<br><span class="stamp">APPROVE</span><span class="blank"></span><u>Dewi Lestari</u></div></div></div>';
+    document.getElementById('pvc').innerHTML = page;
+    document.getElementById('pv').classList.add('on');
+  }
+  document.addEventListener('click', function (e) {
+    var b;
+    if ((b = e.target.closest('.opt'))) { o = b.getAttribute('data-o'); render(); return; }
+    if ((b = e.target.closest('#st button'))) { st = b.getAttribute('data-s'); render(); return; }
+    if ((b = e.target.closest('[data-ver]')) && !b.disabled) { ver = b.getAttribute('data-ver'); render(); return; }
+    if ((b = e.target.closest('[data-dt]'))) { var i = b.getAttribute('data-dt'); buka[i] = !buka[i]; render(); return; }
+    if ((b = e.target.closest('[data-pv]')) && !b.disabled) { preview(b.getAttribute('data-pv')); return; }
+    if (e.target.closest('#pvx') || e.target.id === 'pv') { document.getElementById('pv').classList.remove('on'); }
+  });
+  render();
+})();
+</script>
+</body>
+</html>

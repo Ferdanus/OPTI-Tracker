@@ -806,4 +806,44 @@ class PoIndexController extends PoSertifikasiController {
         foreach ($arr as $v) { $out[$i++] = $v; }
         return $out;
     }
+
+    /**
+     * GET /petunjuk-operasional/@layanan/@id/alur -- data tab "Alur" di slide Lihat PO (Daftar PO) untuk layanan SELAIN OPTI
+     * (sertifikasi, pengujian, kalibrasi). Hanya membaca. Sertifikasi memakai data review yang sama dengan slide Review;
+     * layanan lain belum punya alur review, jadi hanya status draft / terkirim dan waktunya.
+     */
+    public function alur($f3, $params) {
+        $this->requireAuth();
+        $slug = (string) ($params['layanan'] ?? '');
+        $id = (int) ($params['id'] ?? 0);
+        $peta = [\PoSchema::SERTIFIKASI => \PoSchema::SERTIFIKASI, \PoPengujian::LAYANAN => \PoPengujian::LAYANAN, 'kalibrasi' => 'kalibrasi'];
+        if ($id <= 0 || !isset($peta[$slug])) { $this->json(['ok' => false, 'pesan' => 'Alur PO tidak ditemukan.'], 404); return; }
+        if ($slug === \PoSchema::SERTIFIKASI && $this->terlarangRoleLayananLain()) { $this->json(['ok' => false, 'pesan' => 'Tidak berhak melihat alur PO ini.'], 403); return; }
+        try {
+            $this->kendalaSkema();
+            $p = null;
+            if ($slug === \PoSchema::SERTIFIKASI) {
+                $rs = $this->dataReview($id);
+                if ($rs) { $p = $rs[0]; }
+            }
+            if ($p === null) {
+                $sah = function ($v) { $v = trim((string) $v); return ($v !== '' && strpos($v, '0000') !== 0 && strtotime($v)) ? date('Y-m-d H:i:s', strtotime($v)) : ''; };
+                $r = $this->db->exec('SELECT * FROM po_kegiatan WHERE id = ? AND layanan = ? LIMIT 1', [1 => $id, 2 => $peta[$slug]]);
+                if (!$r) { $this->json(['ok' => false, 'pesan' => 'PO tidak ditemukan.'], 404); return; }
+                $r = $r[0];
+                $draft = ((string) ($r['status'] ?? '') === 'draft' || (string) ($r['status'] ?? '') === '');
+                $p = [
+                    'id' => $id, 'layanan' => $slug, 'keadaan' => $draft ? 'draft' : 'terkirim', 'ronde' => 0,
+                    'dibuat_at' => $sah($r['created_at'] ?? ''),
+                    'dikirim' => $draft ? '' : $sah(!empty($r['dikirim_at']) ? $r['dikirim_at'] : ($r['tanggal_dikirim'] ?? '')),
+                    'minta_at' => '', 'revisi_at' => '', 'disetujui_at' => '', 'humas_ver_at' => '', 'mitra_valid_at' => '', 'ppk_valid_at' => '',
+                    'catatan' => '', 'riwayat' => [],
+                ];
+            }
+            $this->json(['ok' => true, 'layanan' => $slug, 'p' => $p]);
+        } catch (\Throwable $e) {
+            error_log('[PO alur] ' . $e->getMessage());
+            $this->json(['ok' => false, 'pesan' => 'Alur PO belum bisa dimuat.'], 500);
+        }
+    }
 }

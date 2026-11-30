@@ -50,6 +50,11 @@ class PoReviewController extends Controller {
             $f3->error(403, 'Halaman ini hanya untuk Ketua Tim dan Ketua Pelaksana.');
             return;
         }
+        // Mode 'baca' (Humas, Admin PKS, Tim Mitra, PPK BLU, dll): hanya slide baca-saja satu PO dari Detail Order (?embed=1&buka=ID&lihat=N&ro=1), bukan halaman daftarnya
+        if ($mode === 'baca' && !((string) $f3->get('GET.embed') === '1' && (string) $f3->get('GET.ro') === '1' && (int) $f3->get('GET.buka') > 0)) {
+            $f3->error(403, 'Halaman ini hanya untuk Ketua Tim dan Ketua Pelaksana.');
+            return;
+        }
 
         $errorMessage = null;
         $daftar = [];
@@ -76,8 +81,12 @@ class PoReviewController extends Controller {
             $errorMessage = 'Gagal memuat daftar PO: ' . $e->getMessage() . ' (sudah menjalankan ketiga file migration?)';
         }
 
+        // Mode 'baca': hanya PO yang sudah disetujui Ketua Tim (draf dan PO yang masih direview tidak ikut)
+        if ($mode === 'baca') {
+            $daftar = array_values(array_filter($daftar, function ($d) { return isset($d['status']) && (string) $d['status'] === 'disetujui'; }));
+        }
         $f3->set('daftar_po_json', json_encode($daftar, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP));
-        $f3->set('mode', ($mode === 'pjt') ? 'pembuat' : $mode);   // PJT memakai tampilan baca saja milik pembuat
+        $f3->set('mode', ($mode === 'pjt' || $mode === 'baca') ? 'pembuat' : $mode);   // PJT dan mode baca memakai tampilan baca saja milik pembuat
         $f3->set('pjt_mode', ($mode === 'pjt') ? '1' : '');
         $f3->set('error_message', $errorMessage);
 
@@ -91,6 +100,7 @@ class PoReviewController extends Controller {
         if ($mode === null) {
             $this->keluarkanJson(['ok' => false, 'pesan' => 'Tidak ada akses.'], 403);
         }
+        if ($mode === 'baca') { $this->keluarkanJson(['ok' => true, 'daftar' => []]); }
         try {
             $daftar = $this->daftarItems($mode, (int) $this->getUserId(), 0);
         } catch (\Exception $e) {
@@ -484,11 +494,17 @@ class PoReviewController extends Controller {
         try { if (class_exists('PoTtdSnapshot')) { \PoTtdSnapshot::bekukan($this->db, (int) $po['id'], 'ketua'); } } catch (\Throwable $eSnap) { error_log('[PoTtdSnapshot] ' . $eSnap->getMessage()); }
 
         $nama = $this->namaPengguna($uid, 'Ketua Tim');
-        self::catatPesanSistem($this->db, $po['id'], $uid, 'katim', $nama . ' menyetujui PO' . ($drafDibuang > 0 ? ' (' . $drafDibuang . ' catatan draf dibuang)' : '') . '. PO terkunci dan langsung diteruskan ke Tim Mitra (verifikasi). Humas membukanya di menu PKS setelah Tim Mitra memverifikasi.');
-        self::kabari($this->db, [(int) $po['ketua_pelaksana_id']], 'PO disetujui', 'PO ' . $po['nomor_po'] . ' disetujui Ketua Tim.');
+        // Ketua Tim Selulosa yang menyusun PO sebagai PIC order ini sendiri: tahap review dilewati, PO didisposisikan langsung ke Tim Mitra (dicatat di tab Alur)
+        $picSendiri = !$this->isSuperadmin() && (string) $po['jenis_layanan_opti'] === 'selulosa' && $uid > 0 && $uid === (int) $po['ketua_pelaksana_id'];
+        if ($picSendiri) {
+            self::catatPesanSistem($this->db, $po['id'], $uid, 'katim', $nama . ' (Ketua Tim, PIC order) mendisposisikan PO langsung ke Tim Mitra. Review Ketua Tim dilewati karena PO ini disusun Ketua Tim sendiri. PO terkunci dan menunggu verifikasi Tim Mitra.');
+        } else {
+            self::catatPesanSistem($this->db, $po['id'], $uid, 'katim', $nama . ' menyetujui PO' . ($drafDibuang > 0 ? ' (' . $drafDibuang . ' catatan draf dibuang)' : '') . '. PO terkunci dan langsung diteruskan ke Tim Mitra (verifikasi). Humas membukanya di menu PKS setelah Tim Mitra memverifikasi.');
+            self::kabari($this->db, [(int) $po['ketua_pelaksana_id']], 'PO disetujui', 'PO ' . $po['nomor_po'] . ' disetujui Ketua Tim.');
+        }
         // PO yang disetujui Ketua Tim langsung masuk ke Tim Mitra (verifikasi). Humas baru menerimanya di menu PKS setelah Tim Mitra memverifikasi (tidak ada lagi Daftar PO Humas)
         foreach ([
-            ['ketua_tim_mitra', 'PO Menunggu Verifikasi', 'PO ' . $po['nomor_po'] . ' sudah disetujui Ketua Tim, menunggu verifikasi Tim Mitra.', '/po-kegiatan/validasi-mitra'],
+            ['ketua_tim_mitra', 'PO Menunggu Verifikasi', ($picSendiri ? 'PO ' . $po['nomor_po'] . ' didisposisikan langsung oleh Ketua Tim (PIC order), menunggu verifikasi Tim Mitra.' : 'PO ' . $po['nomor_po'] . ' sudah disetujui Ketua Tim, menunggu verifikasi Tim Mitra.'), '/po-kegiatan/validasi-mitra'],
         ] as $n) {
             try {
                 if (class_exists('NotificationService')) {
@@ -1265,7 +1281,7 @@ class PoReviewController extends Controller {
         $this->requireAuth();
 
         $mode = $this->modeHalaman();
-        if ($mode === null || $mode === 'pjt') {
+        if ($mode === null || $mode === 'pjt' || $mode === 'baca') {
             $this->keluarkanJson(['ok' => true, 'total' => 0, 'items' => []]);
         }
 
@@ -1323,8 +1339,10 @@ class PoReviewController extends Controller {
      * Panggil SETELAH $po->save() di PoKegiatanController::store() dan update().
      * Saat PO pertama kali berstatus 'terkirim': catat dikirim_at, reset penanda review, beri catatan sistem, kabari Ketua Tim.
      * Aman dipanggil berulang (hanya bertindak sekali, selama dikirim_at masih kosong).
+     * $katimPenyusun = true bila yang mengirim adalah Ketua Tim sendiri (role aktif ketua_tim, bukan superadmin): PO layanan Selulosa
+     * tidak perlu direview lagi, langsung didisposisikan ke Tim Mitra (lihat disposisiLangsungKatim()).
      */
-    public static function tandaiDikirim($db, $poId, $userId) {
+    public static function tandaiDikirim($db, $poId, $userId, $katimPenyusun = false, $namaKatim = '') {
         try {
             $rows = $db->exec(
                 "SELECT p.status, p.dikirim_at, p.nomor_po, o.jenis_layanan_opti
@@ -1341,11 +1359,66 @@ class PoReviewController extends Controller {
             );
             if ((int) $diubah === 0) { return; }
 
+            // Ketua Tim Selulosa menyusun PO sendiri: tidak ada yang perlu mereview, langsung ke Tim Mitra
+            if ($katimPenyusun && (string) $rows[0]['jenis_layanan_opti'] === 'selulosa' && self::disposisiLangsungKatim($db, $poId, $userId, $namaKatim)) { return; }
+
             self::catatPesanSistem($db, $poId, $userId, 'pembuat', 'PO dikirim untuk direview.');
             self::kabari($db, self::idKatim($db, $rows[0]['jenis_layanan_opti']), 'PO baru menunggu review', 'PO ' . $rows[0]['nomor_po'] . ' baru dikirim.');
         } catch (\Exception $e) {
             // pencatatan jejak tidak boleh menggagalkan penyimpanan PO
         }
+    }
+
+    /**
+     * Ketua Tim Selulosa mengirim PO yang ia susun sendiri: tahap review dilewati dan PO langsung didisposisikan ke Tim Mitra
+     * (hasil akhirnya sama dengan Ketua Tim menekan "Disposisi ke Tim Mitra" di PoReviewController::setujui()).
+     * Hanya dijalankan bila Surat Penawaran order sudah DEAL; kalau belum, PO tetap menunggu review seperti biasa.
+     * @return bool true bila PO sudah didisposisikan (tidak perlu notifikasi review lagi)
+     */
+    public static function disposisiLangsungKatim($db, $poId, $userId, $namaKatim = '') {
+        try {
+            $po = $db->exec("SELECT order_id, nomor_po FROM po_kegiatan WHERE id = ? LIMIT 1", [1 => (int) $poId]);
+            if (empty($po)) { return false; }
+            $dl = $db->exec("SELECT COUNT(*) AS c FROM tb_surat_penawaran WHERE order_id = ? AND status_respon_klien = 'deal'", [1 => (int) $po[0]['order_id']]);
+            if (empty($dl) || (int) $dl[0]['c'] < 1) { return false; }
+
+            $diubah = $db->exec(
+                "UPDATE po_kegiatan
+                    SET status_review = 'disetujui', disetujui_at = NOW(), disetujui_by = ?, disposisi_humas_at = NOW(),
+                        verifikasi_humas_at = NOW(), reviewed_at = COALESCE(reviewed_at, NOW()), reviewed_by = COALESCE(reviewed_by, ?)
+                  WHERE id = ? AND status_review = 'menunggu_review'",
+                [1 => (int) $userId, 2 => (int) $userId, 3 => (int) $poId]
+            );
+            if ((int) $diubah === 0) { return false; }
+        } catch (\Throwable $e) {
+            return false;   // gagal: PO tetap menunggu review, Ketua Tim masih bisa mendisposisikannya manual
+        }
+
+        // Bekukan gambar TTD Ketua Tim untuk PO ini (sama dengan saat setujui)
+        try { if (class_exists('PoTtdSnapshot')) { \PoTtdSnapshot::bekukan($db, (int) $poId, 'ketua'); } } catch (\Throwable $eSnap) { error_log('[PoTtdSnapshot] ' . $eSnap->getMessage()); }
+
+        $nama = trim((string) $namaKatim) !== '' ? trim((string) $namaKatim) : 'Ketua Tim';
+        self::catatPesanSistem($db, $poId, $userId, 'katim', $nama . ' (Ketua Tim) mengirim PO yang disusunnya sendiri, jadi tahap review dilewati dan PO langsung didisposisikan ke Tim Mitra. PO terkunci dan menunggu verifikasi Tim Mitra.');
+        try {
+            if (class_exists('NotificationService')) {
+                \NotificationService::send($db, [
+                    'order_id'        => (int) $po[0]['order_id'],
+                    'po_id'           => (int) $poId,
+                    'target_role'     => 'ketua_tim_mitra',
+                    'target_layanan'  => 'semua',
+                    'judul'           => 'PO Menunggu Verifikasi',
+                    'pesan'           => 'PO ' . $po[0]['nomor_po'] . ' dikirim langsung oleh Ketua Tim (penyusun PO), menunggu verifikasi Tim Mitra.',
+                    'tipe'            => 'primary',
+                    'icon'            => 'bi-clipboard-check',
+                    'link_url'        => '/po-kegiatan/validasi-mitra',
+                    'created_by'      => (int) $userId,
+                    'created_by_name' => $nama,
+                ]);
+            }
+        } catch (\Throwable $eNotif) {
+            // notifikasi bersifat pelengkap
+        }
+        return true;
     }
 
     /**
@@ -1655,7 +1728,17 @@ class PoReviewController extends Controller {
         if ($role === 'ketua_tim' || $role === 'kepala_lab_lingkungan') { return 'katim'; }
         if ($role === 'tim_kerja') { return 'pembuat'; }
         if ($this->isPjtLingkungan()) { return 'pjt'; }   // PJT Lingkungan: slide baca saja + ACC / masukan untuk PO yang melibatkannya
+        if ($this->peranBacaSaja()) { return 'baca'; }    // Humas, Admin PKS, Tim Mitra, PPK BLU, dll: hanya membaca slide Lihat PO dari Detail Order
         return null;
+    }
+
+    /**
+     * Peran yang boleh MEMBACA slide Lihat PO (sama dengan slide Daftar PO) dari Detail Order, tanpa hak mengubah apa pun:
+     * semua aksi tulis memakai akses() / sisiPengguna(), yang menolak mode 'baca'.
+     */
+    protected function peranBacaSaja() {
+        $role = (string) $this->getUserRole();
+        return $this->isTimMitra() || in_array($role, array('humas', 'admin_kontrak', 'ppk', 'ppk_blu', 'pejabat', 'keuangan', 'ketua_tim_keuangan', 'sekretaris'), true);
     }
 
     /** Divisi Ketua Tim ('' = semua divisi). Superadmin selalu semua. */
@@ -1882,6 +1965,8 @@ class PoReviewController extends Controller {
                 'pjt_nama'         => (!empty($r['pjt_id']) && isset($peta[(int) $r['pjt_id']])) ? $peta[(int) $r['pjt_id']] : '',
                 'pjt_catatan'      => isset($r['pjt_catatan']) ? (string) $r['pjt_catatan'] : '',
                 'tanpa_deal'       => (isset($r['sp_deal']) && (int) $r['sp_deal'] === 0),   // order belum punya Surat Penawaran DEAL
+                // Ketua Tim Selulosa yang menjadi PIC order ini sendiri: tidak ada review (Setujui diganti Disposisi ke Tim Mitra)
+                'pic_sendiri'      => ($mode === 'katim' && !$this->isSuperadmin() && (int) $uid > 0 && $idp === (int) $uid && $div === 'selulosa') ? 1 : 0,
                 // PO ini sedang menunggu tanggapan PJT yang sedang login (memunculkan tombol ACC / Kirim masukan di slide)
                 'pjt_saya'         => (!empty($r['pjt_id']) && (int) $r['pjt_id'] === (int) $uid && (string) $r['pjt_status'] === 'menunggu' && in_array((string) $r['status_review'], ['menunggu_review', 'direvisi'], true)),
                 'rn_total'         => (int) $r['rn_total'],

@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo Tampilan Tab BAST</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#1e293b;--ink:#0f172a;--mut:#64748b;--line:#e2e8f0;--bg:#f4f6fa;--soft:#f8fafc;--red:#dc2626}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',sans-serif;font-size:14px;line-height:1.45}
+.wrap{max-width:1240px;margin:0 auto;padding:18px 16px 40px}
+h1{font-size:18px;margin:0 0 2px}.sub{color:var(--mut);margin:0 0 12px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:10px}
+.opt{border:1px solid var(--line);background:var(--soft);border-radius:999px;padding:7px 14px;font:inherit;font-weight:600;cursor:pointer;color:var(--ink)}
+.opt.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.note{background:#fff;border:1px dashed #cbd5e1;border-radius:12px;padding:10px 14px;color:var(--mut);margin-bottom:14px;font-size:13px}
+.note b{color:var(--ink)}
+/* ===== tiruan kartu Detail Order ===== */
+.dt{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.dt-h{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line);font-weight:700;font-size:16px}
+.dt-h .no{background:#eef2f7;border-radius:99px;padding:2px 9px;font-size:12px;color:var(--mut)}
+.dt-i{padding:14px 18px;color:#475569;border-bottom:1px solid var(--line)}
+.dt-b{display:flex;justify-content:space-between;padding:9px 18px;background:#f1f5f9;border-bottom:1px solid var(--line);font-size:13px}
+.dt-b b{font-weight:700}
+.inner{padding:14px 18px 18px;background:#fbfcfe}
+.head{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:12px;min-height:42px}
+.head .slot{flex:1 1 300px;min-width:0;max-width:560px;margin-right:auto}
+.head .slot:empty{display:none}
+.sw{margin-left:auto;display:inline-flex;gap:2px;padding:3px;background:#f1f5f9;border:1px solid var(--line);border-radius:999px}
+.sw span{padding:5px 14px;border-radius:999px;font-size:12.5px;font-weight:600;color:var(--mut)}
+.sw span.a{background:#fff;color:#2563eb;box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;align-items:start}
+@media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;margin-bottom:14px;overflow:hidden}
+.card>h3{margin:0;padding:13px 16px;font-size:14px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
+.ic{width:26px;height:26px;border-radius:8px;background:#eef2f9;display:inline-block}
+.cnt{margin-left:auto;font-size:11px;font-weight:700;border-radius:99px;padding:2px 10px;border:1px solid var(--line);background:var(--soft);color:var(--mut)}
+.cnt.ok{background:#ecfdf5;border-color:#a7f3d0;color:#047857}
+.bd{padding:14px 16px}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(max-width:640px){.g2{grid-template-columns:1fr}}
+.fl{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.fl label{font-size:12px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:#475569}
+.dot{color:var(--red);margin-left:4px}.dot.ok{color:#047857}
+.pill{font-size:11px;font-weight:600;border:1px dashed #cbd5e1;border-radius:99px;padding:1px 9px;color:var(--mut);background:var(--soft)}
+input.in{width:100%;font:inherit;padding:9px 12px;border:1px solid #cbd5e1;border-radius:10px;background:#fff}
+input.in:focus{outline:2px solid #c7d2e6;border-color:var(--navy)}
+input.ro{background:#f1f5f9;color:#475569}
+.hint{font-size:12px;color:var(--mut);margin-top:3px}
+.pick{display:flex;align-items:center;gap:8px;border:1px solid #cbd5e1;border-radius:10px;padding:9px 12px;font-weight:600}
+.pick small{border:1px solid var(--line);background:var(--soft);border-radius:8px;padding:1px 8px;font-weight:600;color:var(--mut)}
+.det{margin-top:8px;border:1px dashed #cbd5e1;border-radius:10px;background:var(--soft);padding:8px 12px;font-size:13px;display:grid;grid-template-columns:70px 1fr;gap:2px}
+.det span{color:var(--mut)}
+.foot{display:flex;justify-content:flex-end;gap:10px}
+.btn{font:inherit;font-weight:700;border-radius:999px;padding:10px 22px;cursor:pointer;border:1px solid var(--navy)}
+.btn.p{background:var(--navy);color:#fff}.btn.s{background:#fff;color:var(--navy)}
+.paper{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px;font-size:10.5px;color:#111;box-shadow:0 1px 3px rgba(15,23,42,.08)}
+.paper .hd{text-align:center;font-weight:700;border-bottom:2px solid #111;padding-bottom:6px;margin-bottom:8px;font-size:9.5px}
+.paper p{margin:5px 0}.paper .em{color:var(--red);border-bottom:1px dotted var(--red)}
+.paper u{text-decoration:none;border-bottom:1px dotted #64748b}
+/* ===== desain tab ===== */
+/* A. garis bawah */
+.tA{display:flex;gap:22px;border-bottom:1px solid var(--line)}
+.tA button{background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;padding:9px 2px;font:inherit;font-weight:600;color:var(--mut);cursor:pointer;display:flex;align-items:center;gap:7px}
+.tA button.on{color:var(--navy);border-bottom-color:var(--navy)}
+.tA .n{font-size:11px;font-weight:700;border-radius:99px;padding:1px 8px;background:#eef2f7;color:#475569}
+.tA .n.k{background:#fee2e2;color:var(--red)}
+/* B. kapsul */
+.tB{display:inline-flex;gap:2px;padding:3px;background:#f1f5f9;border:1px solid var(--line);border-radius:999px}
+.tB button{border:0;background:transparent;padding:6px 14px;border-radius:999px;font:inherit;font-size:12.5px;font-weight:600;color:var(--mut);cursor:pointer;display:flex;gap:7px;align-items:center}
+.tB button.on{background:#fff;color:var(--navy);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.tB .n{font-size:11px;font-weight:700;border-radius:99px;padding:0 7px;background:#e2e8f0;color:#475569}
+.tB .n.k{background:#fee2e2;color:var(--red)}
+/* C. di dalam kartu */
+.tC{display:flex;border-bottom:1px solid var(--line);background:#fff}
+.tC button{flex:1;background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;padding:12px 8px;font:inherit;font-weight:600;color:var(--mut);cursor:pointer;display:flex;gap:8px;justify-content:center;align-items:center}
+.tC button.on{color:var(--navy);border-bottom-color:var(--navy);background:#fbfcfe}
+.tC .n{font-size:11px;font-weight:700;border-radius:99px;padding:1px 8px;background:#eef2f7;color:#475569}
+.tC .n.k{background:#fee2e2;color:var(--red)}
+/* D. langkah */
+.tD{display:flex;align-items:center;gap:10px}
+.tD button{background:none;border:0;display:flex;align-items:center;gap:8px;font:inherit;font-weight:600;color:var(--mut);cursor:pointer;padding:4px 2px}
+.tD .no{width:24px;height:24px;border-radius:50%;border:1.5px solid #cbd5e1;display:grid;place-items:center;font-size:12px;font-weight:700;background:#fff}
+.tD button.on{color:var(--navy)}
+.tD button.on .no{background:var(--navy);border-color:var(--navy);color:#fff}
+.tD .ln{width:34px;height:2px;background:var(--line);border-radius:2px}
+.tD .n{font-size:11px;font-weight:700;border-radius:99px;padding:1px 8px;background:#eef2f7;color:#475569}
+.tD .n.k{background:#fee2e2;color:var(--red)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Demo: tampilan tab form BAST</h1>
+  <p class="sub">Empat gaya tab, ditaruh di posisi yang sama dengan di Detail Order. Data pura-pura.</p>
+  <div class="bar" id="opts"></div>
+  <div class="note" id="note"></div>
+
+  <div class="dt">
+    <div class="dt-h"><span class="no">11</span> Berita Acara Serah Terima (BAST)</div>
+    <div class="dt-i">BAST sudah disiapkan otomatis dari PKS. Lengkapi <b>jabatan</b> dan <b>NIP</b> Anda di bawah, lalu klik <b>Kirim ke Humas</b>.</div>
+    <div class="dt-b"><span><b>Berita Acara Serah Terima (BAST)</b> · Order #ORD-202603-0011</span><span>Layar penuh</span></div>
+    <div class="inner">
+      <div class="head"><div class="slot" id="slot"></div><div class="sw"><span class="a">Split View</span><span>Form Saja</span><span>Preview Saja</span></div></div>
+      <div class="cols">
+        <div id="form"></div>
+        <div class="card"><div class="bd"><div class="paper" id="paper"></div></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+var S = { d: 'A', tab: 'perlu', jabatan: '', nip: '' };
+var DESC = {
+  A: '<b>A. Garis bawah.</b> Cuma teks dengan garis navy di bawah tab yang aktif. Paling ringan dan tidak terlihat seperti tombol besar. Duduk sejajar dengan Split View.',
+  B: '<b>B. Kapsul kecil.</b> Gayanya sama persis dengan pilihan Split View | Form Saja | Preview Saja di kanan, jadi terasa satu keluarga. Ukurannya kecil.',
+  C: '<b>C. Menyatu di kartu.</b> Tab-nya ada di dalam kartu form (bukan melayang di luar), jadi tidak ada elemen tambahan di baris atas. Baris atas tinggal Split View.',
+  D: '<b>D. Dua langkah.</b> Ada nomor 1 dan 2 dengan garis penghubung. Terasa seperti urutan kerja: isi dulu, baru periksa data otomatis.'
+};
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function kosong(){return (S.jabatan.trim()?0:1)+(S.nip.trim()?0:1)}
+function labelPerlu(){var k=kosong();return k?k+' kosong':'lengkap'}
+function tabs(){
+  var k = kosong();
+  var n1 = '<span class="n'+(k?' k':'')+'">'+labelPerlu()+'</span>', n2 = '<span class="n">11</span>';
+  var on1 = S.tab==='perlu'?' on':'', on2 = S.tab==='oto'?' on':'';
+  if (S.d==='A') return '<div class="tA"><button class="'+on1.trim()+'" data-t="perlu">Perlu diisi '+n1+'</button><button class="'+on2.trim()+'" data-t="oto">Terisi otomatis '+n2+'</button></div>';
+  if (S.d==='B') return '<div class="tB"><button class="'+on1.trim()+'" data-t="perlu">Perlu diisi '+n1+'</button><button class="'+on2.trim()+'" data-t="oto">Terisi otomatis '+n2+'</button></div>';
+  if (S.d==='C') return '<div class="tC"><button class="'+on1.trim()+'" data-t="perlu">Perlu diisi '+n1+'</button><button class="'+on2.trim()+'" data-t="oto">Terisi otomatis '+n2+'</button></div>';
+  return '<div class="tD"><button class="'+on1.trim()+'" data-t="perlu"><span class="no">1</span>Perlu diisi '+n1+'</button><span class="ln"></span><button class="'+on2.trim()+'" data-t="oto"><span class="no">2</span>Terisi otomatis '+n2+'</button></div>';
+}
+function fld(id,label,ph){
+  var ok = S[id].trim()!=='';
+  return '<div><div class="fl"><label>'+label+'<span class="dot'+(ok?' ok':'')+'">'+(ok?'✓':'●')+'</span></label><span class="pill">Manual</span></div><input class="in" data-f="'+id+'" placeholder="'+esc(ph)+'" value="'+esc(S[id])+'"></div>';
+}
+function roF(label,v,b){return '<div><div class="fl"><label>'+label+'</label><span class="pill">'+b+'</span></div><input class="in ro" readonly value="'+esc(v)+'"></div>'}
+function paneForm(){
+  var k = kosong();
+  return '<div class="card"><h3><span class="ic"></span>Perlu diisi <span class="cnt'+(k?'':' ok')+'">'+(k?(2-k)+'/2':'✓')+'</span></h3><div class="bd"><div class="g2">'+fld('jabatan','Jabatan','')+fld('nip','NIP','Mis. 19800101 200501 1 001')+'</div><div class="hint" style="margin-top:6px">Isi jabatan Anda sebagai Pihak Kedua.</div></div></div>' +
+    '<div class="card"><h3><span class="ic"></span>Mengetahui / Mengesahkan</h3><div class="bd"><div class="fl"><label>Pejabat yang mengetahui / mengesahkan</label></div><div class="pick"><small>Kepala</small>Dodiet Prasetyo</div><div class="det"><span>Nama</span><b>Dodiet Prasetyo</b><span>NIP</span><b>-</b><span>Tertulis</span><b>Kepala</b></div></div></div>';
+}
+function paneOto(){
+  return '<div class="card"><h3><span class="ic"></span>Nomor dan tanggal BAST</h3><div class="bd"><div class="g2">'+roF('Nomor BAST','B/4/BBSPJIS/HK/XI/2026','Dari PKS')+roF('Tanggal BAST','29/11/2026','Otomatis')+'</div></div></div>' +
+    '<div class="card"><h3><span class="ic"></span>Pihak Pertama (klien) <span class="cnt ok">✓</span></h3><div class="bd"><div class="g2">'+roF('Perusahaan','PT Surabaya Mekabox','Dari PKS')+roF('Nama penandatangan','Asdaa','Dari PKS')+roF('Jabatan','Direktur','Dari PKS')+roF('Alamat','Jl. Raya Bambe Km. 18','Dari PKS')+'</div></div></div>' +
+    '<div class="card"><h3><span class="ic"></span>Pekerjaan dan dasar PKS <span class="cnt ok">✓</span></h3><div class="bd"><div class="g2">'+roF('Nomor PKS','B/4/BBSPJIS/HK/XI/2026','Dari PKS')+roF('Tanggal PKS','12/11/2026','Dari PKS')+'</div></div></div>';
+}
+function render(){
+  document.querySelectorAll('.opt').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-d')===S.d)});
+  $('note').innerHTML = DESC[S.d];
+  var inCard = S.d==='C';
+  $('slot').innerHTML = inCard ? '' : tabs();
+  var aktif = document.activeElement, id = aktif && aktif.getAttribute && aktif.getAttribute('data-f'), pos = id ? aktif.selectionStart : 0;
+  var body = S.tab==='perlu' ? paneForm() : paneOto();
+  var isi = S.tab==='perlu' ? body : body;
+  if (inCard) {
+    // tab menyatu: kartu pertama diberi tab di atasnya
+    $('form').innerHTML = '<div class="card">'+tabs()+'<div style="padding:14px 16px 2px">'+(S.tab==='perlu'?paneForm():paneOto())+'</div></div>';
+  } else { $('form').innerHTML = isi; }
+  $('form').innerHTML += '<div class="foot"><button class="btn s">Draft tersimpan</button><button class="btn p">Kirim ke Humas</button></div>';
+  if (id) { var e = document.querySelector('[data-f="'+id+'"]'); if (e) { e.focus(); try{e.setSelectionRange(pos,pos)}catch(x){} } }
+  paper();
+}
+function paper(){
+  var j=S.jabatan.trim(), n=S.nip.trim();
+  $('paper').innerHTML='<div class="hd">BADAN STANDARDISASI DAN KEBIJAKAN JASA INDUSTRI<br>BALAI BESAR STANDARDISASI DAN PELAYANAN JASA INDUSTRI SELULOSA</div><p style="text-align:center"><b>BERITA ACARA</b><br>NOMOR : <u>B/4/BBSPJIS/HK/XI/2026</u></p><p>1. Nama : <u>Asdaa</u> · Direktur<br>&nbsp;&nbsp;&nbsp;PT Surabaya Mekabox</p><p>2. Nama : <u>Rina Masriani</u><br>&nbsp;&nbsp;&nbsp;NIP &amp; Jabatan : '+(n?esc(n):'<span class="em">.....</span>')+' &amp; '+(j?esc(j):'<span class="em">.....</span>')+'</p><p style="text-align:center;margin-top:14px">Mengetahui / Mengesahkan<br>Kepala<br><br><u>Dodiet Prasetyo</u></p>';
+}
+document.getElementById('opts').innerHTML = [['A','A · Garis bawah'],['B','B · Kapsul kecil'],['C','C · Menyatu di kartu'],['D','D · Dua langkah']].map(function(x){return '<button class="opt" data-d="'+x[0]+'">'+x[1]+'</button>'}).join('');
+document.addEventListener('click',function(e){
+  var d=e.target.closest('[data-d]'); if(d){S.d=d.getAttribute('data-d');render();return}
+  var t=e.target.closest('[data-t]'); if(t){S.tab=t.getAttribute('data-t');render()}
+});
+document.addEventListener('input',function(e){
+  var f=e.target.getAttribute('data-f'); if(!f)return; S[f]=e.target.value; paper();
+  var k=kosong(); document.querySelectorAll('.n').forEach(function(n){ if(/kosong|lengkap/.test(n.textContent)){ n.textContent=labelPerlu(); n.classList.toggle('k',!!k);} });
+  var l=e.target.parentNode.querySelector('.dot'); if(l){ var ok=e.target.value.trim()!==''; l.textContent=ok?'✓':'●'; l.classList.toggle('ok',ok); }
+  var c=document.querySelector('.cnt'); if(c&&/\//.test(c.textContent)||(c&&c.textContent==='✓')){ c.textContent=k?(2-k)+'/2':'✓'; c.classList.toggle('ok',!k); }
+});
+render();
+</script>
+</body>
+</html>

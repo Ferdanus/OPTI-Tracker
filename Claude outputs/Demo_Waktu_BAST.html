@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo Waktu BAST</title>
+<style>
+  :root { --bg:#f6f8fb; --card:#fff; --line:#e2e8f0; --tx:#0f172a; --mut:#64748b; --navy:#1e293b; --soft:#f1f5f9; --red:#b91c1c; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--tx); font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; padding:20px 16px 40px; }
+  h1 { font-size:18px; margin:0 0 4px; }
+  .intro { color:var(--mut); margin:0 0 14px; font-size:13px; max-width:880px; }
+  .opts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-bottom:14px; }
+  @media (max-width:820px){ .opts { grid-template-columns:minmax(0,1fr); } }
+  .opt { text-align:left; font:inherit; background:var(--card); border:1.5px solid var(--line); border-radius:12px; padding:10px 12px; cursor:pointer; transition:border-color .15s, box-shadow .15s; }
+  .opt:hover { border-color:#94a3b8; }
+  .opt.on { border-color:var(--navy); box-shadow:0 0 0 3px rgba(30,41,59,.10); }
+  .opt .h { display:flex; align-items:center; gap:8px; font-weight:700; font-size:13px; margin-bottom:3px; }
+  .opt .h i { width:22px; height:22px; border-radius:50%; background:var(--soft); color:var(--navy); display:grid; place-items:center; font-style:normal; font-size:11px; flex-shrink:0; }
+  .opt.on .h i { background:var(--navy); color:#fff; }
+  .opt p { margin:0; font-size:12px; color:var(--mut); }
+  .box { background:#fff; border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+  .scroll { overflow-x:auto; }
+  table.t { width:100%; border-collapse:collapse; font-size:12.5px; min-width:820px; }
+  .t th { text-align:left; font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--mut); padding:9px 10px; border-bottom:1px solid var(--line); background:#f8fafc; white-space:nowrap; }
+  .t td { padding:12px 10px; vertical-align:top; border-bottom:1px solid var(--soft); }
+  .t tr:last-child td { border-bottom:0; }
+  .tab { display:inline-block; font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; padding:2px 8px; border-radius:999px; background:var(--soft); color:#475569; margin-bottom:5px; }
+  .mono { font-family:ui-monospace,Consolas,monospace; font-weight:700; color:var(--navy); font-size:12.5px; white-space:nowrap; }
+  .s { font-size:11px; line-height:1.3; color:var(--mut); }
+  .s.b { color:var(--tx); font-weight:700; }
+  .s.r { color:var(--red); font-weight:700; }
+  .tl { margin-top:4px; }
+  .pill { display:inline-flex; align-items:center; border:1px solid var(--line); border-radius:999px; padding:3px 10px; font-size:12px; font-weight:600; background:#fff; white-space:nowrap; }
+  .pill.r { border-color:#fecaca; background:#fef2f2; color:var(--red); }
+  .k2 { font-size:11.5px; color:var(--mut); }
+  .note { background:#f8fafc; border:1px dashed #cbd5e1; border-radius:10px; padding:10px 12px; font-size:12.5px; color:#475569; margin-top:10px; max-width:980px; }
+  .note b { color:var(--tx); }
+</style>
+</head>
+<body>
+<h1>Waktu di kolom No. PKS (daftar BAST Humas)</h1>
+<p class="intro">BAST disusun dan dikirim oleh Ketua Tim, lalu Humas yang membuka dan menyelesaikannya. Pilih susunan waktu yang paling pas untuk dibaca Humas. Semua data fiktif, tanggal dan lama di sini hanya contoh.</p>
+<div class="opts" id="opts"></div>
+<div class="box scroll" id="tbl"></div>
+<div class="note" id="note"></div>
+
+<script>
+(function () {
+  var o = 'C';
+  var OPT = {
+    A: { h:'Yang sekarang', p:'Dikirim, Dibuka Humas, Selesai, lalu lama berjalan/pengerjaan.' },
+    B: { h:'Sebut Katim sebagai pengirim', p:'Dikirim oleh nama Ketua Tim, lalu "Menunggu Humas" selama sekian.' },
+    C: { h:'Ringkas 2 baris', p:'Dikirim Katim + satu baris tebal yang merangkum status dan lamanya.' }
+  };
+  var CAT = {
+    A: '<b>Paling lengkap</b>, tiap kejadian punya barisnya sendiri (3 sampai 5 baris). Kekurangannya, "Dikirim" dan "Dibuka" sudah tampil lagi di kolom Keterangan, jadi terasa dobel dan barisnya tinggi.',
+    B: '<b>Jelas siapa yang mengirim</b> dan "Menunggu Humas" membuat lamanya terasa seperti tugas Humas. Tapi nama Katim juga sudah ada di Keterangan ("Dikirim … oleh Rina"), jadi agak dobel.',
+    C: '<b>Paling ringkas</b>, sama tingginya dengan kolom No. PKS. Satu baris tebal langsung menjawab "sudah dibuka belum, dan sudah berapa lama", sedangkan nama pengirim tetap di kolom Keterangan. Merah hanya untuk "Belum dibuka".'
+  };
+  var ROWS = [
+    { tab:'Draft',   no:'B/6/BBSPJIS/HK/XI/2026', mitra:'PT Sampel Tissue Makmur', st:['Disusun Ketua Tim',''], kat:'Rina',
+      A:[['Disusun Ketua Tim']], B:[['Disusun Ketua Tim (Rina)'],['Belum dikirim','b']], C:[['Disusun Ketua Tim'],['Belum dikirim','b']] },
+    { tab:'Perlu Tindakan', no:'B/4/BBSPJIS/HK/XI/2026', mitra:'PT Contoh Kertas Nusantara', st:['Menunggu Humas','r'], kat:'Rina',
+      A:[['Dikirim 26 Nov 09:10'],['Belum dibuka Humas','r'],['Berjalan 1 hari 23 jam','b']],
+      B:[['Dikirim Rina 26 Nov 09:10'],['Belum dibuka Humas','r'],['Menunggu Humas 1 hari 23 jam','b']],
+      C:[['Dikirim Katim 26 Nov 09:10'],['Belum dibuka · 1 hari 23 jam','r']] },
+    { tab:'Perlu Tindakan', no:'B/5/BBSPJIS/HK/XI/2026', mitra:'PT Fiktif Packaging Sukses', st:['Menunggu Humas','r'], kat:'Aji',
+      A:[['Dikirim 27 Nov 13:00'],['Dibuka Humas 27 Nov 14:30'],['Berjalan 19 jam 20 mnt','b']],
+      B:[['Dikirim Aji 27 Nov 13:00'],['Dibuka Humas 27 Nov 14:30'],['Menunggu Humas 19 jam 20 mnt','b']],
+      C:[['Dikirim Katim 27 Nov 13:00'],['Dibuka 27 Nov 14:30 · 19 jam 20 mnt','b']] },
+    { tab:'Selesai', no:'B/2/BBSPJIS/HK/XI/2026', mitra:'PT Uji Selulosa Prima', st:['BAST Selesai',''], kat:'Rina',
+      A:[['Dikirim 20 Nov 08:00'],['Dibuka Humas 20 Nov 09:00'],['Selesai 22 Nov 10:30'],['Pengerjaan 2 hari 2 jam','b']],
+      B:[['Dikirim Rina 20 Nov 08:00'],['Dibuka Humas 20 Nov 09:00'],['Selesai 22 Nov 10:30'],['Pengerjaan Humas 2 hari 2 jam','b']],
+      C:[['Dikirim Katim 20 Nov 08:00'],['Selesai 22 Nov 10:30 · 2 hari 2 jam','b']] }
+  ];
+  function lines(arr) {
+    return '<div class="tl">' + arr.map(function (l) { return '<div class="s ' + (l[1] || '') + '">' + l[0] + '</div>'; }).join('') + '</div>';
+  }
+  function render() {
+    document.getElementById('opts').innerHTML = Object.keys(OPT).map(function (x) {
+      return '<button class="opt' + (x === o ? ' on' : '') + '" data-o="' + x + '"><div class="h"><i>' + x + '</i>' + OPT[x].h + '</div><p>' + OPT[x].p + '</p></button>';
+    }).join('');
+    var h = '<table class="t"><thead><tr><th style="width:230px">No. PKS</th><th>Judul kegiatan &amp; klien</th><th>Status alur</th><th>Keterangan</th></tr></thead><tbody>';
+    ROWS.forEach(function (r) {
+      var ket = r.tab === 'Draft' ? 'Belum dikirim Ketua Tim (' + r.kat + ')' : 'Dikirim oleh ' + r.kat;
+      h += '<tr><td><span class="tab">' + r.tab + '</span><div class="mono">' + r.no + '</div>' + lines(r[o]) + '</td>' +
+        '<td><b>' + r.mitra + '</b><div class="k2">Uji Daya Serap Air</div></td>' +
+        '<td><span class="pill ' + r.st[1] + '">' + r.st[0] + '</span></td>' +
+        '<td><div class="k2">' + ket + '</div></td></tr>';
+    });
+    document.getElementById('tbl').innerHTML = h + '</tbody></table>';
+    document.getElementById('note').innerHTML = CAT[o];
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('.opt');
+    if (b) { o = b.getAttribute('data-o'); render(); }
+  });
+  render();
+})();
+</script>
+</body>
+</html>
