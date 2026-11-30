@@ -96,6 +96,13 @@ class PksMitraController extends Controller {
         $poId = (int) $params['id'];
         $k = $this->ambilPks($poId);
         if (!$k) { $this->json(['ok' => false, 'pesan' => 'PKS tidak ditemukan atau belum selesai dibuat Humas.'], 404); }
+        $ordIdPks = (int) ($k['order_id'] ?? 0);
+        if ($ordIdPks > 0) {
+            $ordRow = $this->db->exec('SELECT status FROM order_layanan WHERE id = ? LIMIT 1', [1 => $ordIdPks]);
+            if (!empty($ordRow[0]) && strtolower(trim((string) ($ordRow[0]['status'] ?? ''))) === 'selesai' && !$this->canEditSubmittedData(true, $ordIdPks)) {
+                $this->json(['ok' => false, 'pesan' => 'Order sudah selesai dan terkunci. File PKS bertanda tangan tidak dapat diubah tanpa izin Superadmin.'], 422);
+            }
+        }
 
         $berkas = $this->kumpulkanBerkas();
         if (!$berkas) {

@@ -510,8 +510,10 @@ $this->f3->set('jumlah_notif_po_selulosa', $notifPo['selulosa']);
                 $whereDivPenunjukan = ($role === 'ketua_tim' && in_array($layanan, array('selulosa', 'lingkungan'))) ? "o.jenis_layanan_opti = '{$layanan}' AND" : "";
                 $sqlPenunjukan = "SELECT COUNT(*) as c FROM order_layanan o
                                   WHERE {$whereDivPenunjukan} o.disposisi_katim_at IS NOT NULL
-                                    AND o.status_keuangan IN ('lunas', 'terbayar_sebagian')
-                                    AND (o.tanggal_terima_sampel IS NOT NULL OR o.tanggal_spm_mulai IS NOT NULL)
+                                    AND (o.status_keuangan = 'lunas'
+                                         OR EXISTS (SELECT 1 FROM opti_pembayaran pb WHERE pb.order_id = o.id AND pb.is_kesanggupan_bayar = 1 AND pb.status_verifikasi = 'terverifikasi')
+                                         OR (EXISTS (SELECT 1 FROM tb_surat_penawaran skx WHERE skx.order_id = o.id AND skx.surat_kesanggupan_bayar IS NOT NULL AND skx.surat_kesanggupan_bayar <> '')
+                                             AND EXISTS (SELECT 1 FROM opti_pembayaran pb2 WHERE pb2.order_id = o.id AND pb2.status_verifikasi = 'terverifikasi' AND pb2.jumlah > 0)))
                                     AND o.ketua_pelaksana_id IS NULL
                                     AND COALESCE(o.status, '') NOT IN ('batal', 'ditolak', 'selesai')";
                 $resPenunjukan = $this->db->exec($sqlPenunjukan);
@@ -1410,34 +1412,33 @@ $this->f3->set('jumlah_notif_po_selulosa', $notifPo['selulosa']);
      * + SPM (Tahap 7) SUDAH DIAKTIFKAN. Simpan draf SPM belum mengisi tanggal_spm_mulai / tanggal_terima_sampel, jadi tidak lolos.
      */
     protected function sqlSyaratPoMasuk($o = 'o') {
-        return "(EXISTS (SELECT 1 FROM tb_surat_penawaran spd WHERE spd.order_id = {$o}.id AND spd.status_respon_klien = 'deal')"
+        return "(EXISTS (SELECT 1 FROM tb_surat_penawaran spd WHERE spd.order_id = {$o}.id AND COALESCE(spd.status, '') <> 'draft' AND spd.status_respon_klien = 'deal')"
             . " AND ({$o}.tanggal_spm_mulai IS NOT NULL OR {$o}.tanggal_terima_sampel IS NOT NULL)"
-            . " AND ({$o}.status_keuangan IN ('lunas', 'terbayar_sebagian', 'sebagian')"
-            . " OR EXISTS (SELECT 1 FROM opti_pembayaran pbx WHERE pbx.order_id = {$o}.id AND pbx.status_verifikasi = 'terverifikasi')"
-            . " OR EXISTS (SELECT 1 FROM tb_surat_penawaran skx WHERE skx.order_id = {$o}.id AND skx.surat_kesanggupan_bayar IS NOT NULL AND skx.surat_kesanggupan_bayar <> '')))";
+            . " AND ({$o}.status_keuangan = 'lunas'"
+            . " OR EXISTS (SELECT 1 FROM opti_pembayaran pbx WHERE pbx.order_id = {$o}.id AND pbx.is_kesanggupan_bayar = 1 AND pbx.status_verifikasi = 'terverifikasi')"
+            . " OR (EXISTS (SELECT 1 FROM tb_surat_penawaran skx WHERE skx.order_id = {$o}.id AND skx.surat_kesanggupan_bayar IS NOT NULL AND skx.surat_kesanggupan_bayar <> '')"
+            . "     AND EXISTS (SELECT 1 FROM opti_pembayaran pb2 WHERE pb2.order_id = {$o}.id AND pb2.status_verifikasi = 'terverifikasi' AND pb2.jumlah > 0))))";
     }
 
     /**
-     * Syarat penerbitan PO Kegiatan sebuah order: pembayaran SUDAH MULAI (termin pertama / bayar sebagian / lunas,
-     * atau dicatat via Surat Kesanggupan Bayar) DAN titik awal pengerjaan / SPM sudah aktif.
-     * Tidak perlu menunggu lunas.
-     * @return array ['ok' => bool, 'bayar' => bool, 'spm' => bool]
+     * Syarat penerbitan PO Kegiatan sebuah order: pembayaran WAJIB LUNAS (atau Surat Kesanggupan Bayar terverifikasi Keuangan / file SKB + termin terverifikasi)
+     * DAN titik awal pengerjaan / SPM sudah aktif.
+     * @return array ['ok' => bool, 'bayar' => bool, 'lunas' => bool, 'spm' => bool, 'deal' => bool, 'pesan' => string]
      */
     protected function syaratPoTerpenuhi($orderId) {
         $orderId = (int) $orderId;
         try {
             $r = $this->db->exec(
                 "SELECT o.status_keuangan, o.estimasi_biaya, o.tanggal_spm_mulai, o.tanggal_terima_sampel, o.status AS status_order,
-                        (SELECT COUNT(*) FROM tb_surat_penawaran dl WHERE dl.order_id = o.id AND dl.status_respon_klien = 'deal') AS jumlah_deal,
+                        (SELECT COUNT(*) FROM tb_surat_penawaran dl WHERE dl.order_id = o.id AND COALESCE(dl.status, '') <> 'draft' AND dl.status_respon_klien = 'deal') AS jumlah_deal,
                         COALESCE(sp.nominal_penawaran, 0) AS nominal_penawaran,
                         COALESCE(sp.surat_kesanggupan_bayar, '') AS surat_kesanggupan_bayar,
-                        (SELECT COALESCE(SUM(jumlah), 0) FROM opti_pembayaran p WHERE p.order_id = o.id AND p.status_verifikasi = 'terverifikasi') AS total_terbayar,
-                        (SELECT COUNT(*) FROM opti_pembayaran p WHERE p.order_id = o.id AND p.is_kesanggupan_bayar = 1 AND p.status_verifikasi = 'terverifikasi') AS jumlah_kb,
-                        (SELECT COUNT(*) FROM opti_pembayaran p WHERE p.order_id = o.id AND (p.is_kesanggupan_bayar = 0 OR p.is_kesanggupan_bayar IS NULL) AND p.status_verifikasi = 'terverifikasi') AS jumlah_bayar
+                        (SELECT COALESCE(SUM(jumlah), 0) FROM opti_pembayaran p WHERE p.order_id = o.id AND (p.is_kesanggupan_bayar = 0 OR p.is_kesanggupan_bayar IS NULL) AND p.status_verifikasi = 'terverifikasi') AS total_terbayar,
+                        (SELECT COUNT(*) FROM opti_pembayaran p WHERE p.order_id = o.id AND p.is_kesanggupan_bayar = 1 AND p.status_verifikasi = 'terverifikasi') AS jumlah_kb
                  FROM order_layanan o
                  LEFT JOIN tb_surat_penawaran sp ON sp.id = (
                      SELECT id FROM tb_surat_penawaran
-                     WHERE order_id = o.id
+                     WHERE order_id = o.id AND COALESCE(status, '') <> 'draft'
                      ORDER BY (status_respon_klien = 'deal') DESC, id DESC
                      LIMIT 1
                  )
@@ -1453,7 +1454,8 @@ $this->f3->set('jumlah_notif_po_selulosa', $notifPo['selulosa']);
         $biayaAcuan = (float)($r[0]['nominal_penawaran'] ?: $r[0]['estimasi_biaya']);
         $totalTerbayar = (float)($r[0]['total_terbayar'] ?? 0);
         $jumlahKb = (int)($r[0]['jumlah_kb'] ?? 0);
-        $punyaSkb = ($jumlahKb > 0) || !empty(trim((string)($r[0]['surat_kesanggupan_bayar'] ?? '')));
+        $punyaFileSkb = !empty(trim((string)($r[0]['surat_kesanggupan_bayar'] ?? '')));
+        $punyaSkb = ($jumlahKb > 0) || ($punyaFileSkb && $totalTerbayar > 0);
         $statusKeu = (string)($r[0]['status_keuangan'] ?? '');
 
         $lunas = ($statusKeu === 'lunas')
@@ -1467,18 +1469,16 @@ $this->f3->set('jumlah_notif_po_selulosa', $notifPo['selulosa']);
             } catch (\Exception $e) {}
         }
 
-        // PO cukup menunggu pembayaran SUDAH MULAI (termin pertama / bayar sebagian / lunas / SKB), tidak perlu lunas
-        $bayar = $lunas
-              || in_array($statusKeu, ['terbayar_sebagian', 'sebagian'], true)
-              || ((int) ($r[0]['jumlah_bayar'] ?? 0) > 0);
+        // PO wajib pembayaran LUNAS atau Surat Kesanggupan Bayar terverifikasi Keuangan
+        $bayar = $lunas;
         $spm   = !empty($r[0]['tanggal_spm_mulai']) || !empty($r[0]['tanggal_terima_sampel']);
         // Surat Penawaran wajib sudah DEAL (disetujui klien). Tanpa itu PO tidak boleh dibuat, dikirim, atau disetujui.
         $deal  = ((int) ($r[0]['jumlah_deal'] ?? 0)) > 0;
         $aktif = !in_array(strtolower(trim((string) ($r[0]['status_order'] ?? ''))), ['batal', 'ditolak'], true);
         if (!$deal) { $pesan = 'Surat Penawaran order ini belum berstatus DEAL (disetujui klien).'; }
         elseif (!$aktif) { $pesan = 'Order ini sudah dibatalkan atau ditolak.'; }
-        elseif (!$bayar && !$spm) { $pesan = 'Belum ada pembayaran tercatat dan SPM belum diaktifkan.'; }
-        elseif (!$bayar) { $pesan = 'Belum ada pembayaran yang tercatat pada order ini.'; }
+        elseif (!$bayar && !$spm) { $pesan = 'Pembayaran belum lunas (atau belum ada SKB terverifikasi) dan SPM belum diaktifkan.'; }
+        elseif (!$bayar) { $pesan = 'Pembayaran order ini belum lunas (atau belum ada Surat Kesanggupan Bayar terverifikasi Keuangan).'; }
         elseif (!$spm) { $pesan = 'SPM (Tahap 7) belum diaktifkan.'; }
         else { $pesan = ''; }
         return ['ok' => ($deal && $aktif && $bayar && $spm), 'bayar' => $bayar, 'lunas' => $lunas, 'spm' => $spm, 'deal' => $deal, 'pesan' => $pesan];
@@ -1486,8 +1486,7 @@ $this->f3->set('jumlah_notif_po_selulosa', $notifPo['selulosa']);
 
     /**
      * Syarat penunjukan PIC PO / Ketua Pelaksana (Tahap 7):
-     * Penawaran harus sudah DEAL dan pembayaran telah dimulai/didisposisikan (atau lunas / SKB),
-     * tanpa mewajibkan SPM aktif lebih dulu agar tidak deadlock dengan aktivasi SPM.
+     * Penawaran harus sudah DEAL (bukan draft) dan pembayaran WAJIB LUNAS atau Surat Kesanggupan Bayar terverifikasi / file SKB + termin terverifikasi.
      */
     protected function syaratTunjukPelaksanaTerpenuhi(int $orderId): array {
         $orderId = (int)$orderId;
@@ -1496,13 +1495,15 @@ $this->f3->set('jumlah_notif_po_selulosa', $notifPo['selulosa']);
         }
         try {
             $r = $this->db->exec(
-                "SELECT o.status_penawaran, o.status_keuangan, o.disposisi_katim_at,
-                        sp.status_respon_klien,
-                        (SELECT COUNT(*) FROM opti_pembayaran p WHERE p.order_id = o.id AND p.status_verifikasi = 'terverifikasi') AS jml_bayar
+                "SELECT o.status_penawaran, o.status_keuangan, o.estimasi_biaya,
+                        sp.status AS sp_status, sp.status_respon_klien, COALESCE(sp.nominal_penawaran, 0) AS nominal_penawaran,
+                        COALESCE(sp.surat_kesanggupan_bayar, '') AS surat_kesanggupan_bayar,
+                        (SELECT COALESCE(SUM(p.jumlah), 0) FROM opti_pembayaran p WHERE p.order_id = o.id AND (p.is_kesanggupan_bayar = 0 OR p.is_kesanggupan_bayar IS NULL) AND p.status_verifikasi = 'terverifikasi') AS total_terbayar,
+                        (SELECT COUNT(*) FROM opti_pembayaran p WHERE p.order_id = o.id AND p.is_kesanggupan_bayar = 1 AND p.status_verifikasi = 'terverifikasi') AS jml_skb
                  FROM order_layanan o
                  LEFT JOIN tb_surat_penawaran sp ON sp.id = (
                      SELECT id FROM tb_surat_penawaran
-                     WHERE order_id = o.id
+                     WHERE order_id = o.id AND COALESCE(status, '') <> 'draft'
                      ORDER BY (status_respon_klien = 'deal') DESC, id DESC
                      LIMIT 1
                  )
@@ -1516,11 +1517,16 @@ $this->f3->set('jumlah_notif_po_selulosa', $notifPo['selulosa']);
             return ['ok' => false, 'deal' => false, 'bayar_mulai' => false];
         }
         $row = $r[0];
-        $deal = (($row['status_penawaran'] ?? '') === 'deal') || (($row['status_respon_klien'] ?? '') === 'deal');
-        $bayarMulai = !empty($row['disposisi_katim_at'])
-            || in_array($row['status_keuangan'] ?? '', ['terbayar_sebagian', 'sebagian', 'lunas'], true)
-            || ((int)($row['jml_bayar'] ?? 0) > 0);
-        return ['ok' => ($deal && $bayarMulai), 'deal' => $deal, 'bayar_mulai' => $bayarMulai];
+        $spNotDraft = (($row['sp_status'] ?? '') !== 'draft');
+        $deal = (($row['status_penawaran'] ?? '') === 'deal') || ($spNotDraft && ($row['status_respon_klien'] ?? '') === 'deal');
+        $biayaAcuan = (float)(!empty($row['nominal_penawaran']) ? $row['nominal_penawaran'] : ($row['estimasi_biaya'] ?? 0));
+        $totalTerbayar = (float)($row['total_terbayar'] ?? 0);
+        $punyaFileSkb = !empty(trim((string)($row['surat_kesanggupan_bayar'] ?? '')));
+        $bayarTuntas = (($row['status_keuangan'] ?? '') === 'lunas')
+            || ((int)($row['jml_skb'] ?? 0) > 0)
+            || ($punyaFileSkb && $totalTerbayar > 0)
+            || ($biayaAcuan > 0 && $totalTerbayar >= $biayaAcuan);
+        return ['ok' => ($deal && $bayarTuntas), 'deal' => $deal, 'bayar_mulai' => $bayarTuntas, 'bayar_tuntas' => $bayarTuntas];
     }
     public function getMasterPenandatanganData()
     {

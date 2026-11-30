@@ -125,8 +125,8 @@ class OptiPembayaran extends \DB\SQL\Mapper {
             array(1 => $orderId)
         );
         $punyaSkb = ((int)($skbRows[0]['cnt'] ?? 0) > 0);
-        $sisaPiutang = $punyaSkb ? 0.0 : max(0, $totalBiaya - $totalTerbayar);
-        $persenLunas = $punyaSkb ? 100.0 : ($totalBiaya > 0 ? min(100, round(($totalTerbayar / $totalBiaya) * 100, 1)) : 0);
+        $sisaPiutang = max(0, $totalBiaya - $totalTerbayar);
+        $persenLunas = ($totalBiaya > 0 ? min(100, round(($totalTerbayar / $totalBiaya) * 100, 1)) : 0);
 
         $invoices = (new OptiInvoice($this->db))->getByOrderId($orderId);
         $totalTertagih = 0;
@@ -135,9 +135,9 @@ class OptiPembayaran extends \DB\SQL\Mapper {
         }
 
         $statusKeuangan = (($order['status_keuangan'] ?? '') === 'menunggu_pembayaran') ? 'menunggu_pembayaran' : 'belum_ditagih';
-        if ($punyaSkb || ($totalTerbayar >= $totalBiaya && $totalBiaya > 0)) {
+        if ($totalTerbayar >= $totalBiaya && $totalBiaya > 0) {
             $statusKeuangan = 'lunas';
-        } elseif ($totalTerbayar > 0) {
+        } elseif ($totalTerbayar > 0 || $punyaSkb) {
             $statusKeuangan = 'terbayar_sebagian';
         } elseif ($totalTertagih > 0) {
             $statusKeuangan = 'menunggu_pembayaran';
@@ -203,12 +203,10 @@ class OptiPembayaran extends \DB\SQL\Mapper {
                 : (float)$acuanRows[0]['estimasi_biaya'];
         }
 
-        if ($punyaSkb) {
-            $statusBaru = 'lunas';
-        } elseif ($biayaAcuan > 0) {
-            $statusBaru = ($totalBayar >= $biayaAcuan) ? 'lunas' : ($totalBayar > 0 ? 'terbayar_sebagian' : 'menunggu_pembayaran');
+        if ($biayaAcuan > 0) {
+            $statusBaru = ($totalBayar >= $biayaAcuan) ? 'lunas' : (($totalBayar > 0 || $punyaSkb) ? 'terbayar_sebagian' : 'menunggu_pembayaran');
         } else {
-            $statusBaru = ($totalBayar > 0) ? 'lunas' : 'menunggu_pembayaran';
+            $statusBaru = ($totalBayar > 0) ? 'lunas' : ($punyaSkb ? 'terbayar_sebagian' : 'menunggu_pembayaran');
         }
 
         $order = new OrderLayanan($this->db);

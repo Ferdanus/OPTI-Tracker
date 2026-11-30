@@ -243,7 +243,7 @@ class SuratPenawaran extends \DB\SQL\Mapper
         }
 
         // PROTEKSI PERMANEN: Jika order sudah DEAL dan berlanjut ke pembayaran/pelaksanaan (Tahap 6/7/8)
-        $orderHasDeal = (($order['status_penawaran'] ?? '') === 'deal') || (!empty($existing) && ($existing['status_respon_klien'] ?? '') === 'deal');
+        $orderHasDeal = (($order['status_penawaran'] ?? '') === 'deal') || (!empty($existing) && ($existing['status'] ?? '') !== 'draft' && ($existing['status_respon_klien'] ?? '') === 'deal');
         if ($orderHasDeal) {
             $isLunas = ($order['status_keuangan'] ?? '') === 'lunas';
             $hasBayar = !empty($this->db->exec("SELECT id FROM opti_pembayaran WHERE order_id = ? LIMIT 1", [1 => $orderId]));

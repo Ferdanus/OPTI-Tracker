@@ -6318,7 +6318,7 @@
                             </check>
                         </true>
                         <false>
-                            <check if="{{ (@bayar_mulai) && @penawaran && @penawaran.status_respon_klien == 'deal' }}">
+                            <check if="{{ (@bayar_tuntas) && @penawaran && @penawaran.status_respon_klien == 'deal' }}">
                                 <check if="{{ empty(@order.ketua_pelaksana_id) }}">
                                     <span class="badge border" style="background-color: #f1f5f9; color: #0f2a4a; border-color: #cbd5e1 !important;"><i class="bi bi-person-gear me-1"></i> Menunggu Penunjukan PIC PO</span>
                                 </check>
@@ -6326,7 +6326,7 @@
                                     <span class="badge bg-primary-subtle text-primary border border-primary-subtle"><i class="bi bi-clock-history me-1"></i> Menunggu Titik Awal SPM</span>
                                 </check>
                             </check>
-                            <check if="{{ !((@bayar_mulai) && @penawaran && @penawaran.status_respon_klien == 'deal') }}">
+                            <check if="{{ !((@bayar_tuntas) && @penawaran && @penawaran.status_respon_klien == 'deal') }}">
                                 <span class="badge bg-light text-secondary border"><i class="bi bi-lock-fill me-1"></i> Terkunci</span>
                             </check>
                         </false>
@@ -6334,8 +6334,8 @@
                 </div>
 
                 <div class="p-4">
-                    <!-- Terbuka jika penawaran DEAL dan bukti pembayaran sudah ada -->
-                    <check if="{{ (@bayar_mulai) && @penawaran && @penawaran.status_respon_klien == 'deal' }}">
+                    <!-- Terbuka jika penawaran DEAL dan pembayaran sudah lunas / SKB terverifikasi -->
+                    <check if="{{ (@bayar_tuntas) && @penawaran && @penawaran.status_respon_klien == 'deal' }}">
 
                         <!-- ======================================================== -->
                         <!-- KONDISI A: KETUA TIM BELUM MENUNJUK PIC PO / KETUA PELAKSANA -->
@@ -6573,7 +6573,7 @@
                                                 <check if="{{ @order.spm_trigger_tipe == 'tanda_tangan_pks' }}">Tanggal Aktivasi SPM:</check>
                                                 <check if="{{ empty(@order.spm_trigger_tipe) || @order.spm_trigger_tipe == 'sampel_diterima' }}">Tanggal Titik Awal:</check>
                                             </label>
-                                            <input type="date" name="tanggal_spm_mulai" class="form-control form-control-sm" value="{{ @order.tanggal_spm_mulai ?: (@order.tanggal_terima_sampel ?: date('Y-m-d')) }}" required>
+                                            <input type="date" name="tanggal_spm_mulai" class="form-control form-control-sm" value="{{ @order.tanggal_spm_mulai ?: (@order.tanggal_terima_sampel ?: (@order.tanggal_spm_draft ?: date('Y-m-d'))) }}" required>
                                         </div>
                                         <div class="col-md-4">
                                             <label class="form-label small fw-bold text-dark mb-1">Durasi Pelayanan (SPM):</label>
@@ -6664,10 +6664,10 @@
                             Titik awal pengerjaan dan batas waktu pengerjaan (SPM) akan aktif setelah Surat Penawaran berstatus <strong>DEAL</strong> dan pembayaran dikonfirmasi.
                         </div>
                     </check>
-                    <check if="{{ @penawaran && @penawaran.status_respon_klien == 'deal' && !@bayar_mulai }}">
+                    <check if="{{ @penawaran && @penawaran.status_respon_klien == 'deal' && !@bayar_tuntas }}">
                         <div class="p-3 text-center text-muted bg-light rounded-3 small">
                             <i class="bi bi-lock-fill text-secondary opacity-50 me-1"></i>
-                            Titik awal pengerjaan dan pengerjaan kegiatan akan aktif setelah <strong>Tim Keuangan mencatat pembayaran</strong> pelanggan di atas (termin pertama pun sudah cukup).
+                            Titik awal pengerjaan dan pengerjaan kegiatan akan aktif setelah <strong>Tim Keuangan memverifikasi pelunasan pembayaran</strong> (atau Surat Kesanggupan Bayar terverifikasi) pada <strong>Tahap 6</strong>.
                         </div>
                     </check>
                 </div>

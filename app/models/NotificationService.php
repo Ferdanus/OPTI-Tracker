@@ -138,6 +138,28 @@ class NotificationService
 
         $notifId = (int)$db->lastInsertId();
 
+        // Mode Uji Coba WA Aman: jika wa_auto_send_notif=1 & wa_test_redirect_phone terisi di config.ini,
+        // langsung kirim setiap notifikasi ke nomor uji coba saja (tidak pernah ke nomor lain).
+        try {
+            $f3 = class_exists('\Base') ? \Base::instance() : null;
+            $autoSendWa = $f3 ? in_array(strtolower(trim((string)$f3->get('wa_auto_send_notif'))), ['1', 'true', 'on'], true) : false;
+            $testPhone  = $f3 ? trim((string)$f3->get('wa_test_redirect_phone')) : '';
+            if ($autoSendWa && $testPhone !== '' && class_exists('WhatsAppService')) {
+                $recipientName = WhatsAppService::resolveRecipientName($db, (int)($targetUserId ?? 0), (string)$targetRole, (string)$targetLayanan);
+                $actorName     = WhatsAppService::resolveActorName($db, $createdBy ? (int)$createdBy : null, (string)$createdByName);
+                $orderRef      = WhatsAppService::resolveOrderRef($db, $orderId ? (int)$orderId : null);
+                $waMsg = WhatsAppService::buildSimpleWaMessage([
+                    'judul'           => $judul,
+                    'pesan'           => $pesan,
+                    'tindakan'        => $data['tindakan'] ?? '',
+                    'created_by_name' => $actorName,
+                    'order_ref'       => $orderRef,
+                    'link_url'        => $linkUrl,
+                ], $recipientName);
+                WhatsAppService::SentWANotif($testPhone, $waMsg);
+            }
+        } catch (\Throwable $eWaTest) {}
+
         // Hook persiapan notifikasi WA (hanya masuk antrean jika kirim_wa=true & wa_notif_enabled=1 di opti_config)
         if (!empty($data['kirim_wa'])) {
             try {
