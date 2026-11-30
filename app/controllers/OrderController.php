@@ -692,6 +692,9 @@ class OrderController extends Controller {
         $isKetuaTim = $this->isKetuaTim();
         $userLayanan = $_SESSION['jenis_layanan_opti'] ?? '';
 
+        // Tandai otomatis notifikasi lonceng yang terkait order ini sebagai sudah dibaca untuk user saat ini
+        NotificationService::markOrderAsRead($this->db, $id, $userId, $userRole, $this->getUserLayanan());
+
         $tinjauan = $orderModel->getTinjauanKelayakan($id);
         $proposal = $orderModel->getProposalRiset($id);
         $kalkulasiLingkungan = ($order['jenis_layanan_opti'] === 'lingkungan') ? $orderModel->getKalkulasiLingkungan($id) : [];
@@ -3128,6 +3131,9 @@ class OrderController extends Controller {
             $f3->reroute("/order/{$id}");
             return;
         }
+
+        // Tandai otomatis notifikasi lonceng terkait order ini sebagai sudah dibaca saat membuka form kalkulasi lingkungan
+        NotificationService::markOrderAsRead($this->db, $id, (int)$this->getUserId(), $this->getUserRole(), $this->getUserLayanan());
 
         $kalkulasiItems = $orderModel->getKalkulasiLingkungan($id);
         $daftarMetode = $this->db->exec("
@@ -5646,6 +5652,9 @@ class OrderController extends Controller {
             $f3->reroute("/order/{$id}");
             return;
         }
+
+        // Tandai otomatis notifikasi lonceng terkait order ini sebagai sudah dibaca saat PIC / Ketua Tim membuka form proposal
+        NotificationService::markOrderAsRead($this->db, $id, $userId, $userRole, $this->getUserLayanan());
 
         $proposal = $orderModel->getProposalRiset($id);
         $tinjauan = $orderModel->getTinjauanKelayakan($id);

@@ -196,9 +196,12 @@ class NotificationService
 
         // 2. Role-based matching (only when target_user_id IS NULL or 0)
         $roleMatch = [];
-        $isKetuaTimMitra = ($role === 'ketua_tim_mitra') || ($role === 'ketua_tim' && $layanan === 'mitra');
+        $layananNorm = strtolower(trim($layanan));
+        $isKetuaTimMitra = ($role === 'ketua_tim_mitra') || ($role === 'ketua_tim' && $layananNorm === 'mitra');
         $isSubTimMitra = in_array($role, ['tim_mitra_industri', 'admin_order', 'tim_mitra', 'mitra'], true);
-        $isKeuangan = in_array($role, ['ketua_tim_keuangan', 'keuangan']) || ($role === 'ketua_tim' && $layanan === 'keuangan');
+        $isKeuangan = in_array($role, ['ketua_tim_keuangan', 'keuangan'], true) || ($role === 'ketua_tim' && $layananNorm === 'keuangan');
+        $isPjtLingkungan = ($role === 'pjt_lingkungan') || ($role === 'pjt' && $layananNorm === 'lingkungan');
+        $isKepalaLabLingkungan = ($role === 'kepala_lab_lingkungan') || ($role === 'kepala_lab' && $layananNorm === 'lingkungan');
 
         if ($isKetuaTimMitra) {
             // Notifikasi role Tim Mitra hanya masuk ke Ketua Tim Mitra
@@ -208,9 +211,13 @@ class NotificationService
             $roleMatch[] = "n.target_role = 'all'";
         } elseif ($isKeuangan) {
             $roleMatch[] = "n.target_role IN ('ketua_tim_keuangan', 'keuangan', 'all')";
+        } elseif ($isPjtLingkungan) {
+            $roleMatch[] = "n.target_role IN ('pjt_lingkungan', 'pjt', 'all')";
+        } elseif ($isKepalaLabLingkungan) {
+            $roleMatch[] = "n.target_role IN ('kepala_lab_lingkungan', 'kepala_lab', 'all')";
         } elseif ($role === 'ketua_tim') {
             $roleMatch[] = "n.target_role IN ('ketua_tim', 'all')";
-        } elseif (in_array($role, ['tim_kerja', 'tim_kerja_selulosa', 'tim_kerja_lingkungan', 'tim_kerja_pengujian', 'tim_kerja_sertifikasi'])) {
+        } elseif (in_array($role, ['tim_kerja', 'tim_kerja_selulosa', 'tim_kerja_lingkungan', 'tim_kerja_pengujian', 'tim_kerja_sertifikasi'], true)) {
             $roleMatch[] = "n.target_role IN ('tim_kerja', 'all')";
         } else {
             $roleMatch[] = "(n.target_role = ? OR n.target_role = 'all')";
@@ -219,13 +226,27 @@ class NotificationService
 
         $roleSql = implode(' OR ', $roleMatch);
 
-        // Filter layanan for ketua_tim when matching role-based
-        if (in_array($role, ['ketua_tim']) && in_array($layanan, ['selulosa', 'lingkungan'])) {
-            $roleSql = "({$roleSql}) AND (n.target_layanan = 'semua' OR n.target_layanan = ? OR n.target_layanan = 'belum_ditentukan' OR n.target_layanan IS NULL OR n.target_layanan = '')";
-            $params[] = $layanan;
+        // Filter layanan untuk SEMUA ketua_tim & tim_kerja yang memiliki divisi/layanan spesifik
+        // (mencegah notifikasi OPTI Selulosa/Lingkungan bocor ke Ketua Tim Pengujian, Kalibrasi, Sertifikasi, dll.)
+        if (in_array($role, ['ketua_tim', 'tim_kerja', 'tim_kerja_selulosa', 'tim_kerja_lingkungan', 'tim_kerja_pengujian', 'tim_kerja_sertifikasi'], true)
+            && $layananNorm !== '' && $layananNorm !== 'semua'
+        ) {
+            if (in_array($layananNorm, ['selulosa', 'lingkungan'], true)) {
+                $roleSql = "({$roleSql}) AND (n.target_layanan = 'semua' OR n.target_layanan = ? OR n.target_layanan = 'belum_ditentukan' OR n.target_layanan IS NULL OR n.target_layanan = '')";
+            } else {
+                $roleSql = "({$roleSql}) AND (n.target_layanan = 'semua' OR n.target_layanan = ?)";
+            }
+            $params[] = $layananNorm;
         }
 
-        $conditions[] = "((n.target_user_id IS NULL OR n.target_user_id = 0) AND ({$roleSql}))";
+        // Pada notifikasi berbasis role (bukan direct target_user_id), pelaku aksi sendiri tidak perlu menerima self-notification
+        $notSelfSql = '';
+        if ($userId > 0) {
+            $notSelfSql = " AND (n.created_by IS NULL OR n.created_by != ?)";
+            $params[] = $userId;
+        }
+
+        $conditions[] = "((n.target_user_id IS NULL OR n.target_user_id = 0) AND ({$roleSql}){$notSelfSql})";
 
         $fullCondition = "(" . implode(' OR ', $conditions) . ")";
         return [$fullCondition, $params];
@@ -301,6 +322,9 @@ class NotificationService
      */
     public static function markAsRead(\DB\SQL $db, int $notifId, int $userId = 0): bool
     {
+        if ($notifId <= 0) {
+            return false;
+        }
         if ($userId > 0) {
             $db->exec(
                 "INSERT INTO `opti_notifikasi_user_read` (`notifikasi_id`, `user_id`, `read_at`)
@@ -308,9 +332,56 @@ class NotificationService
                  ON DUPLICATE KEY UPDATE read_at = read_at",
                 [$notifId, $userId]
             );
+            // Hanya ubah flag is_read global pada baris opti_notifikasi jika notifikasi memang ditujukan langsung ke user ini
+            $db->exec(
+                "UPDATE `opti_notifikasi` SET is_read = 1, read_at = COALESCE(read_at, NOW()) WHERE id = ? AND target_user_id = ?",
+                [$notifId, $userId]
+            );
+        } else {
+            $db->exec("UPDATE `opti_notifikasi` SET is_read = 1, read_at = COALESCE(read_at, NOW()) WHERE id = ?", [$notifId]);
         }
-        $db->exec("UPDATE `opti_notifikasi` SET is_read = 1, read_at = COALESCE(read_at, NOW()) WHERE id = ?", [$notifId]);
         return true;
+    }
+
+    /**
+     * Tandai seluruh notifikasi belum dibaca milik user saat ini yang terkait dengan suatu order sebagai sudah dibaca.
+     * Dipanggil saat user membuka halaman detail order atau menyelesaikan aksi/tugas pada order tersebut.
+     */
+    public static function markOrderAsRead(\DB\SQL $db, int $orderId, int $userId, string $role, string $layanan = 'semua'): int
+    {
+        if ($orderId <= 0 || $userId <= 0) {
+            return 0;
+        }
+        try {
+            list($whereClause, $targetParams) = self::buildTargetCondition($userId, $role, $layanan);
+            $params = [$userId];
+            $params = array_merge($params, $targetParams);
+            $params[] = $orderId;
+            $params[] = '/order/' . $orderId;
+            $params[] = '/order/' . $orderId . '#%';
+            $params[] = '/order/' . $orderId . '?%';
+            $params[] = '/order/' . $orderId . '/%';
+
+            $sql = "SELECT n.id
+                    FROM `opti_notifikasi` n
+                    LEFT JOIN `opti_notifikasi_user_read` nr ON nr.notifikasi_id = n.id AND nr.user_id = ?
+                    WHERE {$whereClause}
+                      AND (nr.id IS NULL AND (n.target_user_id != {$userId} OR n.target_user_id IS NULL OR n.is_read = 0))
+                      AND (n.order_id = ? OR n.link_url = ? OR n.link_url LIKE ? OR n.link_url LIKE ? OR n.link_url LIKE ?)";
+
+            $rows = $db->exec($sql, $params);
+            $count = 0;
+            foreach ($rows as $row) {
+                $nid = (int)($row['id'] ?? 0);
+                if ($nid > 0) {
+                    self::markAsRead($db, $nid, $userId);
+                    $count++;
+                }
+            }
+            return $count;
+        } catch (\Throwable $e) {
+            return 0;
+        }
     }
 
     /**
