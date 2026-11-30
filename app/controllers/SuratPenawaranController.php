@@ -1232,11 +1232,11 @@ $daftarPegawai = $arsipUser->find(
             $isDeal = $orderHasDeal || (($post['status_respon_klien'] ?? '') === 'deal');
             if ($isDeal) {
                 $post['status_respon_klien'] = 'deal';
-                if (!empty($spExisting)) {
+                // Hanya paksa mode edit jika memang sedang mengoreksi surat DEAL yang sudah terkunci,
+                // BUKAN saat membuat surat penawaran revisi baru (agar surat sebelumnya tetap tercatat di riwayat)
+                if ($isLockedDeal && !empty($spExisting)) {
                     $post['is_revisi_baru'] = 0;
                     $post['mode'] = 'edit';
-                }
-                if ($isLockedDeal) {
                     $post['action_status'] = 'deal';
                 }
             } else {
@@ -1404,32 +1404,16 @@ $daftarPegawai = $arsipUser->find(
                     );
                 }
             } else {
-                $isDeal = (($post['status_respon_klien'] ?? '') === 'deal');
-                if ($isDeal) {
-                    \StageAudit::recordDisetujui(
-                        $this->db,
-                        $orderId,
-                        5,
-                        $userId,
-                        $_SESSION['nama_lengkap'] ?? ($_SESSION['user']['nama'] ?? 'Tim Mitra'),
-                        'Tim Mitra',
-                        date('Y-m-d H:i:s')
-                    );
-                    $this->logActivity($orderId, 'penawaran', 'deal_penawaran', "Draf penawaran No. {$hasil['nomor_surat']} (Status: DEAL, Rp " . number_format($hasil['nominal'], 0, ',', '.') . ")");
-                    $this->setFlashSuccess(
-                        "Draf Surat Penawaran Nomor <strong>{$hasil['nomor_surat']}</strong> berhasil disimpan (Status DEAL tetap dipertahankan)."
-                    );
-                } else {
-                    $this->logActivity($orderId, 'penawaran', 'simpan_draft_penawaran', "Draf penawaran No. {$hasil['nomor_surat']} (Rp " . number_format($hasil['nominal'], 0, ',', '.') . ")");
-                    $this->setFlashSuccess(
-                        "Draf Surat Penawaran Nomor <strong>{$hasil['nomor_surat']}</strong> berhasil disimpan."
-                    );
-                }
+                $this->logActivity($orderId, 'penawaran', 'simpan_draft_penawaran', "Draf penawaran No. {$hasil['nomor_surat']} (Rp " . number_format($hasil['nominal'], 0, ',', '.') . ")");
+                $this->setFlashSuccess(
+                    "Draf Surat Penawaran Nomor <strong>{$hasil['nomor_surat']}</strong> berhasil disimpan."
+                );
                 if (($post['redirect'] ?? '') === 'order' || !empty($post['is_embedded_in_detail'])) {
                     $f3->reroute("/order/{$orderId}");
                     return;
                 }
-                $editUrl = "/order/{$orderId}/penawaran/buat" . (!empty($hasil['id']) ? "?mode=edit&sp_id={$hasil['id']}" : "");
+                $spSavedId = !empty($hasil['penawaran_id']) ? (int)$hasil['penawaran_id'] : (!empty($hasil['id']) ? (int)$hasil['id'] : 0);
+                $editUrl = "/order/{$orderId}/penawaran/buat" . ($spSavedId > 0 ? "?mode=edit&sp_id={$spSavedId}" : "");
                 $f3->reroute($editUrl);
                 return;
             }

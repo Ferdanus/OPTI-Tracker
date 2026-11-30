@@ -481,6 +481,12 @@ class PoValidasiMitraController extends Controller {
         }
 
         $kesanggupanAda = !empty($sp['surat_kesanggupan_bayar']);
+        $skbVerifRows = $this->safeExec(
+            "SELECT COUNT(*) AS c FROM opti_pembayaran WHERE order_id = ? AND is_kesanggupan_bayar = 1 AND status_verifikasi = 'terverifikasi'",
+            [1 => (int) $order['id']]
+        );
+        $kesanggupanTerverifikasi = (!empty($skbVerifRows) && (int) ($skbVerifRows[0]['c'] ?? 0) > 0)
+            || ($kesanggupanAda && $totalTerbayar > 0);
 
         // Riwayat untuk tab Alur: catatan otomatis sistem pada thread PO (disetujui, minta revisi, buka kembali, dst.)
         $riwayat = [];
@@ -507,7 +513,7 @@ class PoValidasiMitraController extends Controller {
             ],
             'termin' => $termin,
             'dokumen' => $this->dokumenOrder((int) $order['id'], $kesanggupanAda ? ($f3->get('BASE') . '/penawaran/surat-kesanggupan/' . (int) $order['id']) : null),
-            'bisa_validasi' => ($nilai > 0 && $totalTerbayar >= $nilai) || $kesanggupanAda,
+            'bisa_validasi' => ($nilai > 0 && $totalTerbayar >= $nilai) || $kesanggupanTerverifikasi,
         ]);
     }
 
@@ -562,7 +568,7 @@ class PoValidasiMitraController extends Controller {
         );
         $statusKeuOrd = strtolower(trim((string) ($order['status_keuangan'] ?? '')));
         $lunas = ($nilai > 0 && $totalTerbayar >= $nilai) || $statusKeuOrd === 'lunas';
-        $kesanggupanAda = $skbVerifCount > 0 || (!empty($sp['surat_kesanggupan_bayar']) && $statusKeuOrd === 'lunas');
+        $kesanggupanAda = $skbVerifCount > 0 || (!empty($sp['surat_kesanggupan_bayar']) && ($statusKeuOrd === 'lunas' || $totalTerbayar > 0));
 
         if (!$lunas && !$kesanggupanAda) {
             $this->keluarkanJson(['ok' => false, 'pesan' => 'Belum bisa diverifikasi: pembayaran/SKB order ini belum diverifikasi Keuangan.'], 422);

@@ -54,7 +54,10 @@ class KetuaTimController extends Controller {
                 LIMIT 1
             )
             WHERE o.disposisi_katim_at IS NOT NULL
-              AND (o.status_keuangan = 'lunas' OR EXISTS (SELECT 1 FROM opti_pembayaran pb WHERE pb.order_id = o.id AND pb.is_kesanggupan_bayar = 1 AND pb.status_verifikasi = 'terverifikasi'))";
+              AND (o.status_keuangan = 'lunas'
+                   OR EXISTS (SELECT 1 FROM opti_pembayaran pb WHERE pb.order_id = o.id AND pb.is_kesanggupan_bayar = 1 AND pb.status_verifikasi = 'terverifikasi')
+                   OR (sp.surat_kesanggupan_bayar IS NOT NULL AND sp.surat_kesanggupan_bayar <> ''
+                       AND EXISTS (SELECT 1 FROM opti_pembayaran pb2 WHERE pb2.order_id = o.id AND pb2.status_verifikasi = 'terverifikasi' AND pb2.jumlah > 0)))";
 
     $params = [];
     if ($filterDivisi) {
@@ -259,29 +262,32 @@ unset($o);
                 if ($order) {
                     $orderLabel = \NotificationService::formatOrderLabel($order, $orderId);
                     $ptNama = !empty($order['nama_perusahaan']) ? $order['nama_perusahaan'] : 'Klien';
+                    $isSpmAktif = !empty($order['tanggal_spm_mulai']) || !empty($order['tanggal_terima_sampel']);
 
                     \NotificationService::send($this->db, [
                         'order_id'        => $orderId,
                         'target_role'     => 'tim_kerja',
                         'target_user_id'  => $pelaksanaId,
                         'target_layanan'  => $order['jenis_layanan_opti'] ?? 'semua',
-                        'judul'           => 'Tugas Susun PO Kegiatan',
-                        'pesan'           => "Anda ditunjuk jadi Ketua Pelaksana PO order {$orderLabel} ({$ptNama}). Segera susun PO.",
+                        'judul'           => $isSpmAktif ? 'Tugas Susun PO Kegiatan' : 'Ditunjuk Ketua Pelaksana — Aktivasi SPM',
+                        'pesan'           => $isSpmAktif
+                            ? "Anda ditunjuk sebagai Ketua Pelaksana PO order {$orderLabel} ({$ptNama}). SPM sudah aktif, silakan susun PO Kegiatan."
+                            : "Anda ditunjuk sebagai Ketua Pelaksana order {$orderLabel} ({$ptNama}). Silakan aktifkan titik awal SPM (Tahap 7) terlebih dahulu sebelum menyusun PO.",
                         'tipe'            => 'primary',
                         'icon'            => 'bi-person-check-fill',
-                        'link_url'        => "/po-kegiatan/buat?order_id={$orderId}",
+                        'link_url'        => $isSpmAktif ? "/po-kegiatan/buat?order_id={$orderId}" : "/order/{$orderId}#pane-stage-7",
                         'created_by'      => (int)$this->getUserId(),
                         'created_by_name' => $userNama
                     ]);
 
-                    // Notifikasi ke PJT Lingkungan untuk order Lingkungan
-                    if (($order['jenis_layanan_opti'] ?? '') === 'lingkungan') {
+                    // Notifikasi ke PJT Lingkungan hanya dikirim jika SPM sudah aktif (PO benar-benar siap diproses)
+                    if (($order['jenis_layanan_opti'] ?? '') === 'lingkungan' && $isSpmAktif) {
                         \NotificationService::send($this->db, [
                             'order_id'        => $orderId,
                             'target_role'     => 'pjt_lingkungan',
                             'target_layanan'  => 'lingkungan',
                             'judul'           => 'PO Lingkungan Siap Diproses',
-                            'pesan'           => "Ketua Pelaksana ({$pelaksanaNama}) ditunjuk untuk order {$orderLabel} ({$ptNama}).",
+                            'pesan'           => "Ketua Pelaksana ({$pelaksanaNama}) ditunjuk dan SPM sudah aktif untuk order {$orderLabel} ({$ptNama}). PO kini siap diproses.",
                             'tipe'            => 'primary',
                             'icon'            => 'bi-clipboard-check',
                             'link_url'        => "/order/{$orderId}#pane-stage-8",
@@ -326,7 +332,10 @@ unset($o);
                  JOIN tb_customer c ON c.id_customer = o.id_customer
                  WHERE o.id = ?
                    AND o.disposisi_katim_at IS NOT NULL
-                   AND (o.status_keuangan = 'lunas' OR EXISTS (SELECT 1 FROM opti_pembayaran pb WHERE pb.order_id = o.id AND pb.is_kesanggupan_bayar = 1 AND pb.status_verifikasi = 'terverifikasi'))
+                   AND (o.status_keuangan = 'lunas'
+                        OR EXISTS (SELECT 1 FROM opti_pembayaran pb WHERE pb.order_id = o.id AND pb.is_kesanggupan_bayar = 1 AND pb.status_verifikasi = 'terverifikasi')
+                        OR (EXISTS (SELECT 1 FROM tb_surat_penawaran skx WHERE skx.order_id = o.id AND skx.surat_kesanggupan_bayar IS NOT NULL AND skx.surat_kesanggupan_bayar <> '')
+                            AND EXISTS (SELECT 1 FROM opti_pembayaran pb2 WHERE pb2.order_id = o.id AND pb2.status_verifikasi = 'terverifikasi' AND pb2.jumlah > 0)))
                    AND o.ketua_pelaksana_id IS NULL",
                 [1 => (int) $orderId]
             );

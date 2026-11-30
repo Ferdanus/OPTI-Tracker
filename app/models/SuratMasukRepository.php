@@ -104,7 +104,8 @@ class SuratMasukRepository {
                     WHERE a.id_layanan = 1
                       AND a.nama_layanan_opti IS NOT NULL
                       AND a.surat_permohonan = 'Y'
-                      AND a.status_klaim = 'N'";
+                      AND a.status_klaim = 'N'
+                      AND COALESCE(a.status_disposisi_surat, '') != 'ditolak'";
     
             $params = array();
             $idx = 1;
@@ -162,7 +163,8 @@ class SuratMasukRepository {
                     WHERE a.id_layanan = 1
                       AND a.nama_layanan_opti IS NOT NULL
                       AND a.surat_permohonan = 'Y'
-                      AND a.status_klaim = 'N'";
+                      AND a.status_klaim = 'N'
+                      AND COALESCE(a.status_disposisi_surat, '') != 'ditolak'";
 
             $params = array();
             $idx = 1;
@@ -215,7 +217,7 @@ class SuratMasukRepository {
                 FROM `order_layanan` o
                 LEFT JOIN `tb_customer` c ON o.id_customer = c.id_customer
                 LEFT JOIN `tb_arsipuser` u ON o.diklaim_oleh = u.id_user
-                WHERE o.status = 'permintaan_masuk'";
+                WHERE o.status IN ('permintaan_masuk', 'draft_disimpan')";
 
         $params = array();
         $idx = 1;
@@ -261,7 +263,7 @@ class SuratMasukRepository {
                 LEFT JOIN `tb_customer` c ON o.id_customer = c.id_customer
                 LEFT JOIN `tb_arsipuser` u ON o.diklaim_oleh = u.id_user
                 LEFT JOIN `po` p ON o.id = p.order_id
-                WHERE o.id_surat_masuk IS NOT NULL AND o.status != 'permintaan_masuk' AND o.status != 'ditolak'";
+                WHERE o.id_surat_masuk IS NOT NULL AND o.status NOT IN ('permintaan_masuk', 'draft_disimpan', 'ditolak')";
 
         $params = array();
         $idx = 1;
@@ -301,12 +303,12 @@ class SuratMasukRepository {
             if ($this->isArsipSurat()) {
                 $rows = $this->dbSekretariat->exec(
                     "SELECT a.*, a.id_arsip as id FROM `{$this->tableSekretariat}` a 
-                     WHERE a.id_arsip = ? AND a.status_klaim = 'N' FOR UPDATE",
+                     WHERE a.id_arsip = ? AND a.status_klaim = 'N' AND COALESCE(a.status_disposisi_surat, '') != 'ditolak' FOR UPDATE",
                     [1 => $suratId]
                 );
     
                 if (empty($rows)) {
-                    throw new \Exception("Surat sudah diklaim oleh pengguna lain atau tidak ditemukan.");
+                    throw new \Exception("Surat sudah diklaim, ditolak, atau tidak ditemukan.");
                 }
     
                 $surat = $rows[0];
@@ -570,7 +572,7 @@ class SuratMasukRepository {
      * Batalkan klaim surat masuk (dengan State Guard)
      * Hanya diizinkan jika status order masih 'permintaan_masuk'
      */
-    public function batalkanKlaim(int $orderId, int $userId): bool {
+    public function batalkanKlaim(int $orderId, int $userId, bool $isSuperadmin = false): bool {
         if (!$this->isConnected()) {
             throw new \Exception("Koneksi database sekretariat tidak tersedia.");
         }
@@ -592,11 +594,18 @@ class SuratMasukRepository {
 
             $order = $orders[0];
 
-            if ($order['status'] !== 'permintaan_masuk') {
-                throw new \Exception("Klaim surat tidak dapat dibatalkan karena order sudah diproses ke tahap lanjutan (Status: " . htmlspecialchars($order['status']) . ").");
+            $idSuratMasuk = (int)($order['id_surat_masuk'] ?? 0);
+            if ($idSuratMasuk <= 0) {
+                throw new \Exception("Order ini bukan berasal dari klaim surat masuk sehingga tidak dapat dibatalkan lewat batal klaim.");
             }
 
-            $idSuratMasuk = (int)($order['id_surat_masuk'] ?? 0);
+            if (!$isSuperadmin && !empty($order['diklaim_oleh']) && (int)$order['diklaim_oleh'] !== $userId) {
+                throw new \Exception("Akses Ditolak: Hanya petugas yang mengklaim surat ini atau Superadmin yang dapat membatalkan klaim.");
+            }
+
+            if (!in_array($order['status'] ?? '', ['permintaan_masuk', 'draft_disimpan'], true)) {
+                throw new \Exception("Klaim surat tidak dapat dibatalkan karena order sudah diproses ke tahap lanjutan (Status: " . htmlspecialchars($order['status']) . ").");
+            }
 
             if ($this->isArsipSurat()) {
                 if ($idSuratMasuk > 0) {

@@ -1099,7 +1099,7 @@ class OrderLayanan extends \DB\SQL\Mapper {
         $totalTerbayarLunas = (float)($o['total_terbayar'] ?? 0);
         $isLunas = (($o['status_keuangan'] ?? '') === 'lunas') 
             || !empty($o['punya_kesanggupan']) 
-            || !empty($o['surat_kesanggupan_bayar'])
+            || (!empty($o['surat_kesanggupan_bayar']) && $totalTerbayarLunas > 0)
             || ($biayaAcuanLunas > 0 && $totalTerbayarLunas >= $biayaAcuanLunas);
 
         // Jika sudah DEAL & LUNAS, namun PO belum dibuat -> Alur masuk ke Tahap 7 (Sampel / Titik Awal SPM & PO)
@@ -2016,6 +2016,10 @@ class OrderLayanan extends \DB\SQL\Mapper {
             if ($keputusan === 'dapat_dilaksanakan') {
                 $this->status_tinjauan = 'layak';
                 $this->status = 'baru';
+                $this->alasan_tolak = null;
+                $this->ditolak_oleh = null;
+                $this->tanggal_tolak = null;
+                $this->status_tolak = 0;
                 // Nomor Permintaan dipastikan terisi, nomor order HANYA dibuat setelah pembayaran
                 if (empty($this->nomor_permintaan)) {
                     $this->nomor_permintaan = $this->generateNomorPermintaan($this->tanggal_masuk ?? '');
@@ -2229,13 +2233,9 @@ class OrderLayanan extends \DB\SQL\Mapper {
 
         $totalNetto = max(0.0, $totalBruto - $diskon);
 
-        // Update ke order_layanan
+        // Update ke order_layanan (jangan mengaktifkan tanggal_spm_mulai secara prematur di Tahap 4)
         $this->estimasi_biaya = $totalNetto;
         $this->diskon_penawaran = $diskon;
-        if (!empty($tglSampel)) {
-            $this->tanggal_terima_sampel = $tglSampel;
-            $this->tanggal_spm_mulai     = $tglSampel;
-        }
         if (!empty($spmLayanan)) {
             $this->spm_layanan = $spmLayanan;
         }
@@ -2554,11 +2554,8 @@ class OrderLayanan extends \DB\SQL\Mapper {
                         || in_array($r['stage_label'] ?? '', ['Penunjukan Pelaksana', 'Menunggu Sampel', 'Aktivasi SPM', 'SPM Berjalan']);
                     
                     $isBayarConfirmed = (($r['status_keuangan'] ?? '') === 'lunas' 
-                        || ($r['status_keuangan'] ?? '') === 'terbayar_sebagian'
-                        || (float)($r['total_terbayar'] ?? 0) > 0
                         || (int)($r['punya_kesanggupan'] ?? 0) > 0
-                        || !empty($r['surat_kesanggupan_bayar'])
-                        || !empty($r['disposisi_katim_at']) 
+                        || (!empty($r['surat_kesanggupan_bayar']) && (float)($r['total_terbayar'] ?? 0) > 0)
                         || in_array($r['stage_label'] ?? '', ['Penunjukan Pelaksana', 'Menunggu Sampel', 'Aktivasi SPM', 'SPM Berjalan']));
 
                     $perluTunjukPelaksana = $isDeal && $isBayarConfirmed 

@@ -298,8 +298,18 @@ class PoAjuanPerbaikanController extends PoRevisiPpkController {
         list($po, $sisi) = $this->aksesRevisi((int) $params['id']);
         $uid = (int) $this->getUserId();
         if (empty($po['ajuan_id'])) { $this->keluarkanJson(['ok' => false, 'pesan' => 'PO ini tidak punya ajuan perbaikan yang berjalan.'], 422); }
+        $ordIdTarik = (int) ($po['order_id'] ?? 0);
+        if ($ordIdTarik > 0) {
+            $ordSt = $this->db->exec('SELECT status FROM order_layanan WHERE id = ? LIMIT 1', [1 => $ordIdTarik]);
+            if (!empty($ordSt[0]) && strtolower(trim((string) ($ordSt[0]['status'] ?? ''))) === 'selesai' && !$this->canEditSubmittedData(true, $ordIdTarik)) {
+                $this->keluarkanJson(['ok' => false, 'pesan' => 'Order sudah selesai dan terkunci. Hubungi Superadmin untuk membuka izin edit.'], 422);
+            }
+        }
         $ajuan = $this->ambilAjuan((int) $po['ajuan_id']);
         if (!$ajuan || $ajuan['status'] !== 'berjalan') { $this->keluarkanJson(['ok' => false, 'pesan' => 'Ajuan ini sudah diputuskan.'], 409); }
+        if (!$this->isSuperadmin() && !empty($ajuan['oleh_id']) && (int) $ajuan['oleh_id'] !== $uid) {
+            $this->keluarkanJson(['ok' => false, 'pesan' => 'Akses ditolak: hanya pengaju perbaikan atau Superadmin yang dapat menarik ajuan ini.'], 403);
+        }
         $this->kembalikan($po, $ajuan, 'ditarik', $uid, '');
         $peran = ($sisi === 'pembuat') ? 'Ketua Pelaksana' : 'Ketua Tim';
         $this->pesan($po, $uid, $sisi, $peran, 'menarik ajuan perbaikan PO. Isi PO dikembalikan seperti sebelum ajuan.');
@@ -539,6 +549,9 @@ class PoAjuanPerbaikanController extends PoRevisiPpkController {
             if ((int) $diubah === 0) {
                 $this->db->rollback();
                 $this->keluarkanJson(['ok' => false, 'pesan' => 'Status PO sudah berubah. Muat ulang halaman.'], 409);
+            }
+            if (!empty($po['order_id']) && isset($isi['judul_kegiatan']) && trim((string) $isi['judul_kegiatan']) !== '') {
+                $this->db->exec("UPDATE order_layanan SET judul_kegiatan = ? WHERE id = ?", [1 => (string) $isi['judul_kegiatan'], 2 => (int) $po['order_id']]);
             }
             $this->db->exec("DELETE FROM po_ppk_perubahan WHERE po_id = ? AND ronde_ppk > ?", [1 => (int) $po['id'], 2 => (int) $ajuan['ronde_awal']]);
             $this->db->exec("DELETE FROM po_revisi_catatan WHERE po_id = ? AND tahap = 'ppk' AND ronde > ?", [1 => (int) $po['id'], 2 => (int) $ajuan['ronde_awal']]);

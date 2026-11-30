@@ -524,8 +524,13 @@ if ($sisaSebelumBayar !== null && $jumlah > $sisaSebelumBayar) {
 
             $this->logActivity($orderId, 'pembayaran', 'verifikasi_pembayaran', "Verifikasi pembayaran Termin #{$terminKe} Rp " . number_format($jumlah, 0, ',', '.') . " (" . strtoupper(str_replace('_', ' ', $metode)) . ") - " . ucfirst((string)$statusBaru));
 
-            // Kirim notifikasi ke Ketua Tim OPTI HANYA jika pembayaran sudah lunas (siap proses SPM / penunjukan pelaksana)
-            if ($statusBaru === 'lunas') {
+            // Cek apakah order memiliki Surat Kesanggupan Bayar (SKB)
+            $skbSpRows = $this->safeQuery("SELECT COUNT(*) AS c FROM tb_surat_penawaran WHERE order_id = ? AND surat_kesanggupan_bayar IS NOT NULL AND surat_kesanggupan_bayar <> ''", [$orderId]);
+            $punyaFileSkb = !empty($skbSpRows) && (int)($skbSpRows[0]['c'] ?? 0) > 0;
+            $bolehLanjutKatim = ($statusBaru === 'lunas') || ($punyaFileSkb && $jumlah > 0);
+
+            // Kirim notifikasi ke Ketua Tim OPTI jika pembayaran sudah lunas ATAU Termin + SKB
+            if ($bolehLanjutKatim) {
                 try {
                     $rowsO = $this->safeQuery("SELECT o.nomor_order, o.nomor_permintaan, o.jenis_layanan_opti, c.nmcustomer AS nama_perusahaan FROM order_layanan o JOIN tb_customer c ON o.id_customer = c.id_customer WHERE o.id = ?", [$orderId]);
                     $oInfo = !empty($rowsO) ? $rowsO[0] : [];
@@ -538,8 +543,10 @@ if ($sisaSebelumBayar !== null && $jumlah > $sisaSebelumBayar) {
                         'order_id'        => $orderId,
                         'target_role'     => 'ketua_tim',
                         'target_layanan'  => $layananOpti,
-                        'judul'           => 'Pembayaran Lunas',
-                        'pesan'           => "Order {$nomorOrderStr} ({$namaPt}) sudah lunas. Silakan lanjutkan proses SPM / penunjukan pelaksana.",
+                        'judul'           => ($statusBaru === 'lunas') ? 'Pembayaran Lunas' : 'Pembayaran Termin & SKB Dikonfirmasi',
+                        'pesan'           => ($statusBaru === 'lunas')
+                            ? "Order {$nomorOrderStr} ({$namaPt}) sudah lunas. Silakan tunjuk Ketua Pelaksana lalu aktifkan SPM (Tahap 7)."
+                            : "Pembayaran Termin #{$terminKe} & SKB order {$nomorOrderStr} ({$namaPt}) dikonfirmasi. Silakan tunjuk Ketua Pelaksana lalu aktifkan SPM (Tahap 7).",
                         'tipe'            => 'success',
                         'icon'            => 'bi-cash-coin',
                         'link_url'        => "/order/{$orderId}",
@@ -549,18 +556,17 @@ if ($sisaSebelumBayar !== null && $jumlah > $sisaSebelumBayar) {
                 } catch (\Exception $eNotif) {}
             }
 
-if ($statusBaru === 'lunas') {
-    // Tanpa popup disposisi lagi: begitu lunas, order otomatis diteruskan ke Ketua Tim (sekali saja, tanpa notif ganda karena notif lunas baru dikirim di atas)
+if ($bolehLanjutKatim) {
+    // Otomatis diteruskan ke Ketua Tim saat lunas atau termin + SKB (tanpa notif ganda karena notif sudah dikirim di atas)
     $this->disposisiKatimOtomatis($orderId, false);
-    $pesanSukses = 'Pembayaran tercatat. Order dinyatakan LUNAS & diteruskan ke Ketua Tim.';
+    $pesanSukses = ($statusBaru === 'lunas')
+        ? 'Pembayaran tercatat. Order dinyatakan LUNAS & diteruskan ke Ketua Tim.'
+        : 'Pembayaran termin & Surat Kesanggupan Bayar tercatat. Order diteruskan ke Ketua Tim.';
 } else {
     $pesanSukses = 'Pembayaran termin tercatat.';
 }
 
-// [BARU] Kalau disposisi & sampel udah kesetel duluan dari tempat lain, dan baru
-// sekarang order-nya lunas -- ini titik terakhir yang melengkapi tiga syarat, jadi
-// cek & kirim notifikasi "siap ditunjuk pelaksana" di sini juga.
-if ($statusBaru === 'lunas' && class_exists('KetuaTimController')) {
+if ($bolehLanjutKatim && class_exists('KetuaTimController')) {
     \KetuaTimController::notifikasiJikaSiapPenunjukan($this->db, $orderId, $this->getUserId());
 }
 
@@ -603,7 +609,10 @@ $this->setFlashSuccess($pesanSukses);
                 return;
             }
             $pembayaran->erase();
-            $this->recalcStatusKeuangan($orderId);
+            $statusSesudah = $this->recalcStatusKeuangan($orderId);
+            if ($statusSesudah === 'menunggu_pembayaran') {
+                $this->db->exec("UPDATE order_layanan SET disposisi_katim_at = NULL, disposisi_katim_oleh = NULL WHERE id = ?", [1 => $orderId]);
+            }
             $this->logActivity($orderId, 'pembayaran', 'hapus_pembayaran', "Menghapus transaksi pembayaran ID #{$id}");
             $this->setFlashSuccess('Transaksi pembayaran berhasil dihapus.');
         } else {
@@ -707,18 +716,16 @@ $this->setFlashSuccess($pesanSukses);
             ? (float)$acuanRows[0]['nominal_penawaran']
             : (float)$acuanRows[0]['estimasi_biaya'];
 
-        if ($punyaSkb) {
-            $statusBaru = 'lunas';
-        } elseif ($biayaAcuan > 0) {
+        if ($biayaAcuan > 0) {
             if ($totalBayar >= $biayaAcuan) {
                 $statusBaru = 'lunas';
-            } elseif ($totalBayar > 0) {
+            } elseif ($totalBayar > 0 || $punyaSkb) {
                 $statusBaru = 'terbayar_sebagian';
             } else {
                 $statusBaru = 'menunggu_pembayaran';
             }
         } else {
-            $statusBaru = ($totalBayar > 0) ? 'lunas' : 'menunggu_pembayaran';
+            $statusBaru = ($totalBayar > 0) ? 'lunas' : ($punyaSkb ? 'terbayar_sebagian' : 'menunggu_pembayaran');
         }
 
         $order = new OrderLayanan($this->db);
@@ -872,7 +879,7 @@ $this->setFlashSuccess($pesanSukses);
                     'target_role'     => 'ketua_tim',
                     'target_layanan'  => $order['jenis_layanan_opti'] ?? 'semua',
                     'judul'           => 'Order Siap Tahap SPM / PO',
-                    'pesan'           => "Pembayaran {$ordLblDispK} ({$ptDispK}) didisposisikan ke Anda. Silakan proses aktivasi SPM / pelaksana.",
+                    'pesan'           => "Pembayaran {$ordLblDispK} ({$ptDispK}) didisposisikan ke Anda. Silakan tunjuk Ketua Pelaksana lalu aktifkan SPM (Tahap 7).",
                     'tipe'            => 'success',
                     'icon'            => 'bi-cash-coin',
                     'link_url'        => "/order/{$orderId}",

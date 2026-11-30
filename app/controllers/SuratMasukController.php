@@ -177,7 +177,7 @@ class SuratMasukController extends Controller {
         }
 
         try {
-            $this->repo->batalkanKlaim($orderId, $userId);
+            $this->repo->batalkanKlaim($orderId, (int)$userId, $this->isSuperadmin());
             $this->logActivity($orderId, 'surat_masuk', 'batal_klaim', 'Membatalkan klaim surat permohonan layanan');
             $this->setFlashSuccess('Klaim surat berhasil dibatalkan. Status surat telah dikembalikan ke daftar surat masuk.');
         } catch (\Exception $e) {
