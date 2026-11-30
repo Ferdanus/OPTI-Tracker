@@ -493,7 +493,6 @@
                                             </check>
                                             <check if="{{ !@p.po_id }}">
                                                 <!-- Order belum ada PO (semua tab, termasuk Perlu Tindakan > Semua): Buat PO, Detail order, dan Lampiran; semuanya geser keluar kata saat disorot -->
-                                                <a href="{{ @BASE }}/order/{{ @p.order_id }}" class="btn btn-sm btn-outline-secondary btn-lihat-geser btn-detail-geser py-1 px-2" title="Buka detail order" aria-label="Detail"><i class="bi bi-box-arrow-up-right"></i><span class="aksi-lbl">Detail</span></a>
                                                 <button type="button" class="btn btn-sm py-1 px-2 d-inline-flex align-items-center justify-content-center shadow-none btn-lampiran-clip btn-lihat-geser btn-modal-lampiran-po" style="--w:4.8em" data-jenis="opti" data-order-id="{{ @p.order_id }}" data-nomor-order="{{ @p.nomor_order ?: @p.nomor_po }}" data-judul="{{ @p.judul_kegiatan }}" title="Lihat Semua Lampiran &amp; Media Order (Surat, SPH, Bukti Bayar, dll)" aria-label="Lampiran"><i class="bi bi-paperclip fs-6"></i><span class="aksi-lbl">Lampiran</span></button>
                                             </check>
                                             <check if="{{ @p.ringkas && @p.po_id }}">
@@ -523,13 +522,11 @@
                                                     <button type="button" class="btn btn-sm btn-primary btn-lihat-geser py-1 px-2" onclick="bukaPreviewPo({{ @p.po_id }}, '{{ @p.po_status }}')" title="Lihat dokumen PO"><i class="bi bi-eye"></i><span class="aksi-lbl">Lihat</span></button>
                                                 </check>
                                                 <span data-ajuan-po="{{ @p.po_id }}" data-ajuan-dari="index" hidden></span>
-                                                <a href="{{ @BASE }}/order/{{ @p.order_id }}" class="btn btn-sm btn-outline-secondary btn-lihat-geser btn-detail-geser py-1 px-2" title="Buka detail order" aria-label="Detail"><i class="bi bi-box-arrow-up-right"></i><span class="aksi-lbl">Detail</span></a>
                                             </check>
                                             <check if="{{ !@p.ringkas }}">
                                                 <check if="{{ @p.po_id }}">
                                                     <!-- PO draft: satu tombol "Lihat" (slide berisi dokumen, tombol Edit, PDF, dan Berkas) + ikon Detail order. Bentuknya sama dengan baris tab lain. -->
                                                     <button type="button" class="btn btn-sm btn-primary btn-lihat-geser py-1 px-2" onclick="bukaPanelReviewPo({{ @p.po_id }}, '{{ ((@bisa_tambah_po || @p.pic_sendiri) && (@p.po_status == 'draft' || @p.status_review == 'revisi')) ? 'drafte' : 'draft' }}', {{ @p.order_id }}, this)" title="Lihat PO (buka panel)"><i class="bi bi-eye"></i><span class="aksi-lbl">Lihat</span></button>
-                                                    <a href="{{ @BASE }}/order/{{ @p.order_id }}" class="btn btn-sm btn-outline-secondary btn-lihat-geser btn-detail-geser py-1 px-2" title="Buka detail order" aria-label="Detail"><i class="bi bi-box-arrow-up-right"></i><span class="aksi-lbl">Detail</span></a>
                                                 </check>
                                             </check>
                                             </check>

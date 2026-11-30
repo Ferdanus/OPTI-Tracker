@@ -464,9 +464,9 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
         var MODE = DATA.mode || 'lihat';              // 'penuh' (Superadmin) | 'humas' | 'katim' | 'lihat'
         var BOLEH = {}; (DATA.boleh || []).forEach(function (id) { BOLEH[id] = true; });
         var AKSI = DATA.aksi || {};
-        var WHO = { tanggal: 'Humas', mengetahuiNama: 'Humas', mengetahuiJabatan: 'Humas', keduaNama: 'Ketua Tim', keduaJabatan: 'Ketua Tim', keduaNip: 'Ketua Tim' };
-        var BUKAN_WAJIB_KATIM = { tanggal: 1, mengetahuiNama: 1, mengetahuiJabatan: 1 };   // diisi Humas belakangan
-        // Isian wajib sesuai peran: Katim = sampai kirim ke Humas; Humas / Superadmin = semua; lihat saja = tidak ada penanda
+        var WHO = { tanggal: 'Humas', mengetahuiNama: 'Ketua Tim', mengetahuiJabatan: 'Ketua Tim', keduaNama: 'Ketua Tim', keduaJabatan: 'Ketua Tim', keduaNip: 'Ketua Tim' };
+        var BUKAN_WAJIB_KATIM = { tanggal: 1 };   // tanggal otomatis saat kirim; pejabat yang mengetahui wajib karena BAST langsung selesai saat dikirim (bawaan: Kepala)
+        // Isian wajib sesuai peran: Katim = sampai kirim ke Humas (BAST langsung selesai); Humas / Superadmin = semua; lihat saja = tidak ada penanda
         var REQ = FIELDS.filter(function (f) { return f.req && !(f.id === 'keduaNip' && !BOLEH.keduaNip) && (MODE === 'katim' ? !BUKAN_WAJIB_KATIM[f.id] : (MODE === 'lihat' ? false : true)) && (AKSI.draft || AKSI.kirim || AKSI.selesai); });
         var REQ_SET = {}; REQ.forEach(function (f) { REQ_SET[f.id] = true; });
         function dapatUbah(fid) { return !!BOLEH[fid] && !(PKS_ADA && !!DARI_PKS[fid]); }
@@ -496,8 +496,8 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
             var t = f.hint || '';
             if (f.id === 'tanggal') {
                 if (MODE === 'penuh') { t = ''; }
-                else if (BOLEH.tanggal) { t = 'Terisi otomatis dari tanggal Ketua Tim mengirim. Boleh diubah kalau perlu.'; }
-                else if (status === 'draft') { t = MODE === 'katim' ? 'Otomatis: tanggal saat Anda klik Kirim ke Humas. Humas bisa mengubahnya.' : 'Otomatis: tanggal saat Ketua Tim mengirim ke Humas.'; }
+                else if (BOLEH.tanggal) { t = 'Terisi otomatis dari tanggal Ketua Tim mengirim. Humas boleh mengubahnya kalau perlu.'; }
+                else if (status === 'draft') { t = MODE === 'katim' ? 'Otomatis: tanggal saat Anda klik Kirim ke Humas.' : 'Otomatis: tanggal saat Ketua Tim mengirim ke Humas.'; }
                 else { t = 'Tanggal BAST dikirim ke Humas.'; }
             }
             else if (f.id === 'keduaJabatan' && BOLEH.keduaJabatan && MODE === 'katim') { t = 'Isi jabatan Anda sebagai Pihak Kedua.'; }
@@ -618,7 +618,7 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
             var h = '', info = DATA.info || {};
             function catatan(ikon, teks) { return '<div class="dbt-fixed" style="margin-bottom:1rem"><i class="bi ' + ikon + '"></i> ' + teks + '</div>'; }
             if (status === 'selesai') {
-                h += catatan('bi-patch-check', 'BAST ini sudah selesai' + (DATA.nomorTerbit ? ' dengan nomor <b>' + esc(DATA.nomorTerbit) + '</b>' : '') + (DATA.terkunci ? ' dan dikunci. Hubungi Superadmin kalau perlu membuka izin edit.' : '.'));
+                h += catatan('bi-patch-check', 'BAST ini sudah selesai' + (DATA.nomorTerbit ? ' dengan nomor <b>' + esc(DATA.nomorTerbit) + '</b>' : '') + (DATA.terkunci ? ' dan dikunci. Hubungi Superadmin kalau perlu membuka izin edit.' : (MODE === 'humas' ? '. BAST ini tersimpan di arsip Humas; Anda masih bisa memperbaiki tanggal atau pejabat yang mengetahui, lalu klik <b>Simpan perubahan</b>.' : '.')));
             } else if (status === 'dikirim' && MODE !== 'humas') {
                 h += catatan('bi-hourglass-split', 'Sudah dikirim ke Humas' + (info.dikirimAt ? ' pada ' + esc(info.dikirimAt) : '') + (info.dikirimOleh ? ' oleh ' + esc(info.dikirimOleh) : '') + '. Menunggu Humas menyelesaikan BAST' + (info.dibukaHumas ? ' (sudah dibuka Humas ' + esc(info.dibukaHumas) + ')' : ' (belum dibuka Humas)') + '.');
             } else if (MODE === 'humas' && status === 'dikirim') {
@@ -820,7 +820,7 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
             $('dpkKirim').hidden = !AKSI.kirim || status !== 'draft';
             $('dpkSelesai').hidden = !AKSI.selesai;
             segarkanDraft();
-            $('dpkSelesai').lastChild.nodeValue = MODE === 'humas' && status !== 'selesai' ? ' Selesai (beri nomor)' : ' Selesai';
+            $('dpkSelesai').lastChild.nodeValue = status === 'selesai' ? ' Simpan perubahan' : (MODE === 'humas' ? ' Selesai (beri nomor)' : ' Selesai');
         }
 
         function kilas(fid) {
@@ -884,12 +884,12 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
                 sorotKosong(k); keField(k[0].id);
                 return;
             }
-            dialog({ judul: 'Kirim BAST ke Humas?', pesan: 'Setelah dikirim, jabatan dan NIP tidak bisa diubah lagi. Humas akan menyelesaikan BAST dan masih bisa mengganti pejabat yang mengetahui. Pastikan data yang Anda masukkan sudah benar.', ya: 'Ya, kirim', tidak: 'Periksa lagi', ikon: 'bi-send', warna: 'ok' }).then(function (h) {
+            dialog({ judul: 'Kirim BAST ke Humas?', pesan: 'Setelah dikirim, BAST langsung selesai dan Order #' + DATA.order.nomor + ' otomatis ditutup. Jabatan dan NIP tidak bisa diubah lagi; Humas menerimanya sebagai arsip dan masih bisa memperbaiki tanggal atau pejabat yang mengetahui. Pastikan data yang Anda masukkan sudah benar.', ya: 'Ya, kirim', tidak: 'Periksa lagi', ikon: 'bi-send', warna: 'ok' }).then(function (h) {
                 if (h !== 'ya') { return; }
                 kunciTombol(true);
                 kirim('kirim').then(function (j) {
                     hasilSimpan(j);
-                    toast('BAST terkirim ke Humas. Menunggu Humas menyelesaikan BAST.');
+                    toast('BAST terkirim ke Humas dan selesai. Order ditutup.');
                     setTimeout(function () { pergiHalaman(tujuanSelesai(j)); }, 900);
                 }).catch(function (e) {
                     kunciTombol(false);

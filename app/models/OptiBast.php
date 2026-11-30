@@ -376,7 +376,7 @@ class OptiBast extends \DB\SQL\Mapper {
     public static function daftarHumas($db, $status) {
         try {
             self::pastikanSkema($db);
-            $urut = ($status === self::ST_SELESAI) ? 'b.updated_at DESC, b.id DESC' : 'b.dikirim_at DESC, b.id DESC';
+            $urut = ($status === self::ST_SELESAI) ? 'COALESCE(b.dikirim_at, b.updated_at) DESC, b.id DESC' : 'b.dikirim_at DESC, b.id DESC';
             return (array) $db->exec(
                 "SELECT b.id, b.order_id, b.nomor_bast, b.nomor_urut, b.tanggal_bast, b.status_bast, b.pihak_pertama_perusahaan, b.judul_pekerjaan, b.pks_nomor,
                         b.pihak_kedua_nama, b.dikirim_at, b.dibuka_humas_at, b.updated_at, o.nomor_order, o.jenis_layanan_opti, u.nama_user AS pengirim
@@ -390,11 +390,11 @@ class OptiBast extends \DB\SQL\Mapper {
         }
     }
 
-    /** Jumlah BAST yang sudah dikirim Katim dan menunggu Humas menyelesaikan (badge menu Humas). */
+    /** Jumlah BAST yang sudah dikirim Katim tetapi belum dibuka Humas (badge menu Humas). Humas hanya menerima BAST: yang lama berstatus kirim dan yang baru langsung selesai dihitung sama. */
     public static function hitungMenungguHumas($db) {
         try {
             self::pastikanSkema($db);
-            $r = $db->exec("SELECT COUNT(*) AS c FROM opti_bast WHERE status_bast = ?", array(1 => self::ST_KIRIM));
+            $r = $db->exec("SELECT COUNT(*) AS c FROM opti_bast WHERE status_bast IN (?, ?) AND dikirim_at IS NOT NULL AND dibuka_humas_at IS NULL", array(1 => self::ST_KIRIM, 2 => self::ST_SELESAI));
             return (int) (isset($r[0]['c']) ? $r[0]['c'] : 0);
         } catch (\Throwable $e) {
             return 0;

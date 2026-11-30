@@ -1,6 +1,6 @@
 <!--
     app/views/humas/bast.html
-    Halaman BAST di menu Humas: BAST yang sudah dikirim Ketua Tim (tab Perlu Tindakan) dan yang sudah selesai (tab Selesai).
+    Halaman Arsip BAST di menu Humas: satu daftar semua BAST yang sudah dikirim Ketua Tim, dipotong per bulan (bisa diubah lewat filter Periode).
     Nomor BAST = nomor PKS (otomatis, tidak ada langkah memberi nomor). Humas membuka BAST lewat tombol "Lihat BAST": memilih pejabat yang mengetahui, lalu Selesai.
     Fragment (dirender di dalam layout lewat BastController::halamanHumas()). Class berawalan "dbh-", id berawalan "dbh".
 -->
@@ -16,7 +16,7 @@
     .dbh-root *, .dbh-root *::before, .dbh-root *::after { box-sizing: border-box; }
     .dbh-root [hidden] { display: none !important; }
     .dbh-root button { font-family: inherit; cursor: pointer; }
-    .dbh-head { display: flex; align-items: center; gap: 10px; margin: 0 0 4px; }
+    .dbh-head { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; }
     .dbh-head h1 { font-size: 1.45rem; font-weight: 800; margin: 0; font-family: var(--dbh-display); }
     .dbh-head i { font-size: 1.4rem; }
     .dbh-baca { font-size: .73rem; font-weight: 600; }
@@ -35,6 +35,9 @@
     #dbhTipPop .r span { color: #cbd5e1; }
     #dbhTipPop .r b.no { color: #fdba74; }
     .dbh-card { background: #fff; border: 1px solid var(--dbh-border); border-radius: 12px; box-shadow: 0 1px 2px rgba(15,23,42,.05); }
+    .dbh-jml { display: inline-flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-left: 6px; }
+    .dbh-jml .dbh-chip { font-size: .75rem; }
+    .dbh-jml .dbh-chip.dg { border-color: #1e293b; color: #1e293b; background: #fff; }
     .dbh-tabs { display: flex; gap: 8px; flex-wrap: wrap; padding: 14px 16px; border-bottom: 1px solid var(--dbh-border); }
     .dbh-pill { display: inline-flex; align-items: center; gap: 7px; padding: .45rem .85rem; border-radius: 9999px; font-size: .8rem; font-weight: 600; color: #475569; background: #fff; border: 1px solid var(--dbh-border); transition: all .2s; white-space: nowrap; line-height: 1.2; }
     .dbh-pill:hover { color: var(--dbh-text); border-color: #94a3b8; transform: translateY(-1px); }
@@ -122,9 +125,9 @@
     .dbh-empty i { font-size: 2rem; display: block; margin-bottom: 8px; opacity: .6; }
     .dbh-ft { padding: 10px 14px; font-size: .78rem; color: var(--dbh-muted); border-top: 1px solid var(--dbh-border); }
 </style>
-
+ 
 <div class="dbh-root" id="dbhRoot">
-    <div class="dbh-head"><i class="bi bi-patch-check"></i><h1>BAST</h1></div>
+    <div class="dbh-head"><i class="bi bi-patch-check"></i><h1>Berita Acara Serah Terima (BAST)</h1><span class="dbh-jml" id="dbhJml" hidden></span></div>
 
     <div class="dbh-card dbh-filter">
         <div class="dbh-frow">
@@ -149,7 +152,7 @@
                         <div class="err" id="dbhRentangErr" hidden>Bulan awal tidak boleh setelah bulan akhir.</div>
                     </div>
                     <div class="note" data-pp="semua">Semua data ditampilkan tanpa batas bulan.</div>
-                    <div class="note">Berlaku untuk BAST Selesai (tanggal BAST). Yang Perlu Tindakan selalu tampil semua.</div>
+                    <div class="note">Berlaku untuk tanggal BAST. BAST yang belum dibuka Humas tetap tampil di bulan berjalan.</div>
                 </div>
             </div>
             <button type="button" class="dbh-rst" id="dbhReset" title="Reset filter" aria-label="Reset filter" hidden><i class="bi bi-arrow-counterclockwise"></i></button>
@@ -157,7 +160,7 @@
     </div>
 
     <div class="dbh-card">
-        <div class="dbh-tabs" id="dbhTabs"></div>
+        <div class="dbh-tabs" id="dbhTabs" hidden></div>
         <div class="dbh-tw"><table class="table table-hover align-middle mb-0 dbh-t" id="dbhTabel"></table></div>
         <div class="dbh-empty" id="dbhKosong" hidden></div>
     </div>
@@ -186,11 +189,15 @@
     function namaDivisi(r) { return DIVISI[r.layanan_kode] || r.layanan || 'Belum Ditentukan'; }
 
     /* ---------- filter (pola sama dengan halaman PKS) ---------- */
-    /* Periode hanya berlaku untuk BAST Selesai (tanggal BAST). Yang Perlu Tindakan selalu tampil semua supaya tidak ada yang tersembunyi. */
+    /* Periode berlaku untuk semua BAST (tanggal BAST): awal bulan, BAST bulan lalu tidak tampil lagi tapi bisa dimunculkan lewat filter Periode.
+       Selama periode masih bawaan (bulan berjalan), BAST yang belum dibuka Humas tetap tampil supaya tidak terlewat. */
     function idxBulan(y, m) { return y * 12 + m; }
+    function belumDibuka(r) { return r.st !== 'draft' && !!r.dikirim_at && !r.dibuka_at; }
+    function tglBast(r) { return String(r.tanggal_bast || r.dikirim_at || r.selesai_at || ''); }
     function lolosPeriode(r, tabIni) {
-        if (tabIni !== 'selesai' || S.mode === 'semua') { return true; }
-        var t = String(r.tanggal_bast || r.selesai_at || ''), i = idxBulan(+t.slice(0, 4), +t.slice(5, 7));
+        if (S.mode === 'semua') { return true; }
+        if (belumDibuka(r) && periodeDefault()) { return true; }
+        var t = tglBast(r), i = idxBulan(+t.slice(0, 4), +t.slice(5, 7));
         if (S.mode === 'bulan') { return i === idxBulan(S.thn, S.bln); }
         return i >= idxBulan(S.dt, S.db) && i <= idxBulan(S.st, S.sb);
     }
@@ -222,7 +229,7 @@
         $('dbhLay').innerHTML = '<option value="">Semua Divisi</option>' + lay.map(function (k) { return '<option value="' + esc(k) + '">' + esc(kode[k]) + '</option>'; }).join('');
         var optB = BLN_PENUH.map(function (n, i) { return '<option value="' + (i + 1) + '">' + n + '</option>'; }).join('');
         var th = {}; th[THN0] = 1;
-        (DATA.selesai || []).forEach(function (r) { var y = +String(r.tanggal_bast || r.selesai_at || '').slice(0, 4); if (y) { th[y] = 1; } });
+        semuaBaris().forEach(function (r) { var y = +tglBast(r).slice(0, 4); if (y) { th[y] = 1; } });
         var optT = Object.keys(th).sort().map(function (y) { return '<option>' + y + '</option>'; }).join('');
         ['dbhBln', 'dbhDB', 'dbhSB'].forEach(function (id) { $(id).innerHTML = optB; });
         ['dbhThn', 'dbhDT', 'dbhST'].forEach(function (id) { $(id).innerHTML = optT; });
@@ -293,7 +300,7 @@
                 h += '<div class="text-muted" style="font-size: 0.69rem; line-height: 1.25;">' + esc(r.ket_detail) +
                      (r.ket_baca ? ' &middot; <span class="' + (r.ket_baca_status === 'belum' ? 'text-warning-emphasis fw-bold' : 'text-success fw-semibold') + '">' + esc(r.ket_baca) + '</span>' : '') + '</div>';
             }
-        } else if (r.st === 'perlu') {
+        } else if (r.st !== 'draft') {
             h = dibukaChip(r) + '<div class="dbh-sub" style="margin-top:4px;"><i class="bi bi-send-check me-1"></i>Dikirim ' + esc(tgl(r.dikirim_at, true) || '-') + (r.katim ? ' oleh ' + esc(r.pengirim || r.katim) : '') + '</div>';
         } else if (r.st === 'draft') {
             h = '<div class="dbh-sub">Belum dikirim Ketua Tim' + (r.katim ? ' (' + esc(r.katim) + ')' : '') + '</div>';
@@ -303,7 +310,7 @@
     }
     /* tombol utama di Aksi: saat disentuh muncul kotak kecil "Status BAST di Humas" (dikirim dan dibuka kapan) */
     function tipAksi(r, tombol) { return tombol; }   /* kotak "Status BAST di Humas" dihapus (permintaan Kaa) */
-    function detailBtn(r) { return '<a class="dbh-b ic" href="' + esc(r.url_order) + '" title="Detail order" aria-label="Detail order"><i class="bi bi-box-arrow-up-right"></i></a>'; }
+    function detailBtn(r) { return ''; }   /* tombol Detail order dihapus dari Daftar BAST (permintaan Kaa) */
     function aksiHtml(r) {
         /* tombol utama membuka slide BAST (tampilan seperti slide PO); tombol Selesaikan BAST ada di dock bawah slide */
         /* urutan tombol sama dengan halaman PKS: bisa diedit = Edit BAST di depan, ikon mata (Lihat BAST), lalu Detail; belum bisa diedit = Lihat BAST di depan, tempat kosong tak terlihat (supaya Detail tetap sejajar), lalu Detail */
@@ -311,14 +318,14 @@
         if (r.boleh_edit) {
             return tipAksi(r, '<a class="dbh-b pri" href="' + esc(r.url_isi) + '"><i class="bi bi-pencil-square"></i> Edit BAST</a>') + mata + detailBtn(r);
         }
-        return tipAksi(r, '<button type="button" class="dbh-b" data-lihat="' + r.id + '"><i class="bi bi-eye"></i> Lihat BAST</button>') + '<span class="dbh-b ic" style="visibility:hidden;" aria-hidden="true"></span>' + detailBtn(r);
+        return tipAksi(r, '<button type="button" class="dbh-b pri" data-lihat="' + r.id + '"><i class="bi bi-eye"></i> Lihat BAST</button>') + '<span class="dbh-b ic" style="visibility:hidden;" aria-hidden="true"></span>' + detailBtn(r);
     }
     function cariBast(id) { var a = DATA.perlu.concat(DATA.draft, DATA.selesai); for (var i = 0; i < a.length; i++) { if (String(a[i].id) === String(id)) { return a[i]; } } return null; }
     /* konfigurasi tampilan slide: badge, info, alur, dan dock tombol aksi (kontrak/_slide_chrome.html) */
     function chromeBast(r) {
         var meta = 'Divisi <b>' + esc(namaDivisi(r)) + '</b>' + (r.katim ? ' &middot; Ketua Tim <b>' + esc(r.katim) + '</b>' : '') +
             (r.dikirim_at ? ' &middot; Dikirim ' + esc(tgl(r.dikirim_at, true)) : '') + (r.dibuka_at ? ' &middot; Dibuka Humas ' + esc(tgl(r.dibuka_at, true)) : '');
-        var steps = ['Laporan Akhir selesai', 'BAST disusun Ketua Tim', 'Humas menyelesaikan', 'BAST selesai'];
+        var steps = ['Laporan Akhir selesai', 'BAST disusun Ketua Tim', 'Dikirim ke Humas', 'BAST selesai'];
         if (r.st === 'perlu') {
             return { pill: 'Menunggu Humas', draft: true, unduhLabel: 'Unduh BAST', meta: meta, steps: steps, c: 3, note: 'BAST sudah dikirim Ketua Tim. Nomor BAST otomatis sama dengan nomor PKS. Humas memilih pejabat yang mengetahui, lalu BAST selesai.',
                 dock: { hint: '<i class="bi bi-hourglass-split"></i> BAST sudah dikirim Ketua Tim. Nomor BAST <b>' + esc(r.nomor_bast || r.pks_nomor || '-') + '</b> (sama dengan nomor PKS). <b>Pilih pejabat yang mengetahui</b> untuk menyelesaikannya.', label: 'Selesaikan BAST', icon: 'bi-pencil-square', href: r.url_isi } };
@@ -328,7 +335,7 @@
                 dock: { hint: '<i class="bi bi-pencil-square"></i> Belum dikirim Ketua Tim' + (r.katim ? ' (' + esc(r.katim) + ')' : '') + '.' } };
         }
         return { pill: 'BAST Selesai', pillOk: true, unduhLabel: 'Unduh BAST', meta: meta, steps: steps, c: 5, note: 'Semua langkah selesai.',
-            dock: { hint: '<i class="bi bi-patch-check"></i> Nomor BAST <b>' + esc(r.nomor_bast) + '</b>' + (r.tanggal_bast ? ' &middot; ' + esc(tgl(r.tanggal_bast)) : '') + '.' } };
+            dock: { hint: '<i class="bi bi-patch-check"></i> Nomor BAST <b>' + esc(r.nomor_bast) + '</b>' + (r.tanggal_bast ? ' &middot; ' + esc(tgl(r.tanggal_bast)) : '') + '. Tersimpan di arsip Humas.', label: 'Edit BAST', icon: 'bi-pencil-square', href: r.boleh_edit ? r.url_isi : '' } };
     }
     var slideSibuk = false;
     function bukaSlide(id) {
@@ -339,7 +346,7 @@
             .then(function (x) { if (!x.ok) { throw new Error('http ' + x.status); } return x.json(); })
             .then(function (d) {
                 window.BastSlide.bukaData(d, 'bast', chromeBast(r));
-                if (r.st === 'perlu' && !r.dibuka_at) {   /* server mencatat dibuka Humas saat dokumen BAST dimuat; tampilan daftar ikut diperbarui */
+                if (r.st !== 'draft' && r.dikirim_at && !r.dibuka_at) {   /* server mencatat dibuka Humas saat dokumen BAST dimuat; tampilan daftar ikut diperbarui */
                     var n = new Date(), z = function (v) { return (v < 10 ? '0' : '') + v; };
                     r.dibuka_at = n.getFullYear() + '-' + z(n.getMonth() + 1) + '-' + z(n.getDate()) + ' ' + z(n.getHours()) + ':' + z(n.getMinutes()) + ':00';
                     gambar();
@@ -349,9 +356,9 @@
             .then(function () { slideSibuk = false; });
     }
     function baris(r, i) {
-        var alur = tab !== 'perlu';   // tab Perlu Tindakan: kolom Status Alur dan Keterangan tidak ditampilkan (sama dengan PKS)
+        var alur = true;
         var ord = orderCell(r);
-        return '<tr' + (r.st === 'perlu' && !r.dibuka_at ? ' class="dbh-unread"' : '') + '><td class="dbh-c dbh-sub">' + (i + 1) + '</td><td>' + ord + '</td><td>' + nomorCell(r) + '</td><td>' + judulCell(r) + '</td>' +
+        return '<tr' + (belumDibuka(r) ? ' class="dbh-unread"' : '') + '><td class="dbh-c dbh-sub">' + (i + 1) + '</td><td>' + ord + '</td><td>' + nomorCell(r) + '</td><td>' + judulCell(r) + '</td>' +
             '<td class="dbh-c"><span class="badge rounded-pill bg-light text-dark border px-2 py-1 fw-semibold text-nowrap" style="font-size:.75rem;">' + esc(namaDivisi(r)) + '</span></td>' +
             '<td style="white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;">' + biayaCell(r) + '</td>' +
             (alur ? '<td class="dbh-c">' + statusAlur(r) + '</td>' : '') + '<td>' + keterangan(r) + '</td>' +
@@ -361,13 +368,10 @@
     var TAB_IKON = { semua: 'bi-list-ul', perlu: 'bi-exclamation-circle', draft: 'bi-pencil-square', selesai: 'bi-check2-circle' };
     function gambar() {
         var rows = daftarTab(tab), semua = tab === 'semua' ? semuaBaris() : (DATA[tab] || []);
-        var adaBaru = (DATA.perlu || []).some(function (r) { return !r.dibuka_at; });
-        $('dbhTabs').innerHTML = ['semua', 'perlu', 'draft', 'selesai'].map(function (k) {
-            var n = daftarTab(k).length;
-            return '<button type="button" class="dbh-pill' + (tab === k ? ' on' : '') + '" data-tab="' + k + '">' + (k === 'perlu' && adaBaru ? '<span class="dbh-dot" title="Ada yang belum dibuka" style="margin-right:0"></span>' : '') + '<i class="bi ' + TAB_IKON[k] + '"></i>' + TAB_LABEL[k] +
-                ' <span class="dbh-tchip' + (k === 'perlu' && n > 0 ? ' dg' : '') + '">' + n + '</span></button>';
-        }).join('');
-        var alur = tab !== 'perlu';
+        var nBaru = rows.filter(belumDibuka).length;
+        $('dbhTabs').innerHTML = '';
+        $('dbhJml').innerHTML = '';   /* judul sama dengan halaman PKS: tanpa chip jumlah (jumlah ada di baris "Menampilkan", yang belum dibuka ditandai titik di barisnya dan badge sidebar) */
+        var alur = true;
         var kepala = '<tr><th class="dbh-c" style="width:44px;">No</th><th style="width:155px;">No. &amp; Tgl Order</th><th style="width:170px;" title="Nomor BAST sama dengan nomor PKS">No. PKS</th><th style="min-width:260px;">Judul Kegiatan &amp; Klien</th><th class="dbh-c" style="width:110px;">Divisi OPTI</th><th style="width:150px;text-align:right;">Estimasi Biaya</th>' +
             (alur ? '<th class="dbh-c" style="width:170px;">Status Alur</th>' : '') + '<th style="min-width:190px;">Keterangan</th><th class="dbh-c" style="width:220px;">Aksi</th></tr>';
         $('dbhTabel').innerHTML = '<thead class="bg-light">' + kepala + '</thead><tbody>' + rows.map(baris).join('') + '</tbody>';
@@ -376,7 +380,7 @@
         k.hidden = !!rows.length;
         if (!rows.length) {
             var pesan = { semua: 'Belum ada BAST.', perlu: 'Belum ada BAST yang menunggu Humas. BAST muncul di sini setelah Ketua Tim mengirimnya.', draft: 'Tidak ada BAST yang sedang disusun Ketua Tim.', selesai: 'Belum ada BAST yang selesai.' }[tab];
-            k.innerHTML = '<i class="bi ' + (tab === 'selesai' ? 'bi-archive' : 'bi-inbox') + '"></i>' + (filterAktif() && semua.length ? 'Tidak ada BAST yang cocok dengan filter ini.' : pesan);
+            k.innerHTML = '<i class="bi ' + (tab === 'selesai' ? 'bi-archive' : 'bi-inbox') + '"></i>' + (semua.length ? (periodeDefault() && !S.q && !S.lay ? 'Belum ada BAST bulan ini. Ubah filter Periode untuk melihat bulan lain.' : 'Tidak ada BAST yang cocok dengan filter ini.') : pesan);
         }
         $('dbhReset').hidden = !filterAktif();
         $('dbhPerLbl').textContent = labelPeriode();
