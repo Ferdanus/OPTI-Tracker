@@ -2050,6 +2050,8 @@
                 <!-- Permintaan Masuk (Disembunyikan / Dilebur ke Daftar Order) -->
 
                 <!-- Daftar Order (Dapat diakses semua user login sebagai read-only, aksi edit tetap sesuai hak akses) -->
+                <!-- PPK BLU & Keuangan tidak memakai menu Daftar Order (permintaan Kaa) -->
+                <check if="{{ !@is_ppk && !@is_keuangan }}">
                 <li>
                     <a class="sidebar-link {{ @active_menu == 'order' || @active_menu == 'disposisi_masuk' ? 'active' : '' }}" href="{{ @BASE }}/order" title="Daftar Order Layanan">
                         <i class="bi bi-inbox"></i> <span>Daftar Order</span>
@@ -2058,6 +2060,7 @@
                         </check>
                     </a>
                 </li>
+                </check>
 
                 <!-- Menu Layanan (dikeluarkan dari Berkas Layanan: Pembayaran, Surat Penawaran, Tugas Tim Kerja, PKS) -->
                 <!-- 1. Pembayaran -->

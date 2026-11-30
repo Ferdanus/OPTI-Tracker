@@ -33,6 +33,251 @@
     .po-posisi { font-weight: 700; font-size: .8rem; line-height: 1.3; }
     .po-posisi-blue { color: #1d4ed8; } .po-posisi-amber { color: #b45309; } .po-posisi-rose { color: #be123c; } .po-posisi-emerald { color: #047857; }
     </style>
+    <!-- CSS tab / filter / dropdown dipasang paling atas supaya tidak terlihat "mentah" sesaat ketika halaman sedang dimuat -->
+<style>
+.btn-lampiran-clip { background-color: #ffffff !important; border: 1px solid #cbd5e1 !important; color: #475569 !important; transition: all 0.15s ease-in-out; }
+.btn-lampiran-clip:hover { background-color: #f1f5f9 !important; border-color: #94a3b8 !important; color: #0f172a !important; transform: translateY(-1px); }
+    #poBar { position: fixed; left: 0; top: 0; height: 3px; width: 0; background: #334155; z-index: 2000; opacity: 0; pointer-events: none; transition: opacity .15s; }
+    #poBar.on { opacity: 1; width: 85%; transition: width 8s cubic-bezier(.1,.6,.2,1), opacity .15s; }
+    .po-lbl-periode { font-size: .68rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #64748b; white-space: nowrap; }
+    .po-btn-periode { padding: 0 12px 0 0; gap: 8px; align-items: center; cursor: pointer; font: inherit; font-size: .85rem; color: #0f172a; text-align: left; }
+    .po-btn-periode .po-per-k { font-size: .66rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #64748b; padding-left: 2px; }
+    .po-btn-periode .po-per-v { font-weight: 600; white-space: nowrap; }
+    .po-btn-periode .po-per-c { font-size: .7rem; color: #64748b; transition: transform .2s; }
+    .po-btn-periode[aria-expanded="true"] { border-color: #334155; }
+    .po-btn-periode[aria-expanded="true"] .po-per-c { transform: rotate(180deg); }
+    .po-periode-panel { position: absolute; top: 44px; right: 0; z-index: 30; width: 360px; max-width: calc(100vw - 32px); background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 14px; box-shadow: 0 14px 36px rgba(15,23,42,.18); display: flex; flex-direction: column; gap: 12px; animation: poPanelBuka .18s ease; }
+    .po-periode-panel.d-none { display: none !important; }
+    @keyframes poPanelBuka { from { opacity: 0; transform: translateY(-6px) scale(.98); } to { opacity: 1; transform: none; } }
+    .po-ajuan-chip { display: inline-flex; align-items: center; gap: 5px; border: 1px dashed #94a3b8; border-radius: 8px; padding: 2px 8px; font-size: .7rem; font-weight: 600; color: #1e293b; background: #fff; }
+    .po-seg { display: flex; padding: 3px; gap: 2px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; }
+    .po-seg button { flex: 1; border: 0; background: transparent; padding: 7px 8px; border-radius: 8px; font-weight: 600; font-size: .8rem; color: #64748b; cursor: pointer; white-space: nowrap; transition: background .2s, color .2s; }
+    .po-seg button[aria-pressed="true"] { background: #334155; color: #fff; }
+    .po-seg button:focus-visible { outline: 2px solid #3b82f6; outline-offset: 1px; }
+    .po-baris-r { display: grid; grid-template-columns: 52px 1fr 92px; gap: 8px; align-items: center; font-size: .8rem; font-weight: 600; color: #64748b; }
+    .po-baris-r .sel-a-select { min-width: 0; width: 100%; }
+    .po-baris-b { display: grid; grid-template-columns: minmax(0, 1fr) 124px; gap: 8px; }
+    .po-baris-b .sel-a { min-width: 0; width: 100%; }
+    .po-baris-b .sel-a-select { min-width: 0; width: 100%; }
+    .po-periode-panel [data-periode].d-none { display: none !important; }
+    .po-kunci { font-size: .62rem; opacity: .6; margin-left: .3rem; }
+    .btn-reset-filter { width: 40px; height: 40px; border-radius: 10px; border: 1px solid #e2e8f0; background: #fff; color: #64748b; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: all .15s; padding: 0; }
+    .btn-reset-filter:hover { color: #dc2626; border-color: #fecaca; background: #fef2f2; }
+    .btn-reset-filter:focus-visible { outline: 0; box-shadow: 0 0 0 3px rgba(220,38,38,.18); }
+    .btn-reset-filter i { font-size: 1.05rem; }
+
+    /* Pagination: disamakan dengan halaman Pemberitahuan (tema charcoal slate) */
+    .dpo-pager-container .pagination { display: inline-flex; align-items: center; gap: 4px; margin: 0; }
+    .dpo-pager-container .pagination .page-item { margin: 0; }
+    .dpo-pager-container .pagination .page-link { color: #334155; background-color: #ffffff; border: 1px solid #e2e8f0; font-size: 0.8rem; font-weight: 600; min-width: 34px; height: 34px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03); }
+    .dpo-pager-container .pagination .page-link:hover { color: #0f172a; background-color: #f1f5f9; border-color: #cbd5e1; transform: translateY(-1px); box-shadow: 0 2px 4px rgba(0, 0, 0, 0.06); }
+    .dpo-pager-container .pagination .page-item.active .page-link { background: linear-gradient(135deg, #1e293b 0%, #334155 100%) !important; border-color: #1e293b !important; color: #ffffff !important; font-weight: 700; box-shadow: 0 3px 8px -1px rgba(15, 23, 42, 0.28); cursor: default; transform: none; }
+    .dpo-pager-container .pagination .page-item.disabled .page-link { color: #94a3b8; background-color: #f8fafc; border-color: #e2e8f0; box-shadow: none; cursor: not-allowed; pointer-events: none; opacity: 0.65; }
+    .dpo-jump { user-select: none; }
+    .dpo-jump .dpo-jump-input { border-color: #cbd5e1; border-radius: 8px 0 0 8px !important; background-color: #ffffff; color: #1e293b; font-weight: 600; }
+    .dpo-jump .dpo-jump-input:focus { border-color: #334155; box-shadow: 0 0 0 2px rgba(51, 65, 85, 0.15); }
+    .dpo-jump .dpo-jump-go { border-color: #cbd5e1; border-radius: 0 8px 8px 0 !important; background-color: #f8fafc; color: #334155; transition: all 0.15s ease; }
+    .dpo-jump .dpo-jump-go:hover { background-color: #1e293b; border-color: #1e293b; color: #ffffff; }
+</style>
+<style>
+    @media print {
+        body * { visibility: hidden; }
+        #poDocSheet, #poDocSheet * { visibility: visible; }
+
+        #poDocSheet {
+    position: absolute;   /* [DIUBAH] dari 'static' -> 'absolute': lepas dari alur (gak ke-dorong elemen tersembunyi lain), tapi tetep bisa ngalir motong halaman */
+    top: 0;
+    left: 0;
+    width: 100%;
+}
+
+        /* [BARU] reset semua pembungkus modal yang scrollable, biar seluruh konten
+           ikut ke-print, bukan cuma bagian yang lagi keliatan di layar */
+        .modal, .modal-dialog, .modal-content, .modal-body {
+            position: static !important;
+            overflow: visible !important;
+            max-height: none !important;
+            height: auto !important;
+            display: block !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            background: none !important;
+            box-shadow: none !important;
+            border: none !important;
+        }
+
+        .modal-header, .modal-footer { display: none !important; }
+    }
+
+    /* ==== Modal "Lihat File" (Berkas Terkait per Order) ==== */
+    .doc-row { display: flex; align-items: center; gap: 12px; padding: 11px 12px; border: 1px solid var(--color-border, #e5e7eb); border-radius: 10px; margin-bottom: 8px; background: #fff; }
+    .doc-row-icon { width: 38px; height: 38px; border-radius: 9px; display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; background: #f1f5f9; color: #475569; }
+    .doc-row-info { flex: 1; min-width: 0; }
+    .doc-row-title { font-weight: 700; font-size: 13px; color: #1e293b; }
+    .doc-row-sub { font-size: 11.5px; color: #94a3b8; }
+    .doc-row-action { flex-shrink: 0; }
+    .doc-section-title { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; color: #94a3b8; margin: 16px 0 8px; }
+    .tanggal-info-row { display: flex; align-items: center; padding: 9px 12px; background: #f8fafc; border: 1px dashed var(--color-border, #e5e7eb); border-radius: 10px; font-size: 12.5px; }
+    .termin-item { border: 1px solid var(--color-border, #e5e7eb); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; background: #fff; }
+    .termin-item:last-child { margin-bottom: 0; }
+    .termin-item .row-info { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .pdf-inline-embed { background: #f1f5f9; border-radius: 10px; padding: 10px; max-height: 420px; overflow-y: auto; }
+    .pdf-inline-embed canvas { display: block; max-width: 100%; height: auto; margin: 0 auto 8px; }
+    .pdf-inline-embed canvas:last-child { margin-bottom: 0; }
+    .pdf-inline-embed img { max-width: 100%; height: auto; border-radius: 8px; display: block; margin: 0 auto; }
+
+    /* ==== Tampilan disamakan dengan halaman Validasi PO (Tim Mitra) ==== */
+    .dpo-root {
+        --dpo-primary: var(--color-primary, #334155);
+        --dpo-primary-light: var(--color-primary-light, #f1f5f9);
+        --dpo-border: var(--color-border, #e2e8f0);
+        --dpo-muted: var(--color-text-muted, #64748b);
+        --dpo-text: var(--color-text-main, #0f172a);
+        --dpo-display: var(--font-display, inherit);
+        --dpo-radius: var(--radius-md, 10px);
+        color: var(--dpo-text);
+    }
+    .dpo-root *, .dpo-root *::before, .dpo-root *::after { box-sizing: border-box; }
+    .dpo-root [hidden] { display: none !important; }
+    .dpo-head h1 { font-family: var(--dpo-display); font-size: 1.35rem; font-weight: 800; margin: 0 0 4px; }
+    .dpo-head p { margin: 0 0 18px; color: var(--dpo-muted); font-size: .85rem; max-width: 660px; }
+    .dpo-head-flex { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
+
+    .dpo-tabs { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+    .dpo-tab { background: #fff; border: 1px solid var(--dpo-border); border-radius: 999px; padding: .45rem 1rem; font-size: .82rem; font-weight: 700; color: var(--dpo-muted); display: inline-flex; align-items: center; gap: 7px; text-decoration: none; cursor: pointer; }
+    .dpo-tab:hover { color: var(--dpo-primary); border-color: var(--dpo-primary); }
+    .dpo-tab.active, .dpo-tab.active:hover { background: var(--dpo-primary); border-color: var(--dpo-primary); color: #fff; }
+    .dpo-tab-count { background: rgba(0,0,0,.08); color: inherit; border-radius: 999px; font-size: .7rem; padding: 1px 7px; font-weight: 800; }
+    .dpo-tab.active .dpo-tab-count { background: rgba(255,255,255,.25); }
+
+    .dpo-panel { background: #fff; border: 1px solid var(--dpo-border); border-radius: var(--dpo-radius); }
+    .dpo-body { padding: 16px; }
+    .dpo-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; }
+    .dpo-search { flex: 1 1 260px; max-width: 380px; border: 1px solid var(--dpo-border); border-radius: 9px; padding: .5rem .75rem; font: inherit; font-size: .85rem; margin: 0; }
+    .dpo-select { border: 1px solid var(--dpo-border); border-radius: 9px; padding: .5rem .65rem; font: inherit; font-size: .85rem; background: #fff; color: var(--dpo-text); }
+    .dpo-select-off { background: #f1f5f9; color: var(--dpo-muted); }
+    .dpo-switch { margin: 0 0 0 4px; font-size: .82rem; }
+    .dpo-tanggal { font-size: .78rem; color: var(--dpo-muted); }
+    .dpo-tanggal b { color: var(--dpo-text); }
+    .dpo-total { margin-bottom: 8px; }
+    .dpo-pager { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding-top: 14px; }
+
+    .dpo-desk { border: 1px solid var(--dpo-border); border-radius: var(--dpo-radius); overflow: auto; }
+    table.dpo-table { width: 100%; border-collapse: collapse; border: 0; }
+    .dpo-table thead th { text-align: left; font-size: .68rem; text-transform: uppercase; letter-spacing: .03em; color: var(--dpo-muted); font-weight: 700; padding: 11px 16px; background: #f8fafc; border-bottom: 1px solid var(--dpo-border); white-space: nowrap; }
+    .dpo-table td { padding: 14px 16px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; font-size: .82rem; }
+    .dpo-table tbody tr:last-child td { border-bottom: 0; }
+    .dpo-table tbody tr:hover { background: #f8fafc; }
+    .dpo-table th:not(:last-child), .dpo-table td:not(:last-child) { border-right: 1px solid #f1f5f9; }
+    .dpo-table th.dpo-col-aksi, .dpo-table td.dpo-col-aksi { width: 1%; white-space: nowrap; text-align: right; }
+    .dpo-table th.dpo-col-mid, .dpo-table td.dpo-col-mid { width: 150px; }
+    .dpo-table th.dpo-col-no, .dpo-table td.dpo-col-no { width: 190px; }
+    .dpo-table th.dpo-col-urut, .dpo-table td.dpo-col-urut { width: 44px; text-align: center; color: var(--dpo-muted); }
+    .dpo-table th.dpo-col-mitra, .dpo-table td.dpo-col-mitra { width: 170px; }
+    .dpo-no { font-family: 'Courier New', monospace; font-weight: 700; font-size: .8rem; letter-spacing: .01em; }
+    .dpo-sub { font-size: .72rem; color: var(--dpo-muted); margin-top: 2px; }
+    .dpo-mitra { font-weight: 600; }
+    .dpo-judul { font-size: .8rem; color: var(--dpo-muted); max-width: 280px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+    .dpo-acts { display: inline-flex; gap: 6px; justify-content: flex-end; flex-wrap: nowrap; }
+    .dpo-pill { font-size: .68rem; font-weight: 700; padding: 3px 9px; border-radius: 20px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; border: 1px solid transparent; margin: 1px 3px 1px 0; }
+    .dpo-pill.emerald { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+    .dpo-pill.amber { background: #fffbeb; color: #b45309; border-color: #fde68a; }
+    .dpo-pill.slate { background: #f1f5f9; color: #475569; border-color: #e2e8f0; }
+    .dpo-pill.rose { background: #fff1f2; color: #be123c; border-color: #fecdd3; }
+    .dpo-pill.blue { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+    .dpo-empty { text-align: center; padding: 44px 16px; color: #94a3b8; font-size: .85rem; }
+    .dpo-empty i { display: block; font-size: 28px; margin-bottom: 6px; }
+    .dpo-mob { display: none; }
+    .dpo-pcard { border: 1px solid var(--dpo-border); border-radius: var(--dpo-radius); padding: 13px; margin-bottom: 10px; }
+    .dpo-pcard .foot { margin-top: 10px; padding-top: 10px; border-top: 1px solid #f1f5f9; display: flex; gap: 6px; flex-wrap: wrap; }
+    .dpo-pcard .foot .btn { flex: 1; }
+
+    /* modal berkas terkait: kepala/kaki sheet seperti detail Validasi PO */
+    .dpo-sheet { background: #fff; border: 0; border-radius: var(--radius-lg, 14px); overflow: hidden; box-shadow: var(--shadow-lg, 0 10px 25px rgba(0,0,0,.18)); }
+    .dpo-sheet-head { display: flex; align-items: center; gap: 14px; padding: 18px 22px; border-bottom: 1px solid var(--dpo-border); background: linear-gradient(180deg, #fff, #f8fafc); }
+    .dpo-icon { width: 46px; height: 46px; border-radius: 13px; background: var(--dpo-primary-light); color: var(--dpo-primary); display: grid; place-items: center; font-size: 20px; flex-shrink: 0; }
+    .dpo-sheet-head .modal-title { font-family: var(--dpo-display); font-weight: 800; font-size: 1.02rem; margin: 0; }
+    .dpo-sheet-sub { font-size: .78rem; color: var(--dpo-muted); margin-top: 2px; overflow-wrap: anywhere; }
+    .dpo-sheet-body { padding: 16px 20px; background: #f8fafc; max-height: 65vh; overflow-y: auto; }
+    .dpo-sheet-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 20px; border-top: 1px solid var(--dpo-border); background: #fff; flex-wrap: wrap; }
+
+    .dpo-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 14px; }
+    .dpo-stat { background: #fff; border: 1px solid var(--dpo-border); border-radius: var(--dpo-radius); padding: 10px 13px; }
+    .dpo-stat .l { font-size: .68rem; font-weight: 600; color: var(--dpo-muted); margin-bottom: 2px; }
+    .dpo-stat .v { font-weight: 800; font-size: .95rem; }
+    .dpo-stat .v.ok { color: #047857; }
+    .dpo-stat .v.warn { color: #b45309; }
+    .dpo-cat { background: #fff; border: 1px solid var(--dpo-border); border-radius: var(--dpo-radius); padding: 12px 14px; margin-bottom: 8px; }
+    .dpo-cat-top { display: flex; align-items: center; gap: 10px; }
+    .dpo-cat-ic { width: 32px; height: 32px; border-radius: 9px; background: var(--dpo-primary-light); color: var(--dpo-primary); display: grid; place-items: center; font-size: 15px; flex-shrink: 0; }
+    .dpo-cat-label { font-weight: 700; font-size: .82rem; flex: 1; }
+    .dpo-cat-kosong { font-size: .74rem; color: #94a3b8; }
+    .dpo-termin-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 0 0 42px; }
+    .dpo-termin-row + .dpo-termin-row { border-top: 1px dashed var(--dpo-border); margin-top: 7px; }
+    .dpo-termin-info { font-size: .76rem; color: var(--dpo-muted); }
+
+    @media (max-width: 767.98px) { .dpo-desk { display: none; } .dpo-mob { display: block; } }
+
+    /* ==== Tampilan daftar PO (gaya index temen) ==== */
+    .cursor-pointer { cursor: pointer; }
+    .text-truncate-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .filter-tabs-wrapper { padding: 12px 16px; background: #fff; border-bottom: 1px solid #e2e8f0; }
+    .filter-tab-pill { display: inline-flex; align-items: center; gap: .45rem; padding: .45rem .85rem; border-radius: 9999px; font-size: .8rem; font-weight: 600; color: #475569; background-color: #fff; border: 1px solid #e2e8f0; text-decoration: none; transition: all .2s cubic-bezier(.4,0,.2,1); white-space: nowrap; box-shadow: 0 1px 2px rgba(0,0,0,.03); cursor: pointer; line-height: 1.2; user-select: none; outline: none; }
+    .filter-tab-pill:hover { color: #0f172a; background-color: #f8fafc; border-color: #cbd5e1; transform: translateY(-1px); box-shadow: 0 2px 4px rgba(0,0,0,.05); }
+    .filter-tab-pill .count-chip { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 9999px; font-size: .72rem; font-weight: 700; background-color: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; transition: all .2s; }
+    .filter-tab-pill .count-chip.chip-danger { background-color: #fee2e2; color: #b91c1c; border-color: #fecaca; }
+    .filter-tab-pill.active { color: #fff !important; background-color: var(--color-primary, #334155) !important; border-color: var(--color-primary, #334155) !important; box-shadow: 0 2px 6px rgba(51,65,85,.25) !important; }
+    .filter-tab-pill.active .count-chip { background-color: rgba(255,255,255,.25) !important; border-color: transparent !important; color: #fff !important; }
+    .filter-tab-pill.active i { color: #fff !important; }
+    /* ==== Sub-tab di dalam tab Perlu Tindakan (garis bawah, penanda bergeser) ==== */
+    #poSub .po-subwrap { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .3s cubic-bezier(.4,0,.2,1), opacity .22s ease; }
+    #poSub .po-subwrap.open { grid-template-rows: 1fr; opacity: 1; }
+    #poSub .po-subinner { overflow: hidden; min-height: 0; visibility: hidden; transition: visibility 0s linear .3s; }
+    #poSub .po-subwrap.open .po-subinner { visibility: visible; transition-delay: 0s; }
+    .po-subrow { position: relative; display: flex; flex-wrap: nowrap; gap: 1.4rem; margin-top: 10px; border-bottom: 1px solid #e2e8f0; overflow-x: auto; scrollbar-width: none; }
+    .po-subrow::-webkit-scrollbar { display: none; }
+    .po-sub { display: inline-flex; align-items: center; gap: .4rem; padding: .55rem .1rem; font-size: .8rem; font-weight: 600; color: #64748b; text-decoration: none; white-space: nowrap; border-bottom: 3px solid transparent; transition: color .2s; flex: 0 0 auto; }
+    .po-sub:hover { color: #0f172a; }
+    .po-sub.active { color: #0f172a; font-weight: 700; }
+    .po-subrow:not(.js) .po-sub.active { border-bottom-color: var(--color-primary, #334155); }
+    .po-subind { position: absolute; left: 0; bottom: 0; height: 3px; width: 0; border-radius: 3px 3px 0 0; background: var(--color-primary, #334155); opacity: 0; pointer-events: none; transition: transform .32s cubic-bezier(.4,0,.2,1), width .32s cubic-bezier(.4,0,.2,1); }
+    .po-sub .count-chip { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 9999px; font-size: .72rem; font-weight: 700; background-color: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; transition: all .2s; }
+    .po-sub.active .count-chip { background-color: var(--color-primary, #334155); border-color: var(--color-primary, #334155); color: #fff; }
+    /* Tab Perlu Tindakan sebagai menu pilihan (Review / Ajuan Perbaikan / Menunggu Tanda Tangan...) */
+    .po-dd { position: relative; display: inline-flex; }
+    .po-dd-sub { font-weight: 500; opacity: .85; }
+    .po-dd-caret { font-size: .68rem; transition: transform .18s ease; }
+    .po-dd.open .po-dd-caret { transform: rotate(180deg); }
+    .po-dd-menu { display: none; position: fixed; z-index: 1060; min-width: 250px; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 14px 32px rgba(15,23,42,.16); padding: 6px; }
+    .po-dd.open .po-dd-menu { display: block; }
+    .po-dd-menu::before { content: ''; position: absolute; left: 0; right: 0; top: -8px; height: 8px; }
+    .po-dd.open .po-dd-menu { animation: poDdTurun .16s ease-out; transform-origin: top left; }
+    @keyframes poDdTurun { from { opacity: 0; transform: translateY(-6px) scale(.98); } to { opacity: 1; transform: none; } }
+    @media (prefers-reduced-motion: reduce) { .po-dd.open .po-dd-menu { animation: none; } }
+    .po-dd-item { display: flex; align-items: center; gap: .5rem; padding: .5rem .75rem; border-radius: 8px; font-size: .82rem; font-weight: 600; color: #0f172a; text-decoration: none; white-space: nowrap; }
+    .po-dd-item:hover { background: #f8fafc; color: #0f172a; }
+    .po-dd-item > i.bi:first-child { width: 1.15em; text-align: center; flex: 0 0 auto; font-size: .95em; opacity: .75; }
+    .po-dd-item.active > i.bi:first-child { opacity: 1; }
+    .po-dd-sep { height: 1px; background: #e2e8f0; margin: 4px 6px; }
+    .po-dd-item .count-chip { margin-left: auto; }
+    .po-dd-item.active { background: #eef2f6; font-weight: 700; }
+    .po-dd-item .count-chip { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 9999px; font-size: .72rem; font-weight: 700; background-color: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; }
+    .po-dd-item.active .count-chip { background-color: var(--color-primary, #334155); border-color: var(--color-primary, #334155); color: #fff; }
+    @keyframes poRowIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+    .po-r-in { animation: poRowIn .34s cubic-bezier(.2,.7,.2,1) backwards; animation-delay: calc(var(--i, 0) * 30ms); }
+    @media (prefers-reduced-motion: reduce) {
+        #poSub .po-subwrap, #poSub .po-subinner, .po-subind, .po-sub { transition: none !important; }
+        .po-r-in { animation: none !important; }
+    }
+    .dpx-pill-group { display: inline-flex; gap: 2px; padding: 3px; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 9999px; }
+    .dpx-pill { position: relative; margin: 0; cursor: pointer; }
+    .dpx-pill input { position: absolute; opacity: 0; pointer-events: none; }
+    .dpx-pill span { display: block; padding: .3rem .85rem; border-radius: 9999px; font-size: .78rem; font-weight: 600; color: #475569; transition: all .2s; white-space: nowrap; }
+    .dpx-pill:hover span { color: #0f172a; }
+    .dpx-pill input:checked + span { background: var(--color-primary, #334155); color: #fff; box-shadow: 0 1px 4px rgba(51,65,85,.3); }
+    .dpx-pill input:focus-visible + span { outline: 2px solid var(--color-primary, #334155); outline-offset: 2px; }
+    .dpx-pager { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+</style>
 
     <!-- ======================================================== -->
     <!-- BARIS FILTER (realtime: berubah langsung tanpa tombol "Terapkan") -->
@@ -41,6 +286,7 @@
         <div class="card-body p-3">
             <form method="get" action="{{ @BASE }}/po-kegiatan" id="formFilterPo" autocomplete="off" data-divisi-default="{{ @divisi_default }}" data-bulan-default="{{ @bulan_default }}" data-tahun-default="{{ @tahun_default }}">
                 <input type="hidden" name="tab" id="poTabInput" value="{{ @tab_aktif }}">
+                <input type="hidden" name="ajuan" value="1" {{ @filter_ajuan ? '' : 'disabled' }}>
                 <div class="row g-2 align-items-center">
                     <div class="col-12 col-lg flex-grow-1">
                         <div class="input-group">
@@ -110,7 +356,7 @@
                                 <div class="small fw-semibold text-danger d-none" id="poRentangErr">Bulan awal tidak boleh setelah bulan akhir.</div>
                             </div>
                             <div class="small text-muted" data-periode="semua">Semua data ditampilkan tanpa batas bulan.</div>
-                            <div class="small text-muted">Berlaku untuk Sedang Berjalan, PO Aktif, dan PO Selesai. PO Masuk, Draft, Revisi, Perlu Tindakan, dan Menunggu Tanda Tangan selalu tampil semua.</div>
+                            <div class="small text-muted">Berlaku untuk Sedang Berjalan, PO Aktif, dan PO Selesai. PO Masuk, Draft, Revisi, Perlu Tindakan, Ajuan Perbaikan, dan Menunggu Tanda Tangan selalu tampil semua.</div>
                         </div>
                     </div>
                     <div class="col-6 col-sm-auto {{ @tab_aktif == 'berjalan' ? '' : 'd-none' }}" data-filter-tab="berjalan">
@@ -164,7 +410,9 @@
                     <a data-no-loader="true" role="menuitem" class="po-tab po-dd-item {{ @tab_aktif == 'draft' ? 'active' : '' }}" href="{{ @BASE }}/po-kegiatan?tab=draft&amp;divisi={{ @divisi }}&amp;bulan={{ @bulan_filter }}&amp;tahun={{ @tahun_filter }}&amp;q={{ @q_url }}{{ @semua_param }}"><i class="bi bi-pencil-square"></i>Draft <span class="count-chip">{{ @tab_counts.draft ?: 0 }}</span></a>
                     </check>
                     <a data-no-loader="true" role="menuitem" class="po-tab po-dd-item {{ @tab_aktif == 'tinjau' ? 'active' : '' }}" href="{{ @BASE }}/po-kegiatan?tab=tinjau&amp;divisi={{ @divisi }}&amp;bulan={{ @bulan_filter }}&amp;tahun={{ @tahun_filter }}&amp;q={{ @q_url }}{{ @semua_param }}"><i class="bi bi-eye"></i>Review <span class="count-chip">{{ @tab_counts.tinjau ?: 0 }}</span></a>
+                    <check if="{{ @tampil_tab_ajuan }}">
                     <a data-no-loader="true" role="menuitem" class="po-tab po-dd-item {{ @tab_aktif == 'ajuan' ? 'active' : '' }}" href="{{ @BASE }}/po-kegiatan?tab=ajuan&amp;divisi={{ @divisi }}&amp;bulan={{ @bulan_filter }}&amp;tahun={{ @tahun_filter }}&amp;q={{ @q_url }}{{ @semua_param }}"><i class="bi bi-pencil-square"></i>Ajuan Perbaikan <span class="count-chip">{{ @tab_counts.ajuan ?: 0 }}</span></a>
+                    </check>
                     <check if="{{ @tampil_tab_ttd }}">
                     <a data-no-loader="true" role="menuitem" class="po-tab po-dd-item {{ @tab_aktif == 'ttd' ? 'active' : '' }}" href="{{ @BASE }}/po-kegiatan?tab=ttd&amp;divisi={{ @divisi }}&amp;bulan={{ @bulan_filter }}&amp;tahun={{ @tahun_filter }}&amp;q={{ @q_url }}{{ @semua_param }}"><i class="bi bi-pen"></i>Menunggu Tanda Tangan <span class="count-chip">{{ @tab_counts.ttd ?: 0 }}</span></a>
                     </check>
@@ -201,7 +449,21 @@
                 <a data-no-loader="true" class="po-tab filter-tab-pill {{ @tab_aktif == 'tindakan' ? 'active' : '' }}" href="{{ @BASE }}/po-kegiatan?tab=tindakan&amp;divisi={{ @divisi }}&amp;bulan={{ @bulan_filter }}&amp;tahun={{ @tahun_filter }}&amp;q={{ @q_url }}{{ @semua_param }}"><i class="bi bi-person-check"></i>Review Ketua Tim <i class="bi bi-lock-fill po-kunci" title="Tugas Anda: selalu tampil semua, tidak ikut filter periode"></i> <span class="count-chip chip-danger">{{ @tab_counts.tindakan ?: 0 }}</span></a>
                 </check>
                 <a data-no-loader="true" class="po-tab filter-tab-pill {{ @tab_aktif == 'berjalan' ? 'active' : '' }}" href="{{ @BASE }}/po-kegiatan?tab=berjalan&amp;divisi={{ @divisi }}&amp;bulan={{ @bulan_filter }}&amp;tahun={{ @tahun_filter }}&amp;q={{ @q_url }}{{ @semua_param }}"><i class="bi bi-hourglass-split"></i>Sedang Berjalan <span class="count-chip">{{ @tab_counts.berjalan ?: 0 }}</span></a>
+                <check if="{{ @tampil_filter_ajuan }}">
+                <true>
+                <div class="po-dd">
+                <a data-no-loader="true" aria-haspopup="menu" aria-expanded="false" data-tabs="disetujui" class="po-tab filter-tab-pill po-dd-btn {{ @tab_aktif == 'disetujui' ? 'active' : '' }}" href="{{ @BASE }}/po-kegiatan?tab=disetujui&amp;divisi={{ @divisi }}&amp;bulan={{ @bulan_filter }}&amp;tahun={{ @tahun_filter }}&amp;q={{ @q_url }}{{ @semua_param }}"><i class="bi bi-check2-circle"></i>PO Aktif <span class="count-chip">{{ @tab_counts.disetujui ?: 0 }}</span> <span class="po-dd-sub">{{ @tab_aktif == 'disetujui' ? (@filter_ajuan ? '· Ajuan Perbaikan' : '· Semua') : '' }}</span><i class="bi bi-chevron-down po-dd-caret"></i></a>
+                <div class="po-dd-menu" role="menu" aria-label="Filter PO Aktif">
+                    <a data-no-loader="true" role="menuitem" class="po-tab po-dd-item {{ (@tab_aktif == 'disetujui' && !@filter_ajuan) ? 'active' : '' }}" href="{{ @BASE }}/po-kegiatan?tab=disetujui&amp;divisi={{ @divisi }}&amp;bulan={{ @bulan_filter }}&amp;tahun={{ @tahun_filter }}&amp;q={{ @q_url }}{{ @semua_param }}"><i class="bi bi-list-ul"></i>Semua <span class="count-chip">{{ @tab_counts.disetujui ?: 0 }}</span></a>
+                    <div class="po-dd-sep" role="separator"></div>
+                    <a data-no-loader="true" role="menuitem" class="po-tab po-dd-item {{ (@tab_aktif == 'disetujui' && @filter_ajuan) ? 'active' : '' }}" href="{{ @BASE }}/po-kegiatan?tab=disetujui&amp;ajuan=1&amp;divisi={{ @divisi }}&amp;bulan={{ @bulan_filter }}&amp;tahun={{ @tahun_filter }}&amp;q={{ @q_url }}{{ @semua_param }}"><i class="bi bi-hourglass-split"></i>Ajuan Perbaikan <i class="bi bi-lock-fill po-kunci" title="Selalu tampil semua, tidak ikut filter periode"></i> <span class="count-chip">{{ @ajuan_aktif_n ?: 0 }}</span></a>
+                </div>
+                </div>
+                </true>
+                <false>
                 <a data-no-loader="true" class="po-tab filter-tab-pill {{ @tab_aktif == 'disetujui' ? 'active' : '' }}" href="{{ @BASE }}/po-kegiatan?tab=disetujui&amp;divisi={{ @divisi }}&amp;bulan={{ @bulan_filter }}&amp;tahun={{ @tahun_filter }}&amp;q={{ @q_url }}{{ @semua_param }}"><i class="bi bi-check2-circle"></i>PO Aktif <span class="count-chip">{{ @tab_counts.disetujui ?: 0 }}</span></a>
+                </false>
+                </check>
                 <check if="{{ @tampil_tab_selesai }}">
                 <a data-no-loader="true" class="po-tab filter-tab-pill {{ @tab_aktif == 'selesai' ? 'active' : '' }}" href="{{ @BASE }}/po-kegiatan?tab=selesai&amp;divisi={{ @divisi }}&amp;bulan={{ @bulan_filter }}&amp;tahun={{ @tahun_filter }}&amp;q={{ @q_url }}{{ @semua_param }}"><i class="bi bi-patch-check"></i>PO Selesai <span class="count-chip">{{ @tab_counts.selesai ?: 0 }}</span></a>
 </check>
@@ -334,6 +596,7 @@
                                         
                                             </false>
                                         </check>
+                                        <check if="{{ @p.ajuan_label }}"><div class="mt-1"><span class="po-ajuan-chip"><i class="bi bi-hourglass-split"></i>{{ @p.ajuan_label }}</span></div></check>
                                     </td>
                                     </check>
                                     <td class="text-center">
@@ -473,6 +736,7 @@
                                         
                                             </false>
                                         </check>
+                                        <check if="{{ @p.ajuan_label }}"><div class="mt-1"><span class="po-ajuan-chip"><i class="bi bi-hourglass-split"></i>{{ @p.ajuan_label }}</span></div></check>
                                     </td>
                                     </check>
                                     <td class="text-center">
@@ -493,7 +757,6 @@
                                             </check>
                                             <check if="{{ !@p.po_id }}">
                                                 <!-- Order belum ada PO (semua tab, termasuk Perlu Tindakan > Semua): Buat PO, Detail order, dan Lampiran; semuanya geser keluar kata saat disorot -->
-                                                <a href="{{ @BASE }}/order/{{ @p.order_id }}" class="btn btn-sm btn-outline-secondary btn-lihat-geser btn-detail-geser py-1 px-2" title="Buka detail order" aria-label="Detail"><i class="bi bi-box-arrow-up-right"></i><span class="aksi-lbl">Detail</span></a>
                                                 <button type="button" class="btn btn-sm py-1 px-2 d-inline-flex align-items-center justify-content-center shadow-none btn-lampiran-clip btn-lihat-geser btn-modal-lampiran-po" style="--w:4.8em" data-jenis="opti" data-order-id="{{ @p.order_id }}" data-nomor-order="{{ @p.nomor_order ?: @p.nomor_po }}" data-judul="{{ @p.judul_kegiatan }}" title="Lihat Semua Lampiran &amp; Media Order (Surat, SPH, Bukti Bayar, dll)" aria-label="Lampiran"><i class="bi bi-paperclip fs-6"></i><span class="aksi-lbl">Lampiran</span></button>
                                             </check>
                                             <check if="{{ @p.ringkas && @p.po_id }}">
@@ -522,14 +785,11 @@
                                                     <check if="{{ @p.aksi_mode != 'review' && @p.aksi_mode != 'lihat' && @p.aksi_mode != 'ro' && @p.po_status != 'draft' }}">
                                                     <button type="button" class="btn btn-sm btn-primary btn-lihat-geser py-1 px-2" onclick="bukaPreviewPo({{ @p.po_id }}, '{{ @p.po_status }}')" title="Lihat dokumen PO"><i class="bi bi-eye"></i><span class="aksi-lbl">Lihat</span></button>
                                                 </check>
-                                                <span data-ajuan-po="{{ @p.po_id }}" data-ajuan-dari="index" hidden></span>
-                                                <a href="{{ @BASE }}/order/{{ @p.order_id }}" class="btn btn-sm btn-outline-secondary btn-lihat-geser btn-detail-geser py-1 px-2" title="Buka detail order" aria-label="Detail"><i class="bi bi-box-arrow-up-right"></i><span class="aksi-lbl">Detail</span></a>
                                             </check>
                                             <check if="{{ !@p.ringkas }}">
                                                 <check if="{{ @p.po_id }}">
                                                     <!-- PO draft: satu tombol "Lihat" (slide berisi dokumen, tombol Edit, PDF, dan Berkas) + ikon Detail order. Bentuknya sama dengan baris tab lain. -->
                                                     <button type="button" class="btn btn-sm btn-primary btn-lihat-geser py-1 px-2" onclick="bukaPanelReviewPo({{ @p.po_id }}, '{{ ((@bisa_tambah_po || @p.pic_sendiri) && (@p.po_status == 'draft' || @p.status_review == 'revisi')) ? 'drafte' : 'draft' }}', {{ @p.order_id }}, this)" title="Lihat PO (buka panel)"><i class="bi bi-eye"></i><span class="aksi-lbl">Lihat</span></button>
-                                                    <a href="{{ @BASE }}/order/{{ @p.order_id }}" class="btn btn-sm btn-outline-secondary btn-lihat-geser btn-detail-geser py-1 px-2" title="Buka detail order" aria-label="Detail"><i class="bi bi-box-arrow-up-right"></i><span class="aksi-lbl">Detail</span></a>
                                                 </check>
                                             </check>
                                             </check>
@@ -2198,11 +2458,13 @@ function downloadPoPDF() {
         var wrap = document.getElementById('poTabs');
         if (!wrap) return;
         var t = '';
-        try { t = new URL(a.getAttribute('href'), window.location.href).searchParams.get('tab') || ''; } catch (e) {}
+        var ajuanA = '';
+        try { var ua = new URL(a.getAttribute('href'), window.location.href).searchParams; t = ua.get('tab') || ''; ajuanA = (t === 'disetujui' && ua.get('ajuan') === '1') ? '1' : ''; } catch (e) {}
+        if (form.elements.ajuan) { form.elements.ajuan.disabled = (ajuanA !== '1'); }   // filter "Ada ajuan" ikut terbawa saat mencari / ganti periode
         Array.prototype.forEach.call(document.querySelectorAll('#poTabs a.po-tab, #poSub a.po-tab'), function (x) {
             var on = (x === a), grup = x.getAttribute('data-tabs');
             if (!on && grup && t) { on = grup.split(',').indexOf(t) > -1; }   // tab utama Perlu Tindakan tetap aktif selama sub-tabnya dibuka
-            if (!on && !grup && t) { try { on = new URL(x.getAttribute('href'), window.location.href).searchParams.get('tab') === t; } catch (e) {} }
+            if (!on && !grup && t) { try { var ux = new URL(x.getAttribute('href'), window.location.href).searchParams; on = ux.get('tab') === t && (ux.get('ajuan') || '') === ajuanA; } catch (e) {} }
             x.classList.toggle('active', on);
         });
         if (t && form.elements.tab) { form.elements.tab.value = t; }
@@ -2226,6 +2488,7 @@ function downloadPoPDF() {
         btnReset.addEventListener('click', function () {
             clearTimeout(timer);
             var tab = form.elements.tab ? form.elements.tab.value : 'perlu';
+            if (form.elements.ajuan) { form.elements.ajuan.disabled = true; }
             muat(form.getAttribute('action') + '?tab=' + encodeURIComponent(tab), { sinkronQ: true });
         });
     }
@@ -2316,7 +2579,7 @@ function bukaPanelReviewPo(poId, jenis, orderId, tombol) {
     f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:1080;background:transparent;color-scheme:normal;';
     var draftJ = /^draft(e)?$/.exec(jenis);   // PO draft: slide Daftar PO dalam mode lihat + tombol Edit PO (drafte = boleh edit)
     var lihat = /^lihat([12])(ro)?$/.exec(jenis);   // lihat1 = tanpa catatan revisi, lihat2 = dengan catatan revisi; keduanya tanpa tombol tindakan
-    f.src = (jenis === 'revisi' ? '{{ @BASE }}/po-revisi-ppk?embed=1&buka=' : (jenis === 'sert' ? '{{ @BASE }}/petunjuk-operasional/sertifikasi/review?embed=1&buka=' : '{{ @BASE }}/po-kegiatan/daftar?embed=1&buka=')) + encodeURIComponent(poId) + (lihat ? '&lihat=' + lihat[1] + (lihat[2] ? '&ro=1' : '') : '') + (draftJ ? '&lihat=1&draft=1' + (draftJ[1] ? '&edit=1' : '') : '') + (jenis === 'sert' ? '' : '&ph=1') + sc;   // ph=1: slide langsung tampil tanpa animasi masuk ulang (penanda memuat sudah berbentuk slide)
+    f.src = (jenis === 'revisi' ? '{{ @BASE }}/po-revisi-ppk?embed=1&buka=' : (jenis === 'sert' ? '{{ @BASE }}/petunjuk-operasional/sertifikasi/review?embed=1&buka=' : '{{ @BASE }}/po-kegiatan/daftar?embed=1&buka=')) + encodeURIComponent(poId) + (lihat ? '&lihat=' + lihat[1] + (lihat[2] ? '&ro=1' : '') : '') + (draftJ ? '&lihat=1&draft=1' + (draftJ[1] ? '&edit=1' : '') : '') + (jenis === 'sert' ? '' : '&ph=1') + (lihat ? '&aj=1' : '') + sc;   // ph=1: slide langsung tampil tanpa animasi masuk ulang (penanda memuat sudah berbentuk slide)
     document.body.appendChild(f);
     window.__poPanelOrder = orderId;
     window.__poPanelId = poId;
@@ -2330,6 +2593,8 @@ window.addEventListener('message', function (e) {
     if (!f && !muat) { return; }
     function lepas() { if (muat) { muat.remove(); } if (f) { f.remove(); } }
     if (d.jenis === 'siap') { if (muat) { muat.remove(); } return; }
+    // Slide Lihat PO meminta dialog Ajukan perbaikan PO (dialog ada di halaman ini, di atas slide)
+    if (d.jenis === 'ajuan') { if (window.ajukanPerbaikanPo && d.po) { window.ajukanPerbaikanPo(d.po, d.nomor || '', 'index'); } return; }
     // "Edit PO" / "Kerjakan sendiri"
     if (d.jenis === 'edit' || (d.jenis === 'tutup' && d.berubah && d.buka === 'form')) {
         lepas();
@@ -2361,249 +2626,6 @@ window.addEventListener('message', function (e) {
 });
 </script>
 
-<style>
-.btn-lampiran-clip { background-color: #ffffff !important; border: 1px solid #cbd5e1 !important; color: #475569 !important; transition: all 0.15s ease-in-out; }
-.btn-lampiran-clip:hover { background-color: #f1f5f9 !important; border-color: #94a3b8 !important; color: #0f172a !important; transform: translateY(-1px); }
-    #poBar { position: fixed; left: 0; top: 0; height: 3px; width: 0; background: #334155; z-index: 2000; opacity: 0; pointer-events: none; transition: opacity .15s; }
-    #poBar.on { opacity: 1; width: 85%; transition: width 8s cubic-bezier(.1,.6,.2,1), opacity .15s; }
-    .po-lbl-periode { font-size: .68rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #64748b; white-space: nowrap; }
-    .po-btn-periode { padding: 0 12px 0 0; gap: 8px; align-items: center; cursor: pointer; font: inherit; font-size: .85rem; color: #0f172a; text-align: left; }
-    .po-btn-periode .po-per-k { font-size: .66rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #64748b; padding-left: 2px; }
-    .po-btn-periode .po-per-v { font-weight: 600; white-space: nowrap; }
-    .po-btn-periode .po-per-c { font-size: .7rem; color: #64748b; transition: transform .2s; }
-    .po-btn-periode[aria-expanded="true"] { border-color: #334155; }
-    .po-btn-periode[aria-expanded="true"] .po-per-c { transform: rotate(180deg); }
-    .po-periode-panel { position: absolute; top: 44px; right: 0; z-index: 30; width: 360px; max-width: calc(100vw - 32px); background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 14px; box-shadow: 0 14px 36px rgba(15,23,42,.18); display: flex; flex-direction: column; gap: 12px; animation: poPanelBuka .18s ease; }
-    .po-periode-panel.d-none { display: none !important; }
-    @keyframes poPanelBuka { from { opacity: 0; transform: translateY(-6px) scale(.98); } to { opacity: 1; transform: none; } }
-    .po-seg { display: flex; padding: 3px; gap: 2px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; }
-    .po-seg button { flex: 1; border: 0; background: transparent; padding: 7px 8px; border-radius: 8px; font-weight: 600; font-size: .8rem; color: #64748b; cursor: pointer; white-space: nowrap; transition: background .2s, color .2s; }
-    .po-seg button[aria-pressed="true"] { background: #334155; color: #fff; }
-    .po-seg button:focus-visible { outline: 2px solid #3b82f6; outline-offset: 1px; }
-    .po-baris-r { display: grid; grid-template-columns: 52px 1fr 92px; gap: 8px; align-items: center; font-size: .8rem; font-weight: 600; color: #64748b; }
-    .po-baris-r .sel-a-select { min-width: 0; width: 100%; }
-    .po-baris-b { display: grid; grid-template-columns: minmax(0, 1fr) 124px; gap: 8px; }
-    .po-baris-b .sel-a { min-width: 0; width: 100%; }
-    .po-baris-b .sel-a-select { min-width: 0; width: 100%; }
-    .po-periode-panel [data-periode].d-none { display: none !important; }
-    .po-kunci { font-size: .62rem; opacity: .6; margin-left: .3rem; }
-    .btn-reset-filter { width: 40px; height: 40px; border-radius: 10px; border: 1px solid #e2e8f0; background: #fff; color: #64748b; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: all .15s; padding: 0; }
-    .btn-reset-filter:hover { color: #dc2626; border-color: #fecaca; background: #fef2f2; }
-    .btn-reset-filter:focus-visible { outline: 0; box-shadow: 0 0 0 3px rgba(220,38,38,.18); }
-    .btn-reset-filter i { font-size: 1.05rem; }
-
-    /* Pagination: disamakan dengan halaman Pemberitahuan (tema charcoal slate) */
-    .dpo-pager-container .pagination { display: inline-flex; align-items: center; gap: 4px; margin: 0; }
-    .dpo-pager-container .pagination .page-item { margin: 0; }
-    .dpo-pager-container .pagination .page-link { color: #334155; background-color: #ffffff; border: 1px solid #e2e8f0; font-size: 0.8rem; font-weight: 600; min-width: 34px; height: 34px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03); }
-    .dpo-pager-container .pagination .page-link:hover { color: #0f172a; background-color: #f1f5f9; border-color: #cbd5e1; transform: translateY(-1px); box-shadow: 0 2px 4px rgba(0, 0, 0, 0.06); }
-    .dpo-pager-container .pagination .page-item.active .page-link { background: linear-gradient(135deg, #1e293b 0%, #334155 100%) !important; border-color: #1e293b !important; color: #ffffff !important; font-weight: 700; box-shadow: 0 3px 8px -1px rgba(15, 23, 42, 0.28); cursor: default; transform: none; }
-    .dpo-pager-container .pagination .page-item.disabled .page-link { color: #94a3b8; background-color: #f8fafc; border-color: #e2e8f0; box-shadow: none; cursor: not-allowed; pointer-events: none; opacity: 0.65; }
-    .dpo-jump { user-select: none; }
-    .dpo-jump .dpo-jump-input { border-color: #cbd5e1; border-radius: 8px 0 0 8px !important; background-color: #ffffff; color: #1e293b; font-weight: 600; }
-    .dpo-jump .dpo-jump-input:focus { border-color: #334155; box-shadow: 0 0 0 2px rgba(51, 65, 85, 0.15); }
-    .dpo-jump .dpo-jump-go { border-color: #cbd5e1; border-radius: 0 8px 8px 0 !important; background-color: #f8fafc; color: #334155; transition: all 0.15s ease; }
-    .dpo-jump .dpo-jump-go:hover { background-color: #1e293b; border-color: #1e293b; color: #ffffff; }
-</style>
-<style>
-    @media print {
-        body * { visibility: hidden; }
-        #poDocSheet, #poDocSheet * { visibility: visible; }
-
-        #poDocSheet {
-    position: absolute;   /* [DIUBAH] dari 'static' -> 'absolute': lepas dari alur (gak ke-dorong elemen tersembunyi lain), tapi tetep bisa ngalir motong halaman */
-    top: 0;
-    left: 0;
-    width: 100%;
-}
-
-        /* [BARU] reset semua pembungkus modal yang scrollable, biar seluruh konten
-           ikut ke-print, bukan cuma bagian yang lagi keliatan di layar */
-        .modal, .modal-dialog, .modal-content, .modal-body {
-            position: static !important;
-            overflow: visible !important;
-            max-height: none !important;
-            height: auto !important;
-            display: block !important;
-            padding: 0 !important;
-            margin: 0 !important;
-            background: none !important;
-            box-shadow: none !important;
-            border: none !important;
-        }
-
-        .modal-header, .modal-footer { display: none !important; }
-    }
-
-    /* ==== Modal "Lihat File" (Berkas Terkait per Order) ==== */
-    .doc-row { display: flex; align-items: center; gap: 12px; padding: 11px 12px; border: 1px solid var(--color-border, #e5e7eb); border-radius: 10px; margin-bottom: 8px; background: #fff; }
-    .doc-row-icon { width: 38px; height: 38px; border-radius: 9px; display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; background: #f1f5f9; color: #475569; }
-    .doc-row-info { flex: 1; min-width: 0; }
-    .doc-row-title { font-weight: 700; font-size: 13px; color: #1e293b; }
-    .doc-row-sub { font-size: 11.5px; color: #94a3b8; }
-    .doc-row-action { flex-shrink: 0; }
-    .doc-section-title { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; color: #94a3b8; margin: 16px 0 8px; }
-    .tanggal-info-row { display: flex; align-items: center; padding: 9px 12px; background: #f8fafc; border: 1px dashed var(--color-border, #e5e7eb); border-radius: 10px; font-size: 12.5px; }
-    .termin-item { border: 1px solid var(--color-border, #e5e7eb); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; background: #fff; }
-    .termin-item:last-child { margin-bottom: 0; }
-    .termin-item .row-info { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .pdf-inline-embed { background: #f1f5f9; border-radius: 10px; padding: 10px; max-height: 420px; overflow-y: auto; }
-    .pdf-inline-embed canvas { display: block; max-width: 100%; height: auto; margin: 0 auto 8px; }
-    .pdf-inline-embed canvas:last-child { margin-bottom: 0; }
-    .pdf-inline-embed img { max-width: 100%; height: auto; border-radius: 8px; display: block; margin: 0 auto; }
-
-    /* ==== Tampilan disamakan dengan halaman Validasi PO (Tim Mitra) ==== */
-    .dpo-root {
-        --dpo-primary: var(--color-primary, #334155);
-        --dpo-primary-light: var(--color-primary-light, #f1f5f9);
-        --dpo-border: var(--color-border, #e2e8f0);
-        --dpo-muted: var(--color-text-muted, #64748b);
-        --dpo-text: var(--color-text-main, #0f172a);
-        --dpo-display: var(--font-display, inherit);
-        --dpo-radius: var(--radius-md, 10px);
-        color: var(--dpo-text);
-    }
-    .dpo-root *, .dpo-root *::before, .dpo-root *::after { box-sizing: border-box; }
-    .dpo-root [hidden] { display: none !important; }
-    .dpo-head h1 { font-family: var(--dpo-display); font-size: 1.35rem; font-weight: 800; margin: 0 0 4px; }
-    .dpo-head p { margin: 0 0 18px; color: var(--dpo-muted); font-size: .85rem; max-width: 660px; }
-    .dpo-head-flex { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
-
-    .dpo-tabs { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
-    .dpo-tab { background: #fff; border: 1px solid var(--dpo-border); border-radius: 999px; padding: .45rem 1rem; font-size: .82rem; font-weight: 700; color: var(--dpo-muted); display: inline-flex; align-items: center; gap: 7px; text-decoration: none; cursor: pointer; }
-    .dpo-tab:hover { color: var(--dpo-primary); border-color: var(--dpo-primary); }
-    .dpo-tab.active, .dpo-tab.active:hover { background: var(--dpo-primary); border-color: var(--dpo-primary); color: #fff; }
-    .dpo-tab-count { background: rgba(0,0,0,.08); color: inherit; border-radius: 999px; font-size: .7rem; padding: 1px 7px; font-weight: 800; }
-    .dpo-tab.active .dpo-tab-count { background: rgba(255,255,255,.25); }
-
-    .dpo-panel { background: #fff; border: 1px solid var(--dpo-border); border-radius: var(--dpo-radius); }
-    .dpo-body { padding: 16px; }
-    .dpo-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; }
-    .dpo-search { flex: 1 1 260px; max-width: 380px; border: 1px solid var(--dpo-border); border-radius: 9px; padding: .5rem .75rem; font: inherit; font-size: .85rem; margin: 0; }
-    .dpo-select { border: 1px solid var(--dpo-border); border-radius: 9px; padding: .5rem .65rem; font: inherit; font-size: .85rem; background: #fff; color: var(--dpo-text); }
-    .dpo-select-off { background: #f1f5f9; color: var(--dpo-muted); }
-    .dpo-switch { margin: 0 0 0 4px; font-size: .82rem; }
-    .dpo-tanggal { font-size: .78rem; color: var(--dpo-muted); }
-    .dpo-tanggal b { color: var(--dpo-text); }
-    .dpo-total { margin-bottom: 8px; }
-    .dpo-pager { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding-top: 14px; }
-
-    .dpo-desk { border: 1px solid var(--dpo-border); border-radius: var(--dpo-radius); overflow: auto; }
-    table.dpo-table { width: 100%; border-collapse: collapse; border: 0; }
-    .dpo-table thead th { text-align: left; font-size: .68rem; text-transform: uppercase; letter-spacing: .03em; color: var(--dpo-muted); font-weight: 700; padding: 11px 16px; background: #f8fafc; border-bottom: 1px solid var(--dpo-border); white-space: nowrap; }
-    .dpo-table td { padding: 14px 16px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; font-size: .82rem; }
-    .dpo-table tbody tr:last-child td { border-bottom: 0; }
-    .dpo-table tbody tr:hover { background: #f8fafc; }
-    .dpo-table th:not(:last-child), .dpo-table td:not(:last-child) { border-right: 1px solid #f1f5f9; }
-    .dpo-table th.dpo-col-aksi, .dpo-table td.dpo-col-aksi { width: 1%; white-space: nowrap; text-align: right; }
-    .dpo-table th.dpo-col-mid, .dpo-table td.dpo-col-mid { width: 150px; }
-    .dpo-table th.dpo-col-no, .dpo-table td.dpo-col-no { width: 190px; }
-    .dpo-table th.dpo-col-urut, .dpo-table td.dpo-col-urut { width: 44px; text-align: center; color: var(--dpo-muted); }
-    .dpo-table th.dpo-col-mitra, .dpo-table td.dpo-col-mitra { width: 170px; }
-    .dpo-no { font-family: 'Courier New', monospace; font-weight: 700; font-size: .8rem; letter-spacing: .01em; }
-    .dpo-sub { font-size: .72rem; color: var(--dpo-muted); margin-top: 2px; }
-    .dpo-mitra { font-weight: 600; }
-    .dpo-judul { font-size: .8rem; color: var(--dpo-muted); max-width: 280px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
-    .dpo-acts { display: inline-flex; gap: 6px; justify-content: flex-end; flex-wrap: nowrap; }
-    .dpo-pill { font-size: .68rem; font-weight: 700; padding: 3px 9px; border-radius: 20px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; border: 1px solid transparent; margin: 1px 3px 1px 0; }
-    .dpo-pill.emerald { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
-    .dpo-pill.amber { background: #fffbeb; color: #b45309; border-color: #fde68a; }
-    .dpo-pill.slate { background: #f1f5f9; color: #475569; border-color: #e2e8f0; }
-    .dpo-pill.rose { background: #fff1f2; color: #be123c; border-color: #fecdd3; }
-    .dpo-pill.blue { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
-    .dpo-empty { text-align: center; padding: 44px 16px; color: #94a3b8; font-size: .85rem; }
-    .dpo-empty i { display: block; font-size: 28px; margin-bottom: 6px; }
-    .dpo-mob { display: none; }
-    .dpo-pcard { border: 1px solid var(--dpo-border); border-radius: var(--dpo-radius); padding: 13px; margin-bottom: 10px; }
-    .dpo-pcard .foot { margin-top: 10px; padding-top: 10px; border-top: 1px solid #f1f5f9; display: flex; gap: 6px; flex-wrap: wrap; }
-    .dpo-pcard .foot .btn { flex: 1; }
-
-    /* modal berkas terkait: kepala/kaki sheet seperti detail Validasi PO */
-    .dpo-sheet { background: #fff; border: 0; border-radius: var(--radius-lg, 14px); overflow: hidden; box-shadow: var(--shadow-lg, 0 10px 25px rgba(0,0,0,.18)); }
-    .dpo-sheet-head { display: flex; align-items: center; gap: 14px; padding: 18px 22px; border-bottom: 1px solid var(--dpo-border); background: linear-gradient(180deg, #fff, #f8fafc); }
-    .dpo-icon { width: 46px; height: 46px; border-radius: 13px; background: var(--dpo-primary-light); color: var(--dpo-primary); display: grid; place-items: center; font-size: 20px; flex-shrink: 0; }
-    .dpo-sheet-head .modal-title { font-family: var(--dpo-display); font-weight: 800; font-size: 1.02rem; margin: 0; }
-    .dpo-sheet-sub { font-size: .78rem; color: var(--dpo-muted); margin-top: 2px; overflow-wrap: anywhere; }
-    .dpo-sheet-body { padding: 16px 20px; background: #f8fafc; max-height: 65vh; overflow-y: auto; }
-    .dpo-sheet-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 20px; border-top: 1px solid var(--dpo-border); background: #fff; flex-wrap: wrap; }
-
-    .dpo-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 14px; }
-    .dpo-stat { background: #fff; border: 1px solid var(--dpo-border); border-radius: var(--dpo-radius); padding: 10px 13px; }
-    .dpo-stat .l { font-size: .68rem; font-weight: 600; color: var(--dpo-muted); margin-bottom: 2px; }
-    .dpo-stat .v { font-weight: 800; font-size: .95rem; }
-    .dpo-stat .v.ok { color: #047857; }
-    .dpo-stat .v.warn { color: #b45309; }
-    .dpo-cat { background: #fff; border: 1px solid var(--dpo-border); border-radius: var(--dpo-radius); padding: 12px 14px; margin-bottom: 8px; }
-    .dpo-cat-top { display: flex; align-items: center; gap: 10px; }
-    .dpo-cat-ic { width: 32px; height: 32px; border-radius: 9px; background: var(--dpo-primary-light); color: var(--dpo-primary); display: grid; place-items: center; font-size: 15px; flex-shrink: 0; }
-    .dpo-cat-label { font-weight: 700; font-size: .82rem; flex: 1; }
-    .dpo-cat-kosong { font-size: .74rem; color: #94a3b8; }
-    .dpo-termin-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 0 0 42px; }
-    .dpo-termin-row + .dpo-termin-row { border-top: 1px dashed var(--dpo-border); margin-top: 7px; }
-    .dpo-termin-info { font-size: .76rem; color: var(--dpo-muted); }
-
-    @media (max-width: 767.98px) { .dpo-desk { display: none; } .dpo-mob { display: block; } }
-
-    /* ==== Tampilan daftar PO (gaya index temen) ==== */
-    .cursor-pointer { cursor: pointer; }
-    .text-truncate-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-    .filter-tabs-wrapper { padding: 12px 16px; background: #fff; border-bottom: 1px solid #e2e8f0; }
-    .filter-tab-pill { display: inline-flex; align-items: center; gap: .45rem; padding: .45rem .85rem; border-radius: 9999px; font-size: .8rem; font-weight: 600; color: #475569; background-color: #fff; border: 1px solid #e2e8f0; text-decoration: none; transition: all .2s cubic-bezier(.4,0,.2,1); white-space: nowrap; box-shadow: 0 1px 2px rgba(0,0,0,.03); cursor: pointer; line-height: 1.2; user-select: none; outline: none; }
-    .filter-tab-pill:hover { color: #0f172a; background-color: #f8fafc; border-color: #cbd5e1; transform: translateY(-1px); box-shadow: 0 2px 4px rgba(0,0,0,.05); }
-    .filter-tab-pill .count-chip { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 9999px; font-size: .72rem; font-weight: 700; background-color: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; transition: all .2s; }
-    .filter-tab-pill .count-chip.chip-danger { background-color: #fee2e2; color: #b91c1c; border-color: #fecaca; }
-    .filter-tab-pill.active { color: #fff !important; background-color: var(--color-primary, #334155) !important; border-color: var(--color-primary, #334155) !important; box-shadow: 0 2px 6px rgba(51,65,85,.25) !important; }
-    .filter-tab-pill.active .count-chip { background-color: rgba(255,255,255,.25) !important; border-color: transparent !important; color: #fff !important; }
-    .filter-tab-pill.active i { color: #fff !important; }
-    /* ==== Sub-tab di dalam tab Perlu Tindakan (garis bawah, penanda bergeser) ==== */
-    #poSub .po-subwrap { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .3s cubic-bezier(.4,0,.2,1), opacity .22s ease; }
-    #poSub .po-subwrap.open { grid-template-rows: 1fr; opacity: 1; }
-    #poSub .po-subinner { overflow: hidden; min-height: 0; visibility: hidden; transition: visibility 0s linear .3s; }
-    #poSub .po-subwrap.open .po-subinner { visibility: visible; transition-delay: 0s; }
-    .po-subrow { position: relative; display: flex; flex-wrap: nowrap; gap: 1.4rem; margin-top: 10px; border-bottom: 1px solid #e2e8f0; overflow-x: auto; scrollbar-width: none; }
-    .po-subrow::-webkit-scrollbar { display: none; }
-    .po-sub { display: inline-flex; align-items: center; gap: .4rem; padding: .55rem .1rem; font-size: .8rem; font-weight: 600; color: #64748b; text-decoration: none; white-space: nowrap; border-bottom: 3px solid transparent; transition: color .2s; flex: 0 0 auto; }
-    .po-sub:hover { color: #0f172a; }
-    .po-sub.active { color: #0f172a; font-weight: 700; }
-    .po-subrow:not(.js) .po-sub.active { border-bottom-color: var(--color-primary, #334155); }
-    .po-subind { position: absolute; left: 0; bottom: 0; height: 3px; width: 0; border-radius: 3px 3px 0 0; background: var(--color-primary, #334155); opacity: 0; pointer-events: none; transition: transform .32s cubic-bezier(.4,0,.2,1), width .32s cubic-bezier(.4,0,.2,1); }
-    .po-sub .count-chip { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 9999px; font-size: .72rem; font-weight: 700; background-color: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; transition: all .2s; }
-    .po-sub.active .count-chip { background-color: var(--color-primary, #334155); border-color: var(--color-primary, #334155); color: #fff; }
-    /* Tab Perlu Tindakan sebagai menu pilihan (Review / Ajuan Perbaikan / Menunggu Tanda Tangan...) */
-    .po-dd { position: relative; display: inline-flex; }
-    .po-dd-sub { font-weight: 500; opacity: .85; }
-    .po-dd-caret { font-size: .68rem; transition: transform .18s ease; }
-    .po-dd.open .po-dd-caret { transform: rotate(180deg); }
-    .po-dd-menu { display: none; position: fixed; z-index: 1060; min-width: 250px; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 14px 32px rgba(15,23,42,.16); padding: 6px; }
-    .po-dd.open .po-dd-menu { display: block; }
-    .po-dd-menu::before { content: ''; position: absolute; left: 0; right: 0; top: -8px; height: 8px; }
-    .po-dd.open .po-dd-menu { animation: poDdTurun .16s ease-out; transform-origin: top left; }
-    @keyframes poDdTurun { from { opacity: 0; transform: translateY(-6px) scale(.98); } to { opacity: 1; transform: none; } }
-    @media (prefers-reduced-motion: reduce) { .po-dd.open .po-dd-menu { animation: none; } }
-    .po-dd-item { display: flex; align-items: center; gap: .5rem; padding: .5rem .75rem; border-radius: 8px; font-size: .82rem; font-weight: 600; color: #0f172a; text-decoration: none; white-space: nowrap; }
-    .po-dd-item:hover { background: #f8fafc; color: #0f172a; }
-    .po-dd-item > i.bi:first-child { width: 1.15em; text-align: center; flex: 0 0 auto; font-size: .95em; opacity: .75; }
-    .po-dd-item.active > i.bi:first-child { opacity: 1; }
-    .po-dd-sep { height: 1px; background: #e2e8f0; margin: 4px 6px; }
-    .po-dd-item .count-chip { margin-left: auto; }
-    .po-dd-item.active { background: #eef2f6; font-weight: 700; }
-    .po-dd-item .count-chip { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 9999px; font-size: .72rem; font-weight: 700; background-color: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; }
-    .po-dd-item.active .count-chip { background-color: var(--color-primary, #334155); border-color: var(--color-primary, #334155); color: #fff; }
-    @keyframes poRowIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-    .po-r-in { animation: poRowIn .34s cubic-bezier(.2,.7,.2,1) backwards; animation-delay: calc(var(--i, 0) * 30ms); }
-    @media (prefers-reduced-motion: reduce) {
-        #poSub .po-subwrap, #poSub .po-subinner, .po-subind, .po-sub { transition: none !important; }
-        .po-r-in { animation: none !important; }
-    }
-    .dpx-pill-group { display: inline-flex; gap: 2px; padding: 3px; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 9999px; }
-    .dpx-pill { position: relative; margin: 0; cursor: pointer; }
-    .dpx-pill input { position: absolute; opacity: 0; pointer-events: none; }
-    .dpx-pill span { display: block; padding: .3rem .85rem; border-radius: 9999px; font-size: .78rem; font-weight: 600; color: #475569; transition: all .2s; white-space: nowrap; }
-    .dpx-pill:hover span { color: #0f172a; }
-    .dpx-pill input:checked + span { background: var(--color-primary, #334155); color: #fff; box-shadow: 0 1px 4px rgba(51,65,85,.3); }
-    .dpx-pill input:focus-visible + span { outline: 2px solid var(--color-primary, #334155); outline-offset: 2px; }
-    .dpx-pager { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-</style>
 <script>
 (function () {
     var modalEl = document.getElementById('modalDaftarLampiranOrder');

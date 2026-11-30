@@ -25,8 +25,8 @@ class BastController extends Controller {
 
     /**
      * Form BAST (form + pratinjau dokumen live), isinya mengikuti peran:
-     *  - Ketua Tim layanan order ini: lengkapi jabatan + NIP Pihak Kedua, lalu "Kirim ke Humas".
-     *  - Humas / Admin PKS: pilih pejabat yang mengetahui, lalu "Selesai" (tanggal BAST = hari BAST diselesaikan; nomor BAST = nomor PKS, otomatis).
+     *  - Ketua Tim layanan order ini: lengkapi jabatan + NIP Pihak Kedua, pilih pejabat yang mengetahui, lalu "Kirim ke Humas" (BAST selesai, order ditutup).
+     *  - Humas / Admin PKS: menerima BAST (arsip) dan boleh memperbaiki tanggal / pejabat yang mengetahui. BAST langsung selesai saat Ketua Tim mengirim.
      *  - Superadmin: semua isian. Yang lain (termasuk Tim Mitra): hanya melihat.
      * Draf BAST dibuat otomatis oleh sistem (OptiBast::siapkanDraf) begitu PKS + Laporan Akhir selesai (PO bertanda tangan opsional).
      * Route: GET /order/@id/bast  dan  /order/@id/bast/buat
@@ -68,11 +68,12 @@ class BastController extends Controller {
             $f3->reroute('/humas/bast');
             return;
         }
-        if ($mode === 'humas' && $st === \OptiBast::ST_KIRIM && empty($bast['dibuka_humas_at'])) {
+        if ($mode === 'humas' && ($st === \OptiBast::ST_KIRIM || $st === \OptiBast::ST_SELESAI) && !empty($bast['dikirim_at']) && empty($bast['dibuka_humas_at'])) {
             try { $bastModel->tandaiDibuka((int) $bast['id']); $bast['dibuka_humas_at'] = date('Y-m-d H:i:s'); } catch (\Throwable $e) {}
         }
 
-        $terkunci = ($st === \OptiBast::ST_SELESAI) && !$this->canEditSubmittedData(true, $orderId);
+        // Humas menerima BAST yang sudah selesai sebagai arsip dan tetap boleh memperbaikinya; peran lain tetap terkunci kecuali dibuka Superadmin
+        $terkunci = ($st === \OptiBast::ST_SELESAI) && $mode !== 'humas' && !$this->canEditSubmittedData(true, $orderId);
         $boleh = $terkunci ? array() : $this->bolehEdit($mode, $st, $bast);
         $aksi  = $terkunci ? array('draft' => false, 'kirim' => false, 'selesai' => false) : $this->aksiBoleh($mode, $st);
 
@@ -358,7 +359,7 @@ class BastController extends Controller {
                 $this->json(array('ok' => false, 'pesan' => 'BAST belum bisa dibuat: tunggu Humas membuat PKS dan Laporan Akhir selesai.'), 409);
             }
         }
-        if ($statusLama === \OptiBast::ST_SELESAI && !$this->canEditSubmittedData(true, $orderId)) {
+        if ($statusLama === \OptiBast::ST_SELESAI && $mode !== 'humas' && !$this->canEditSubmittedData(true, $orderId)) {
             $this->json(array('ok' => false, 'pesan' => 'Dokumen BAST sudah selesai dan dikunci. Hubungi Superadmin untuk membuka izin edit.'), 423);
         }
         $aksiOk = $this->aksiBoleh($mode, $statusLama);
@@ -370,6 +371,8 @@ class BastController extends Controller {
             $this->json(array('ok' => false, 'pesan' => $pesan), 403);
         }
         if ($statusLama === \OptiBast::ST_SELESAI) { $final = true; $kirim = false; }   // BAST yang sudah selesai tidak kembali jadi draft
+        // Humas hanya menerima BAST: begitu Ketua Tim mengirim, BAST langsung selesai dan order ditutup (tidak ada lagi langkah "Selesaikan BAST" oleh Humas)
+        if ($kirim && $mode === 'katim') { $final = true; }
 
         // ---- isian: hanya yang boleh diubah peran ini yang diambil dari form ----
         $boleh = $this->bolehEdit($mode, $statusLama, $lama);
@@ -462,15 +465,22 @@ class BastController extends Controller {
         $unama = (string) ($_SESSION['nama_lengkap'] ?? 'Pengguna');
         if ($kirim) {
             try { $bastModel->tandaiDikirim($bastId, $uid); } catch (\Throwable $e) { error_log('[BAST] tandaiDikirim: ' . $e->getMessage()); }
-            try { $this->logActivity($orderId, 'bast', 'kirim_bast_humas', 'Kirim BAST ke Humas (menunggu Humas menyelesaikan)'); } catch (\Throwable $e) {}
+            try { $this->logActivity($orderId, 'bast', 'kirim_bast_humas', 'Kirim BAST ke Humas (BAST langsung selesai, Humas menerima sebagai arsip)'); } catch (\Throwable $e) {}
             $this->kabariHumasBast($order, $unama);
         }
 
         $pertamaKali = !($lama && $statusLama === \OptiBast::ST_SELESAI);
         if ($final) {
             try {
-                $this->logActivity($orderId, 'bast', 'terbitkan_bast', ($pertamaKali ? 'Terbitkan' : 'Perbarui') . " BAST No. {$nomorBast} (Selesai)");
+                if (!$pertamaKali && $mode === 'humas') {
+                    $this->logActivity($orderId, 'bast', 'edit_bast_humas', "Humas memperbarui BAST No. {$nomorBast}");
+                } else {
+                    $this->logActivity($orderId, 'bast', 'terbitkan_bast', ($pertamaKali ? 'Terbitkan' : 'Perbarui') . " BAST No. {$nomorBast} (Selesai)");
+                }
             } catch (\Throwable $e) {}
+            if (!$pertamaKali && $mode === 'humas') {   // koreksi oleh Humas: Tim Mitra dan Ketua Tim diberi tahu
+                $this->kabari($order, 'BAST Diperbarui Humas', "Humas memperbarui BAST No. {$nomorBast} untuk Order #{$order['nomor_order']} {$order['nama_perusahaan']}.", 'bi-pencil-square');
+            }
             // Selesai BAST = order selesai (hanya sekali; BAST yang sudah menutup order tidak menutup ulang)
             $sudahTutup = ($lama && ($lama['status_penutupan'] ?? '') === 'selesai_diarsipkan');
             if (!$sudahTutup) {
@@ -515,8 +525,8 @@ class BastController extends Controller {
         try {
             \NotificationService::send($this->db, array(
                 'order_id' => $orderId, 'target_role' => 'humas', 'target_layanan' => 'semua',
-                'judul' => 'BAST Menunggu Humas',
-                'pesan' => 'Ketua Tim ' . $pengirim . ' mengirim BAST Order #' . (string) ($order['nomor_order'] ?? $orderId) . ' ' . (string) ($order['nama_perusahaan'] ?? '') . '. Pilih pejabat yang mengetahui, lalu selesaikan BAST.',
+                'judul' => 'BAST Masuk ke Humas',
+                'pesan' => 'Ketua Tim ' . $pengirim . ' mengirim BAST Order #' . (string) ($order['nomor_order'] ?? $orderId) . ' ' . (string) ($order['nama_perusahaan'] ?? '') . '. BAST sudah selesai dan tersimpan di menu BAST.',
                 'tipe' => 'primary', 'icon' => 'bi-file-earmark-text', 'link_url' => '/humas/bast',
                 'created_by' => (int) ($this->getUserId() ?? 0), 'created_by_name' => $pengirim,
             ));
@@ -541,7 +551,7 @@ class BastController extends Controller {
         // Data Daftar Order untuk kolom tabel (nomor, tanggal order, saluran, durasi, estimasi biaya): sumbernya sama dengan halaman PKS
         $rowsPerlu = \OptiBast::daftarHumas($this->db, \OptiBast::ST_KIRIM);
         $rowsSelesai = \OptiBast::daftarHumas($this->db, \OptiBast::ST_SELESAI);
-        $rowsDraf = \OptiBast::daftarHumas($this->db, \OptiBast::ST_DRAF);   // BAST yang masih disusun Ketua Tim (belum dikirim)
+        $rowsDraf = array();   // BAST yang masih disusun Ketua Tim (belum dikirim) tidak ditampilkan di Humas; baru muncul setelah dikirim.
         $infoOrder = array();
         try {
             $ids = array();
@@ -598,8 +608,8 @@ class BastController extends Controller {
                     'nomor_bast' => (strpos((string) $r['nomor_bast'], 'DRAFT-') === 0) ? (string) $r['pks_nomor'] : (string) $r['nomor_bast'],   // nomor BAST = nomor PKS
                     'tanggal_bast' => !empty($r['tanggal_bast']) ? substr((string) $r['tanggal_bast'], 0, 10) : '',
                     'url_isi' => $base . '/order/' . $oid . '/bast/buat',
-                    // tombol Edit BAST di daftar: Humas bisa mengisi BAST yang sudah dikirim Katim; BAST yang masih draf hanya bisa diedit Superadmin (form menolak Humas)
-                    'boleh_edit' => ($superadmin || (string) ($r['status_bast'] ?? '') === \OptiBast::ST_KIRIM),
+                    // tombol Edit BAST di daftar: Humas bisa mengedit BAST yang sudah dikirim Katim (termasuk yang sudah selesai); BAST draf tidak tampil di Humas
+                    'boleh_edit' => ($superadmin || in_array((string) ($r['status_bast'] ?? ''), array(\OptiBast::ST_KIRIM, \OptiBast::ST_SELESAI), true)),
                     'url_unduh' => $base . '/order/' . $oid . '/bast/unduh',
                     'url_order' => $base . '/order/' . $oid,
                 );
@@ -610,7 +620,7 @@ class BastController extends Controller {
         $tab = (string) $f3->get('GET.tab');
         $f3->set('bast_humas_json', json_encode($data, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP));
         $f3->set('bast_slide_json', '{}');   // slide BAST dipakai untuk banyak order: datanya diambil per order saat tombol Lihat BAST diklik
-        $f3->set('bast_humas_tab', json_encode(in_array($tab, array('semua', 'draft', 'selesai'), true) ? $tab : 'perlu'));
+        $f3->set('bast_humas_tab', json_encode('semua'));   // satu tab saja: Semua (permintaan Kaa)
         $this->render('humas/bast.html', 'BAST', 'bast_humas');
     }
 

@@ -2,6 +2,8 @@
      Data dan tampilan sama dengan Tahap 8 di order/detail.html ({{ @po_alur }}). -->
 <style>
     .pa-tl { display:flex; flex-wrap:wrap; margin:18px 0 16px; }
+    .pa-tot { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; background:#f1f5f9; border-radius:8px; padding:7px 12px; margin:0 0 16px; font-size:.76rem; color:#475569; }
+    .pa-tot b { font-size:.82rem; color:#0f172a; }
     .pa-st { flex:1; min-width:130px; text-align:center; position:relative; padding:0 4px 4px; }
     .pa-st::before { content:""; position:absolute; top:15px; left:-50%; width:100%; height:3px; background:#e2e8f0; z-index:0; }
     .pa-st:first-child::before { display:none; }
@@ -124,6 +126,7 @@
             </repeat>
         </div>
     </div>
+    <check if="{{ @po_alur.total }}"><div class="pa-tot"><span>{{ @po_alur.total.label }}</span><b>{{ @po_alur.total.lama }}</b></div></check>
     <repeat group="{{ @po_alur.langkah }}" value="{{ @l }}">
         <check if="{{ @l.jalur }}"><div class="pa-jl" id="paJl{{ @l.no }}" hidden>{{ @l.jalur | raw }}</div></check>
     </repeat>

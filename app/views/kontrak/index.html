@@ -798,7 +798,7 @@
             var ikonLihat = '<button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2" data-po-lihat="' + p.id + '" title="Lihat PO" aria-label="Lihat PO"><i class="bi bi-eye"></i></button>';
             // Slot kosong (placeholder tak terlihat) menjaga susunan tombol tetap sejajar antar baris
             var kosong = '<span class="btn btn-sm btn-outline-secondary py-1 px-2 invisible" aria-hidden="true"><i class="bi bi-box-arrow-up-right"></i></span>';
-            var detail = p.url_detail ? '<a class="btn btn-sm btn-outline-secondary py-1 px-2" href="' + esc(p.url_detail) + '" title="Detail order" aria-label="Detail order"><i class="bi bi-box-arrow-up-right"></i></a>' : kosong;
+            var detail = '';   // tombol Detail order dihapus dari Daftar PKS (permintaan Kaa)
             if (p.status === 'draft') {   // draf: tombol depan Edit PKS (ke form), ikon mata = Lihat PKS (Lihat PO ada di tab Berkas slide), lalu detail order
                 var ikonPks = '<button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2" data-lihat="' + p.id + '" title="Lihat PKS" aria-label="Lihat PKS"><i class="bi bi-eye"></i></button>';
                 return '<div class="dpk-acts">' + utama('bi-pencil-square', 'Edit PKS', 'Edit PKS', 'href="' + form + '"') + ikonPks + detail + '</div>';
@@ -930,7 +930,7 @@
                 chrome: chrome,
                 nomor: p.nomor, sub: p.mitra + (p.layanan ? ' \u00B7 ' + namaLayanan(p) : ''),
                 urlDokumen: p.url_dok || '', urlDokumenUnduh: p.url_dok_unduh || '', infoTtd: p.info_ttd || '',
-                urlDoc: p.url_po || '', urlUnduh: p.url_po ? p.url_po + '?unduh=1' : '', urlDetail: p.url_detail || '',
+                urlDoc: p.url_po || '', urlUnduh: p.url_po ? p.url_po + '?unduh=1' : '', urlDetail: '',
                 riwayat: p.riwayat_po || []
             });
         }
@@ -957,7 +957,8 @@
             }).join('');
         }
         function gambarDaftar(d) {
-            var rs = tab === 'semua' ? d : d.filter(function (p) { return p.status === tab; });
+            // Tab Semua: order TERBARU di atas (menurut nomor urut order); tab lain tetap menurut tanggal disposisi
+            var rs = tab === 'semua' ? d.slice().sort(function (a, b) { return ((b.order_id || 0) - (a.order_id || 0)) || ((b.id || 0) - (a.id || 0)); }) : d.filter(function (p) { return p.status === tab; });
             var hal = Math.max(1, Math.ceil(rs.length / PER));
             if (S.hal > hal) { S.hal = hal; }
             var mulai = (S.hal - 1) * PER, pg = rs.slice(mulai, mulai + PER);

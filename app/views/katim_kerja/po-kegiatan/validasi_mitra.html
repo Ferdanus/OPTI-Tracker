@@ -1065,7 +1065,7 @@
                 var tombol = ta === 'perlu'
                     ? '<button type="button" class="btn btn-sm btn-primary btn-lihat-geser py-1 px-2" style="--w:3.4em" data-open="' + p.id + '" title="Review PO (buka panel)" aria-label="Review"><i class="bi bi-eye"></i><span class="lihat-lbl">Review</span></button>'
                     : '<button type="button" class="btn btn-sm btn-primary btn-lihat-geser py-1 px-2" data-open="' + p.id + '" title="Lihat PO (hanya lihat)" aria-label="Lihat"><i class="bi bi-eye"></i><span class="lihat-lbl">Lihat</span></button>';
-                var detail = p.order_id ? '<a href="' + BASE + '/order/' + p.order_id + '" class="btn btn-sm btn-outline-secondary btn-lihat-geser btn-detail-geser py-1 px-2" title="Buka detail order" aria-label="Detail"><i class="bi bi-box-arrow-up-right"></i><span class="aksi-lbl">Detail</span></a>' : '';
+                var detail = '';   // tombol Detail order dihapus dari Daftar PO (permintaan Kaa)
                 return '<tr class="' + (ta === 'perlu' && isUnread(p) ? 'po-unread' : '') + '" data-open="' + p.id + '">' +
                     '<td class="text-center text-muted small">' + (awal + i + 1) + '</td>' +
                     '<td>' + orderCell(p) + '</td>' +

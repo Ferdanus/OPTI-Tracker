@@ -1328,7 +1328,6 @@
                     var ta = tabAsal(p, t), o = p.ord || {};
                     var tombol = '<button type="button" class="btn btn-sm btn-primary py-1 px-2 d-inline-flex align-items-center gap-1 shadow-sm" data-open="' + p.id + '" title="' + (ta === 'perlu' ? 'Review PO (buka panel)' : 'Lihat PO (hanya lihat)') + '"><i class="bi bi-eye"></i> <span>' + (ta === 'perlu' ? 'Review' : 'Lihat') + '</span></button>';
                     // Aksi sama dengan Daftar PO / Verifikasi Mitra: tombol utama bertulisan + ikon Detail order (tooltip), tanpa geser.
-                    tombol += p.order_id ? ' <a href="' + BASE + '/order/' + p.order_id + '" class="btn btn-sm btn-outline-secondary py-1 px-2" title="Buka detail order" aria-label="Detail"><i class="bi bi-box-arrow-up-right"></i></a>' : '';
                     return '<tr class="' + (ta === 'perlu' && isUnread(p) ? 'po-unread' : '') + '" data-open="' + p.id + '">' +
                         '<td class="text-center text-muted small">' + (awal + i + 1) + '</td>' +
                         '<td>' + ordCell(p) + '</td>' +

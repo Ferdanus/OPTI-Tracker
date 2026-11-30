@@ -659,6 +659,12 @@ class OrderController extends Controller {
             if (!$pm->dry()) { $poKegiatan = $this->sinkronKontrakPks($pm->cast()); }
         } catch (\Exception $e) {}
         $bast = (new OptiBast($this->db))->getByOrderId($id);
+        // Humas / Admin PKS membuka BAST yang sudah dikirim Ketua Tim: catat pembukaan pertama (penanda "belum dibuka" dan badge menu BAST)
+        $bastRole = (string) $this->getUserRole();
+        if (!empty($bast) && ($bastRole === 'humas' || $bastRole === 'admin_kontrak') && !empty($bast['dikirim_at']) && empty($bast['dibuka_humas_at'])
+            && in_array((string) ($bast['status_bast'] ?? ''), array('proses_ttd', 'selesai'), true)) {
+            try { (new OptiBast($this->db))->tandaiDibuka((int) $bast['id']); } catch (\Throwable $e) {}
+        }
         $kontrakPoId = (!empty($poKegiatan) && !empty($poKegiatan['id'])) ? (int) $poKegiatan['id'] : 0;
         echo json_encode($this->bastSlideData($order, $poKegiatan, $bast, $kontrakPoId), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP);
     }
@@ -2075,7 +2081,7 @@ class OrderController extends Controller {
                     $langkahBerikutnya['tombol_icon'] = ($bMode === 'humas' || $bMode === 'penuh') ? 'bi-pencil-square' : 'bi-eye';
                 } else {
                     $langkahBerikutnya['judul'] = 'Lengkapi BAST dan Kirim ke Humas';
-                    $langkahBerikutnya['deskripsi'] = 'BAST sudah disiapkan otomatis dari PKS. Ketua Tim melengkapi jabatan dan NIP Pihak Kedua, lalu mengirimnya ke Humas. Nomor BAST otomatis sama dengan nomor PKS.';
+                    $langkahBerikutnya['deskripsi'] = 'BAST sudah disiapkan otomatis dari PKS. Ketua Tim melengkapi jabatan dan NIP Pihak Kedua, lalu mengirimnya ke Humas. Begitu dikirim, BAST selesai dan order ditutup; Humas menerimanya sebagai arsip. Nomor BAST otomatis sama dengan nomor PKS.';
                     $langkahBerikutnya['penanggung_jawab'] = 'Ketua Tim';
                     $langkahBerikutnya['tombol_teks'] = ($bMode === 'katim' || $bMode === 'penuh') ? 'Lengkapi BAST' : 'Lihat BAST';
                     $langkahBerikutnya['tombol_icon'] = ($bMode === 'katim' || $bMode === 'penuh') ? 'bi-pencil-square' : 'bi-eye';
@@ -2158,6 +2164,18 @@ class OrderController extends Controller {
                 }
                 $activityLogs[] = $act;
             }
+            // Tahap 9 (PKS): acuan waktu = saat PKS didisposisi ke Humas (Tim Mitra ACC), sama dengan kartu PKS
+            $alurPksArr = (isset($alurPks) && $alurPks !== '') ? json_decode($alurPks, true) : null;
+            $dispPksLog = (is_array($alurPksArr) && !empty($alurPksArr['disp'])) ? $alurPksArr['disp'] : '';
+            // Tahap 8 (PO): "Pengerjaan" tiap log = lama sejak log PO sebelumnya (per langkah, cocok dengan rincian alur PO), bukan kumulatif sejak disposisi
+            $poLogAsc = array();
+            foreach ($activityLogs as $a0) {
+                if (strpos($a0['aksi'], 'melihat') !== false || $a0['aksi'] === 'baca_tahap') { continue; }
+                if (\StageAudit::getTahapFromActivity($a0) === 8) { $poLogAsc[] = array('id' => (int) $a0['id'], 't' => (int) strtotime($a0['created_at'])); }
+            }
+            usort($poLogAsc, function ($x, $y) { return ($x['t'] === $y['t']) ? ($x['id'] - $y['id']) : ($x['t'] - $y['t']); });
+            $poPrevLog = array(); $poPt = null;
+            foreach ($poLogAsc as $e0) { $poPrevLog[$e0['id']] = $poPt; $poPt = $e0['t']; }
             foreach ($activityLogs as &$act) {
                 $act['time_ago'] = \NotificationService::timeAgo($act['created_at']);
                 // Teks alur PO dipadatkan & tanpa nama pelaku (nama sudah tampil di bawah kartu); berlaku juga untuk catatan lama
@@ -2171,11 +2189,24 @@ class OrderController extends Controller {
                 $actTahap = \StageAudit::getTahapFromActivity($act);
                 $act['tahap'] = $actTahap;
 
-                if ($actTahap > 0) {
+                if (isset($act['modul']) && $act['modul'] === 'laporan_akhir') {
+                    // Laporan Akhir terbuka sejak PO Aktif, jadi lama pengerjaannya dihitung dari PO Aktif (bukan dari Tahap 1)
+                    $tPoAktif = (is_array($poKegiatan) && !empty($poKegiatan['validasi_keuangan_at']) && strpos((string) $poKegiatan['validasi_keuangan_at'], '0000') !== 0) ? $poKegiatan['validasi_keuangan_at'] : '';
+                    if ($tPoAktif !== '' && strpos($act['aksi'], 'melihat') === false && $act['aksi'] !== 'baca_tahap') {
+                        $act['durasi_pengerjaan'] = \StageAudit::formatDurasiPengerjaan($tPoAktif, $act['created_at']);
+                    }
+                } elseif ($actTahap > 0) {
                     // Hanya hitung durasi untuk aksi operasional / proses nyata (bukan log 'melihat_...')
                     if (strpos($act['aksi'], 'melihat') === false && $act['aksi'] !== 'baca_tahap') {
                         $waktuDisposisi = \StageAudit::getWaktuDisposisiTahap($actTahap, $auditStages, $order, $suratMasuk);
                         $waktuProses = $act['created_at'];
+                        if ($actTahap === 9 && $dispPksLog !== '') { $waktuDisposisi = $dispPksLog; }
+                        if ($actTahap === 8 && array_key_exists((int) $act['id'], $poPrevLog)) {
+                            $prevPo = $poPrevLog[(int) $act['id']];
+                            $tDispPo = !empty($waktuDisposisi) ? (int) strtotime($waktuDisposisi) : 0;
+                            $mulaiPo = max((int) $prevPo, $tDispPo);
+                            if ($mulaiPo > 0) { $waktuDisposisi = date('Y-m-d H:i:s', $mulaiPo); }
+                        }
                         $act['durasi_pengerjaan'] = \StageAudit::formatDurasiPengerjaan($waktuDisposisi, $waktuProses);
                     }
                 }
@@ -2230,6 +2261,19 @@ class OrderController extends Controller {
                 'kontrak_panel' => $f3->get('kontrak_panel')
             ];
             $alurTahapan = \StageAudit::getAlurTahapanData($order, $auditStages, $activityLogs, $suratMasuk, $stepper, $extraTahapan);
+            // Tahap 8 (PO): lama pengerjaan & rincian langkah mengikuti alur PO yang sama dengan kartu PO (Disposisi sampai PO Aktif)
+            try {
+                $poAT8 = $f3->get('po_alur');
+                if (isset($alurTahapan[8]) && is_array($poAT8) && !empty($poAT8['langkah'])) { $alurTahapan[8] = $this->sesuaikanAlurTahap8($alurTahapan[8], $poAT8); }
+            } catch (\Throwable $ePoT8) {}
+            // Tahap 10 (BAST): alur baru (Ketua Tim kirim = final, Humas menerima); waktu selesai = saat dikirim ke Humas
+            try {
+                if (isset($alurTahapan[10])) { $alurTahapan[10] = $this->sesuaikanAlurTahap10($alurTahapan[10], is_array($bast) ? $bast : array(), (($order['jenis_layanan_opti'] ?? '') === 'lingkungan')); }
+            } catch (\Throwable $eBastT10) {}
+            // Tahap 9 (PKS): lama pengerjaan & waktu disposisi mengikuti kartu PKS (didisposisi ke Humas sampai PKS dibuat)
+            try {
+                if (isset($alurTahapan[9]) && isset($alurPksArr) && is_array($alurPksArr)) { $alurTahapan[9] = $this->sesuaikanAlurTahap9($alurTahapan[9], $alurPksArr); }
+            } catch (\Throwable $ePksT9) {}
             $f3->set('alur_tahapan', $alurTahapan);
         } catch (\Exception $eAct) {}
         $f3->set('activity_logs', $activityLogs);
@@ -3736,6 +3780,150 @@ class OrderController extends Controller {
     }
 
     /**
+     * Tahapan Riwayat, Tahap 9 (PKS): waktu disposisi = saat Tim Mitra ACC dan PKS masuk ke Humas (sama dengan kartu PKS),
+     * lama pengerjaan sampai PKS dibuat, dan langkah "Dibuka Humas" ditambahkan bila jejak bacanya ada.
+     * Hanya mengubah data Tahap 9.
+     */
+    protected function sesuaikanAlurTahap9(array $stg, array $aw) {
+        $disp = !empty($aw['disp']) ? (string) $aw['disp'] : '';
+        if ($disp === '') { return $stg; }
+        $buka = !empty($aw['buka']) ? (string) $aw['buka'] : '';
+        $sel = !empty($aw['selesai']) ? (string) $aw['selesai'] : '';
+        $status = isset($stg['status']) ? $stg['status'] : '';
+        $lama = function ($a, $z) { $d = strtotime($z) - strtotime($a); return ($d >= 0) ? \PoAlurWaktu::durasi($d) : ''; };
+
+        if ($status !== 'waiting') { $stg['waktu_disposisi'] = $disp; }
+        if ($status === 'done' && $sel !== '') {
+            $stg['waktu_proses'] = $sel;
+            $dur = \StageAudit::formatDurasiPengerjaan($disp, $sel);
+            if (!empty($dur)) { $stg['durasi_pengerjaan'] = $dur; }
+        } elseif ($status === 'current') {
+            $dur = \StageAudit::formatDurasiPengerjaan($disp, date('Y-m-d H:i:s'));
+            if (!empty($dur)) { $stg['durasi_berjalan'] = $dur; }
+        }
+
+        $m = isset($stg['tonggak_alur']) && is_array($stg['tonggak_alur']) ? array_values($stg['tonggak_alur']) : array();
+        if (count($m) >= 3) {
+            $m[0]['waktu'] = $disp;
+            $m[0]['status'] = 'done';
+            $m[0]['deskripsi'] = 'PO Kegiatan diverifikasi Tim Mitra dan diterima Sub Tim Humas untuk penyusunan Kontrak Perjanjian Kerja Sama (PKS)';
+            if ($buka !== '' && ($status === 'done' || $status === 'current')) {
+                $m[0]['durasi'] = $lama($disp, $buka);
+                $m[1]['judul'] = 'Dibuka & Disusun Sub Tim Humas';
+                $m[1]['deskripsi'] = 'Sub Tim Humas membuka PO dan menyusun draf kontrak PKS, kesepakatan hak dan kewajiban para pihak';
+                $m[1]['waktu'] = $buka;
+                $m[1]['status'] = 'done';
+                if ($sel !== '') { $m[1]['durasi'] = $lama($buka, $sel); }
+            }
+        }
+        $stg['tonggak_alur'] = $m;
+        $stg['total_tonggak'] = count($m);
+        return $stg;
+    }
+
+    /**
+     * Tahapan Riwayat, Tahap 10 (BAST) mengikuti alur BAST terbaru: Ketua Tim OPTI menyusun lalu mengirim ke Humas (langsung final,
+     * order ditutup), Sub Tim Humas menerima dan boleh mengedit. Hanya mengubah data Tahap 10.
+     */
+    protected function sesuaikanAlurTahap10(array $stg, array $bast, $lingkungan) {
+        $valid = function ($v) { $v = trim((string) $v); return ($v !== '' && strpos($v, '0000') !== 0 && strtotime($v)) ? $v : ''; };
+        $lama = function ($a, $z) { $d = strtotime($z) - strtotime($a); return ($d >= 0) ? \PoAlurWaktu::durasi($d) : ''; };
+        $status = isset($stg['status']) ? $stg['status'] : '';
+        $mulai = ($status === 'done' || $status === 'current');
+        $disp = $valid(isset($stg['waktu_disposisi']) ? $stg['waktu_disposisi'] : '');
+        $kirim = $valid(isset($bast['dikirim_at']) ? $bast['dikirim_at'] : '');
+        $buka = $valid(isset($bast['dibuka_humas_at']) ? $bast['dibuka_humas_at'] : '');
+        $terkirim = ($kirim !== '' && in_array(isset($bast['status_bast']) ? $bast['status_bast'] : '', array('proses_ttd', 'selesai'), true));
+        $final = ($status === 'done');   // order lama yang sudah selesai tanpa jejak kirim ke Humas
+        $tKirim = $terkirim ? $kirim : ($final ? $valid(isset($stg['waktu_proses']) ? $stg['waktu_proses'] : '') : '');
+        $penerima = 'Sub Tim Humas';
+        $katim = (isset($bast['closed_by_nama']) && trim((string) $bast['closed_by_nama']) !== '') ? (string) $bast['closed_by_nama'] : 'Ketua Tim OPTI';
+
+        $stg['penanggung_jawab'] = $lingkungan ? 'OPTI Lingkungan' : 'OPTI Selulosa';
+        if ($terkirim && $status === 'done') {
+            $stg['waktu_proses'] = $kirim;
+            $dur = \StageAudit::formatDurasiPengerjaan($disp, $kirim);
+            if (!empty($dur)) { $stg['durasi_pengerjaan'] = $dur; }
+        }
+
+        $nomor = (!empty($bast['nomor_bast']) && strpos((string) $bast['nomor_bast'], 'DRAFT') !== 0) ? (' No. ' . $bast['nomor_bast']) : '';
+        $m = array();
+        $m[] = array('urutan' => 1, 'judul' => 'Laporan Akhir Selesai, BAST Disiapkan',
+            'deskripsi' => 'Laporan Akhir diselesaikan dan draf BAST otomatis disiapkan untuk disusun Ketua Tim OPTI',
+            'pelaku' => 'Ketua Tim OPTI', 'role' => 'Ketua Tim OPTI',
+            'waktu' => $mulai ? ($disp !== '' ? $disp : null) : null, 'status' => $mulai ? 'done' : 'waiting',
+            'durasi' => '');
+        $m[] = array('urutan' => 2, 'judul' => 'BAST Disusun & Dikirim Ketua Tim OPTI',
+            'deskripsi' => 'Ketua Tim OPTI menyusun BAST' . $nomor . ' lalu mengirimnya ke ' . $penerima . '. BAST langsung selesai dan order otomatis ditutup',
+            'pelaku' => $katim, 'role' => 'Ketua Tim OPTI',
+            'waktu' => ($terkirim || $final) ? ($tKirim !== '' ? $tKirim : null) : null,
+            'status' => ($terkirim || $final) ? 'done' : ($mulai ? 'current' : 'waiting'),
+            'durasi' => (($terkirim || $final) && $disp !== '' && $tKirim !== '') ? $lama($disp, $tKirim) : '');
+        $m[] = array('urutan' => 3, 'judul' => 'BAST Diterima Sub Tim Humas',
+            'deskripsi' => $buka !== '' ? 'Sub Tim Humas menerima dan membuka BAST untuk diarsipkan (Humas dapat mengedit bila perlu)' : 'Menunggu Sub Tim Humas membuka BAST yang sudah dikirim',
+            'pelaku' => $penerima, 'role' => $penerima,
+            'waktu' => $buka !== '' ? $buka : null, 'status' => $buka !== '' ? 'done' : 'waiting',
+            'durasi' => ($buka !== '' && $tKirim !== '') ? $lama($tKirim, $buka) : '');
+        $stg['tonggak_alur'] = $m;
+        $stg['total_tonggak'] = count($m);
+        return $stg;
+    }
+
+    /**
+     * Tahapan Riwayat (Riwayat Aktivitas > Tahapan), Tahap 8 (PO): lama pengerjaan dihitung sampai PO Aktif
+     * dan rincian langkahnya mengikuti alur PO (Penyusunan, Peninjauan Ketua Tim, Verifikasi Tim Mitra, Verifikasi PPK BLU, PO Aktif).
+     * Hanya mengubah data Tahap 8; tahap lain tidak disentuh.
+     */
+    protected function sesuaikanAlurTahap8(array $stg, array $poA) {
+        $langkah = $poA['langkah'];
+        $valid = function ($v) { $v = trim((string) $v); return ($v !== '' && strpos($v, '0000') !== 0 && strtotime($v)) ? $v : ''; };
+        $aktif = !empty($poA['aktif']);
+        $tAkhir = $aktif ? $valid(end($langkah)['waktu_raw'] ?? '') : '';
+        reset($langkah);
+
+        // waktu & lama tahap: sejak didisposisi sampai PO Aktif (sama dengan bar "Waktu pengerjaan PO" di kartu PO)
+        if ($aktif && $tAkhir !== '' && !empty($stg['waktu_disposisi'])) {
+            $stg['waktu_proses'] = $tAkhir;
+            if (($stg['status'] ?? '') === 'done') {
+                $lama = \StageAudit::formatDurasiPengerjaan($stg['waktu_disposisi'], $tAkhir);
+                if (!empty($lama)) { $stg['durasi_pengerjaan'] = $lama; }
+            }
+        }
+
+        // rincian langkah: dua langkah awal (SPM, penunjukan Ketua Pelaksana) dipertahankan, langkah terakhir diganti rincian alur PO
+        $awal = array_slice(isset($stg['tonggak_alur']) ? $stg['tonggak_alur'] : array(), 0, 2);
+        $judul = array('Penyusunan & Pengiriman PO', 'Peninjauan Ketua Tim OPTI', 'Verifikasi Tim Mitra', 'Verifikasi PPK BLU', 'PO Aktif');
+        $desk = array(
+            'Ketua Pelaksana menyusun PO lalu mengirimnya ke Ketua Tim OPTI',
+            'Ketua Tim OPTI memeriksa PO: menyetujui atau meminta revisi',
+            'Tim Mitra memverifikasi PO yang sudah disetujui Ketua Tim OPTI',
+            'PPK BLU memverifikasi PO sebagai pengesahan akhir',
+            'PO resmi aktif, pengerjaan pengujian berjalan sesuai jadwal SPM',
+        );
+        $pelaku = array((string) ($poA['ketupel_nama'] ?? '') !== '' ? (string) $poA['ketupel_nama'] : 'Ketua Pelaksana', 'Ketua Tim OPTI', 'Tim Mitra', 'PPK BLU', 'PPK BLU');
+        $role = array('Ketua Pelaksana', 'Ketua Tim OPTI', 'Tim Mitra', 'PPK BLU', 'PPK BLU');
+        $urut = count($awal);
+        foreach ($langkah as $i => $l) {
+            if (!isset($judul[$i])) { continue; }
+            $urut++;
+            $cls = isset($l['cls']) ? $l['cls'] : '';
+            $st = ($cls === 'done') ? 'done' : (($cls === 'cur' || $cls === 'rev') ? 'current' : 'waiting');
+            $d = $desk[$i];
+            if ($st === 'current' && !empty($poA['judul'])) { $d = $poA['judul']; }
+            if (!empty($l['rev_tag']) && $st === 'done') { $d .= ' (' . $l['rev_tag'] . ')'; }
+            $awal[] = array(
+                'urutan' => $urut, 'judul' => $judul[$i], 'deskripsi' => $d, 'pelaku' => $pelaku[$i], 'role' => $role[$i],
+                'waktu' => ($st === 'done') ? $valid(isset($l['waktu_raw']) ? $l['waktu_raw'] : '') : null,
+                'status' => $st,
+                'durasi' => ($st === 'done' && !empty($l['lama'])) ? $l['lama'] : '',
+            );
+        }
+        $stg['tonggak_alur'] = $awal;
+        $stg['total_tonggak'] = count($awal);
+        return $stg;
+    }
+
+    /**
      * [BARU] Tahap 8 terpadu: posisi PO Kegiatan OPTI di rantai
      * Disusun -> Review Ketua Tim -> Verifikasi Humas -> Verifikasi Tim Mitra -> Verifikasi PPK BLU -> PO Aktif.
      * Hanya MEMBACA status po_kegiatan yang sudah ada (tidak mengubah alur review/verifikasi). Hasilnya dipakai view order/detail.html.
@@ -3854,6 +4042,14 @@ class OrderController extends Controller {
             $po ? $fmt($po['validasi_keuangan_at'] ?? null) : '',
             $po ? $fmt($po['validasi_keuangan_at'] ?? null) : '',
         );
+        // waktu mentah tiap langkah (dipakai Tahapan Riwayat Tahap 8 supaya rincian & lama pengerjaannya sama dengan kartu PO)
+        $waktuRaw = array(
+            $po ? (!empty($po['dikirim_at']) ? $po['dikirim_at'] : ($po['created_at'] ?? null)) : null,
+            $po ? ($po['disetujui_at'] ?? null) : null,
+            $po ? ($po['tervalidasi_mitra_at'] ?? null) : null,
+            $po ? ($po['validasi_keuangan_at'] ?? null) : null,
+            $po ? ($po['validasi_keuangan_at'] ?? null) : null,
+        );
         $tagRev = array(
             'perlu_revisi' => 'Perlu revisi', 'ppk_minta' => 'Menunggu keputusan', 'ppk_katim_kerja' => 'Dikerjakan Ketua Tim',
             'ppk_ketupel_kerja' => 'Dikerjakan Ketua Pelaksana', 'ppk_katim_review' => 'Review hasil revisi',
@@ -3963,6 +4159,7 @@ class OrderController extends Controller {
                     $ddInfo = 'Tercatat ' . ($w['putaran'] > 0 ? $w['putaran'] . 'x ' : '') . 'revisi di langkah ini, tetapi rincian tiap putaran (siapa memegang PO dan berapa lama) belum ada di catatan log untuk PO ini. Angka lama di garis tetap total keseluruhan.';
                 }
             }
+            $lama0 = '';
             // Penyusunan (langkah 1): waktu pengerjaan = dari disposisi ke Ketua Pelaksana (ketua_pelaksana_at) sampai PO pertama kali dikirim
             if ($n === 0) {
                 $tDisp = !empty($order['ketua_pelaksana_at']) ? strtotime((string) $order['ketua_pelaksana_at']) : false;
@@ -3976,12 +4173,13 @@ class OrderController extends Controller {
                         // langkah pertama tidak punya garis di kirinya, jadi angkanya ditulis di bawah langkah (bukan pill di garis)
                         $bk[] = 'Disposisi ' . $jm($tDisp, $tKirim);
                         $bk[] = 'Waktu pengerjaan ' . PoAlurWaktu::durasi($tKirim - $tDisp);
+                        $lama0 = PoAlurWaktu::durasi($tKirim - $tDisp);
                     }
                 } elseif ($tDisp && $cls === 'cur') {
                     $bk[] = 'Disposisi ' . $jm($tDisp, time());
                 }
             }
-            $langkah[] = array('no' => $n + 1, 'nama' => $nm, 'aktor' => $aktorLangkah[$n], 'cls' => $cls, 'dot' => ($cls === 'done' ? '&#10003;' : ($cls === 'rev' ? '!' : (string) ($n + 1))), 'tag' => $tg, 'tag2' => $tg2, 'tag2_cls' => $tg2c,
+            $langkah[] = array('no' => $n + 1, 'nama' => $nm, 'aktor' => $aktorLangkah[$n], 'cls' => $cls, 'lama' => ($n === 0 ? $lama0 : $gl), 'waktu_raw' => $waktuRaw[$n], 'dot' => ($cls === 'done' ? '&#10003;' : ($cls === 'rev' ? '!' : (string) ($n + 1))), 'tag' => $tg, 'tag2' => $tg2, 'tag2_cls' => $tg2c,
                 'gl' => $gl, 'gl_rev' => ($gl !== '' && $revTag !== '' && ((bool) $dd || $ddInfo !== '' || $jalur !== '')), 'bk' => $bk, 'rev_tag' => $revTag, 'dd' => $dd, 'dd_judul' => $ddJudul, 'dd_info' => $ddInfo, 'jalur' => $jalur, 'dd_ada' => ((bool) $dd || $ddInfo !== '' || $jalur !== ''));
         }
 
@@ -4202,6 +4400,21 @@ class OrderController extends Controller {
             ? $base . '/po-kegiatan/' . $poId . '/edit?embed=1&dari=order'
             : $base . '/po-kegiatan/buat?order_id=' . $orderId . '&embed=1&dari=order';
 
+        // Total waktu pengerjaan PO: sejak didisposisi ke Ketua Pelaksana sampai PO aktif (disetujui PPK BLU / divalidasi Keuangan)
+        $totalWaktu = null;
+        $tMulaiTot = !empty($order['ketua_pelaksana_at']) ? strtotime((string) $order['ketua_pelaksana_at']) : false;
+        if ($tMulaiTot) {
+            $tAkhirTot = ($state === 'aktif' && $po && !empty($po['validasi_keuangan_at'])) ? strtotime((string) $po['validasi_keuangan_at']) : false;
+            $ujungTot = $tAkhirTot ? $tAkhirTot : time();
+            if ($ujungTot >= $tMulaiTot && ($state !== 'aktif' || $tAkhirTot)) {
+                $totalWaktu = array(
+                    'label' => $tAkhirTot ? 'Waktu pengerjaan PO (sejak didisposisi sampai PO aktif)' : 'Sudah berjalan sejak didisposisi',
+                    'lama' => PoAlurWaktu::durasi($ujungTot - $tMulaiTot),
+                    'selesai' => (bool) $tAkhirTot,
+                );
+            }
+        }
+
         return array(
             'state' => $state, 'judul' => $judul, 'deskripsi' => $deskripsi, 'pj' => $pj,
             'ketupel_id' => $ketupelId, 'ketupel_nama' => (string) ($order['ketua_pelaksana_nama'] ?? ''),
@@ -4223,6 +4436,7 @@ class OrderController extends Controller {
             'aktif' => ($state === 'aktif'),
             'ttd' => $ttd,
             'tombol_baru' => $tombolBaru,
+            'total' => $totalWaktu,
         );
     }
 
