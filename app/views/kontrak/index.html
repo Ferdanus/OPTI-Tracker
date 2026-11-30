@@ -957,7 +957,8 @@
             }).join('');
         }
         function gambarDaftar(d) {
-            var rs = tab === 'semua' ? d : d.filter(function (p) { return p.status === tab; });
+            // Tab Semua: order TERBARU di atas (menurut nomor urut order); tab lain tetap menurut tanggal disposisi
+            var rs = tab === 'semua' ? d.slice().sort(function (a, b) { return ((b.order_id || 0) - (a.order_id || 0)) || ((b.id || 0) - (a.id || 0)); }) : d.filter(function (p) { return p.status === tab; });
             var hal = Math.max(1, Math.ceil(rs.length / PER));
             if (S.hal > hal) { S.hal = hal; }
             var mulai = (S.hal - 1) * PER, pg = rs.slice(mulai, mulai + PER);

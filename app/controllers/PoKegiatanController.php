@@ -762,7 +762,8 @@ public function index($f3) {
     }
     if ($untukKatim && ($tab === 'masuk' || $tab === 'draft') && !$katimPic) { $tab = 'tinjau'; }   // PO Masuk dan Draft hanya untuk Ketua Tim yang jadi PIC
     // Sub-tab Ajuan Perbaikan (PO Aktif yang diajukan perbaikan): Ketua Tim OPTI dan pembuat PO OPTI saja; tidak untuk PJT, Ketua Tim Sertifikasi, atau layanan lain
-    $tampilTabAjuan = ($untukKatim || !$katimUi) && !$untukPjt && !$katimSert && $layananFilter === '';
+    $tampilFilterAjuan = ($untukKatim || !$katimUi) && !$untukPjt && !$katimSert && $layananFilter === '';   // filter "Semua / Ada ajuan" di dalam tab PO Aktif
+    $tampilTabAjuan = false;   // Ajuan perbaikan TIDAK punya sub-tab di Perlu Tindakan lagi: PO-nya tetap di PO Aktif (tidak dobel), dicari lewat filter "Ada ajuan"
     if ($tab === 'ajuan' && !$tampilTabAjuan) { $tab = $untukKatim ? 'tinjau' : (($katimUi || $untukPjt || $katimSert) ? 'tindakan' : 'perlu'); }
     // Sub-tab "Semua" di Perlu Tindakan pembuat PO dikembalikan dan jadi tampilan bawaan: tab gabungan 'perlu' = PO Masuk + Revisi + Ajuan Perbaikan + Menunggu Tanda Tangan
 
@@ -947,12 +948,15 @@ $kondisiTindakAktif = $untukPjt ? $kondisiPjt : $kondisiKatim;
     $kAjuanAda = isset($kolomPo['ppk_status']) && isset($kolomPo['ajuan_id']);
     $kAjuanYa = $kAjuanAda ? 'p.ajuan_id IS NOT NULL' : '1 = 0';
     $kAjuanTdk = $kAjuanAda ? 'p.ajuan_id IS NULL' : '1 = 1';
+    // Ajuan perbaikan hanya tampil di PO Aktif (tidak dobel di Perlu Tindakan / Revisi), jadi semua tab tugas memakai aturan "bukan ajuan".
     if ($untukKatim) {
-        $kondisiTabPerTab['ajuan'] = "(" . $kondisiTindakAktif . ") AND {$kAjuanYa}";
+        $kondisiTabPerTab['ajuan'] = '1 = 0';
         $kondisiTabPerTab['tinjau'] = "(" . $kondisiTindakAktif . ") AND {$kAjuanTdk}";
+        $kondisiTabPerTab['tindakan'] = "(((" . $kondisiTindakAktif . ") AND {$kAjuanTdk}) OR (" . $kondisiTabPerTab['ttd'] . "))";
     } elseif (!$katimUi && !$untukPjt) {
-        $kondisiTabPerTab['ajuan'] = "(" . $kondisiTabPerTab['revisi'] . ") AND {$kAjuanYa}";
+        $kondisiTabPerTab['ajuan'] = '1 = 0';
         $kondisiTabPerTab['revisi'] = "(" . $kondisiTabPerTab['revisi'] . ") AND {$kAjuanTdk}";
+        $kondisiTabPerTab['tindakan'] = "(" . $kondisiTabPerTab['tindakan'] . ") AND {$kAjuanTdk}";
     } else {
         $kondisiTabPerTab['ajuan'] = '1 = 0';
     }
@@ -970,7 +974,6 @@ $kondisiTindakAktif = $untukPjt ? $kondisiPjt : $kondisiKatim;
     $bagianPerlu = [];
     if ($layananFilter === '') { $bagianPerlu[] = '(' . $kondisiTabPerTab['masuk'] . ')'; }
     $bagianPerlu[] = '(' . $kondisiTabPerTab['revisi'] . ')';
-    if ($tampilTabAjuan) { $bagianPerlu[] = '(' . $kondisiTabPerTab['ajuan'] . ')'; }
     if (!$untukPjt) { $bagianPerlu[] = '(' . $kondisiTabPerTab['ttd'] . ')'; }
     $kondisiTabPerTab['perlu'] = '(' . implode(' OR ', $bagianPerlu) . ')';
 
@@ -979,7 +982,7 @@ $kondisiTindakAktif = $untukPjt ? $kondisiPjt : $kondisiKatim;
     $tabGabungan = [];
     if (!$katimUi) {
         if ($layananFilter === '') { $tabGabungan[] = 'masuk'; }
-        $tabGabungan[] = 'draft'; $tabGabungan[] = 'revisi'; $tabGabungan[] = 'ajuan';   // ajuan dipisah dari Revisi, tetap masuk tab Semua
+        $tabGabungan[] = 'draft'; $tabGabungan[] = 'revisi';
     }
     if ($katimUi || $isSuperadmin) { $tabGabungan[] = 'tindakan'; }
     $tabGabungan[] = 'berjalan'; if (!$untukPjt && !$untukKatim) { $tabGabungan[] = 'ttd'; } $tabGabungan[] = 'disetujui'; $tabGabungan[] = 'selesai';   // Ketua Tim: TTD sudah ikut di Perlu Tindakan
@@ -1023,6 +1026,8 @@ $kondisiTindakAktif = $untukPjt ? $kondisiPjt : $kondisiKatim;
     if (!in_array($tab, ['tindakan', 'tinjau'], true) || !isset($kondisiTindak[$tindakFilter])) { $tindakFilter = ''; }
     if ($tab !== 'berjalan' || !isset($kondisiPosisi[$posisiFilter])) { $posisiFilter = ''; }
     if ($tab !== 'revisi' || !isset($kondisiJenis[$jenisFilter])) { $jenisFilter = ''; }
+    // Tab PO Aktif: filter kecil "Semua / Ada ajuan" (?ajuan=1 = hanya PO yang sedang diajukan perbaikan)
+    $ajuanFilter = ($tab === 'disetujui' && $tampilFilterAjuan && $kAjuanAda && (string) $f3->get('GET.ajuan') === '1');
 
     // Judul kegiatan di daftar ini: PO Selulosa mengambil judul proposal (opti_proposal_riset.judul_proposal, proposal terbaru order itu);
     // kalau proposalnya belum ada / judulnya kosong, dipakai judul order. PO Lingkungan tetap memakai judul order.
@@ -1034,6 +1039,7 @@ $kondisiTindakAktif = $untukPjt ? $kondisiPjt : $kondisiKatim;
     if ($posisiFilter !== '') { $where .= " AND ({$kondisiPosisi[$posisiFilter]})"; }
     if ($jenisFilter !== '') { $where .= " AND ({$kondisiJenis[$jenisFilter]})"; }
     if ($tindakFilter !== '') { $where .= " AND ({$kondisiTindak[$tindakFilter]})"; }
+    if ($ajuanFilter) { $where .= " AND p.ajuan_id IS NOT NULL"; }
     $params = [];
     $idx = 1;
     if ($divisi) {
@@ -1052,7 +1058,7 @@ $kondisiTindakAktif = $untukPjt ? $kondisiPjt : $kondisiKatim;
         $where .= " AND (o.nomor_order LIKE ? OR p.nomor_po LIKE ? OR c.nmcustomer LIKE ? OR {$sqlJudul} LIKE ?)";
         for ($k = 0; $k < 4; $k++) { $params[$idx++] = $like; }
     }
-    if ($terapkanFilterBulan) {
+    if ($terapkanFilterBulan && !$ajuanFilter) {   // Ajuan Perbaikan (PO Aktif) dikunci: selalu tampil semua, tidak ikut filter periode
         $where .= " AND " . $polaPeriode($kolomTanggal);
     }
 
@@ -1112,7 +1118,7 @@ $kondisiTindakAktif = $untukPjt ? $kondisiPjt : $kondisiKatim;
             $lain['rows'] = array_merge($lain['rows'], $sert['rows']);
             if ($lain['peringatan'] === '' && $sert['peringatan'] !== '') { $lain['peringatan'] = $sert['peringatan']; }
         }
-        if ($tab === 'ttd' || $tab === 'selesai' || $tab === 'ajuan') { $lain['total'] = 0; $lain['rows'] = []; }   // PO layanan lain / Sertifikasi tidak punya tahap TTD ini, dan tidak punya Laporan Akhir (PO Selesai)
+        if ($tab === 'ttd' || $tab === 'selesai' || $tab === 'ajuan' || $ajuanFilter) { $lain['total'] = 0; $lain['rows'] = []; }   // PO layanan lain / Sertifikasi tidak punya tahap TTD ini, dan tidak punya Laporan Akhir (PO Selesai)
         $totalBaris += (int) $lain['total'];
     }
 
@@ -1121,6 +1127,9 @@ $kondisiTindakAktif = $untukPjt ? $kondisiPjt : $kondisiKatim;
     if ($halamanSaatIni > $totalHalaman) { $halamanSaatIni = $totalHalaman; }
     $offset = ($halamanSaatIni - 1) * $perHalaman;
 
+    // Tab Semua: urut order TERBARU di atas (sama seperti Daftar Order, nomor urut order); tab lain tetap menurut tanggal tabnya
+    $sqlSortTs = ($tab === 'semua') ? "LPAD(CAST(o.id AS CHAR), 12, '0')" : "CAST(COALESCE({$kolomTanggal}, p.created_at, o.ketua_pelaksana_at) AS DATETIME)";
+    $sqlUrut   = ($tab === 'semua') ? "o.id DESC" : "COALESCE({$kolomTanggal}, p.created_at, o.ketua_pelaksana_at) DESC, o.id DESC";
     $sql = "SELECT p.id AS po_id, p.nomor_po, {$stEf} AS po_status, p.created_at AS po_created_at,
                    o.id AS order_id, o.nomor_order, {$sqlJudul} AS judul_kegiatan, o.jenis_layanan_opti, o.status_tinjauan,
                    o.ketua_pelaksana_id, o.ketua_pelaksana_at, o.id_surat_masuk, o.status_keuangan,
@@ -1135,14 +1144,14 @@ $kondisiTindakAktif = $untukPjt ? $kondisiPjt : $kondisiKatim;
                    COALESCE((SELECT MAX(pb.is_kesanggupan_bayar) FROM opti_pembayaran pb WHERE pb.order_id = o.id), 0) AS punya_kesanggupan_bayar,
                    (SELECT MAX(COALESCE(pb.created_at, pb.tanggal_bayar)) FROM opti_pembayaran pb WHERE pb.order_id = o.id AND pb.is_kesanggupan_bayar = 1) AS tanggal_surat_kesanggupan,
                    (SELECT MAX(pb.tanggal_bayar) FROM opti_pembayaran pb WHERE pb.order_id = o.id AND pb.status_verifikasi = 'terverifikasi' AND (pb.is_kesanggupan_bayar = 0 OR pb.is_kesanggupan_bayar IS NULL)) AS tanggal_bayar_terakhir,
-                   CAST(COALESCE({$kolomTanggal}, p.created_at, o.ketua_pelaksana_at) AS DATETIME) AS sort_ts
+                   {$sqlSortTs} AS sort_ts
             FROM order_layanan o
             JOIN tb_customer c ON o.id_customer = c.id_customer
             LEFT JOIN po_kegiatan p ON p.order_id = o.id" . \PoSchema::bukanSertifikasi('p') . "
             LEFT JOIN tb_surat_penawaran sp ON sp.order_id = o.id AND sp.status_respon_klien = 'deal'
             LEFT JOIN tb_arsipuser u_pic ON u_pic.id_user = o.ketua_pelaksana_id
             WHERE {$where}
-            ORDER BY COALESCE({$kolomTanggal}, p.created_at, o.ketua_pelaksana_at) DESC
+            ORDER BY {$sqlUrut}
             LIMIT " . ($gabung ? (int) min(500, $halamanSaatIni * $perHalaman) : (int) $perHalaman) . " OFFSET " . ($gabung ? 0 : (int) $offset);
 
 $daftarPo = $this->safeQuery($sql, $params);
@@ -1362,7 +1371,7 @@ $daftarPo = $this->safeQuery($sql, $params);
     unset($pSumber);
     if ($gabung && $lain !== null) {
         // baris PO layanan dilengkapi kunci yang dipakai tabel OPTI (template menghentikan halaman bila ada kunci yang hilang)
-        $kunciKosong = ['po_id' => 0, 'po_status' => '', 'po_created_at' => '', 'order_id' => 0, 'nama_mitra' => '', 'pt_cv' => '', 'nama_pembuat' => '', 'jenis_layanan_opti' => '',
+        $kunciKosong = ['ajuan_label' => '', 'ajuan_kelas' => '', 'po_id' => 0, 'po_status' => '', 'po_created_at' => '', 'order_id' => 0, 'nama_mitra' => '', 'pt_cv' => '', 'nama_pembuat' => '', 'jenis_layanan_opti' => '',
                         'judul_kegiatan' => '', 'status_review' => '', 'nilai_fmt' => '', 'terbayar_fmt' => '', 'kontrak_lunas' => false, 'kesanggupan_url' => '', 'daftar_pembayaran' => [], 'po_dikirim_at' => '', 'aksi_mode' => 'modal', 'lihat_n' => '1', 'hanya_lihat' => false,
                         'aktif_ket' => '', 'po_revisi' => false, 'status_revisi' => false, 'posisi_teks' => '', 'posisi_pemegang' => '', 'posisi_kelas' => '', 'panel_jenis' => '', 'panel_label' => '', 'panel_w' => '3.6em', 'belum_dibaca' => false, 'baca_teks' => '', 'baca_status' => '', 'ringkas' => false];
         foreach ($lain['rows'] as $iL => $rL) {
@@ -1393,6 +1402,10 @@ $daftarPo = $this->safeQuery($sql, $params);
         }
         $selTab[] = "SUM(CASE WHEN {$cond} THEN 1 ELSE 0 END) AS {$kT}";
     }
+    if ($kAjuanAda) {   // angka "Ada ajuan" di filter PO Aktif: aturan sama persis dengan tab PO Aktif
+        $condAj = $kondisiTabPerTab['disetujui'];   // tanpa filter periode: ajuan perbaikan dikunci, selalu tampil semua
+        $selTab[] = "SUM(CASE WHEN ({$condAj}) AND p.ajuan_id IS NOT NULL THEN 1 ELSE 0 END) AS ajuan_aktif";
+    }
     $whereTab = ($layananFilter !== '' ? "1 = 0 AND " : "") . "o.ketua_pelaksana_id IS NOT NULL";
     $paramsTab = [];
     $iT = 1;
@@ -1410,6 +1423,9 @@ $daftarPo = $this->safeQuery($sql, $params);
         $paramsTab
     );
     $tabStat = $resTab[0] ?? [];
+    $f3->set('ajuan_aktif_n', (int) ($tabStat['ajuan_aktif'] ?? 0));
+    $f3->set('tampil_filter_ajuan', $tampilFilterAjuan && $kAjuanAda);
+    $f3->set('filter_ajuan', $ajuanFilter ? '1' : '');
     $tabCounts = [];
     foreach ($tabsValid as $kT) { $tabCounts[$kT] = (int) ($tabStat[$kT] ?? 0); }
 
@@ -1514,6 +1530,9 @@ $daftarPo = $this->safeQuery($sql, $params);
         $xPo['alur_kelas'] = $alur[1];
         $xPo['alur_teks']  = ($tAlur !== '' ? $tAlur : ($alur[0] === 'Penyusunan PO' ? 'Penyusunan PO' : $alur[0]));
         if (($xPo['aktif_ket'] ?? '') === 'kontrak' && $alur[0] === 'PO Aktif') { $xPo['alur_teks'] = 'PO Aktif · Menunggu PKS'; }
+        // PO Aktif yang sedang diajukan perbaikan: tanda "Ada ajuan" + tahap ajuannya, dipakai di kolom Keterangan tab PO Aktif
+        $xPo['ajuan_label'] = ''; $xPo['ajuan_kelas'] = '';
+        if (!empty($xPo['ajuan_id'])) { $xPo['ajuan_label'] = (strpos((string) $alur[0], 'Ajuan') === 0) ? (string) $alur[0] : 'Ajuan perbaikan'; $xPo['ajuan_kelas'] = (string) $alur[1]; }
         $xPo['alur_catatan'] = empty($xPo['po_id']) ? 'PO belum dibuat' : (($stAlur === 'draft') ? 'PO belum dikirim' : '');
         // Keterangan sama persis dengan kolom Keterangan di Daftar Order (dihitung OrderLayanan::resolveStageStatus)
         $xPo['ket_ada']          = $ro !== null && ((string) ($ro['keterangan_aksi'] ?? '') !== '' || (string) ($ro['keterangan_sub'] ?? '') !== '');
@@ -1585,7 +1604,7 @@ $daftarPo = $this->safeQuery($sql, $params);
     $f3->set('total_po', $totalPoSemua);
     // Angka 4 kartu ringkasan di atas daftar (ikut filter divisi, gak kena filter bulan)
     // Kotak "Perlu Tindakan": Ketua Pelaksana / Superadmin = PO Masuk + Draft + Revisi; Ketua Tim = PO yang menunggu review / keputusan Anda
-    $f3->set('total_perlu_tindakan', $katimUi ? $tabGlobal['tindakan'] : $tabGlobal['masuk'] + $tabGlobal['draft'] + $tabGlobal['revisi'] + $tabGlobal['ajuan']);
+    $f3->set('total_perlu_tindakan', $katimUi ? $tabGlobal['tindakan'] : $tabGlobal['masuk'] + $tabGlobal['draft'] + $tabGlobal['revisi']);
     $f3->set('ket_perlu_tindakan',   $katimUi ? 'Menunggu review Anda' : 'PO masuk, draft &amp; revisi');
     $f3->set('tab_kartu_tindakan',   $katimUi ? 'tindakan' : ($layananFilter !== '' ? 'draft' : 'masuk'));
     $f3->set('tampil_tab_revisi',    !$katimUi);   // Ketua Tim (OPTI & Sertifikasi) tidak punya tab Revisi

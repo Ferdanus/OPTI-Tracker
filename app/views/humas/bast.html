@@ -211,7 +211,8 @@
         return true;
     }
     function semuaBaris() { return (DATA.perlu || []).concat(DATA.draft || [], DATA.selesai || []); }
-    function daftarTab(k) { return (k === 'semua' ? semuaBaris() : (DATA[k] || [])).filter(function (r) { return lolos(r, r.st); }); }
+    // Tab Semua: order TERBARU di atas (menurut nomor urut order), sama seperti Daftar Order
+    function daftarTab(k) { var rs = (k === 'semua' ? semuaBaris() : (DATA[k] || [])).filter(function (r) { return lolos(r, r.st); }); if (k === 'semua') { rs = rs.slice().sort(function (a, b) { return ((b.order_id || 0) - (a.order_id || 0)) || ((b.id || 0) - (a.id || 0)); }); } return rs; }
     function periodeDefault() { return S.mode === 'bulan' && S.bln === BLN0 && S.thn === THN0; }
     function filterAktif() { return !!(S.q || S.lay || !periodeDefault()); }
     function labelPeriode() {

@@ -150,6 +150,7 @@
     function sisipkan(el, info, dari) {
         if (el.getAttribute('data-ajuan-ok') === '1') { return; }
         el.setAttribute('data-ajuan-ok', '1');
+        var kartu = (el.getAttribute('data-ajuan-gaya') === 'kartu');   // kartu PO di Detail Order (Tahap 8): tombol berlabel, tanpa warna kuning
         var node = null;
         if (info.bisa) {
             node = document.createElement('button');
@@ -164,6 +165,10 @@
                 node.style.setProperty('--w', '3.6em');
                 node.innerHTML += '<span class="aksi-lbl">Ajukan</span>';
             }
+            if (kartu) {
+                node.className = 'btn btn-sm btn-outline-dark fw-semibold px-3 btn-ajuan-po';
+                node.innerHTML = '<i class="bi bi-pencil-square me-1"></i>Ajukan perbaikan';
+            }
             node.setAttribute('data-po', el.getAttribute('data-ajuan-po'));
             node.setAttribute('data-nomor', info.nomor || '');
             node.setAttribute('data-dari', dari || 'index');
@@ -172,7 +177,13 @@
             node.className = 'btn btn-sm btn-outline-warning py-1 px-2 btn-ajuan-po';
             node.title = info.ket || 'Ajuan perbaikan sedang berjalan';
             node.innerHTML = '<i class="bi bi-hourglass-split"></i>';
-            if (dari === 'index') {
+            if (kartu) {
+                node.className = 'btn btn-sm px-3 fw-semibold btn-ajuan-po';
+                node.style.cssText = 'border:1px dashed #94a3b8;background:#fff;color:#1e293b;pointer-events:none;';
+                node.innerHTML = '<i class="bi bi-hourglass-split me-1"></i>Ajuan berjalan';
+                var kt = document.getElementById('paAjuanInfo');
+                if (kt) { kt.querySelector('.pa-ajuan-tx').textContent = (info.ket || 'Ajuan perbaikan PO menunggu keputusan PPK BLU') + '. PO versi lama tetap berlaku sampai PPK BLU memutuskan.'; kt.hidden = false; }
+            } else if (dari === 'index') {
                 node.className += ' btn-lihat-geser';
                 node.style.setProperty('--w', '4.8em');
                 node.style.cursor = 'default';

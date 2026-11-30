@@ -774,6 +774,7 @@
         // Mode "lihat saja" (?lihat=1 / ?lihat=2, hanya di panel tunggal): tanpa tombol tindakan dan tanpa menandai PO sudah dibaca.
         // 1 = tanpa catatan revisi (hanya catatan Humas, Tim Mitra, PPK BLU); 2 = dengan catatan revisi.
         var LIHAT = (function () { var m = /[?&]lihat=([12])(&|$)/.exec(window.location.search); return (SOLO && m) ? parseInt(m[1], 10) : 0; })();
+        var AJUAN = SOLO && /[?&]aj=1(&|$)/.test(window.location.search);   // dibuka dari Daftar PO: tombol Ajukan perbaikan PO tampil di slide (bila PO aktif & pengguna berhak)
         var RO = LIHAT > 0 && /[?&]ro=1(&|$)/.test(window.location.search);   // PO divisi / layanan lain: baca saja (tab Dokumen / berkas tetap tampil)
         var EDIT_DRAFT = /[?&]edit=1(&|$)/.test(window.location.search);   // panel draft dari Daftar PO: tombol Edit PO tampil bila pengguna berhak mengedit
         var berubah = false;   // ada tindakan yang mengubah status PO (minta revisi, setujui, kirim revisi, buka kembali)
@@ -1309,7 +1310,44 @@
             if (p.tanpa_deal) { $('rvwBanner').innerHTML += '<div class="rvw-bn warn"><i class="bi bi-shield-exclamation"></i><div><b>Surat Penawaran order ini belum DEAL.</b> PO ini tidak bisa disetujui. Hubungi Superadmin untuk memeriksa datanya.</div></div>'; }
             $('rvwCatBawah').innerHTML = catHtml;
         }
-        function renderDock(p) {
+        /* ---------- Ajukan perbaikan PO (hanya slide dari Daftar PO, ?aj=1) ----------
+           Hak & status ditanyakan ke server (/po-ajuan/status): tombol hanya muncul untuk PO yang sudah aktif dan pengguna yang berhak;
+           ajuan yang sedang berjalan tampil sebagai banner + penanda. Dialog ajukan ada di halaman induk (Daftar PO). */
+        var ajuanCache = {};
+        function ajuanDock(p) {
+            if (!AJUAN || !current) { return; }
+            var id = current;
+            function pasangAj(info) {
+                if (current !== id || !info || (!info.bisa && !info.aktif)) { return; }
+                var dk = $('rvwDock'), bn = $('rvwBanner');
+                if (!dk) { return; }
+                var lamaBn = document.getElementById('rvwAjuanBn'); if (lamaBn) { lamaBn.remove(); }
+                if (info.aktif && bn) {
+                    var d = document.createElement('div'); d.id = 'rvwAjuanBn'; d.className = 'rvw-bn info';
+                    d.innerHTML = '<i class="bi bi-hourglass-split"></i><div><b>' + esc(info.ket || 'Ajuan perbaikan menunggu keputusan PPK BLU') + '.</b> PO versi lama tetap berlaku sampai PPK BLU memutuskan.</div>';
+                    bn.insertBefore(d, bn.firstChild);
+                }
+                var acts = dk.querySelector('.acts'), kosong = !acts;
+                if (!acts) { dk.innerHTML = '<div class="hintline">' + (info.aktif ? 'Ada ajuan perbaikan PO yang sedang berjalan.' : 'PO sudah aktif. Ada yang perlu diubah? PO lama tetap berlaku sampai PPK BLU menyetujui perubahan.') + '</div><div class="acts"></div>'; acts = dk.querySelector('.acts'); }
+                dk.style.display = '';
+                var lama = acts.querySelector('[data-ajuan]'); if (lama) { lama.remove(); }
+                if (info.bisa) {
+                    acts.insertAdjacentHTML('afterbegin', '<button type="button" class="rvw-btn' + (kosong ? ' pri' : '') + '" data-ajuan="1"><i class="bi bi-pencil-square"></i>Ajukan perbaikan PO</button>');
+                    acts.querySelector('[data-ajuan]').onclick = function () {
+                        try { window.parent.postMessage({ silopti: 'po-panel', jenis: 'ajuan', po: id, nomor: info.nomor || '' }, window.location.origin); } catch (e) {}
+                    };
+                } else {
+                    acts.insertAdjacentHTML('afterbegin', '<span class="rvw-btn" data-ajuan="1" style="border-style:dashed;pointer-events:none;"><i class="bi bi-hourglass-split"></i>Ajuan berjalan</span>');
+                }
+            }
+            if (Object.prototype.hasOwnProperty.call(ajuanCache, id)) { pasangAj(ajuanCache[id]); return; }
+            fetch(BASE + '/po-ajuan/status?ids=' + encodeURIComponent(id), { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+                .then(function (r) { return r.json(); })
+                .then(function (j) { var info = (j && j.ok && j.data && j.data[id]) ? j.data[id] : null; ajuanCache[id] = info; pasangAj(info); })
+                .catch(function () { /* tombol pelengkap: kalau gagal, slide tetap normal */ });
+        }
+        function renderDock(p) { renderDock0(p); ajuanDock(p); }
+        function renderDock0(p) {
             var op = cnt('terbuka'), dr = cnt('draf'), tot = op + dr, hint = '', btns = '', hintHtml = '';
             if (p.status === 'draft') {   // draft: hanya tombol Edit PO (bila berhak); PO belum dikirim jadi belum ada review
                 $('rvwDock').style.display = '';
