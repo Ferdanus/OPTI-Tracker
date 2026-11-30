@@ -2399,7 +2399,7 @@
                             <div class="list-group list-group-flush" style="max-height: 360px; overflow-y: auto;" id="notifListContainer">
                                 <check if="{{ @list_notifikasi_user && count(@list_notifikasi_user) > 0 }}">
                                     <repeat group="{{ @list_notifikasi_user }}" value="{{ @n }}">
-                                        <a href="{{ @BASE }}{{ @n.link_url }}" id="topbarNotifItem_{{ @n.id }}" data-read="0" onclick="window.markNotifRead({{ @n.id }}, '{{ @BASE }}{{ @n.link_url }}')" class="list-group-item list-group-item-action px-3 py-3 bg-light bg-opacity-40 border-bottom d-flex align-items-start text-decoration-none transition-all" style="gap: 14px;">
+                                        <a href="{{ @BASE }}{{ @n.link_url }}" id="topbarNotifItem_{{ @n.id }}" data-read="0" onclick="return window.markNotifRead({{ @n.id }}, '{{ @BASE }}{{ @n.link_url }}', event)" class="list-group-item list-group-item-action px-3 py-3 bg-light bg-opacity-40 border-bottom d-flex align-items-start text-decoration-none transition-all" style="gap: 14px;">
                                             <div class="rounded-circle p-2 d-flex align-items-center justify-content-center flex-shrink-0 bg-secondary-subtle text-dark" style="width: 36px; height: 36px; margin-top: 2px;">
                                                 <i class="bi {{ @n.icon ?: 'bi-bell-fill' }}" style="font-size: 0.95rem;"></i>
                                             </div>
@@ -2934,8 +2934,7 @@
         // ==========================================
         // NOTIFICATION & FLOATING BUBBLE ENGINE
         // ==========================================
-        window.markNotifRead = function(notifId, redirectUrl) {
-            // Lonceng khusus hanya menampilkan pesan yang belum dibaca: hapus item langsung dari dropdown saat dibaca
+        function decrementBellUi(notifId) {
             var itemEl = document.getElementById('topbarNotifItem_' + notifId);
             if (itemEl) {
                 itemEl.remove();
@@ -2967,19 +2966,60 @@
                 var btnMarkAll = document.getElementById('notifMarkAllReadBtn');
                 if (btnMarkAll) btnMarkAll.remove();
             }
+        }
+
+        window.markNotifRead = function(notifId, redirectUrl, evt) {
+            if (evt) {
+                if (evt.ctrlKey || evt.metaKey || evt.shiftKey || evt.button === 1) {
+                    fetch('{{ @BASE }}/notifikasi/mark-read/' + notifId, {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        keepalive: true,
+                        headers: { 'Content-Type': 'application/json' }
+                    }).catch(function() {});
+                    decrementBellUi(notifId);
+                    return true;
+                }
+                if (typeof evt.preventDefault === 'function') evt.preventDefault();
+                if (typeof evt.stopPropagation === 'function') evt.stopPropagation();
+            }
+
+            // Lonceng khusus hanya menampilkan pesan yang belum dibaca: hapus item langsung dari dropdown saat dibaca
+            decrementBellUi(notifId);
+            var bubble = document.getElementById('activeFloatingBubble');
+            if (bubble) {
+                bubble.remove();
+            }
+
+            var navigated = false;
+            var goNext = function() {
+                if (navigated) return;
+                navigated = true;
+                if (redirectUrl && redirectUrl !== '#') {
+                    if (typeof window.startLoading === 'function') {
+                        window.startLoading('Memuat Halaman...');
+                    }
+                    window.location.href = redirectUrl;
+                }
+            };
+
+            // Fallback timeout agar navigasi tidak pernah tersangkut meski jaringan lambat
+            var fallbackTimer = setTimeout(goNext, 1200);
 
             fetch('{{ @BASE }}/notifikasi/mark-read/' + notifId, {
                 method: 'POST',
+                credentials: 'same-origin',
+                keepalive: true,
                 headers: { 'Content-Type': 'application/json' }
             }).then(function() {
-                if (redirectUrl && redirectUrl !== '#') {
-                    window.location.href = redirectUrl;
-                }
+                clearTimeout(fallbackTimer);
+                goNext();
             }).catch(function() {
-                if (redirectUrl && redirectUrl !== '#') {
-                    window.location.href = redirectUrl;
-                }
+                clearTimeout(fallbackTimer);
+                goNext();
             });
+
+            return false;
         };
 
         window.markAllNotifRead = function() {
@@ -3035,10 +3075,13 @@
                 }, 300);
             }
             if (notifId) {
+                decrementBellUi(notifId);
                 fetch('{{ @BASE }}/notifikasi/mark-read/' + notifId, {
                     method: 'POST',
+                    credentials: 'same-origin',
+                    keepalive: true,
                     headers: { 'Content-Type': 'application/json' }
-                });
+                }).catch(function() {});
             }
         };
 
@@ -3089,7 +3132,7 @@
                 var baca = sudahBaca(n);
                 var warna = 'bg-secondary-subtle text-dark';
                 var url = BASE + (n.link_url || '/notifikasi');
-                return '<a href="' + esc(url) + '" id="topbarNotifItem_' + esc(n.id) + '" data-read="' + (baca ? '1' : '0') + '" onclick="window.markNotifRead(' + parseInt(n.id, 10) + ', \'' + esc(url) + '\')" class="list-group-item list-group-item-action px-3 py-3 ' + (baca ? 'bg-white' : 'bg-light bg-opacity-40') + ' border-bottom d-flex align-items-start text-decoration-none transition-all" style="gap: 14px;' + (baca ? ' opacity: .72;' : '') + '">' +
+                return '<a href="' + esc(url) + '" id="topbarNotifItem_' + esc(n.id) + '" data-read="' + (baca ? '1' : '0') + '" onclick="return window.markNotifRead(' + parseInt(n.id, 10) + ', \'' + esc(url) + '\', event)" class="list-group-item list-group-item-action px-3 py-3 ' + (baca ? 'bg-white' : 'bg-light bg-opacity-40') + ' border-bottom d-flex align-items-start text-decoration-none transition-all" style="gap: 14px;' + (baca ? ' opacity: .72;' : '') + '">' +
                     '<div class="rounded-circle p-2 d-flex align-items-center justify-content-center flex-shrink-0 ' + warna + '" style="width: 36px; height: 36px; margin-top: 2px;"><i class="bi ' + esc(n.icon || 'bi-bell-fill') + '" style="font-size: 0.95rem;"></i></div>' +
                     '<div class="flex-grow-1 overflow-hidden" style="min-width: 0;"><div class="d-flex justify-content-between align-items-baseline mb-1"><span class="fw-bold text-dark d-block text-truncate pe-2" style="font-size: 0.82rem;">' + esc(n.judul) + '</span><small class="text-muted text-nowrap" style="font-size: 0.68rem;">' + esc(n.time_ago) + '</small></div>' +
                     '<p class="text-secondary small mb-0 text-truncate-2" style="font-size: 0.74rem; line-height: 1.35;">' + esc(n.pesan) + '</p></div></a>';
@@ -3167,7 +3210,7 @@
                             <h6 class="floating-bubble-title">{{ @list_notifikasi_user[0]['judul'] }}</h6>
                             <p class="floating-bubble-desc">{{ @list_notifikasi_user[0]['pesan'] }}</p>
                             <div class="d-flex align-items-center gap-2 pt-1">
-                                <a href="{{ @BASE }}{{ @list_notifikasi_user[0]['link_url'] }}" onclick="window.markNotifRead({{ @list_notifikasi_user[0]['id'] }}, '{{ @BASE }}{{ @list_notifikasi_user[0]['link_url'] }}')" class="btn-bubble-action">
+                                <a href="{{ @BASE }}{{ @list_notifikasi_user[0]['link_url'] }}" onclick="return window.markNotifRead({{ @list_notifikasi_user[0]['id'] }}, '{{ @BASE }}{{ @list_notifikasi_user[0]['link_url'] }}', event)" class="btn-bubble-action">
                                     Buka Tugas <i class="bi bi-arrow-right"></i>
                                 </a>
                                 <button type="button" class="btn-bubble-dismiss" onclick="window.dismissFloatingBubble({{ @list_notifikasi_user[0]['id'] }})">
