@@ -705,11 +705,11 @@ class SuratMasukController extends Controller {
                 $sqlSekr = "INSERT INTO `{$table}` (
                                 nomor_surat, perihal, tanggal_surat, tanggal_terima,
                                 id_customer, kontak_person, hp_kontakperson, email_kontakperson,
-                                surat_permohonan, nama_layanan, nama_berkas, tanggal_simpan
+                                surat_permohonan, id_layanan, nama_layanan, nama_layanan_opti, status_klaim, nama_berkas, tanggal_simpan
                             ) VALUES (
                                 ?, ?, ?, ?,
                                 ?, ?, ?, ?,
-                                ?, ?, ?, NOW()
+                                ?, 1, ?, ?, 'N', ?, NOW()
                             )";
                 $params = [
                     1 => $nomorSurat,
@@ -722,7 +722,8 @@ class SuratMasukController extends Controller {
                     8 => $email,
                     9 => $suratPermohonan,
                     10 => $namaLayanan,
-                    11 => $filePath
+                    11 => $namaLayanan,
+                    12 => $filePath
                 ];
 
                 if ($this->dbSekretariat) {

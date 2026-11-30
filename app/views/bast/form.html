@@ -816,7 +816,7 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
             b.innerHTML = '<span class="bsv-sl">' + (sedangSimpan ? '<span class="bsv-sp"></span>' : bersih ? '<i class="bi bi-check2"></i>' : dirty ? '<span class="bsv-sd"></span>' : '<i class="bi bi-save"></i>') + '<span class="bsv-lb">' + teks + '</span></span>';
         }
         function updTombol() {
-            $('dpkSimpan').hidden = !AKSI.draft;
+            $('dpkSimpan').hidden = !AKSI.draft || (status === 'selesai' && AKSI.selesai);
             $('dpkKirim').hidden = !AKSI.kirim || status !== 'draft';
             $('dpkSelesai').hidden = !AKSI.selesai;
             segarkanDraft();
