@@ -884,7 +884,7 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
                 sorotKosong(k); keField(k[0].id);
                 return;
             }
-            dialog({ judul: 'Kirim BAST ke Humas?', pesan: 'Setelah dikirim, BAST langsung selesai dan Order #' + DATA.order.nomor + ' otomatis ditutup. Jabatan dan NIP tidak bisa diubah lagi; Humas menerimanya sebagai arsip dan masih bisa memperbaiki tanggal atau pejabat yang mengetahui. Pastikan data yang Anda masukkan sudah benar.', ya: 'Ya, kirim', tidak: 'Periksa lagi', ikon: 'bi-send', warna: 'ok' }).then(function (h) {
+            dialog({ judul: 'Kirim BAST ke Humas?', pesan: 'Setelah dikirim, BAST langsung selesai dan Order #' + DATA.order.nomor + ' selesai. Jabatan dan NIP tidak bisa diubah lagi. Pastikan data yang Anda masukkan sudah benar.', ya: 'Ya, kirim', tidak: 'Periksa lagi', ikon: 'bi-send', warna: 'ok' }).then(function (h) {
                 if (h !== 'ya') { return; }
                 kunciTombol(true);
                 kirim('kirim').then(function (j) {
