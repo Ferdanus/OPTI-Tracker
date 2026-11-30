@@ -188,6 +188,13 @@
             }
             var cocok = master.filter(function (d) { return !q || (d.nama + ' ' + d.jabatan + ' ' + d.kategori).toLowerCase().indexOf(q) !== -1; });
             var saran = cocok.filter(slotDef.saran), lain = cocok.filter(function (d) { return !slotDef.saran(d); });
+            var utama = (slotDef.key === 'mengetahui' && window.PTD_UTAMA_MENGETAHUI) || [];   // hanya diisi halaman BAST: Kepala lalu Wakil di paling atas
+            if (utama.length) {
+                var atas = [];
+                utama.forEach(function (id) { cocok.forEach(function (d) { if (d.id === id) { atas.push(d); } }); });
+                saran = atas.concat(saran.filter(function (d) { return atas.indexOf(d) === -1; }));
+                lain = lain.filter(function (d) { return atas.indexOf(d) === -1; });
+            }
             var kd = ketuaDaftar ? ketuaDaftar() : [];
             if (slotDef.key === 'ketua' && kd.length) {   // Ketua Tim layanan ini tampil paling atas
                 saran = saran.filter(function (d) { return namaKetuaCocok(d, kd); }).concat(saran.filter(function (d) { return !namaKetuaCocok(d, kd); }));

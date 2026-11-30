@@ -588,7 +588,6 @@
                             <option value="mitra">Verifikasi Tim Mitra</option>
                             <option value="ppk">Verifikasi PPK BLU</option>
                             <option value="revisi">Sedang Direvisi</option>
-                            <option value="ttd">Menunggu Tanda Tangan</option>
                         </select></div>
                     </div>
                     <div class="col-12 col-sm-auto">
@@ -807,20 +806,20 @@
     }
     function tabAsal(p, t) {
         if (t !== 'semua') { return t; }
-        if (p.ppk_valid_at && p.ttd_at) { return 'po_selesai'; }
+        if (p.ppk_valid_at) { return 'po_selesai'; }
         return DATA_BARU.indexOf(p) !== -1 ? 'baru' : 'selesai';
     }
     function dataTab(t) {
         if (t === 'semua') { return gabungSemua(); }
         if (t === 'baru') { return DATA_BARU.concat(DATA_SELESAI.filter(function (p) { return p.layanan !== 'sertifikasi' && isUnread(p); })); }   // Perlu Tindakan: PO Sertifikasi belum diverifikasi + PO OPTI yang belum dibuka Humas
-        if (t === 'selesai') { return DATA_SELESAI.filter(function (p) { return !(p.ppk_valid_at && p.ttd_at); }); }   // termasuk PO yang menunggu tanda tangan
-        if (t === 'kontrak') { return DATA_BARU.concat(DATA_SELESAI).filter(perluKontrak); }   // PO bertanda tangan sudah di-upload, kontrak belum dibuat
-        return DATA_BARU.concat(DATA_SELESAI).filter(function (p) { return !!(p.ppk_valid_at && p.ttd_at); });   // PO Aktif = PO bertanda tangan sudah di-upload
+        if (t === 'selesai') { return DATA_SELESAI.filter(function (p) { return !p.ppk_valid_at; }); }   // Sedang Berjalan: PO yang belum disetujui PPK BLU (PO Aktif = sudah disetujui PPK BLU, PO bertanda tangan opsional)
+        if (t === 'kontrak') { return DATA_BARU.concat(DATA_SELESAI).filter(perluKontrak); }   // PO Aktif (sudah disetujui PPK BLU) yang PKS-nya belum dibuat
+        return DATA_BARU.concat(DATA_SELESAI).filter(function (p) { return !!p.ppk_valid_at; });   // PO Aktif = sudah disetujui PPK BLU
     }
     // Tanggal acuan bulan/tahun per tab: masuk Humas (baru), diverifikasi Humas (sudah diverifikasi), diverifikasi PPK BLU (PO selesai)
-    function tglAcuan(p, t) { t = tabAsal(p, t); return (t === 'baru' ? p.dikirim : (t === 'selesai' ? p.tgl_verifikasi : (t === 'kontrak' ? p.ttd_at : (p.ttd_at || p.ppk_valid_at)))) || ''; }
-    // PO diteruskan ke Humas setelah PO bertanda tangan di-upload Ketua Tim; antreannya hilang saat Humas menandai kontrak dibuat
-    function perluKontrak(p) { return !!p.ttd_at && !p.kontrak_at; }
+    function tglAcuan(p, t) { t = tabAsal(p, t); return (t === 'baru' ? p.dikirim : (t === 'selesai' ? p.tgl_verifikasi : (t === 'kontrak' ? p.ppk_valid_at : (p.ppk_valid_at || p.ttd_at)))) || ''; }
+    // PO diteruskan ke Humas begitu disetujui PPK BLU (PO bertanda tangan opsional); antreannya hilang saat Humas menandai kontrak dibuat
+    function perluKontrak(p) { return !!p.ppk_valid_at && !p.kontrak_at; }
     function bulanTahun(s) { var m = /^(\d{4})-(\d{2})/.exec(s || ''); return m ? { b: String(+m[2]), t: m[1] } : null; }
     function semuaAktif(t) { return semuaEks === null ? (t === 'baru' || t === 'kontrak' || tab === 'semua') : semuaEks; }   // di tab Semua, semua tab dihitung tanpa filter bulan supaya angkanya cocok
     function isiOpsiFilter() {
@@ -886,8 +885,8 @@
         if (ps === 'katim_review') { return { key: 'revisi', teks: 'Review hasil revisi PPK BLU', oleh: 'Ketua Tim', cls: 'rose' }; }
         if (!p.mitra_valid_at) { return { key: 'mitra', teks: 'Verifikasi Tim Mitra', oleh: 'Tim Mitra', cls: 'blue', baca: p.mitra_baca_at, nama: 'Tim Mitra' }; }
         if (!p.ppk_valid_at) { return { key: 'ppk', teks: 'Verifikasi PPK BLU', oleh: 'PPK BLU', cls: 'blue', baca: p.ppk_baca_at, nama: 'PPK BLU' }; }
-        if (!p.ttd_at) { return { key: 'ttd', teks: 'Menunggu Tanda Tangan', oleh: 'Ketua Tim', cls: 'rose' }; }   // disetujui PPK BLU tetapi PO bertanda tangan belum di-upload: belum PO Aktif
-        if (!p.kontrak_at) { return { key: 'kontrak', teks: 'PO Aktif', oleh: 'PO sudah ditandatangani', cls: 'emerald' }; }
+        // disetujui PPK BLU = PO Aktif; PO bertanda tangan opsional (tidak lagi ada status Menunggu Tanda Tangan)
+        if (!p.kontrak_at) { return { key: 'kontrak', teks: 'PO Aktif', oleh: 'Menunggu PKS', cls: 'emerald' }; }
         return { key: 'aktif', teks: 'PO Aktif', oleh: 'PKS telah dibuat', cls: 'emerald' };
     }
     function subLine(ikon, teks) { return '<div class="text-muted small d-flex align-items-center gap-1" style="font-size: 0.73rem;"><i class="bi ' + ikon + '"></i><span>' + teks + '</span></div>'; }
@@ -972,9 +971,9 @@
         $('hmReset').hidden = !filterAktif();
         $('hmSemua').checked = semuaAktif(tab);
         if (tab === 'selesai') {   // jumlah per posisi ditampilkan di pilihan filter, supaya Humas bisa memantau sekilas
-            var hit = { mitra: 0, ppk: 0, revisi: 0, ttd: 0 };
+            var hit = { mitra: 0, ppk: 0, revisi: 0 };
             dasar.selesai.forEach(function (p) { var c = posisiRinci(p).key; if (hit[c] !== undefined) { hit[c]++; } });
-            var nama = { '': 'Semua Posisi (' + dasar.selesai.length + ')', mitra: 'Verifikasi Tim Mitra (' + hit.mitra + ')', ppk: 'Verifikasi PPK BLU (' + hit.ppk + ')', revisi: 'Sedang Direvisi (' + hit.revisi + ')', ttd: 'Menunggu Tanda Tangan (' + hit.ttd + ')' };
+            var nama = { '': 'Semua Posisi (' + dasar.selesai.length + ')', mitra: 'Verifikasi Tim Mitra (' + hit.mitra + ')', ppk: 'Verifikasi PPK BLU (' + hit.ppk + ')', revisi: 'Sedang Direvisi (' + hit.revisi + ')' };
             Array.prototype.forEach.call($('hmStatus').options, function (o) { o.textContent = nama[o.value]; });
         }
         var rows = dasar[tab].filter(tab === 'baru' ? cocokBaca : function () { return true; }).filter(tab === 'selesai' ? cocokStatus : function () { return true; });
@@ -1398,7 +1397,7 @@
                 ket: adaTtd ? '' : 'Menunggu Ketua Tim meng-upload PO yang sudah ditandatangani (Tahap 8 detail order). Setelah itu PO diteruskan ke Humas untuk dibuatkan kontrak.', meta: mt }) +
             dokKartu({ kunci: 'pks', ikon: 'bi-journal-text', warna: 'primary', label: 'Kontrak (PKS)', sub: 'Perjanjian Kerja Sama yang dibuat Humas dari PO ini',
                 ada: adaKon, badge: 'PKS Telah Dibuat', kosong: 'Belum Dibuat', bukaAwal: true, url: adaKon ? (p.kontrak_url || '') : '',
-                ket: adaKon ? '' : (adaTtd ? 'PO sudah ditandatangani. Menunggu Humas membuat kontrak (PKS) di menu Kontrak.' : 'Kontrak baru bisa dibuat Humas setelah PO bertanda tangan diunggah.'), meta: adaKon ? mk : [] });
+                ket: adaKon ? '' : (adaTtd ? 'PO sudah ditandatangani. Menunggu Humas membuat kontrak (PKS) di menu Kontrak.' : 'Kontrak (PKS) bisa dibuat Humas setelah PO diverifikasi Tim Mitra.'), meta: adaKon ? mk : [] });
     }
     function mapKartu(p) {
         return dokKartu({ kunci: 'mapkendali', ikon: 'bi-diagram-3-fill', warna: 'indigo', label: 'Map Kendali', sub: 'Form F.PJT-12-03/1: lembar kendali tahap proses (verifikasi dan validasi) untuk PO ini',

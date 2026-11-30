@@ -87,7 +87,8 @@ class PoValidasiMitraController extends Controller {
         try {
             $rows = $this->db->exec(
                 "SELECT p.id, p.nomor_po, p.status, p.created_at, p.updated_at, p.catatan_tim_mitra, p.tervalidasi_mitra_at,
-                        o.id AS order_id, o.nomor_order, o.judul_kegiatan, o.jenis_layanan_opti, o.estimasi_biaya, o.ketua_pelaksana_id, o.status_keuangan,
+                        o.id AS order_id, o.nomor_order, o.judul_kegiatan, o.jenis_layanan_opti, o.estimasi_biaya, o.ketua_pelaksana_id, o.status_keuangan, o.status AS order_status,
+                        " . $this->kolomOrder('o', 'laporan_akhir_selesai_at') . " AS laporan_akhir_selesai_at,
                         c.nmcustomer, c.pt_cv,
                         sp.nominal_penawaran, sp.surat_kesanggupan_bayar,
                         EXISTS(SELECT 1 FROM opti_pembayaran pb WHERE pb.order_id = o.id AND pb.is_kesanggupan_bayar = 1 AND pb.status_verifikasi = 'terverifikasi') AS skb_terverifikasi,
@@ -241,6 +242,9 @@ class PoValidasiMitraController extends Controller {
             'ppk_valid_at'       => self::tanggalJam((string) ($r['validasi_keuangan_at'] ?? '')),
             // untuk posisi akhir di kolom Status PO: PO belum / sudah di TTD, PKS telah dibuat
             'ttd_at'             => self::tanggalJam((string) ($r['po_ttd_at'] ?? '')),
+            // PO Selesai = order sudah diselesaikan Ketua Tim (Laporan Akhir selesai) atau sudah ditutup lewat BAST (status order 'selesai'); aturan sama dengan Daftar PO Ketua Tim
+            'order_selesai'      => self::tanggalJam((string) ($r['laporan_akhir_selesai_at'] ?? '')) !== '' || strtolower(trim((string) ($r['order_status'] ?? ''))) === 'selesai',
+            'order_selesai_at'   => self::tanggalJam((string) ($r['laporan_akhir_selesai_at'] ?? '')),
             'kontrak_at'         => self::tanggalJam((string) ($r['kontrak_dibuat_at'] ?? '')),
             'kontrak_nomor'      => (string) ($r['kontrak_nomor'] ?? ''),
             'kontrak_oleh'       => (string) ($r['kontrak_dibuat_oleh_nama'] ?? ''),
@@ -728,6 +732,18 @@ class PoValidasiMitraController extends Controller {
             } catch (\Exception $e) {}
         }
         return isset($ada[strtolower($nama)]);
+    }
+
+    /** Seperti kolomTersedia(), tetapi untuk tabel order_layanan (kolom Laporan Akhir dibuat belakangan; NULL kalau belum ada). */
+    protected function kolomOrder($alias, $nama) {
+        static $ada = null;
+        if ($ada === null) {
+            $ada = [];
+            try {
+                foreach ($this->db->exec('SHOW COLUMNS FROM order_layanan') as $c) { $ada[strtolower($c['Field'])] = true; }
+            } catch (\Exception $e) {}
+        }
+        return isset($ada[strtolower($nama)]) ? $alias . '.' . $nama : 'NULL';
     }
 
     /** Ekspresi SELECT untuk kolom po_kegiatan yang mungkin belum ada di database lama (NULL kalau belum ada). */

@@ -309,6 +309,11 @@ class PoKalibrasiController extends \Controller {
         if ($raw === '' || strlen($raw) > 3000000) { return array('Data PO kosong atau terlalu besar.', null); }
         $d = json_decode($raw, true);
         if (!is_array($d)) { return array('Data PO tidak valid.', null); }
+        // RAB dari file Excel (sistem sama dengan PO OPTI): rujukan berkas dibersihkan; tidak valid / berkas tidak ada -> dibuang
+        if (isset($d['rab']) && is_array($d['rab']) && array_key_exists('sumber', $d['rab'])) {
+            $sx = class_exists('RabExcelLayanan') ? \RabExcelLayanan::bersihkan($d['rab']['sumber']) : null;
+            if ($sx) { $d['rab']['sumber'] = $sx; } else { unset($d['rab']['sumber']); }
+        }
 
         $this->errKirim = array();
         $judul = trim((string) ($post['judul_kegiatan'] ?? ''));

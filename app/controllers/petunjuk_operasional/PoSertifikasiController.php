@@ -759,6 +759,9 @@ class PoSertifikasiController extends \Controller {
         $rab = (isset($d['rab']) && is_array($d['rab'])) ? $d['rab'] : [];
         $terima = (isset($rab['terima']) && is_array($rab['terima'])) ? array_values($rab['terima']) : [];
         $induk = (isset($rab['induk']) && is_array($rab['induk'])) ? array_values($rab['induk']) : [];
+        // RAB dari file Excel: murni dari berkas (tanpa penerimaan / aturan kategori). Berkas harus benar-benar ada di server.
+        $rabExcel = (!empty($rab['sumber']) && class_exists('RabExcelLayanan') && \RabExcelLayanan::bersihkan($rab['sumber']) !== null);
+        if (!$rabExcel) {
         if (!$terima) { $m[] = 'RAB: penerimaan belum ada'; }
         else {
             $tot = 0.0; $bad = [];
@@ -862,6 +865,8 @@ class PoSertifikasiController extends \Controller {
                     if ($selisih != 0) { $m[] = 'RAB: jumlah rincian ' . $nm . ' ' . ($selisih > 0 ? 'kurang' : 'lebih') . ' Rp ' . number_format(abs($selisih), 0, ',', '.') . ' dari nilai kategori'; }
                 }
             }
+        }
+
         }
 
         $jd = (isset($d['jadwal']) && is_array($d['jadwal'])) ? $d['jadwal'] : [];

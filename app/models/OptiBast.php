@@ -198,7 +198,7 @@ class OptiBast extends \DB\SQL\Mapper {
         'dikirim_oleh'             => 'INT UNSIGNED NULL',
         'dibuka_humas_at'          => 'DATETIME NULL',          // Humas pertama kali membuka BAST yang dikirim
     ];
-    /** Alur status_bast: draft (disiapkan sistem, Katim melengkapi) -> proses_ttd (sudah dikirim ke Humas, menunggu nomor) -> selesai (Humas memberi nomor). */
+    /** Alur status_bast: draft (disiapkan sistem, Katim melengkapi) -> proses_ttd (sudah dikirim ke Humas, menunggu Humas menyelesaikan) -> selesai (Humas menyelesaikan; nomor BAST = nomor PKS). */
     const ST_DRAF   = 'draft';
     const ST_KIRIM  = 'proses_ttd';
     const ST_SELESAI = 'selesai';
@@ -289,13 +289,13 @@ class OptiBast extends \DB\SQL\Mapper {
         }
     }
 
-    /** Syarat draf otomatis: PO bertanda tangan sudah diunggah, PKS dibuat Humas, dan Laporan Akhir (order diselesaikan) sudah selesai. */
+    /** Syarat draf otomatis: PKS dibuat Humas dan Laporan Akhir (order diselesaikan) sudah selesai. PO bertanda tangan opsional, bukan syarat. */
     public static function syaratDrafTerpenuhi($db, $orderId) {
         try {
             \PoSchema::pastikan($db);
             \OrderLayanan::ensureColumns($db);
             $r = $db->exec('SELECT po_ttd_file, kontrak_dibuat_at FROM po_kegiatan WHERE order_id = ?' . \PoSchema::bukanSertifikasi('') . ' ORDER BY id DESC LIMIT 1', array(1 => (int) $orderId));
-            if (empty($r) || empty($r[0]['po_ttd_file']) || empty($r[0]['kontrak_dibuat_at'])) { return false; }
+            if (empty($r) || empty($r[0]['kontrak_dibuat_at'])) { return false; }
             $o = $db->exec('SELECT laporan_akhir_selesai_at FROM order_layanan WHERE id = ? LIMIT 1', array(1 => (int) $orderId));
             return !empty($o[0]['laporan_akhir_selesai_at']);
         } catch (\Throwable $e) {
@@ -335,7 +335,7 @@ class OptiBast extends \DB\SQL\Mapper {
 
             $id = (new self($db))->simpanFormulir(array(
                 'order_id' => $orderId, 'po_id' => !empty($order['po_id']) ? (int) $order['po_id'] : null,
-                'nomor_bast' => 'DRAFT-' . $orderId, 'nomor_urut' => '', 'id_nomor_urut' => null, 'tanggal_bast' => date('Y-m-d'),
+                'nomor_bast' => (trim((string) $pks['nomor_pks']) !== '' ? trim((string) $pks['nomor_pks']) : 'DRAFT-' . $orderId), 'nomor_urut' => '', 'id_nomor_urut' => null, 'tanggal_bast' => date('Y-m-d'),   // nomor BAST = nomor PKS
                 'pihak_pertama_nama' => (string) $pks['ttd_nama'], 'pihak_pertama_jabatan' => (string) $pks['ttd_jabatan'],
                 'pihak_pertama_perusahaan' => $perusahaan, 'pihak_pertama_alamat' => self::teksPolos($pks['alamat_perusahaan']),
                 'pihak_kedua_nama' => $katim ? trim((string) $katim['nama_user']) : '', 'pihak_kedua_jabatan' => '', 'pihak_kedua_nip' => '',
@@ -372,7 +372,7 @@ class OptiBast extends \DB\SQL\Mapper {
         $this->db->exec('UPDATE opti_bast SET dibuka_humas_at = NOW() WHERE id = ? AND dibuka_humas_at IS NULL', array(1 => (int) $id));
     }
 
-    /** Daftar BAST untuk halaman Humas. $status: ST_KIRIM (perlu nomor) atau ST_SELESAI. Urut terbaru dikirim / selesai dulu. */
+    /** Daftar BAST untuk halaman Humas. $status: ST_KIRIM (menunggu Humas) atau ST_SELESAI. Urut terbaru dikirim / selesai dulu. */
     public static function daftarHumas($db, $status) {
         try {
             self::pastikanSkema($db);
@@ -390,7 +390,7 @@ class OptiBast extends \DB\SQL\Mapper {
         }
     }
 
-    /** Jumlah BAST yang sudah dikirim Katim dan menunggu nomor dari Humas (badge menu Humas). */
+    /** Jumlah BAST yang sudah dikirim Katim dan menunggu Humas menyelesaikan (badge menu Humas). */
     public static function hitungMenungguHumas($db) {
         try {
             self::pastikanSkema($db);

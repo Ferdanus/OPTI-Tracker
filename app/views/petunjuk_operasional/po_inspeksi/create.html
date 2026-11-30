@@ -277,7 +277,8 @@
             <section class="pp-card">
                 <h3><span class="pp-num">6</span>Rencana Anggaran Biaya</h3>
                 <div class="pp-body">
-                    <div class="pp-hint mb-2" style="margin-top:0">
+                    <div data-xl-hide>
+<div class="pp-hint mb-2" style="margin-top:0">
                         <b>Penerimaan</b>: baris tebal <i>Nilai Kontrak</i> yang bisa dijumlah otomatis dari komponen di bawahnya (mis. Inspeksi Produk, Petugas Inspeksi, Transportasi), atau diketik langsung bila tanpa komponen.
                         <b>Rencana pengeluaran</b>: tambah kategori satu per satu; tiap kategori bisa <b>Harga langsung</b> (nilai diketik atau dihitung dari rincian), <b>Persen</b>, atau <b>Sisa</b> (kontrak dikurangi kategori lain, mis. Biaya penunjang).
                         Rincian tampil sebagai blok bertajuk (mis. <i>Belanja Perjalanan</i>) di dalam bagian pengeluaran.
@@ -299,19 +300,36 @@
                     </div>
                     <button type="button" class="btn btn-sm btn-outline-secondary" data-act="add" data-list="rab.komponen"><i class="bi bi-plus-lg me-1"></i>Tambah komponen</button>
 
+                    
+                    </div>
                     <label class="form-label mt-3">Rencana pengeluaran</label>
+                    <!-- RAB dari file Excel: sistem yang sama dengan PO OPTI (public/js/rab-xl-po.js) -->
+                    <div id="rabExcelBox" hidden>
+                        <div class="rab-pilih-grid rabxl-pilih">
+                            <button type="button" class="rab-pilih-opt on" data-xl-mode="manual"><b>Isi manual</b><span>Ketik kategori, kegiatan, dan item biaya satu per satu di form ini.</span></button>
+                            <button type="button" class="rab-pilih-opt" data-xl-mode="excel"><b>Upload file Excel</b><span>Pakai Excel RAB yang sudah ada. Sistem membacanya, tidak perlu mengetik ulang.</span></button>
+                        </div>
+                        <div id="rabXlPanel"></div>
+                        <input type="file" id="rabXlFile" accept=".xlsx" hidden>
+                        <input type="hidden" id="rabExcelToken" value="">
+                        <input type="hidden" id="rabExcelNama" value="">
+                        <input type="hidden" id="rabExcelInfo" value="">
+                    </div>
                     <div id="ppInduk"></div>
                     <button type="button" class="btn btn-sm btn-outline-primary mt-2" data-act="add" data-list="rab.induk"><i class="bi bi-plus-lg me-1"></i>Tambah kategori</button>
                     <datalist id="dlSatuan"><option value="org"><option value="orang"><option value="hari"><option value="mobil"><option value="unit"><option value="paket"></datalist>
-                    <div class="row g-2 mt-2">
+                    <div data-xl-hide>
+<div class="row g-2 mt-2">
                         <div class="col-sm-4">
                             <label class="form-label">Label baris total</label>
                             <input type="text" class="form-control form-control-sm" data-bind="rab.lblTotal" placeholder="Total">
                         </div>
                     </div>
 
-                    <div class="pp-sum mt-3" id="ppSum"></div>
-                    <div id="ppRabWarn"></div>
+                    
+                    </div>
+                    <div class="pp-sum mt-3" id="ppSum" data-xl-hide></div>
+                    <div id="ppRabWarn" data-xl-hide></div>
                 </div>
             </section>
 
@@ -368,6 +386,9 @@
 </div>
 <div class="pp-page pp-measure" id="ppMeasure" aria-hidden="true"></div>
 
+<link rel="stylesheet" href="{{ @BASE }}/public/css/rab-xl-po.css?v=1">
+<script>window.RAB_XL_BASE = '{{ @BASE }}'; window.PO_CSRF = '{{ @csrf_token }}';</script>
+<script src="{{ @BASE }}/public/js/rab-xl-po.js?v=1"></script>
 <script>
 (function () {
     'use strict';
@@ -410,6 +431,7 @@
             showInspektur: 1,
             rencana: { rows: [newRenc('hari'), newRenc('kegiatan')] },
             rab: {
+                sumber: null,   // RAB dari file Excel (null = diisi manual)
                 kontrakLabel: 'Nilai Kontrak', kontrak: 0, komponen: [], lblTotal: 'Total',
                 induk: [
                     { nama: 'Biaya penunjang kepada klien', tipe: 'sisa', nilai: 0, persen: '', rinci: 0, tampil: 'blok', judulBlok: '', subJudul: '', rincian: [newRinci()] },
@@ -659,6 +681,7 @@
     }
 
     function rabHtml(c) {
+        var xlH = xlDokHtml(); if (xlH) { return xlH; }   // RAB dari Excel: tabel dokumen = isi sheet Excel apa adanya
         var r = S.rab, groups = [];
         var val = function (v) { return v ? rupiah(v) : '-'; };
         var plain = function (l, ind, bl) { return '<td' + (bl ? ' class="pp-b"' : '') + (ind ? ' style="padding-left:' + ind + 'px"' : '') + '>' + l + '</td><td></td><td></td>'; };
@@ -1165,19 +1188,125 @@
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && modal.classList.contains('open')) { tutupPreview(); } });
     $('ppPrint').addEventListener('click', function () { render(); window.print(); });
     $('ppReset').addEventListener('click', function () {
-        if (confirm('Kosongkan semua isian form?')) { S = blank(); populate(); }
+        if (confirm('Kosongkan semua isian form?')) { S = blank(); populate(); xlLepas(); }
     });
     $('ppSample').addEventListener('change', function () {
         var k = this.value; this.value = '';
         if (!k || !SAMPLES[k]) { return; }
         if (confirm('Isi form dengan data PO contoh? Isian yang sekarang akan diganti.')) {
             S = SAMPLES[k]();
-            populate();
+            populate(); xlLepas();
         }
     });
     window.addEventListener('resize', fit);
 
     populate();
+
+    /* ---------------- RAB dari file Excel ---------------- */
+    // Cara baca, tinjau, dan terapkan file SAMA dengan PO OPTI (public/js/rab-xl-po.js disalin dari form OPTI). Bagian ini hanya
+    // "penyambung": mengubah kategori hasil bacaan Excel ke bentuk RAB halaman ini (kategori > rincian), dan
+    // menampilkan isi sheet Excel sebagai tabel RAB di dokumen.
+    var xlDok = { kunci: '', html: '', muat: false };
+
+    function xlAngka(v) { var n = Number(v); return isFinite(n) ? n : 0; }
+    function xlRinci(it) {
+        var r = newRinci(), kali = xlAngka(it.kali), d2 = (it.dim2 === null || it.dim2 === undefined || it.dim2 === '') ? 0 : xlAngka(it.dim2), hari = (it.hari === null || it.hari === undefined || it.hari === '') ? 0 : xlAngka(it.hari);
+        var qty = kali * (d2 || 1);   // rumus Excel: kali x dim2 x hari x satuan (0 dihitung 1 untuk dim2 dan hari)
+        r.nama = String(it.jenis || ''); r.satuan = String(it.dim2_label || ''); r.hari = hari || '';
+        if (qty === 0) { r.qty = ''; r.tarif = 0; r.jumlah = 0; }
+        else { r.qty = qty; r.tarif = xlAngka(it.satuan); r.jumlah = 0; }
+        return r;
+    }
+    function xlJumlahForm(f) {
+        var t = 0, hitung = function (it) { return xlAngka(it.kali) * (xlAngka(it.dim2) || 1) * (xlAngka(it.hari) || 1) * xlAngka(it.satuan); };
+        (f.kegiatan || []).forEach(function (kg) { (kg.items || []).forEach(function (it) { t += hitung(it); }); (kg.grup || []).forEach(function (g) { (g.items || []).forEach(function (it) { t += hitung(it); }); }); });
+        return Math.round(t);
+    }
+    // semua kelompok baris dari satu kategori Excel: [{judul, items}] (kegiatan, lalu sub-grupnya)
+    function xlKelompok(f) {
+        var out = [];
+        (f.kegiatan || []).forEach(function (kg) {
+            if ((kg.items || []).length) { out.push({ judul: String(kg.nama || ''), items: kg.items }); }
+            (kg.grup || []).forEach(function (g) { if ((g.items || []).length) { out.push({ judul: String(g.nama || kg.nama || ''), items: g.items }); } });
+        });
+        return out;
+    }
+    function xlKunci(sm) { return sm && sm.token ? [sm.token, sm.waktu || '', (sm.sheets || []).join('\u0001')].join('|') : ''; }
+    function xlMuatDok() {
+        var sm = S.rab.sumber, k = xlKunci(sm);
+        if (!k) { xlDok = { kunci: '', html: '', muat: false }; return; }
+        if (k === xlDok.kunci) { return; }
+        xlDok = { kunci: k, html: '', muat: true };
+        fetch((window.RAB_XL_BASE || '') + '/po-rab-excel/' + encodeURIComponent(sm.token) + '/dokumen?s=' + encodeURIComponent(JSON.stringify(sm.sheets || [])), { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } })
+            .then(function (r) { return r.text(); })
+            .then(function (tx) {
+                var j = null; try { j = JSON.parse(tx); } catch (e) { j = null; }
+                if (xlDok.kunci !== k) { return; }
+                xlDok.muat = false; xlDok.html = (j && j.ok && j.html) ? String(j.html) : '';
+                schedule();
+            })
+            .catch(function () { if (xlDok.kunci === k) { xlDok.muat = false; xlDok.html = ''; schedule(); } });
+    }
+    function xlDokHtml() {
+        if (!xlDok || !S.rab.sumber || !S.rab.sumber.token) { return ''; }   // xlDok belum terisi bila dokumen digambar sebelum bagian ini dijalankan
+        if (xlDok.muat) { return '<div class="pp-ph blk">Memuat tabel RAB dari Excel...</div>'; }
+        return xlDok.html ? xlDok.html.replace(/<table data-sh=/g, '<table data-split="1" data-sh=') : '';
+    }
+    function xlSumberBerubah() {
+        var tk = $('rabExcelToken').value, nm = $('rabExcelNama').value, info = null, lama = S.rab.sumber;
+        try { info = JSON.parse($('rabExcelInfo').value || 'null'); } catch (e) { info = null; }
+        if (!tk) { S.rab.sumber = null; }
+        else {
+            var sm = { tipe: 'excel', token: tk, nama: nm || 'RAB.xlsx' };
+            if (info && typeof info === 'object') { sm.waktu = info.waktu || ''; sm.sheets = info.sheets || []; sm.total_pengeluaran = info.total_pengeluaran || 0; sm.total_penerimaan = info.total_penerimaan || 0; sm.kategori = info.kategori || []; sm.koreksi = info.koreksi || []; sm.masalah = info.masalah || []; }
+            else if (lama && lama.token === tk) { Object.keys(lama).forEach(function (k) { if (sm[k] === undefined) { sm[k] = lama[k]; } }); }
+            S.rab.sumber = sm;
+        }
+        xlMuatDok(); schedule();
+    }
+    function xlSembunyi(sel, on) {
+        Array.prototype.forEach.call(document.querySelectorAll(sel), function (el) {
+            if (el.tagName === 'BUTTON') { if (on) { el.style.removeProperty('display'); } else { el.style.setProperty('display', 'none', 'important'); } }
+            else { el.style.display = on ? '' : 'none'; }
+        });
+    }
+
+    function xlLepas() { if (typeof rabXlPilihMode === 'function') { rabXlPilihMode('manual'); } }
+    function xlNilai(k) { var n = Number(k && (k.rekap !== null && k.rekap !== undefined ? k.rekap : k.total)); return isFinite(n) ? Math.round(n) : 0; }
+    function xlIndDariForm(f, kat) {
+        var hasil = [];
+        if (f.tanpa_rincian) { var d0 = newInd(); d0.nama = String(f.nama || ''); d0.xl = d0.nama; d0.persen = ''; d0.tipe = 'harga'; d0.rinci = 0; d0.nilai = xlNilai(kat); return [d0]; }   // nilai tertulis di Excel, bukan persen dari kontrak
+        xlKelompok(f).forEach(function (k) {
+            var d = newInd(); d.nama = k.judul || String(f.nama || ''); d.xl = String(f.nama || '');
+            d.tipe = 'harga'; d.rinci = 1; d.tampil = 'blok'; d.judulBlok = k.judul; d.rincian = k.items.map(xlRinci);   // total kategori = jumlah rincian, sama seperti total di Excel
+            hasil.push(d);
+        });
+        if (!hasil.length) { var d1 = newInd(); d1.nama = String(f.nama || ''); d1.xl = d1.nama; d1.tipe = 'harga'; d1.rinci = 0; d1.nilai = xlNilai(kat); hasil.push(d1); }
+        return hasil;
+    }
+    window.RabXlAdapter = {
+        adaIsi: function () {
+            return S.rab.induk.some(function (d) {
+                return String(d.nama || '').trim() !== '' || num(d.nilai) > 0 || (d.rinci && (d.rincian || []).some(function (r) { return String(r.nama || '').trim() !== '' || num(r.tarif) > 0 || num(r.jumlah) > 0; }));
+            });
+        },
+        kosongkan: function () { S.rab.induk = []; },
+        tanpaKontrak: true,
+        tambah: function (f, kat) { xlIndDariForm(f, kat).forEach(function (d) { S.rab.induk.push(d); }); },
+        selesai: function () { buildInduk(); },
+        kategoriLive: function () {
+            var c = calc(), per = {}, out = [];
+            S.rab.induk.forEach(function (d, i) { var k = d.xl || d.nama; if (per[k] === undefined) { per[k] = out.length; out.push({ nama: k, form: 0 }); } out[per[k]].form += c.ind[i].amt; });
+            return out;
+        },
+        total: function () { var c = calc(); return { penerimaan: 0, pengeluaran: c.total }; },
+        segarkan: function () { buildInduk(); schedule(); },
+        tampilManual: function (on) { xlSembunyi('#ppInduk, [data-act="add"][data-list="rab.induk"]', on); },
+        sumberBerubah: xlSumberBerubah,
+        pratinjau: xlSumberBerubah
+    };
+    xlMuatDok();
+    rabXlInit(S.rab.sumber || null);
 window.ppRender = render;
 })();
 </script>

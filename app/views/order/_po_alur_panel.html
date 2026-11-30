@@ -104,7 +104,7 @@
                     </check>
                     <div class="pa-dot">{{ @l.dot | raw }}</div>
                     <div class="pa-nm">{{ @l.nama }}</div>
-                    <div class="pa-ac">{{ @l.aktor }}</div>
+                    <check if="{{ @l.aktor }}"><div class="pa-ac">{{ @l.aktor }}</div></check>
                     <check if="{{ @l.tag }}"><div class="pa-tg">{{ @l.tag }}</div></check>
                     <repeat group="{{ @l.bk }}" value="{{ @b }}"><div class="pa-bk">{{ @b }}</div></repeat>
                     <check if="{{ @l.tag2 }}"><div class="pa-tg" style="color: {{ @l.tag2_cls == 'u' ? '#dc2626' : '#475569' }}; font-weight: 600;">{{ @l.tag2 }}</div></check>
@@ -123,7 +123,6 @@
                 </div>
             </repeat>
         </div>
-        <div class="pa-lgd">Angka di atas garis = waktu pengerjaan langkah di sebelah kanannya: dihitung dari PO diterima (didisposisikan) sampai diteruskan ke pihak berikutnya, termasuk waktu menunggu dibuka. Untuk Penyusunan (langkah pertama) angkanya ditulis di bawah langkahnya.</div>
     </div>
     <repeat group="{{ @po_alur.langkah }}" value="{{ @l }}">
         <check if="{{ @l.jalur }}"><div class="pa-jl" id="paJl{{ @l.no }}" hidden>{{ @l.jalur | raw }}</div></check>

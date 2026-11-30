@@ -1,0 +1,160 @@
+<!-- Tab "Perlu diisi" / "Terisi otomatis" untuk form PO (komponen bersama; dipakai PO OPTI + semua form buat PO).
+     Cara pakai di tiap form:  PoTabs.mount({ kartu: [...elemen kartu], oto: ['judul awalan', ...], headSel: '.po-card-header h6',
+                                              host: elemen tempat tab, formEl: elemen kolom form, hitung: function () { return [elemen kolom wajib yang masih kosong]; } });
+     Kartu TIDAK disembunyikan dengan display:none (supaya validasi / ukuran RAB & jadwal tetap jalan); kartu di tab yang tidak aktif
+     disingkirkan secara visual saja. scrollIntoView() ke kolom di tab lain otomatis memindahkan tab. -->
+<style>
+.pt-host { flex: 0 1 auto; min-width: 0; }
+.pt-host:empty { display: none; }
+.pt-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1rem; margin-bottom: 1rem; }
+.pt-bar:empty { display: none; }
+.pt-bar > .po-view-switcher { margin-left: auto; }
+.pt-tabs { display: inline-flex; max-width: 100%; gap: 2px; padding: 3px; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 999px; }
+.pt-tab { display: flex; align-items: center; gap: .5rem; border: 0; background: transparent; color: #64748b; border-radius: 999px; padding: .3rem .9rem; font-size: .8rem; font-weight: 600; white-space: nowrap; cursor: pointer; transition: background .15s, color .15s, box-shadow .15s; }
+.pt-tab:hover { color: #1e293b; }
+.pt-tab.on { background: #fff; color: #1e293b; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.pt-tab .pt-n { font-size: .7rem; font-weight: 700; border-radius: 99px; padding: 0 7px; background: #e2e8f0; color: #475569; white-space: nowrap; }
+.pt-tab.bad .pt-n { background: #fee2e2; color: #b91c1c; }
+.pt-wrap { position: relative; }
+.pt-pane { min-width: 0; }
+.pt-pane.pt-off { position: absolute; left: 0; top: 0; width: 100%; height: 0; overflow: hidden; visibility: hidden; pointer-events: none; }
+@media (max-width: 575.98px) { .pt-tab { padding: .3rem .65rem; } .pt-tab .pt-n { display: none; } .pt-tab.bad .pt-n { display: inline; } }
+</style>
+<script>
+window.PoTabs = (function () {
+    var K = null, asliScroll = null;
+
+    function norm(t) {
+        return String(t || '').replace(/\s+/g, ' ').replace(/^[\d\s.·\-–)]+/, '').replace(/\(opsional\)/i, '').trim().toLowerCase();
+    }
+    function judulKartu(kartu) {
+        var h = kartu.querySelector(K.headSel);
+        return norm(h ? h.textContent : '');
+    }
+    function cocok(judul, daftar) {
+        for (var i = 0; i < daftar.length; i++) {
+            if (judul.indexOf(norm(daftar[i])) === 0) { return true; }
+        }
+        return false;
+    }
+    function urut(a, b) { return (a.compareDocumentPosition(b) & 4) ? -1 : 1; }
+
+    function mount(cfg) {
+        if (K || !cfg || !cfg.kartu || !cfg.kartu.length || !cfg.host) { return false; }
+        K = { headSel: cfg.headSel || '.po-card-header h6', host: cfg.host, formId: (typeof cfg.formEl === 'string') ? cfg.formEl : '', formEl: (typeof cfg.formEl === 'string') ? null : (cfg.formEl || null), hitung: cfg.hitung || null, sufiks: cfg.sufiks || ' kosong', tab: 'perlu', nOto: 0 };
+        var semua = cfg.kartu.filter(Boolean).sort(urut);
+        var oto = [], perlu = [];
+        semua.forEach(function (k) { (cocok(judulKartu(k), cfg.oto || []) ? oto : perlu).push(k); });
+        if (!oto.length || !perlu.length) { K = null; return false; }
+        K.nOto = oto.length; K.otoEls = oto;
+
+        var wrap = document.createElement('div'); wrap.className = 'pt-wrap'; wrap.id = 'ptWrap';
+        var pPerlu = document.createElement('div'); pPerlu.className = 'pt-pane'; pPerlu.setAttribute('data-pt-pane', 'perlu');
+        var pOto = document.createElement('div'); pOto.className = 'pt-pane pt-off'; pOto.setAttribute('data-pt-pane', 'oto');
+        semua[0].parentNode.insertBefore(wrap, semua[0]);
+        wrap.appendChild(pPerlu); wrap.appendChild(pOto);
+        perlu.forEach(function (k) { pPerlu.appendChild(k); });
+        oto.forEach(function (k) { pOto.appendChild(k); });
+        K.wrap = wrap; K.pPerlu = pPerlu; K.pOto = pOto;
+
+        K.host.innerHTML = '<div class="pt-tabs" role="tablist">' +
+            '<button type="button" class="pt-tab on" role="tab" aria-selected="true" data-pt-tab="perlu">Perlu diisi <span class="pt-n" id="ptNPerlu"></span></button>' +
+            '<button type="button" class="pt-tab" role="tab" aria-selected="false" data-pt-tab="oto">Terisi otomatis <span class="pt-n" id="ptNOto"></span></button></div>';
+        K.host.addEventListener('click', function (e) {
+            var b = e.target.closest && e.target.closest('[data-pt-tab]');
+            if (b) { pindah(b.getAttribute('data-pt-tab'), false, true); }
+        });
+
+        // scrollIntoView ke kolom yang ada di tab lain (validasi, "Tunjukkan", catatan revisi): tab ikut pindah dulu
+        if (!asliScroll && Element.prototype.scrollIntoView) {
+            asliScroll = Element.prototype.scrollIntoView;
+            Element.prototype.scrollIntoView = function () {
+                try {
+                    var p = K && this.closest ? this.closest('[data-pt-pane]') : null;
+                    if (p && p.classList.contains('pt-off')) { pindah(p.getAttribute('data-pt-pane'), true); }
+                } catch (e) {}
+                return asliScroll.apply(this, arguments);
+            };
+        }
+
+        // tab selalu paling kiri di deretan tombol atas (pengalih Split View yang dibuat skrip lain disisipkan di depan, jadi geser setelah halaman siap)
+        // dengan cfg.bar: tab di kiri dan pengalih tampilan (Split View / Form Saja / Preview Saja) di kanan, satu baris di bawah judul
+        function taruh() {
+            if (!K) { return; }
+            if (cfg.bar) {
+                if (K.host.parentNode !== cfg.bar) { cfg.bar.insertBefore(K.host, cfg.bar.firstChild); }
+                var sw = document.querySelector('.po-view-switcher');
+                if (sw && sw.parentNode !== cfg.bar) { cfg.bar.appendChild(sw); }
+                return;
+            }
+            if (K.host.parentNode && K.host.parentNode.firstChild !== K.host) { K.host.parentNode.insertBefore(K.host, K.host.parentNode.firstChild); }
+        }
+        if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', taruh); } else { taruh(); }
+
+        var tm = null;
+        function jadwal() { clearTimeout(tm); tm = setTimeout(segarkan, 120); }
+        var f = K.formEl || document;
+        f.addEventListener('input', jadwal, true);
+        f.addEventListener('change', jadwal, true);
+        f.addEventListener('click', jadwal, true);
+        document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('.po-mode-btn')) { setTimeout(segarkan, 80); } }, true);
+        setInterval(segarkan, 1200);
+        segarkan();
+        return true;
+    }
+
+    // t: 'perlu' | 'oto'; diam = tanpa menggulir (dipakai saat scrollIntoView yang akan menggulir sendiri)
+    function pindah(t, diam, gulir) {
+        if (!K || (t !== 'perlu' && t !== 'oto')) { return false; }
+        var sama = (K.tab === t);
+        K.tab = t;
+        K.pPerlu.classList.toggle('pt-off', t !== 'perlu');
+        K.pOto.classList.toggle('pt-off', t !== 'oto');
+        Array.prototype.forEach.call(K.host.querySelectorAll('[data-pt-tab]'), function (b) {
+            var on = b.getAttribute('data-pt-tab') === t;
+            b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        if (gulir && !sama && K.wrap) {
+            var r = K.wrap.getBoundingClientRect();
+            if (r.top < 70) { window.scrollTo(0, Math.max(0, (window.pageYOffset || 0) + r.top - 90)); }
+        }
+        try { window.dispatchEvent(new Event('resize')); } catch (e) {}
+        return !sama;
+    }
+
+    // ke(elemen | [elemen] | 'perlu' | 'oto'): tampilkan tab tempat elemen itu berada (kalau ada beberapa, tab "Perlu diisi" didahulukan)
+    function ke(x) {
+        if (!K) { return false; }
+        if (typeof x === 'string') { return pindah(x, false, true); }
+        var daftar = Array.isArray(x) ? x : [x], t = null;
+        daftar.forEach(function (el) {
+            var p = el && el.closest ? el.closest('[data-pt-pane]') : null;
+            if (!p) { return; }
+            var n = p.getAttribute('data-pt-pane');
+            if (t === null || n === 'perlu') { t = n; }
+        });
+        return t ? pindah(t, true) : false;
+    }
+
+    function segarkan() {
+        if (!K) { return; }
+        var fe = K.formId ? document.getElementById(K.formId) : K.formEl;   // kolom form (bisa baru dibuat sesudah mount): tab disembunyikan di mode Preview Saja
+        if (fe) { K.host.hidden = (window.getComputedStyle(fe).display === 'none'); }
+        var bad = [];
+        if (K.hitung) { try { bad = K.hitung() || []; } catch (e) { bad = []; } }
+        var nP = 0, nO = 0;
+        bad.forEach(function (x) {
+            var p = x && x.closest ? x.closest('[data-pt-pane]') : null;
+            if (p && p.getAttribute('data-pt-pane') === 'oto') { nO++; } else { nP++; }
+        });
+        var cP = document.getElementById('ptNPerlu'), cO = document.getElementById('ptNOto');
+        var bP = K.host.querySelector('[data-pt-tab="perlu"]'), bO = K.host.querySelector('[data-pt-tab="oto"]');
+        if (cP) { cP.textContent = nP ? (nP + K.sufiks) : 'lengkap'; }
+        if (bP) { bP.classList.toggle('bad', nP > 0); }
+        if (cO) { cO.textContent = nO ? (nO + K.sufiks) : (K.otoEls.filter(function (k) { return !k.hidden; }).length + ' kartu'); }
+        if (bO) { bO.classList.toggle('bad', nO > 0); }
+    }
+
+    return { mount: mount, ke: ke, pindah: pindah, segarkan: segarkan, aktif: function () { return K ? K.tab : null; }, dipasang: function () { return !!K; } };
+})();
+</script>

@@ -76,6 +76,13 @@ class PoSchema
         // penanda "sudah dibuka Humas" untuk antrean kontrak (sama dengan humas_dibaca_at di antrean verifikasi PO)
         'kontrak_dibaca_at'        => 'DATETIME NULL',
         'kontrak_dibaca_oleh_nama' => 'VARCHAR(150) NULL',
+        // PO layanan tanpa Detail Order (Sertifikasi, Pengujian, Kalibrasi): Laporan Akhir yang diunggah Ketua Tim; mengunggahnya menutup PO jadi PO Selesai
+        'laporan_akhir_file'       => 'VARCHAR(255) NULL',
+        'laporan_akhir_nama'       => 'VARCHAR(255) NULL',
+        'laporan_akhir_asal'       => 'VARCHAR(10) NULL',
+        'laporan_akhir_at'         => 'DATETIME NULL',
+        'laporan_akhir_oleh_id'    => 'INT NULL',
+        'laporan_akhir_oleh_nama'  => 'VARCHAR(150) NULL',
     );
     protected static $dbRef = null;
 
@@ -742,6 +749,15 @@ class PoSchema
             );
         }
         $kategori = (isset($rab['induk']) && is_array($rab['induk'])) ? array_values($rab['induk']) : array();
+        $rabKolom = array(
+            'penerimaan'  => array('items' => $terima),
+            'pengeluaran' => array('kategori' => $kategori),
+        );
+        // RAB yang diisi dari file Excel (sistem sama dengan PO OPTI): simpan rujukan berkas + hasil pengecekan, sudah dibersihkan
+        if (isset($rab['sumber']) && class_exists('RabExcelLayanan')) {
+            $sumberExcel = \RabExcelLayanan::bersihkan($rab['sumber']);
+            if ($sumberExcel) { $rabKolom['sumber'] = $sumberExcel; }
+        }
 
         $jd = (isset($d['jadwal']) && is_array($d['jadwal'])) ? $d['jadwal'] : array();
 
@@ -760,10 +776,7 @@ class PoSchema
             'alamat_bagian'     => self::teksOrNull($g('alamatSec')),
             'alamat_tampil'     => !empty($d['showAlamat']) ? 1 : 0,
             'tim_pelaksana'     => self::jsonKolom($tim),
-            'rab'               => self::jsonKolom(array(
-                'penerimaan'  => array('items' => $terima),
-                'pengeluaran' => array('kategori' => $kategori),
-            )),
+            'rab'               => self::jsonKolom($rabKolom),
             'ttd_json'          => self::jsonKolom(\PoTtd::bersihkan(isset($d['ttd']) ? $d['ttd'] : array())),
             'jadwal'            => self::jsonKolom(array(
                 'mode'  => isset($jd['mode']) ? (string) $jd['mode'] : 'teks',
@@ -841,6 +854,7 @@ class PoSchema
             if (isset($rab['pengeluaran']['kategori']) && is_array($rab['pengeluaran']['kategori'])) {
                 $S['rab']['induk'] = array_values($rab['pengeluaran']['kategori']);
             }
+            if (isset($rab['sumber']) && is_array($rab['sumber'])) { $S['rab']['sumber'] = $rab['sumber']; }   // RAB dari file Excel
         }
         $jd = isset($r['jadwal']) ? json_decode((string) $r['jadwal'], true) : null;
         if (is_array($jd)) {

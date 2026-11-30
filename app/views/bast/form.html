@@ -2,7 +2,7 @@
     app/views/bast/form.html
     Form BAST (Berita Acara Serah Terima) dengan pratinjau dokumen live. Fragment (dirender di dalam layout lewat $this->render()).
     Data dari BastController::formBast() (bast_json). Tombol bawah: Kembali, Simpan sebagai Draft, Selesai.
-    Nomor BAST "B/<urut>/BBSPJIS/HK/<romawi>/<tahun>": urut diisi manual, unik per urut + bulan + tahun (deret BAST sendiri). Selesai = order selesai.
+    Nomor BAST = nomor kontrak (PKS) yang sama, terisi otomatis (tidak ada nomor urut BAST sendiri). Selesai = order selesai.
     Data Pihak Pertama dan dasar PKS diambil dari PKS yang sudah selesai (dikunci); order lama tanpa PKS: diketik manual.
     Class berawalan "dpk-" (sama dengan form PKS), kertas pratinjau "dbt-sheet".
     Dibuka di dalam Detail Order (kartu Tahap 11) lewat ?embed=1 (seperti PO dan PKS): class html "dpk-dlm" menyembunyikan tombol Kembali dan judul ganda.
@@ -235,6 +235,16 @@
 .dpk-wj.ok { color: #047857; }
 .dpk-sec { margin-left: auto; font-size: .72rem; font-weight: 700; padding: 3px 10px; border-radius: 99px; border: 1px solid #e2e8f0; background: #f8fafc; color: #64748b; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .dpk-sec[hidden] { display: none; }
+/* Tab form Ketua Tim: Perlu diisi / Terisi otomatis (kapsul, gayanya sama dengan Split View | Form Saja | Preview Saja) */
+.dbt-tabs { display: inline-flex; max-width: 100%; gap: 2px; padding: 3px; margin-bottom: 1rem; background: #f1f5f9; border: 1px solid var(--dpk-border); border-radius: 999px; }
+.dbt-tab { display: flex; align-items: center; gap: .5rem; border: 0; background: transparent; color: #64748b; border-radius: 999px; padding: .3rem .9rem; font-size: .8rem; font-weight: 600; white-space: nowrap; cursor: pointer; transition: background .15s, color .15s, box-shadow .15s; }
+.dbt-tab:hover { color: #1e293b; }
+.dbt-tab.on { background: #fff; color: #1e293b; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.dbt-tab .dbt-tn { font-size: .7rem; font-weight: 700; border-radius: 99px; padding: 0 7px; background: #e2e8f0; color: #475569; white-space: nowrap; }
+.dbt-tab.bad .dbt-tn { background: #fee2e2; color: var(--dpk-danger); }
+.dbt-tabs-host { flex: 0 1 auto; min-width: 0; margin-right: auto; }
+.dbt-tabs-host:empty { display: none; }
+.dbt-tabs-host .dbt-tabs { margin-bottom: 0; }
 .dpk-sec.part { background: #fffbeb; border-color: #fde68a; color: #92400e; }
 .dpk-sec.done { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
 .dpk-root .pp-card > summary .dpk-sec + .dpk-chev { margin-left: .5rem; }
@@ -298,6 +308,7 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
     .dbt-sheet .sp { height: 54px; }
     .dbt-sheet .nm { font-weight: 700; text-decoration: underline; }
     .dpk-preview .dbt-sheet { zoom: var(--dpk-zoom, 1); }
+    .dpk-preview { touch-action: pan-x pan-y; }   /* cubit dua jari memperbesar/memperkecil pratinjau, bukan seluruh halaman */
     .dbt-fixed { font-size: .78rem; color: #64748b; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 10px; padding: 9px 12px; }
     .dbt-file { font-size: .82rem; }
 </style>
@@ -313,6 +324,7 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
                     <p id="dpkSub"></p>
                 </div>
             </div>
+            <div class="dbt-tabs-host" id="dbtTabsHost"></div>
             <div class="pp-actions">
                 <a href="{{ @BASE }}/order/{{ @order.id }}/bast/unduh" class="btn btn-sm btn-outline-secondary" id="dbtUnduh" hidden><i class="bi bi-file-earmark-word me-1"></i> Unduh Word</a>
                 <div class="po-view-switcher" id="dpkVm" role="group" aria-label="Mode tampilan">
@@ -429,7 +441,7 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
             { id: 'berkas', judul: 'Dokumen BAST bertanda tangan', ikon: 'bi-paperclip' }
         ];
         var FIELDS = [
-            { id: 'nomorUrut', sec: 'nomor', label: 'Nomor urut BAST', src: 'manual', type: 'urut', req: true, ph: 'mis. 12', ph2: '.....', hint: 'Isi angkanya saja. Bulan dan tahun nomor ikut tanggal BAST. Urut yang sama boleh dipakai kalau bulan atau tahunnya berbeda.' },
+            { id: 'nomorBast', sec: 'nomor', label: 'Nomor BAST', src: 'db', req: false, ph2: '..........', hint: 'Sama dengan nomor PKS. Terisi otomatis dan tidak bisa diubah.' },
             { id: 'tanggal', sec: 'nomor', label: 'Tanggal BAST', src: 'manual', type: 'date', req: true, derived: true, ph2: '..........' },
             { id: 'perusahaan', sec: 'pihak1', label: 'Perusahaan', src: 'db', req: true, ph2: '..........' },
             { id: 'ttdNama', sec: 'pihak1', label: 'Nama penandatangan', src: 'db', req: true, ph2: '..........' },
@@ -445,15 +457,15 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
             { id: 'mengetahuiNama', sec: 'tahu', label: 'Nama', src: 'master', req: true, ph2: '..........' },
             { id: 'mengetahuiJabatan', sec: 'tahu', label: 'Jabatan', src: 'master', req: true, ph2: '..........' }
         ];
-        var DARI_PKS = { perusahaan: 1, alamat: 1, ttdNama: 1, ttdJabatan: 1, judul: 1, pksNomor: 1, pksNomorP1: 1, pksTanggal: 1 };
+        var DARI_PKS = { nomorBast: 1, perusahaan: 1, alamat: 1, ttdNama: 1, ttdJabatan: 1, judul: 1, pksNomor: 1, pksNomorP1: 1, pksTanggal: 1 };
         var SRC = {}, F = {};
         FIELDS.forEach(function (f) { SRC[f.id] = f.src; F[f.id] = f; });
         var SRC_LABEL = { db: ['bi-lock', 'Dari PKS'], manual: ['bi-pencil', 'Manual'], master: ['bi-person-badge', 'Master'] };
         var MODE = DATA.mode || 'lihat';              // 'penuh' (Superadmin) | 'humas' | 'katim' | 'lihat'
         var BOLEH = {}; (DATA.boleh || []).forEach(function (id) { BOLEH[id] = true; });
         var AKSI = DATA.aksi || {};
-        var WHO = { nomorUrut: 'Humas', tanggal: 'Humas', mengetahuiNama: 'Humas', mengetahuiJabatan: 'Humas', keduaNama: 'Ketua Tim', keduaJabatan: 'Ketua Tim', keduaNip: 'Ketua Tim' };
-        var BUKAN_WAJIB_KATIM = { nomorUrut: 1, tanggal: 1, mengetahuiNama: 1, mengetahuiJabatan: 1 };   // diisi Humas belakangan
+        var WHO = { tanggal: 'Humas', mengetahuiNama: 'Humas', mengetahuiJabatan: 'Humas', keduaNama: 'Ketua Tim', keduaJabatan: 'Ketua Tim', keduaNip: 'Ketua Tim' };
+        var BUKAN_WAJIB_KATIM = { tanggal: 1, mengetahuiNama: 1, mengetahuiJabatan: 1 };   // diisi Humas belakangan
         // Isian wajib sesuai peran: Katim = sampai kirim ke Humas; Humas / Superadmin = semua; lihat saja = tidak ada penanda
         var REQ = FIELDS.filter(function (f) { return f.req && !(f.id === 'keduaNip' && !BOLEH.keduaNip) && (MODE === 'katim' ? !BUKAN_WAJIB_KATIM[f.id] : (MODE === 'lihat' ? false : true)) && (AKSI.draft || AKSI.kirim || AKSI.selesai); });
         var REQ_SET = {}; REQ.forEach(function (f) { REQ_SET[f.id] = true; });
@@ -462,7 +474,12 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
         var PEJABAT = DATA.pejabat || [];
 
         var vals = salin(DATA.vals);
+        vals.nomorBast = DATA.nomorBast || vals.pksNomor || '';   // nomor BAST = nomor PKS
         var status = DATA.status;                    // 'baru' | 'draft' | 'selesai'
+        // Form Ketua Tim (draft) dibagi dua tab: Perlu diisi (jabatan, dan NIP kalau tidak ada di master) dan Terisi otomatis (sisanya)
+        var TABS = (MODE === 'katim' && status === 'draft' && !!AKSI.kirim);
+        var PERLU = {}, tabAktif = 'perlu';
+        if (TABS) { PERLU.keduaJabatan = 1; if (!DATA.nipMaster) { PERLU.keduaNip = 1; } if (BOLEH.keduaNama) { PERLU.keduaNama = 1; } }
         var fileUrl = DATA.fileUrl || '';
         var fileBaru = null;
         var dirty = false;
@@ -477,10 +494,14 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
         }
         function hintHtml(f) {
             var t = f.hint || '';
-            if (f.id === 'nomorUrut') { t = BOLEH.nomorUrut ? f.hint : 'Diisi Humas saat memberi nomor BAST.'; }
-            else if (f.id === 'tanggal') { t = MODE === 'penuh' ? '' : 'Otomatis: tanggal saat Humas memberi nomor BAST.'; }
+            if (f.id === 'tanggal') {
+                if (MODE === 'penuh') { t = ''; }
+                else if (BOLEH.tanggal) { t = 'Terisi otomatis dari tanggal Ketua Tim mengirim. Boleh diubah kalau perlu.'; }
+                else if (status === 'draft') { t = MODE === 'katim' ? 'Otomatis: tanggal saat Anda klik Kirim ke Humas. Humas bisa mengubahnya.' : 'Otomatis: tanggal saat Ketua Tim mengirim ke Humas.'; }
+                else { t = 'Tanggal BAST dikirim ke Humas.'; }
+            }
             else if (f.id === 'keduaJabatan' && BOLEH.keduaJabatan && MODE === 'katim') { t = 'Isi jabatan Anda sebagai Pihak Kedua.'; }
-            else if (f.id === 'keduaNip' && BOLEH.keduaNip && MODE === 'katim') { t = 'Isi NIP Anda.'; }
+            else if (f.id === 'keduaNip' && BOLEH.keduaNip && DATA.nipMaster) { t = 'Terisi dari master penandatangan. Boleh diubah kalau tidak sesuai.'; }
             return t ? '<div class="dpk-hint">' + esc(t) + '</div>' : '';
         }
 
@@ -491,9 +512,9 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
             return { hari: HARI[d.getDay()], tgl: d.getDate(), tglKata: terbilang(d.getDate()), bulan: BULAN[d.getMonth()], tahun: d.getFullYear(), tahunKata: terbilang(d.getFullYear()), romawi: ROMAWI[d.getMonth() + 1] };
         }
         function tglIndo(s) { var d = parseTgl(s); return d ? d.getDate() + ' ' + BULAN[d.getMonth()] + ' ' + d.getFullYear() : ''; }
-        function nomorDari(v) {
-            var ti = infoTanggal(v.tanggal), u = String(v.nomorUrut == null ? '' : v.nomorUrut).trim();
-            return 'B/' + (u !== '' ? u : '.....') + '/BBSPJIS/HK/' + (ti ? ti.romawi : 'Bulan') + '/' + (ti ? ti.tahun : 'Tahun');
+        function nomorDari(v) {   // nomor BAST = nomor PKS
+            var n = String(v.nomorBast == null || v.nomorBast === '' ? (v.pksNomor == null ? '' : v.pksNomor) : v.nomorBast).trim();
+            return n !== '' ? n : '.....';
         }
         function kosongDi(v, f) { return String(v[f.id] == null ? '' : v[f.id]).trim() === ''; }
         function daftarKosongDi(v) { return REQ.filter(function (f) { return kosongDi(v, f); }); }
@@ -525,9 +546,10 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
             var kunci = !dapatUbah(f.id) || pilihSec;
             var s = terkunci(f) ? SRC_LABEL.db : SRC_LABEL[f.src === 'db' ? 'manual' : f.src];
             var lencana = terkunci(f) ? 'tetap' : f.src, lencanaTeks = s[1], lencanaIkon = s[0];
-            if (!terkunci(f) && !BOLEH[f.id] && WHO[f.id]) { lencana = 'tetap'; lencanaTeks = 'Diisi ' + WHO[f.id]; lencanaIkon = 'bi-lock'; }
+            if (!terkunci(f) && !BOLEH[f.id] && WHO[f.id]) { lencana = 'tetap'; lencanaTeks = f.id === 'tanggal' ? 'Otomatis' : 'Diisi ' + WHO[f.id]; lencanaIkon = 'bi-lock'; }
             else if (!terkunci(f) && !BOLEH[f.id]) { lencana = 'tetap'; lencanaTeks = 'Terkunci'; lencanaIkon = 'bi-lock'; }
             else if (!terkunci(f) && f.src === 'master' && !pilihSec) { lencana = 'manual'; lencanaTeks = SRC_LABEL.manual[1]; lencanaIkon = SRC_LABEL.manual[0]; }   // diketik sendiri (mis. jabatan Ketua Tim)
+            if (f.id === 'keduaNip' && DATA.nipMaster && BOLEH.keduaNip) { lencana = 'master'; lencanaTeks = 'Dari master'; lencanaIkon = 'bi-person-badge'; }
             var idn = 'dbt_' + f.id, kontrol;
             if (f.type === 'textarea') {
                 kontrol = '<textarea class="form-control form-control-sm dpk-input' + (kunci ? ' ro' : '') + '" id="' + idn + '" data-fid="' + f.id + '" rows="' + (f.rows || 2) + '"' + (kunci ? ' readonly' : '') + '>' + esc(vals[f.id]) + '</textarea>';
@@ -538,7 +560,7 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
             var lebar = (f.type === 'textarea' || f.id === 'perusahaan') ? 'col-12' : 'col-12 col-md-6';
             return '<div class="' + lebar + '"><div class="dpk-f" data-ff="' + f.id + '"><div class="dpk-fl"><label class="form-label" for="' + idn + '">' + esc(f.label) + (REQ_SET[f.id] ? wjHtml(f.id) : '') + '</label>' +
                 '<span class="dpk-src ' + lencana + '"><i class="bi ' + lencanaIkon + '"></i>' + esc(lencanaTeks) + '</span></div>' + kontrol +
-                (f.id === 'nomorUrut' ? '<div class="dpk-cek" id="dbtCekUrut" hidden></div>' : '') + hintHtml(f) + '</div></div>' +
+                hintHtml(f) + '</div></div>' +
                 (f.derived ? '<div class="col-12"><div class="dbt-fixed" id="dbtDer_tanggal"></div></div>' : '');
         }
 
@@ -548,12 +570,13 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
             if (!host || !window.PoTtd) { return; }
             var bisa = !!BOLEH.mengetahuiNama, nip = '';
             PEJABAT.forEach(function (p) { if (!nip && p.nama === vals.mengetahuiNama && p.jabatan === vals.mengetahuiJabatan) { nip = p.nip || ''; } });
+            window.PTD_UTAMA_MENGETAHUI = DATA.urutUtama || [];   // Kepala lalu Wakil di paling atas daftar pilihan
             var st = PoTtd.baru({ mengetahui: { nama: vals.mengetahuiNama || '', jabatan: vals.mengetahuiJabatan || '', nip: nip } });
             PoTtd.mount(host, st, {
                 slots: ['mengetahui'], baca: !bisa, auto: false,
                 judul_mengetahui: 'Pejabat yang mengetahui / mengesahkan',
-                ket_mengetahui: bisa ? 'Dipilih Humas' : 'Diisi Humas saat memberi nomor BAST',
-                ph_baca: 'Belum dipilih Humas',
+                ket_mengetahui: ' ',
+                ph_baca: 'Belum dipilih',
                 onChange: function (slot, s) {
                     var m = s.mengetahui;
                     vals.mengetahuiNama = m.nama; vals.mengetahuiJabatan = m.jabatan;
@@ -573,6 +596,20 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
                 '<div class="dpk-hint dbt-file" id="dbtFileInfo"></div></div></div>';
         }
 
+        function pindahTab(t) {
+            if (!TABS) { return; }
+            tabAktif = t;
+            document.querySelectorAll('[data-dbt-pane]').forEach(function (p) { p.hidden = p.getAttribute('data-dbt-pane') !== t; });
+            document.querySelectorAll('[data-dbt-tab]').forEach(function (b) { var on = b.getAttribute('data-dbt-tab') === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+        }
+        function updTab() {
+            if (!TABS) { return; }
+            var n = REQ.filter(function (f) { return PERLU[f.id] && kosongDi(vals, f); }).length;
+            var a = $('dbtTnPerlu'); if (a) { a.textContent = n ? n + ' kosong' : 'lengkap'; }
+            var b = document.querySelector('[data-dbt-tab="perlu"]'); if (b && n === 0) { b.classList.remove('bad'); }
+            var o = $('dbtTnOto');
+            if (o) { o.textContent = String(Array.prototype.filter.call(document.querySelectorAll('[data-dbt-pane="oto"] .dpk-f[data-ff]'), function (e) { return !e.closest('.d-none'); }).length); }
+        }
         function judulKartu(s) {
             return '<span class="pp-num"><i class="bi ' + s.ikon + '"></i></span><span class="pp-ttl"><span class="pp-tt">' + esc(s.judul) + '</span></span><span class="dpk-sec" data-sec-badge="' + s.id + '" hidden></span>';
         }
@@ -582,12 +619,10 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
             function catatan(ikon, teks) { return '<div class="dbt-fixed" style="margin-bottom:1rem"><i class="bi ' + ikon + '"></i> ' + teks + '</div>'; }
             if (status === 'selesai') {
                 h += catatan('bi-patch-check', 'BAST ini sudah selesai' + (DATA.nomorTerbit ? ' dengan nomor <b>' + esc(DATA.nomorTerbit) + '</b>' : '') + (DATA.terkunci ? ' dan dikunci. Hubungi Superadmin kalau perlu membuka izin edit.' : '.'));
-            } else if (MODE === 'katim' && status === 'draft') {
-                h += catatan('bi-magic', 'BAST ini disiapkan otomatis dari PKS. Lengkapi <b>jabatan</b> dan <b>NIP</b> Anda sebagai Pihak Kedua, lalu klik <b>Kirim ke Humas</b>. Nomor, tanggal, dan pejabat yang mengetahui diisi Humas.');
             } else if (status === 'dikirim' && MODE !== 'humas') {
-                h += catatan('bi-hourglass-split', 'Sudah dikirim ke Humas' + (info.dikirimAt ? ' pada ' + esc(info.dikirimAt) : '') + (info.dikirimOleh ? ' oleh ' + esc(info.dikirimOleh) : '') + '. Menunggu Humas memberi nomor' + (info.dibukaHumas ? ' (sudah dibuka Humas ' + esc(info.dibukaHumas) + ')' : ' (belum dibuka Humas)') + '.');
+                h += catatan('bi-hourglass-split', 'Sudah dikirim ke Humas' + (info.dikirimAt ? ' pada ' + esc(info.dikirimAt) : '') + (info.dikirimOleh ? ' oleh ' + esc(info.dikirimOleh) : '') + '. Menunggu Humas menyelesaikan BAST' + (info.dibukaHumas ? ' (sudah dibuka Humas ' + esc(info.dibukaHumas) + ')' : ' (belum dibuka Humas)') + '.');
             } else if (MODE === 'humas' && status === 'dikirim') {
-                h += catatan('bi-pencil-square', 'Dikirim' + (info.dikirimOleh ? ' oleh <b>' + esc(info.dikirimOleh) + '</b>' : '') + (info.dikirimAt ? ' pada ' + esc(info.dikirimAt) : '') + '. Isi <b>nomor urut</b> dan pilih <b>pejabat yang mengetahui</b>, lalu klik <b>Selesai</b>. Tanggal BAST otomatis hari ini.');
+                h += catatan('bi-pencil-square', 'Dikirim' + (info.dikirimOleh ? ' oleh <b>' + esc(info.dikirimOleh) + '</b>' : '') + (info.dikirimAt ? ' pada ' + esc(info.dikirimAt) : '') + '. Nomor BAST otomatis memakai nomor PKS. Pilih <b>pejabat yang mengetahui</b>, lalu klik <b>Selesai</b>. Tanggal BAST terisi dari tanggal kirim, boleh diubah kalau perlu.');
             } else if (status === 'draft' && MODE === 'lihat') {
                 h += catatan('bi-eye', 'BAST ini sedang dilengkapi Ketua Tim, belum dikirim ke Humas. Anda hanya bisa melihatnya.');
             }
@@ -596,10 +631,12 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
                     ? catatan('bi-info-circle', 'Order ini belum punya PKS di sistem, jadi data Pihak Pertama dan dasar PKS diketik manual.')
                     : catatan('bi-lock', 'Data Pihak Pertama, judul, nomor dan tanggal PKS diambil dari PKS yang sudah selesai dan tidak bisa diubah di sini.');
             }
+            var hOto = '', hTahu = '';
             SECTIONS.forEach(function (s) {
                 var isi = '';
+                if (s.id === 'berkas' && !BOLEH.berkas && !fileUrl) { return; }   // yang tidak bisa mengunggah dan belum ada berkasnya: kartu tidak perlu tampil
                 if (s.id === 'kedua' && adaPilih('kedua')) { isi += pilihPejabatHtml('kedua', 'pejabat Pihak Kedua', 'keduaNama', 'keduaJabatan'); }
-                var isian = FIELDS.filter(function (f) { return f.sec === s.id; }).map(fieldHtml).join('');
+                var isian = FIELDS.filter(function (f) { return f.sec === s.id && !(TABS && PERLU[f.id]); }).map(fieldHtml).join('');
                 if (s.id === 'tahu' && window.PoTtd) {
                     // pilihan pejabat sama dengan halaman Buat PO (kotak cari + kartu detail); isian Nama dan Jabatan tetap ada tapi disembunyikan
                     isi += '<div class="col-12"><div class="dpk-f" data-ff="mengetahuiNama" id="dbt_pilih_tahu"><div id="dbtTtdTahu"></div></div></div><div class="d-none">' + isian + '</div>';
@@ -608,12 +645,21 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
                     isi += isian;
                 }
                 if (s.id === 'berkas') { isi = berkasHtml(); }
-                h += '<section class="pp-card" data-sec="' + s.id + '"><h3>' + judulKartu(s) + '</h3><div class="pp-body"><div class="row g-2">' + isi + '</div></div></section>';
+                var kartu = '<section class="pp-card" data-sec="' + s.id + '"><h3>' + judulKartu(s) + '</h3><div class="pp-body"><div class="row g-2">' + isi + '</div></div></section>';
+                if (TABS) { if (s.id === 'tahu') { hTahu += kartu; } else { hOto += kartu; } } else { h += kartu; }   // Mengetahui / Mengesahkan ikut di tab Perlu diisi
             });
+            if (TABS) {
+                var kartuPerlu = '<section class="pp-card" data-sec="perlu"><h3>' + judulKartu({ id: 'perlu', judul: 'Perlu diisi', ikon: 'bi-pencil-square' }) + '</h3><div class="pp-body"><div class="row g-2">' + ['keduaNama', 'keduaJabatan', 'keduaNip'].filter(function (id) { return PERLU[id]; }).map(function (id) { return fieldHtml(F[id]); }).join('') + '</div></div></section>';
+                var tabsHtml = '<div class="dbt-tabs" role="tablist"><button type="button" class="dbt-tab" role="tab" data-dbt-tab="perlu">Perlu diisi <span class="dbt-tn" id="dbtTnPerlu"></span></button>' +
+                    '<button type="button" class="dbt-tab" role="tab" data-dbt-tab="oto">Terisi otomatis <span class="dbt-tn" id="dbtTnOto"></span></button></div>';
+                var hostTab = DALAM_DETAIL ? $('dbtTabsHost') : null;   // di Detail Order: tab naik ke baris yang sama dengan tombol Split View
+                if (hostTab) { hostTab.innerHTML = tabsHtml; } else { h += tabsHtml; }
+                h += '<div data-dbt-pane="perlu">' + kartuPerlu + hTahu + '</div><div data-dbt-pane="oto" hidden>' + hOto + '</div>';
+            }
             $('dpkForm').innerHTML = h;
             pasangTtd();
             updDerived(); updFile();
-            if (vals.nomorUrut) { cekUrut(); }
+            pindahTab(tabAktif); updTab();
         }
 
         function updFile() {
@@ -627,41 +673,13 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
         function updDerived() {
             var ti = infoTanggal(vals.tanggal), e = $('dbtDer_tanggal');
             if (!e) { return; }
-            if (!ti && !BOLEH.tanggal) { e.innerHTML = 'Nomor dan tanggal BAST diisi Humas saat memberi nomor.'; return; }
+            if (!ti && !BOLEH.tanggal) { e.innerHTML = 'Tanggal BAST otomatis hari Ketua Tim mengirim BAST ke Humas.'; return; }
             e.innerHTML = ti ? 'Nomor BAST: <b>' + esc(nomorDari(vals)) + '</b><br>Hari: <b>' + ti.hari + '</b>, tanggal <b>' + esc(ti.tglKata) + '</b>, tahun <b>' + esc(ti.tahunKata) + '</b>' : 'Isi tanggal yang valid.';
         }
 
-        /* ---------- Cek nomor urut bentrok (urut + bulan + tahun sama dengan BAST lain) ---------- */
-        var cekTimer = null, cekSeq = 0, urutBentrok = '';
-        function tulisCek(kelas, teks) {
-            var e = $('dbtCekUrut');
-            if (!e) { return; }
-            e.hidden = !teks;
-            e.className = 'dpk-cek ' + kelas;
-            e.textContent = teks;
-        }
-        function cekUrut() {
-            var u = String(vals.nomorUrut || '');
-            urutBentrok = '';
-            if (u === '' || !BOLEH.nomorUrut) { tulisCek('', ''); return; }
-            var n = ++cekSeq;
-            tulisCek('wait', 'Memeriksa nomor...');
-            fetch(BASE + '/order/' + DATA.order.id + '/bast/cek-nomor?urut=' + encodeURIComponent(u) + '&tanggal=' + encodeURIComponent(vals.tanggal || ''), { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
-                .then(function (r) { return r.json(); })
-                .then(function (j) {
-                    if (n !== cekSeq) { return; }
-                    if (!j || !j.ok) { tulisCek('', ''); return; }
-                    if (j.bentrok) { urutBentrok = u; tulisCek('bad', j.pesan); }
-                    else { tulisCek('ok', 'Nomor tersedia: ' + j.nomor); }
-                })
-                .catch(function () { if (n === cekSeq) { tulisCek('', ''); } });
-        }
-        function cekUrutTunda() {
-            clearTimeout(cekTimer);
-            urutBentrok = '';
-            tulisCek('wait', 'Memeriksa nomor...');
-            cekTimer = setTimeout(cekUrut, 400);
-        }
+        /* Nomor BAST = nomor PKS: tidak ada lagi pemeriksaan nomor urut bentrok */
+        var urutBentrok = '';
+        function cekUrutTunda() {}
 
         /* ---------- Pratinjau (kertas A4, isi sama dengan template Word) ---------- */
         function V(fid, html) {
@@ -678,7 +696,7 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
             var nip = String(vals.keduaNip || '').trim(), jab = String(vals.keduaJabatan || '').trim();
             var nipJab = V('keduaJabatan', esc(jab));
             if (nip !== '' || BOLEH.keduaNip) { nipJab = 'NIP. ' + V('keduaNip', esc(nip)) + (jab !== '' ? ' &amp; ' : '') + (jab !== '' ? nipJab : ''); }
-            var nomor = 'B/' + V('nomorUrut', esc(vals.nomorUrut)) + '/BBSPJIS/HK/' + V('tanggal', ti ? ti.romawi : 'Bulan') + '/' + V('tanggal', ti ? String(ti.tahun) : 'Tahun');
+            var nomor = V('nomorBast', esc(String(vals.nomorBast || '').trim()));
             var judul = V('judul', T('judul'));
             var kop = '<div class="kop"><img class="kop-logo" src="' + BASE + '/public/photo/logo%20%282%29.png" alt="Kementerian Perindustrian">' +
                 '<div class="kop-t"><div class="k1">BADAN STANDARDISASI DAN KEBIJAKAN JASA INDUSTRI</div>' +
@@ -715,9 +733,9 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
                 e.title = ok ? 'Sudah diisi' : 'Wajib diisi';
                 if (ok) { var ff = e.closest('.dpk-f'); if (ff) { ff.classList.remove('dpk-err'); } }
             });
-            SECTIONS.forEach(function (s) {
+            SECTIONS.concat(TABS ? [{ id: 'perlu' }] : []).forEach(function (s) {
                 var b = document.querySelector('[data-sec-badge="' + s.id + '"]'); if (!b) { return; }
-                var r = REQ.filter(function (f) { return f.sec === s.id; });
+                var r = REQ.filter(function (f) { return s.id === 'perlu' ? !!PERLU[f.id] : (f.sec === s.id && !(TABS && PERLU[f.id])); });
                 if (!r.length) { b.hidden = true; return; }
                 var m = r.filter(function (f) { return !kosongDi(vals, f); }).length;
                 b.hidden = false; b.textContent = m === r.length ? '✓' : m + '/' + r.length;
@@ -725,8 +743,9 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
             });
             var h = $('dpkHint');
             if (status === 'selesai') { h.className = 'dpk-ft muted'; h.textContent = 'BAST ini sudah selesai (order sudah ditutup).'; }
-            else if (!(AKSI.draft || AKSI.kirim || AKSI.selesai)) { h.className = 'dpk-ft muted'; h.textContent = status === 'dikirim' ? 'Menunggu nomor dari Humas.' : 'Hanya bisa dilihat.'; }
+            else if (!(AKSI.draft || AKSI.kirim || AKSI.selesai)) { h.className = 'dpk-ft muted'; h.textContent = status === 'dikirim' ? 'Menunggu Humas menyelesaikan BAST.' : 'Hanya bisa dilihat.'; }
             else { h.className = 'dpk-ft'; h.textContent = ''; }   // jumlah isian wajib sudah ada di kotak Kelengkapan melayang
+            updTab();
             updKelengkapan(ks.length, REQ.length);
         }
         /* Indikator kelengkapan melayang di kanan bawah (sama dengan form PO dan PKS): Kelengkapan n/total, tombol Tunjukkan, bar; lengkap -> "Lengkap" */
@@ -772,6 +791,7 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
             klTerakhir = kosongN;
         }
         function sorotKosong(ks) {
+            if (TABS && ks.some(function (f) { return f && PERLU[f.id]; })) { var tb = document.querySelector('[data-dbt-tab="perlu"]'); if (tb) { tb.classList.add('bad'); } }
             ks.forEach(function (f) {
                 if (!f) { return; }
                 var el = document.querySelector('[data-ff="' + f.id + '"]');
@@ -808,6 +828,7 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
             box.querySelectorAll('[data-f="' + fid + '"]').forEach(function (e) { e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash'); });
         }
         function keField(fid) {
+            if (TABS) { pindahTab(PERLU[fid] || fid === 'mengetahuiNama' || fid === 'mengetahuiJabatan' ? 'perlu' : 'oto'); }
             var target = $('dbt_' + fid);
             if ((fid === 'mengetahuiNama' || fid === 'mengetahuiJabatan') && $('dbt_pilih_tahu')) { target = $('dbt_pilih_tahu').querySelector('.ptd-ctl') || $('dbt_pilih_tahu'); }
             if (!target && (fid === 'keduaNama' || fid === 'keduaJabatan')) { target = $('dbt_pilih_kedua'); }
@@ -863,12 +884,12 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
                 sorotKosong(k); keField(k[0].id);
                 return;
             }
-            dialog({ judul: 'Kirim BAST ke Humas?', pesan: 'Setelah dikirim, jabatan dan NIP tidak bisa diubah lagi. Humas akan memberi nomor dan memilih pejabat yang mengetahui. Pastikan data yang Anda masukkan sudah benar.', ya: 'Ya, kirim', tidak: 'Periksa lagi', ikon: 'bi-send', warna: 'ok' }).then(function (h) {
+            dialog({ judul: 'Kirim BAST ke Humas?', pesan: 'Setelah dikirim, jabatan dan NIP tidak bisa diubah lagi. Humas akan menyelesaikan BAST dan masih bisa mengganti pejabat yang mengetahui. Pastikan data yang Anda masukkan sudah benar.', ya: 'Ya, kirim', tidak: 'Periksa lagi', ikon: 'bi-send', warna: 'ok' }).then(function (h) {
                 if (h !== 'ya') { return; }
                 kunciTombol(true);
                 kirim('kirim').then(function (j) {
                     hasilSimpan(j);
-                    toast('BAST terkirim ke Humas. Menunggu nomor dari Humas.');
+                    toast('BAST terkirim ke Humas. Menunggu Humas menyelesaikan BAST.');
                     setTimeout(function () { pergiHalaman(tujuanSelesai(j)); }, 900);
                 }).catch(function (e) {
                     kunciTombol(false);
@@ -885,7 +906,6 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
                 sorotKosong(k); keField(k[0].id);
                 return;
             }
-            if (urutBentrok !== '' && urutBentrok === String(vals.nomorUrut)) { toast('Nomor urut ' + vals.nomorUrut + ' sudah dipakai di bulan dan tahun yang sama. Ganti angkanya dulu.', true); sorotKosong([F.nomorUrut]); keField('nomorUrut'); return; }
             var pesan = status === 'selesai'
                 ? 'Perubahan pada BAST ' + nomorDari(vals) + ' akan disimpan.'
                 : 'BAST ' + nomorDari(vals) + ' akan diterbitkan dengan tanggal ' + tglIndo(vals.tanggal) + ' dan Order #' + DATA.order.nomor + ' otomatis ditutup (Selesai). Pastikan semua isian sudah benar.';
@@ -918,13 +938,8 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
         function onInput(e) {
             var el = e.target, fid = el.getAttribute('data-fid');
             if (!fid) { return; }
-            if (fid === 'nomorUrut') {
-                var u = String(el.value).replace(/\D/g, '').replace(/^0+/, '').slice(0, 9);
-                if (el.value !== u) { el.value = u; }
-                vals[fid] = u;
-                cekUrutTunda();
-            } else { vals[fid] = el.value; }
-            if (fid === 'tanggal' && vals.nomorUrut) { cekUrutTunda(); }
+            vals[fid] = el.value;
+            if (fid === 'pksNomor' && !DATA.nomorTerbit) { vals.nomorBast = el.value; tulis('nomorBast', el.value); }   // BAST manual tanpa PKS: nomor BAST ikut nomor PKS yang diketik
             dirty = true;
             updDerived(); renderDoc(); updWajib(); kilas(fid);
         }
@@ -1013,6 +1028,7 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
             $('dpkFormCol').className = m === 'form' ? 'col-12' : (m === 'preview' ? 'd-none' : 'col-12 col-' + bp + '-7');
             $('dpkPvCol').className = m === 'form' ? 'd-none' : (m === 'preview' ? 'col-12' : 'col-12 col-' + bp + '-5');
             document.querySelectorAll('#dpkVm .po-mode-btn').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-dpk-mode') === m); });
+            var ht = $('dbtTabsHost'); if (ht) { ht.hidden = (m === 'preview'); }   // Preview Saja: tab form ikut disembunyikan
             if (!DOK_SAJA) { try { localStorage.setItem('po_view_mode', m); } catch (x) {} }
             setTimeout(terapkanZoom, 120);
         }
@@ -1027,6 +1043,7 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
 
         /* ---------- Event ---------- */
         $('dpkRoot').addEventListener('click', onClick);
+        $('dpkRoot').addEventListener('click', function (e) { var tb = e.target.closest && e.target.closest('[data-dbt-tab]'); if (tb) { pindahTab(tb.getAttribute('data-dbt-tab')); } });
         $('dpkForm').addEventListener('input', onInput);
         $('dpkForm').addEventListener('change', onChange);
         $('dpkForm').addEventListener('focusin', function (e) {
@@ -1066,6 +1083,30 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
         $('dpkZi').addEventListener('click', function () { zoomNilai = Math.min(1.6, Math.round((zoomSkala + 0.1) * 100) / 100); zoomMode = 'manual'; terapkanZoom(); });
         $('dpkZf').addEventListener('click', function () { zoomMode = 'fit'; terapkanZoom(); });
         $('dpkZl').addEventListener('click', function () { zoomMode = 'manual'; zoomNilai = 1; terapkanZoom(); });
+        /* Pratinjau otomatis pas selebar kartu (mode Fit) dan tetap pas kalau lebar kartu berubah (jendela diubah, sidebar dibuka/ditutup). */
+        try { if (window.ResizeObserver && $('dpkPages')) { new ResizeObserver(function () { if (zoomMode === 'fit') { terapkanZoom(); } }).observe($('dpkPages')); } } catch (e) {}
+        /* Zoom dua jari: cubit di touchpad (browser mengirimnya sebagai Ctrl + roda) atau di layar sentuh. Tombol zoom tetap ada. Titik di bawah jari tetap di tempatnya. */
+        (function () {
+            var kotak = $('dpkPages'); if (!kotak) { return; }
+            function ubahZoom(z, cx, cy) {
+                var r = kotak.getBoundingClientRect(), ox = cx - r.left, oy = cy - r.top;
+                var rx = (kotak.scrollLeft + ox) / Math.max(1, kotak.scrollWidth), ry = (kotak.scrollTop + oy) / Math.max(1, kotak.scrollHeight);
+                zoomNilai = Math.max(0.3, Math.min(1.6, Math.round(z * 1000) / 1000)); zoomMode = 'manual'; terapkanZoom();
+                kotak.scrollLeft = rx * kotak.scrollWidth - ox; kotak.scrollTop = ry * kotak.scrollHeight - oy;
+            }
+            kotak.addEventListener('wheel', function (e) {
+                if (!e.ctrlKey) { return; }
+                e.preventDefault();
+                ubahZoom(zoomSkala * Math.exp(-Math.max(-25, Math.min(25, e.deltaY)) * 0.01), e.clientX, e.clientY);
+            }, { passive: false });
+            var jarak0 = 0, z0 = 1;
+            function jarak(t) { var dx = t[0].clientX - t[1].clientX, dy = t[0].clientY - t[1].clientY; return Math.sqrt(dx * dx + dy * dy); }
+            kotak.addEventListener('touchstart', function (e) { if (e.touches.length === 2) { jarak0 = jarak(e.touches); z0 = zoomSkala; } }, { passive: true });
+            kotak.addEventListener('touchmove', function (e) {
+                if (e.touches.length === 2 && jarak0 > 0) { e.preventDefault(); ubahZoom(z0 * jarak(e.touches) / jarak0, (e.touches[0].clientX + e.touches[1].clientX) / 2, (e.touches[0].clientY + e.touches[1].clientY) / 2); }
+            }, { passive: false });
+            kotak.addEventListener('touchend', function (e) { if (e.touches.length < 2) { jarak0 = 0; } });
+        })();
         $('dpkRf').addEventListener('click', function () {
             var rf = $('dpkRf'); rf.classList.remove('spin'); void rf.offsetWidth; rf.classList.add('spin');
             renderDoc(); terapkanZoom();

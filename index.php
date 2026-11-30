@@ -274,7 +274,8 @@ $f3->route('GET /po-revisi-ppk/@id/berkas-bukti/@pid',  'PoRevisiPpkController->
 
 // Ketua Tim
 $f3->route('POST /po-revisi-ppk/@id/kerjakan',          'PoRevisiPpkController->kerjakan');        // kerjakan sendiri
-$f3->route('POST /po-revisi-ppk/@id/disposisi',         'PoRevisiPpkController->disposisi');       // disposisi ke Ketua Pelaksana
+$f3->route('POST /po-revisi-ppk/@id/disposisi',         'PoRevisiPpkController->disposisi');       // disposisi ke Ketua Pelaksana (Ketua Tim Selulosa yang jadi PIC: menunjuk PIC Cadangan)
+$f3->route('POST /po-revisi-ppk/@id/kembalikan-pic',    'PoRevisiPpkController->kembalikanPic');   // tarik revisi dari PIC Cadangan
 $f3->route('POST /po-revisi-ppk/@id/kirim-ppk',         'PoRevisiPpkController->kirimPpk');        // selesai dikerjakan sendiri -> PPK BLU
 $f3->route('POST /po-revisi-ppk/@id/setujui-kirim',     'PoRevisiPpkController->setujuKirim');     // setujui hasil Ketua Pelaksana -> PPK BLU
 $f3->route('POST /po-revisi-ppk/@id/minta-lagi',        'PoRevisiPpkController->mintaLagi');       // minta perbaikan lagi (alasan wajib)
@@ -488,6 +489,7 @@ $f3->route('POST /po-kegiatan/simpan', 'PoKegiatanController->store');
 $f3->route('POST /po-rab-excel/baca', 'PoKegiatanController->rabExcelBaca');
 $f3->route('GET /po-rab-excel/@token', 'PoKegiatanController->rabExcelLihat');
 $f3->route('GET /po-rab-excel/@token/grid', 'PoKegiatanController->rabExcelGrid');
+$f3->route('GET /po-rab-excel/@token/dokumen', 'PoRabExcelLayananController->dokumen');   // isi sheet Excel untuk dokumen PO per layanan
 $f3->route('POST /po-rab-excel/hitung', 'PoKegiatanController->rabExcelHitung');
 $f3->route('GET /po-kegiatan/@id/edit', 'PoKegiatanController->edit');
 $f3->route('POST /po-kegiatan/@id/update', 'PoKegiatanController->update');
@@ -546,6 +548,10 @@ $f3->route('POST /po-humas/@id/baca', 'PoHumasController->baca');
 // View      : app/views/petunjuk_operasional/<jenis_po>/
 $f3->route('GET /petunjuk-operasional', 'petunjuk_operasional\PoIndexController->index');
 $f3->route('GET /petunjuk-operasional/penandatangan', 'petunjuk_operasional\PoPenandatanganController->daftar');   // daftar pejabat penandatangan (semua jenis PO)
+$f3->route('GET /petunjuk-operasional/@layanan/@id/alur', 'petunjuk_operasional\PoIndexController->alur');   // tab Alur di slide Lihat PO (sertifikasi, pengujian, kalibrasi)
+$f3->route('GET /petunjuk-operasional/@layanan/@id/berkas-info', 'petunjuk_operasional\PoBerkasController->info');   // tab Alur di slide Lihat PO: status PO bertanda tangan + Laporan Akhir (sertifikasi, pengujian, kalibrasi)
+$f3->route('POST /petunjuk-operasional/@layanan/@id/berkas-unggah/@jenis', 'petunjuk_operasional\PoBerkasController->unggah');   // jenis = ttd | laporan
+$f3->route('GET /petunjuk-operasional/@layanan/@id/berkas-file/@jenis', 'petunjuk_operasional\PoBerkasController->lihat');
 $f3->route('GET /petunjuk-operasional/pengujian/create', 'petunjuk_operasional\PoPengujianController->create');
 $f3->route('GET /petunjuk-operasional/pengujian/order', 'petunjuk_operasional\PoPengujianController->daftarOrder');
 $f3->route('GET /petunjuk-operasional/pengujian/review', 'petunjuk_operasional\PoPengujianController->review');

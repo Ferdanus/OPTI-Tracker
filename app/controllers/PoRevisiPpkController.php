@@ -280,17 +280,118 @@ class PoRevisiPpkController extends Controller {
         $this->keluarkanJson($this->paketDetail((int) $po['id'], $sisi));
     }
 
-    /** POST /po-revisi-ppk/@id/disposisi -- Ketua Tim mendisposisikan ke Ketua Pelaksana (juga membatalkan "kerjakan sendiri") */
+    /**
+     * POST /po-revisi-ppk/@id/disposisi -- Ketua Tim mendisposisikan ke Ketua Pelaksana (juga membatalkan "kerjakan sendiri").
+     * Ketua Tim Selulosa yang menjadi PIC order ini sendiri tidak punya "Ketua Pelaksana" lain: ia menunjuk PIC Cadangan (field cadangan_id, catatan opsional).
+     */
     public function disposisi($f3, $params) {
         list($po, $sisi) = $this->aksesRevisi((int) $params['id']);
         $uid = (int) $this->getUserId();
         $this->wajibSisi($sisi, 'katim', 'Hanya Ketua Tim yang dapat mendisposisikan.');
         $this->wajibState($po, ['ppk_minta', 'katim_kerja'], 'PO ini tidak bisa didisposisikan pada status sekarang.');
 
+        $cad = 0; $pengantar = '';
+        if ($this->picSendiri($po)) {
+            $cad = (int) $f3->get('POST.cadangan_id');
+            $sah = false;
+            foreach ($this->opsiCadangan($uid) as $o) { if ((int) $o['id'] === $cad) { $sah = true; } }
+            if (!$sah) { $this->keluarkanJson(['ok' => false, 'pesan' => 'Pilih PIC Cadangan dari daftar staf Tim Kerja Selulosa.'], 422); }
+            $pengantar = trim((string) $f3->get('POST.catatan'));
+            if (mb_strlen($pengantar, 'UTF-8') > 300) { $this->keluarkanJson(['ok' => false, 'pesan' => 'Catatan terlalu panjang (maksimal 300 karakter).'], 422); }
+            if (!$this->pastikanKolomCadangan()) { $this->keluarkanJson(['ok' => false, 'pesan' => 'Kolom PIC Cadangan belum bisa dibuat. Hubungi admin sistem.'], 500); }
+        }
+
+        $semula = $this->stateDari($po) === 'katim_kerja' ? 'katim_kerja' : 'minta';
         $this->gantiStatus($po, ['minta', 'katim_kerja'], 'ketupel_kerja');
-        $this->pesan($po, $uid, 'katim', 'Ketua Tim', $this->teksSiklus($po, 'mendisposisikan revisi PPK BLU ke Ketua Pelaksana.', 'mendisposisikan revisi ajuan perbaikan PO ke Ketua Pelaksana.'));
-        $this->kabariKe([(int) $po['ketua_pelaksana_id']], 'Revisi PPK BLU untuk Anda', $this->teksSiklus($po, 'PO ' . $po['nomor_po'] . ' didisposisikan Ketua Tim untuk direvisi sesuai catatan PPK BLU.', 'Ajuan perbaikan PO ' . $po['nomor_po'] . ' didisposisikan Ketua Tim kepada Anda untuk direvisi sesuai catatan PPK BLU.'), '/po-kegiatan/daftar');
+        if ($cad > 0) {
+            try {
+                $this->db->exec("UPDATE po_kegiatan SET pic_cadangan_id = ?, pic_cadangan_at = NOW(), ppk_alasan = ? WHERE id = ? AND ppk_status = 'ketupel_kerja'",
+                    [1 => $cad, 2 => ($pengantar !== '' ? $pengantar : null), 3 => (int) $po['id']]);
+            } catch (\Exception $e) {
+                try { $this->db->exec("UPDATE po_kegiatan SET ppk_status = ? WHERE id = ? AND ppk_status = 'ketupel_kerja'", [1 => $semula, 2 => (int) $po['id']]); } catch (\Exception $e2) {}
+                $this->keluarkanJson(['ok' => false, 'pesan' => 'Gagal menunjuk PIC Cadangan.'], 500);
+            }
+            $namaCad = $this->namaPengguna($cad, 'PIC Cadangan');
+            $this->pesan($po, $uid, 'katim', 'Ketua Tim', 'menunjuk PIC Cadangan: ' . $namaCad . ', untuk mengerjakan ' . $this->teksSiklus($po, 'revisi PPK BLU ini', 'revisi ajuan perbaikan PO ini') . ($pengantar !== '' ? '. Catatan: ' . $pengantar : '') . '.');
+            $this->kabariKe([$cad], 'Anda ditunjuk sebagai PIC Cadangan', 'PO ' . $po['nomor_po'] . ': Anda ditunjuk sebagai PIC Cadangan untuk revisi ini. Silakan perbaiki PO, lalu kirim kembali.', '/po-revisi-ppk?buka=' . (int) $po['id']);
+        } else {
+            $this->pesan($po, $uid, 'katim', 'Ketua Tim', $this->teksSiklus($po, 'mendisposisikan revisi PPK BLU ke Ketua Pelaksana.', 'mendisposisikan revisi ajuan perbaikan PO ke Ketua Pelaksana.'));
+            $this->kabariKe([(int) $po['ketua_pelaksana_id']], 'Revisi PPK BLU untuk Anda', $this->teksSiklus($po, 'PO ' . $po['nomor_po'] . ' didisposisikan Ketua Tim untuk direvisi sesuai catatan PPK BLU.', 'Ajuan perbaikan PO ' . $po['nomor_po'] . ' didisposisikan Ketua Tim untuk diperbaiki.'), '/po-revisi-ppk?buka=' . (int) $po['id']);
+        }
         $this->keluarkanJson($this->paketDetail((int) $po['id'], $sisi));
+    }
+
+    /** POST /po-revisi-ppk/@id/kembalikan-pic -- Ketua Tim menarik revisi dari PIC Cadangan; revisi kembali dikerjakan Ketua Tim (bisa menunjuk PIC Cadangan lagi) */
+    public function kembalikanPic($f3, $params) {
+        list($po, $sisi) = $this->aksesRevisi((int) $params['id']);
+        if ($this->isSuperadmin()) { $sisi = 'katim'; }
+        $uid = (int) $this->getUserId();
+        $this->wajibSisi($sisi, 'katim', 'Hanya Ketua Tim yang dapat mengembalikan revisi ke PIC.');
+        $this->wajibState($po, ['ketupel_kerja'], 'PO ini tidak sedang dipegang PIC Cadangan.');
+        $cad = (int) ($po['pic_cadangan_id'] ?? 0);
+        if ($cad < 1) { $this->keluarkanJson(['ok' => false, 'pesan' => 'PO ini tidak sedang dipegang PIC Cadangan.'], 422); }
+
+        $this->gantiStatus($po, ['ketupel_kerja'], 'katim_kerja');   // sekaligus melepas PIC Cadangan
+        $namaCad = $this->namaPengguna($cad, 'PIC Cadangan');
+        $this->pesan($po, $uid, 'katim', 'Ketua Tim', 'mengembalikan revisi dari PIC Cadangan (' . $namaCad . ') ke PIC. Revisi dikerjakan Ketua Tim.');
+        $this->kabariKe([$cad], 'Revisi dikembalikan ke PIC', 'PO ' . $po['nomor_po'] . ': penugasan PIC Cadangan dilepas, revisi dikembalikan ke PIC.', '/po-revisi-ppk');
+        $this->keluarkanJson($this->paketDetail((int) $po['id'], $sisi));
+    }
+
+    /* ---- PIC Cadangan (khusus Ketua Tim Selulosa yang menjadi PIC order sendiri) ---- */
+
+    /** Pemegang revisi pada tahap ketupel_kerja: PIC Cadangan bila ditunjuk, kalau tidak Ketua Pelaksana. */
+    protected static function idPemegang(array $r) {
+        $c = (int) (isset($r['pic_cadangan_id']) ? $r['pic_cadangan_id'] : 0);
+        return $c > 0 ? $c : (int) $r['ketua_pelaksana_id'];
+    }
+
+    /** Yang perlu dikabari saat revisi disetujui: Ketua Pelaksana dan PIC Cadangan (bila ada). */
+    protected static function penerimaTim(array $r) {
+        $a = [(int) $r['ketua_pelaksana_id']];
+        $c = (int) (isset($r['pic_cadangan_id']) ? $r['pic_cadangan_id'] : 0);
+        if ($c > 0 && $c !== $a[0]) { $a[] = $c; }
+        return $a;
+    }
+
+    /** Ketua Tim Selulosa yang sedang login adalah PIC (Ketua Pelaksana) order ini sendiri. Superadmin tidak dihitung. */
+    protected function picSendiri(array $po) {
+        $uid = (int) $this->getUserId();
+        return !$this->isSuperadmin() && $this->getUserRole() === 'ketua_tim' && $uid > 0
+            && $uid === (int) $po['ketua_pelaksana_id'] && (string) $po['jenis_layanan_opti'] === 'selulosa';
+    }
+
+    /** Buat kolom PIC Cadangan di po_kegiatan bila belum ada (self-healing seperti kolom lain). */
+    protected function pastikanKolomCadangan() {
+        if (self::adaKolom($this->db, 'pic_cadangan_id')) { return true; }
+        try {
+            $this->db->exec("ALTER TABLE po_kegiatan ADD COLUMN pic_cadangan_id INT NULL DEFAULT NULL, ADD COLUMN pic_cadangan_at DATETIME NULL DEFAULT NULL");
+        } catch (\Exception $e) {
+            error_log('[PIC Cadangan] gagal membuat kolom: ' . $e->getMessage());
+        }
+        unset(self::$kolomCache['pic_cadangan_id']);
+        return self::adaKolom($this->db, 'pic_cadangan_id');
+    }
+
+    /** Staf Tim Kerja Selulosa yang boleh ditunjuk sebagai PIC Cadangan: [['id' => int, 'nama' => string], ...]. Sumber sama dengan daftar Ketua Pelaksana di halaman Ketua Tim. */
+    protected function opsiCadangan($kecuali) {
+        $out = [];
+        try {
+            $rows = $this->db->exec(
+                "SELECT DISTINCT u.id_user, u.nama_user
+                   FROM tb_arsipuser u
+                   LEFT JOIN opti_user_map m ON u.id_user = m.id_user AND m.status_tampil = 'show' AND m.is_active = 1
+                  WHERE (u.si_opti IN ('tim_kerja_selulosa', 'pic_po_selulosa')
+                         OR (m.role IN ('pic_po', 'tim_kerja') AND m.jenis_layanan = 'selulosa'))
+                  ORDER BY u.nama_user ASC"
+            );
+            foreach ($rows as $r) {
+                if ((int) $r['id_user'] !== (int) $kecuali) { $out[] = ['id' => (int) $r['id_user'], 'nama' => (string) $r['nama_user']]; }
+            }
+        } catch (\Exception $e) {
+            error_log('[PIC Cadangan] gagal memuat daftar staf: ' . $e->getMessage());
+        }
+        return $out;
     }
 
     /** POST /po-revisi-ppk/@id/kirim-ppk -- Ketua Tim (kerja sendiri) mengirim langsung ke PPK BLU */
@@ -323,7 +424,7 @@ class PoRevisiPpkController extends Controller {
         $this->gantiStatus($po, ['katim_review'], null);
         $this->pesan($po, $uid, 'katim', 'Ketua Tim', $this->teksSiklus($po, 'menyetujui revisi dan mengirim ke PPK BLU.', 'menyetujui revisi ajuan perbaikan PO dan mengirim ke PPK BLU.'));
         $this->kabariKe(self::idPpk($this->db), 'Revisi PO masuk', $this->teksSiklus($po, 'PO ' . $po['nomor_po'] . ' sudah direvisi dan menunggu verifikasi ulang.', 'Ajuan perbaikan PO ' . $po['nomor_po'] . ' sudah direvisi dan menunggu keputusan Anda.'), '/po-ppk');
-        $this->kabariKe([(int) $po['ketua_pelaksana_id']], 'Revisi disetujui', $this->teksSiklus($po, 'PO ' . $po['nomor_po'] . ': revisi disetujui Ketua Tim dan dikirim ke PPK BLU.', 'Ajuan perbaikan PO ' . $po['nomor_po'] . ': revisi disetujui Ketua Tim dan dikirim ke PPK BLU.'), '/po-kegiatan/daftar');
+        $this->kabariKe(self::penerimaTim($po), 'Revisi disetujui', $this->teksSiklus($po, 'PO ' . $po['nomor_po'] . ': revisi disetujui Ketua Tim dan dikirim ke PPK BLU.', 'Ajuan perbaikan PO ' . $po['nomor_po'] . ': revisi disetujui Ketua Tim dan dikirim ke PPK BLU.'), '/po-kegiatan/daftar');
         $this->keluarkanJson($this->paketDetail((int) $po['id'], $sisi));
     }
 
@@ -411,7 +512,7 @@ class PoRevisiPpkController extends Controller {
         }
 
         $this->pesan($po, $uid, 'katim', 'Ketua Tim', 'meminta perbaikan ' . $putaran . (!empty($po['ajuan_id']) ? ' pada ajuan perbaikan PO' : '') . ' (' . $n['draf'] . ' catatan dari Ketua Tim)' . ($alasan !== '' ? ': ' . $alasan : '.'));
-        $this->kabariKe([(int) $po['ketua_pelaksana_id']], 'Perbaikan lagi diminta', (!empty($po['ajuan_id']) ? 'Ajuan perbaikan PO ' : 'PO ') . $po['nomor_po'] . ': ' . $n['draf'] . ' catatan perbaikan dari Ketua Tim' . ($alasan !== '' ? ' - ' . mb_substr($alasan, 0, 80, 'UTF-8') : '.'), '/po-kegiatan/daftar');
+        $this->kabariKe([self::idPemegang($po)], 'Perbaikan lagi diminta', (!empty($po['ajuan_id']) ? 'Ajuan perbaikan PO ' : 'PO ') . $po['nomor_po'] . ': ' . $n['draf'] . ' catatan perbaikan dari Ketua Tim' . ($alasan !== '' ? ' - ' . mb_substr($alasan, 0, 80, 'UTF-8') : '.'), '/po-kegiatan/daftar');
         $this->keluarkanJson($this->paketDetail((int) $po['id'], $sisi));
     }
 
@@ -440,7 +541,7 @@ class PoRevisiPpkController extends Controller {
             $this->keluarkanJson(['ok' => false, 'pesan' => 'Status PO sudah berubah. Muat ulang halaman.'], 409);
         }
 
-        $this->pesan($po, $uid, 'pembuat', 'Ketua Pelaksana', $this->teksSiklus($po, 'mengirim revisi PPK BLU ke Ketua Tim.', 'mengirim revisi ajuan perbaikan PO ke Ketua Tim.'));
+        $this->pesan($po, $uid, 'pembuat', 'Ketua Pelaksana', $this->teksSiklus($po, 'mengirim revisi PPK BLU ke Ketua Tim.', 'mengirim revisi ajuan perbaikan PO ke Ketua Tim.') . ((int) ($po['pic_cadangan_id'] ?? 0) > 0 ? ' (bertindak sebagai PIC Cadangan)' : ''));
         $this->kabariKe(self::idKatim($this->db, $po['jenis_layanan_opti']), 'Hasil revisi PPK BLU masuk', $this->teksSiklus($po, 'PO ', 'Ajuan perbaikan PO ') . $po['nomor_po'] . ' sudah direvisi Ketua Pelaksana, menunggu review Anda.', '/po-kegiatan/daftar');
         $this->keluarkanJson($this->paketDetail((int) $po['id'], $sisi));
     }
@@ -568,7 +669,7 @@ class PoRevisiPpkController extends Controller {
         // kabari pihak lawan bicara (dan rekan satu tim yang sedang memegang PO)
         try {
             $katim = self::idKatim($this->db, $po['jenis_layanan_opti']);
-            $ketupel = !empty($po['ketua_pelaksana_id']) ? [(int) $po['ketua_pelaksana_id']] : [];
+            $ketupel = !empty($po['ketua_pelaksana_id']) ? [self::idPemegang($po)] : [];
             $untukPpk = []; $untukTim = [];
             if ($c['asal'] === 'katim') { $untukTim = ($sisi === 'pembuat') ? $katim : $ketupel; }
             elseif ($sisi === 'ppk') { $untukTim = ($state === 'ketupel_kerja') ? $ketupel : $katim; }
@@ -695,7 +796,7 @@ class PoRevisiPpkController extends Controller {
         try { $po = $this->ambilPo((int) $poId); } catch (\Exception $e) { $po = null; }
         if (!$po) { return null; }
         $uid = (int) $this->getUserId();
-        $pembuat = ($uid > 0 && $uid === (int) $po['ketua_pelaksana_id']) || $this->isSuperadmin();   // superadmin boleh menggantikan Ketua Pelaksana
+        $pembuat = ($uid > 0 && $uid === self::idPemegang($po)) || $this->isSuperadmin();   // superadmin boleh menggantikan Ketua Pelaksana; PIC Cadangan memegang revisi bila ditunjuk
         $id = (int) $po['id'];
         if ($konteks === 'review') {
             return $pembuat ? ['url' => '/po-kegiatan/' . $id . '/kirim-revisi', 'label' => 'Kirim revisi ke Ketua Tim'] : null;
@@ -926,7 +1027,7 @@ class PoRevisiPpkController extends Controller {
         $r = null;
         try {
             $rows = $db->exec(
-                "SELECT p.status, p.status_review, p.ppk_status, o.ketua_pelaksana_id, o.jenis_layanan_opti
+                "SELECT p.status, p.status_review, p.ppk_status, " . (self::adaKolom($db, 'pic_cadangan_id') ? 'p.pic_cadangan_id' : 'NULL AS pic_cadangan_id') . ", o.ketua_pelaksana_id, o.jenis_layanan_opti
                    FROM po_kegiatan p JOIN order_layanan o ON o.id = p.order_id WHERE p.id = ?",
                 [1 => (int) $poId]
             );
@@ -934,7 +1035,7 @@ class PoRevisiPpkController extends Controller {
         } catch (\Exception $e) {
             try {   // kolom ppk_status belum ada (migration belum jalan)
                 $rows = $db->exec(
-                    "SELECT p.status, p.status_review, NULL AS ppk_status, o.ketua_pelaksana_id, o.jenis_layanan_opti
+                    "SELECT p.status, p.status_review, NULL AS ppk_status, NULL AS pic_cadangan_id, o.ketua_pelaksana_id, o.jenis_layanan_opti
                        FROM po_kegiatan p JOIN order_layanan o ON o.id = p.order_id WHERE p.id = ?",
                     [1 => (int) $poId]
                 );
@@ -946,7 +1047,7 @@ class PoRevisiPpkController extends Controller {
         if (!$r) { return [false, 'PO tidak ditemukan.', '']; }
         if (!in_array($r['status'], ['terkirim', 'disetujui_mitra', 'disetujui'], true)) { return [true, '', '']; }   // draf biasa; PO yang sudah diverifikasi Tim Mitra statusnya 'disetujui_mitra'
 
-        $pembuat = ((int) $userId > 0 && (int) $userId === (int) $r['ketua_pelaksana_id']);
+        $pembuat = ((int) $userId > 0 && (int) $userId === self::idPemegang($r));   // PIC Cadangan (bila ditunjuk) menggantikan Ketua Pelaksana
         $sr = (string) $r['status_review'];
         $ps = (string) $r['ppk_status'];
 
@@ -970,6 +1071,7 @@ class PoRevisiPpkController extends Controller {
             }
             if ($ps === 'ketupel_kerja') {
                 if ($superadmin || $pembuat) { return [true, '', 'ppk']; }
+                if ((int) ($r['pic_cadangan_id'] ?? 0) > 0) { return [false, 'Revisi sedang dipegang PIC Cadangan. PO tidak dapat diedit sampai revisi dikirim atau dikembalikan ke PIC.', '']; }
                 return [false, 'Revisi PPK BLU sedang dikerjakan Ketua Pelaksana pembuat PO.', ''];
             }
             return [false, 'PO sudah disetujui dan dikunci. Perubahan hanya bisa lewat revisi dari PPK BLU, atau minta Ketua Tim membuka kembali.', ''];
@@ -1092,7 +1194,7 @@ class PoRevisiPpkController extends Controller {
             if ($role === 'tim_kerja') {
                 $r = $db->exec(
                     "SELECT COUNT(*) AS c FROM po_kegiatan p JOIN order_layanan o ON o.id = p.order_id
-                      WHERE p.status IN ('terkirim', 'disetujui_mitra', 'disetujui') AND p.status_review = 'disetujui' AND p.ppk_status = 'ketupel_kerja' AND o.ketua_pelaksana_id = ?",
+                      WHERE p.status IN ('terkirim', 'disetujui_mitra', 'disetujui') AND p.status_review = 'disetujui' AND p.ppk_status = 'ketupel_kerja' AND " . (self::adaKolom($db, 'pic_cadangan_id') ? 'COALESCE(p.pic_cadangan_id, o.ketua_pelaksana_id)' : 'o.ketua_pelaksana_id') . " = ?",
                     [1 => (int) $userId]
                 );
             } elseif ($role === 'ketua_tim' || $role === 'kepala_lab_lingkungan' || $role === 'superadmin') {
@@ -1171,6 +1273,7 @@ class PoRevisiPpkController extends Controller {
     protected function ambilPo($poId) {
         $sql = "SELECT p.id, p.nomor_po, p.status, p.status_review, p.ppk_status, p.ronde_ppk,
                        p.verifikasi_humas_at, p.tervalidasi_mitra_at, p.validasi_keuangan_at, p.ajuan_id,
+                       " . ($this->kolomAda('pic_cadangan_id') ? 'p.pic_cadangan_id' : 'NULL AS pic_cadangan_id') . ",
                        o.id AS order_id, o.status AS order_status, o.jenis_layanan_opti, o.ketua_pelaksana_id
                 FROM po_kegiatan p
                 JOIN order_layanan o ON o.id = p.order_id
@@ -1193,7 +1296,7 @@ class PoRevisiPpkController extends Controller {
             $sisi = ($div === '' || $div === $po['jenis_layanan_opti']) ? 'katim' : null;
         } elseif ($mode === 'pembuat') {
             $uid = (int) $this->getUserId();
-            $sisi = ($uid > 0 && $uid === (int) $po['ketua_pelaksana_id']) ? 'pembuat' : null;
+            $sisi = ($uid > 0 && $uid === self::idPemegang($po)) ? 'pembuat' : null;   // PIC Cadangan memegang revisi menggantikan Ketua Pelaksana
         }
         if ($sisi === null) { $this->keluarkanJson(['ok' => false, 'pesan' => 'Anda tidak punya akses ke PO ini.'], 403); }
         return [$po, $sisi];
@@ -1304,6 +1407,11 @@ class PoRevisiPpkController extends Controller {
         }
         if ((int) $diubah === 0) {
             $this->keluarkanJson(['ok' => false, 'pesan' => 'Status PO sudah berubah. Muat ulang halaman.'], 409);
+        }
+        // PIC Cadangan hanya berlaku untuk satu putaran revisi: dilepas begitu PO keluar dari tahap itu (dikirim ke PPK BLU, dikerjakan Ketua Tim, atau menunggu keputusan)
+        if ($ke !== 'ketupel_kerja' && $ke !== 'katim_review' && self::adaKolom($this->db, 'pic_cadangan_id')) {
+            try { $this->db->exec("UPDATE po_kegiatan SET pic_cadangan_id = NULL, pic_cadangan_at = NULL WHERE id = ? AND pic_cadangan_id IS NOT NULL", [1 => (int) $po['id']]); }
+            catch (\Exception $eCad) { error_log('[PIC Cadangan] gagal melepas: ' . $eCad->getMessage()); }
         }
     }
 
@@ -1420,6 +1528,18 @@ class PoRevisiPpkController extends Controller {
         ];
     }
 
+    /** Ekspresi SELECT untuk kolom order_layanan yang mungkin belum ada di database lama (NULL kalau belum ada). */
+    protected function kolomOrderPpk($alias, $nama) {
+        static $ada = null;
+        if ($ada === null) {
+            $ada = [];
+            try {
+                foreach ($this->db->exec('SHOW COLUMNS FROM order_layanan') as $c) { $ada[strtolower($c['Field'])] = true; }
+            } catch (\Exception $e) {}
+        }
+        return isset($ada[strtolower($nama)]) ? $alias . '.' . $nama : 'NULL';
+    }
+
     protected function daftarItems($mode, $uid, $poId) {
         $ex = function ($kolom) { return $this->kolomAda($kolom) ? 'p.' . $kolom : 'NULL'; };
         $mitraKol = $this->kolomAda('tervalidasi_mitra_at') ? 'tervalidasi_mitra_at' : ($this->kolomAda('tervalidasi_keuangan_at') ? 'tervalidasi_keuangan_at' : '');
@@ -1437,7 +1557,9 @@ class PoRevisiPpkController extends Controller {
                        " . $ex('catatan_tim_mitra') . " AS catatan_tim_mitra, " . $ex('catatan_ppk') . " AS catatan_ppk, " . $ex('catatan_humas') . " AS catatan_humas,
                        " . ($mitraKol !== '' ? 'p.' . $mitraKol : 'NULL') . " AS mitra_valid_at,
                        COALESCE(NULLIF(p.judul_kegiatan, ''), o.judul_kegiatan) AS judul,
+                       " . $ex('pic_cadangan_id') . " AS pic_cadangan_id,
                        o.id AS order_id, o.nomor_order, o.jenis_layanan_opti, o.ketua_pelaksana_id,
+                       o.status AS order_status, " . $this->kolomOrderPpk('o', 'laporan_akhir_selesai_at') . " AS laporan_akhir_selesai_at,
                        " . $this->kolomProposal() . " AS tgl_proposal,
                        c.nmcustomer AS nama_perusahaan, c.pt_cv,
                        (SELECT COUNT(*) FROM po_revisi_catatan x
@@ -1467,7 +1589,7 @@ class PoRevisiPpkController extends Controller {
                 $div = $this->divisiKatim();
                 if ($div !== '') { $sql .= " AND o.jenis_layanan_opti = ?"; $params[$idx++] = $div; }
             } else {
-                $sql .= " AND o.ketua_pelaksana_id = ?"; $params[$idx++] = (int) $uid;
+                $sql .= " AND " . ($this->kolomAda('pic_cadangan_id') ? "COALESCE(p.pic_cadangan_id, o.ketua_pelaksana_id)" : "o.ketua_pelaksana_id") . " = ?"; $params[$idx++] = (int) $uid;
             }
         }
         $sql .= " ORDER BY COALESCE(p.ppk_status_at, p.disetujui_at, p.created_at) DESC LIMIT " . (int) self::LIMIT_DAFTAR;
@@ -1476,7 +1598,7 @@ class PoRevisiPpkController extends Controller {
 
         $katim = $this->katimPerDivisi();
         $ids = array_values($katim);
-        foreach ($rows as $r) { $ids[] = $r['ketua_pelaksana_id']; }
+        foreach ($rows as $r) { $ids[] = $r['ketua_pelaksana_id']; if (!empty($r['pic_cadangan_id'])) { $ids[] = $r['pic_cadangan_id']; } }
         $peta = $this->petaNamaUser($ids);
 
         // Halaman PPK BLU: kolom daftar disamakan dengan Daftar Order, jadi datanya diambil dari model yang sama (OrderLayanan::allWithRelasi)
@@ -1513,7 +1635,10 @@ class PoRevisiPpkController extends Controller {
                 'mitra'       => $this->formatMitra($r['nama_perusahaan'], $r['pt_cv']),
                 'judul'       => (string) $r['judul'],
                 'divisi'      => $div,
-                'pembuat'     => isset($peta[$idp]) ? $peta[$idp] : 'Ketua Pelaksana',
+                'pembuat'     => isset($peta[self::idPemegang($r)]) ? $peta[self::idPemegang($r)] : 'Ketua Pelaksana',   // pemegang revisi: PIC Cadangan bila ditunjuk
+                'pic_sendiri' => ($mode === 'katim' && !$this->isSuperadmin() && (int) $uid > 0 && $idp === (int) $uid && $div === 'selulosa') ? 1 : 0,   // Ketua Tim Selulosa = PIC order: boleh menunjuk PIC Cadangan
+                'cadangan_id' => !empty($r['pic_cadangan_id']) ? (int) $r['pic_cadangan_id'] : 0,
+                'cadangan'    => (!empty($r['pic_cadangan_id']) && isset($peta[(int) $r['pic_cadangan_id']])) ? $peta[(int) $r['pic_cadangan_id']] : '',
                 'katim'       => isset($peta[$idk]) ? $peta[$idk] : 'Ketua Tim',
                 'state'       => $this->stateDari($r),
                 'penerima'    => self::penerimaDari($this->stateDari($r)),
@@ -1535,6 +1660,9 @@ class PoRevisiPpkController extends Controller {
                 // catatan PPK BLU (opsional, diisi di dock seperti catatan Tim Mitra, tersimpan otomatis); tampil di bawah dokumen PO (biru)
                 'catatan_ppk' => isset($r['catatan_ppk']) ? trim((string) $r['catatan_ppk']) : '',
                 'ppk_valid_at' => $r['validasi_keuangan_at'],
+                // PO Selesai = order sudah diselesaikan Ketua Tim (Laporan Akhir selesai) atau sudah ditutup lewat BAST (status order 'selesai')
+                'order_selesai'    => trim((string) ($r['laporan_akhir_selesai_at'] ?? '')) !== '' || strtolower(trim((string) ($r['order_status'] ?? ''))) === 'selesai',
+                'order_selesai_at' => trim((string) ($r['laporan_akhir_selesai_at'] ?? '')),
                 // posisi akhir di kolom Status PO: PO belum / sudah di TTD, PKS telah dibuat
                 'ttd_at'      => trim((string) ($r['po_ttd_at'] ?? '')),
                 'kontrak_at'  => trim((string) ($r['kontrak_dibuat_at'] ?? '')),
@@ -1623,7 +1751,8 @@ class PoRevisiPpkController extends Controller {
         $riwayat = [];
         foreach ($riw as $r) { $riwayat[] = ['pesan' => (string) $r['pesan'], 'waktu' => (string) $r['created_at']]; }
 
-        return ['ok' => true, 'sisi' => $sisi, 'po' => $items[0], 'catatan' => $catatan, 'perubahan' => $perubahan, 'riwayat' => $riwayat];
+        $opsiCad = (!empty($items[0]['pic_sendiri']) && $sisi === 'katim') ? $this->opsiCadangan((int) $this->getUserId()) : [];
+        return ['ok' => true, 'sisi' => $sisi, 'po' => $items[0], 'catatan' => $catatan, 'perubahan' => $perubahan, 'riwayat' => $riwayat, 'cadangan_opsi' => $opsiCad];
     }
 
     protected function katimPerDivisi() {

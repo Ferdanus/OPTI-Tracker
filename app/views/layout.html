@@ -152,6 +152,17 @@
             overflow-x: clip;
         }
 
+        /* Saat modal terbuka (SweetAlert2 / Bootstrap), body diberi overflow:hidden. Karena html memakai overflow-x: clip, body jadi wadah scroll sendiri
+           dan elemen sticky (mis. preview PO di sebelah form) ikut lepas dari jendela: kolom kanan seolah hilang. Kuncinya dipindah ke html. */
+        html:has(body.swal2-shown),
+        html:has(body.modal-open) {
+            overflow: hidden !important;
+        }
+        body.swal2-shown,
+        body.modal-open {
+            overflow: visible !important;
+        }
+
         body {
             background-color: var(--color-bg);
             font-family: var(--font-body);
@@ -2272,10 +2283,10 @@
                             </check>
                         </a>
                     </li>
-                    <!-- BAST: daftar BAST yang dikirim Ketua Tim, Humas memberi nomor dan memilih pejabat yang mengetahui -->
+                    <!-- BAST: daftar BAST yang dikirim Ketua Tim, Humas memilih pejabat yang mengetahui lalu menyelesaikan (nomor BAST = nomor PKS) -->
                     <check if="{{ @is_superadmin || @is_admin_kontrak || @is_humas }}">
                         <li>
-                            <a class="sidebar-link {{ @active_menu == 'bast_humas' ? 'active' : '' }}" href="{{ @BASE }}/humas/bast" title="BAST: beri nomor dan pilih pejabat yang mengetahui">
+                            <a class="sidebar-link {{ @active_menu == 'bast_humas' ? 'active' : '' }}" href="{{ @BASE }}/humas/bast" title="BAST: pilih pejabat yang mengetahui dan selesaikan">
                                 <i class="bi bi-patch-check"></i> <span>BAST</span>
                                 <check if="{{ @jumlah_notif_bast_humas > 0 }}">
                                     <span class="badge rounded-pill ms-auto sidebar-notif-badge" style="font-size: 0.68rem; padding: 0.25em 0.6em; background-color: #e11d48; color: #ffffff;">{{ @jumlah_notif_bast_humas }}</span>

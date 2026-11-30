@@ -437,7 +437,9 @@ class PoPengujianController extends \Controller {
 
         $rab = (isset($d['rab']) && is_array($d['rab'])) ? $d['rab'] : [];
         $terima = self::angka($rab['pengujian'] ?? 0) + self::angka($rab['jasa'] ?? 0) + self::angka($rab['transport'] ?? 0);
-        if ($terima <= 0) { $m[] = 'RAB: nilai penerimaan belum diisi'; }
+        // RAB dari file Excel: murni dari berkas, tanpa penerimaan. Berkas harus benar-benar ada di server.
+        $rabExcel = (!empty($rab['sumber']) && class_exists('RabExcelLayanan') && \RabExcelLayanan::bersihkan($rab['sumber']) !== null);
+        if ($terima <= 0 && !$rabExcel) { $m[] = 'RAB: nilai penerimaan belum diisi'; }
         $induk = (isset($rab['induk']) && is_array($rab['induk'])) ? array_values($rab['induk']) : [];
         if (!$induk) { $m[] = 'RAB: rencana pengeluaran belum ada kategori'; }
         foreach ($induk as $i => $x) {

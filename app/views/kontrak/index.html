@@ -96,6 +96,20 @@
     .dpk-chip.dg { background: #fee2e2; color: #b91c1c; border-color: #fecaca; }
     .dpk-pill.on .dpk-chip.dg { background: #dc2626; color: #fff; border-color: transparent; }
 
+    /* ===== Disamakan dengan Daftar Order / Daftar PO / Verifikasi Mitra: judul, kartu, filter, tab, dan tombol aksi memakai kelas bersama dari layout ===== */
+    .dpk-root .input-group-text { background: #f8fafc; color: var(--dpk-muted); }
+    .btn-reset-filter { width: 40px; height: 40px; border-radius: 10px; border: 1px solid #e2e8f0; background: #fff; color: #64748b; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: all .15s; padding: 0; }
+    .btn-reset-filter:hover { color: #dc2626; border-color: #fecaca; background: #fef2f2; }
+    .btn-reset-filter:focus-visible { outline: 0; box-shadow: 0 0 0 3px rgba(220,38,38,.18); }
+    .btn-reset-filter i { font-size: 1.05rem; }
+    .filter-tabs-wrapper { padding: 12px 16px; background: #fff; border-bottom: 1px solid #e2e8f0; }
+    /* tombol Periode setinggi dan segaya select filter lain (.sel-a) */
+    .dpk-btn-per.dpk-sa { height: 38px; min-height: 38px; align-self: auto; border-radius: 10px; border-color: #e2e8f0; padding-right: 12px; }
+    .dpk-btn-per.dpk-sa:hover { border-color: #cbd5e1; }
+    .dpk-btn-per.dpk-sa .ic { width: 36px; padding: 0; color: #334155; border-right-color: #e2e8f0; }
+    .dpk-btn-per .v { font-size: .85rem; }
+    .dpk-table .btn.dpk-geser { width: auto; justify-content: center; }
+
     /* tabel */
     .dpk-tw { overflow-x: auto; }
     table.dpk-table { width: 100%; min-width: 0; }
@@ -112,8 +126,8 @@
     /* Penanda sudah/belum dibuka Humas (sama dengan Daftar PO) */
     .dpk-table tbody tr.dpk-unread td { background: #f8fafc; font-weight: 700; }
     /* Penanda "belum dibuka": titik di pojok kanan atas tombol aksi utama (sama dengan Daftar PO) */
-    .dpk-table tr.dpk-unread > td:last-child .dpk-btn.pri { position: relative; }
-    .dpk-table tr.dpk-unread > td:last-child .dpk-btn.pri::after { content: ''; position: absolute; top: -5px; right: -5px; width: 11px; height: 11px; border-radius: 50%; background: #2563eb; box-shadow: 0 0 0 2px #f8fafc; animation: dpkUnreadPulse 1.6s ease-out 1; pointer-events: none; }
+    .dpk-table tr.dpk-unread > td:last-child .btn-primary { position: relative; }
+    .dpk-table tr.dpk-unread > td:last-child .btn-primary::after { content: ''; position: absolute; top: -5px; right: -5px; width: 11px; height: 11px; border-radius: 50%; background: #2563eb; box-shadow: 0 0 0 2px #f8fafc; animation: dpkUnreadPulse 1.6s ease-out 1; pointer-events: none; }
     @keyframes dpkUnreadPulse { 0% { box-shadow: 0 0 0 2px #f8fafc, 0 0 0 0 rgba(37, 99, 235, .5); } 100% { box-shadow: 0 0 0 2px #f8fafc, 0 0 0 10px rgba(37, 99, 235, 0); } }
     .dpk-dot { width: 8px; height: 8px; border-radius: 50%; background: #2563eb; display: inline-block; margin-right: 6px; vertical-align: 1px; flex: none; }
     /* Keterangan sudah/belum dibuka: sama dengan Daftar PO (.po-baca) */
@@ -151,17 +165,16 @@
     .dpk-btn.pri:hover { background: var(--dpk-primary-hover); color: #fff; }
     .dpk-btn[disabled] { opacity: .65; cursor: progress; }
     .dpk-acts { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
-    .dpk-table .dpk-acts { flex-wrap: nowrap; justify-content: flex-start; gap: 4px; }
+    .dpk-table .dpk-acts { flex-wrap: nowrap; justify-content: center; gap: 4px; }
     .dpk-table .dpk-acts .dpk-btn:not(.ic) { min-width: 104px; padding-left: .6rem; padding-right: .6rem; }
     .dpk-acts .dpk-btn.ic { flex: none; }
     /* Aksi: Lihat PO dan Detail awalnya ikon saja; saat disorot (atau difokus lewat keyboard) tombolnya melebar dan katanya muncul, sama dengan Daftar PO Katim / Mitra.
        Kolom Aksi dibuat cukup lebar, jadi tombol di sebelahnya bergeser dan tidak ada yang tertutup. Layar sentuh: kata selalu tampil. */
-    .dpk-table th:last-child, .dpk-table td:last-child { min-width: 270px; }   /* cukup lebar untuk tombol yang melebar, jadi tidak ada yang tertutup atau keluar kolom */
+    .dpk-table th:last-child, .dpk-table td:last-child { min-width: 190px; text-align: center; }   /* cukup lebar untuk tombol yang melebar, jadi tidak ada yang tertutup atau keluar kolom */
     /* Bar "Menampilkan ... / Sebelumnya 1 Berikutnya" dibuat oleh pagination bersama dan masuk ke dalam wadah yang bisa digeser, jadi harus menempel di sisi kiri
        supaya tidak ikut bergeser (dan terlihat di tengah) waktu tabel digeser ke samping. */
     .dpk-tw > .table-pagination-nav { position: sticky; left: 0; z-index: 4; }
     .dpk-geser .gl { margin-left: .35rem; }
-    .dpk-table .dpk-btn.dpk-geser, .dpk-table .dpk-acts .dpk-btn.dpk-geser:not(.ic) { width: auto; min-width: 34px; height: 34px; padding: 0 .55rem; justify-content: center; }
     .dpk-table .dpk-geser .gl { display: inline-block; width: 0; margin-left: 0; opacity: 0; overflow: hidden; white-space: nowrap; transition: width .25s ease, margin-left .25s ease, opacity .2s ease; }
     .dpk-table .dpk-geser:hover .gl, .dpk-table .dpk-geser:focus-visible .gl { width: var(--w); margin-left: .35rem; opacity: 1; }
     @media (hover: none) { .dpk-table .dpk-geser .gl { width: var(--w); margin-left: .35rem; opacity: 1; } }
@@ -261,7 +274,7 @@
     .dpk-mob { display: none; padding: 12px; }
     .dpk-pcard { border: 1px solid var(--dpk-border); border-radius: var(--dpk-radius); padding: 13px; margin-bottom: 10px; }
     .dpk-pcard .foot { margin-top: 12px; padding-top: 12px; border-top: 1px solid #f1f5f9; }
-    .dpk-pcard .foot .dpk-acts .dpk-btn { flex: 1; }
+    .dpk-pcard .foot .dpk-acts .dpk-btn, .dpk-pcard .foot .dpk-acts .btn { flex: 1; }
 
     .dpk-toast { position: fixed; left: 50%; top: 16px; transform: translate(-50%, -14px); background: #1e293b; color: #fff; padding: 11px 16px; border-radius: 12px; font-size: .82rem; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 1100; max-width: calc(100vw - 24px); }
     .dpk-toast.show { opacity: 1; transform: translate(-50%, 0); }
@@ -306,9 +319,39 @@
     .dpk-zm button.on { background: rgba(255,255,255,.2); }
     @keyframes dpkZmIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
     @media (max-width: 575.98px) { .dpk-zm { left: 14px; bottom: 14px; } }
-    .dpk-sl-foot { position: absolute; right: 30px; bottom: 22px; z-index: 6; display: flex; justify-content: flex-end; }
-    .dpk-sl-foot .dpk-btn.pri { box-shadow: 0 8px 22px rgba(15,23,42,.35); }
-    .dpk-sl-foot .dpk-btn.pri:hover { transform: translateY(-2px); }
+    /* dock tombol di bawah slide (sama seperti dock slide Daftar PO): petunjuk di kiri, tombol aksi di kanan */
+    .dpk-dock { background: #fff; border-top: 1px solid var(--dpk-border); padding: 12px 18px; padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; flex-shrink: 0; position: relative; z-index: 6; }
+    .dpk-dock .hintline { font-size: .8rem; color: var(--dpk-muted); flex: 1 1 200px; }
+    .dpk-dock .acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .dpk-dock .acts .dpk-btn { padding: .5rem .95rem; font-size: .82rem; text-decoration: none; }
+    .dpk-sl-foot { display: flex; justify-content: flex-end; }
+    @media (max-width: 575.98px) { .dpk-dock .acts { width: 100%; } .dpk-dock .acts > .dpk-btn, .dpk-dock .acts .dpk-dl { flex: 1; } .dpk-dock .acts .dpk-dl .dpk-btn { width: 100%; } }
+    /* alur waktu PKS (didisposisi > dibuka > dibuat) */
+    .pal-row { display: flex; align-items: flex-start; margin-bottom: 10px; }
+    .pal-st { flex: 0 0 auto; width: 150px; text-align: center; }
+    .pal-dot { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #cbd5e1; background: #fff; margin: 0 auto 5px; display: grid; place-items: center; font-size: 11px; font-weight: 800; color: #94a3b8; }
+    .pal-st.done .pal-dot { background: #1e293b; border-color: #1e293b; color: #fff; }
+    .pal-st.cur .pal-dot { border-color: #1e293b; color: #1e293b; animation: palPu 1.6s infinite; }
+    .pal-st.bad .pal-dot { border-color: #dc2626; color: #dc2626; animation: palPr 1.6s infinite; }
+    .pal-st b { display: block; font-size: .78rem; color: #0f172a; }
+    .pal-st.wait b { color: #94a3b8; font-weight: 500; }
+    .pal-st span { display: block; font-size: .7rem; color: #64748b; font-variant-numeric: tabular-nums; }
+    .pal-st span.sx { color: #dc2626; font-weight: 700; }
+    .pal-ln { flex: 1 1 30px; position: relative; height: 26px; min-width: 30px; }
+    .pal-ln::before { content: ""; position: absolute; left: 0; right: 0; top: 12px; height: 2px; background: #e2e8f0; }
+    .pal-ln.done::before { background: #1e293b; }
+    .pal-ln em { position: absolute; left: 50%; top: 3px; transform: translateX(-50%); font-style: normal; font-size: .66rem; font-weight: 700; background: #fff; border: 1px solid #1e293b; color: #1e293b; border-radius: 999px; padding: 1px 7px; white-space: nowrap; }
+    .pal-ln.run em { border-style: dashed; }
+    .pal-ln.bad em { border-color: #dc2626; color: #dc2626; background: #fef2f2; }
+    .pal-tot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; background: #f1f5f9; border-radius: 8px; padding: 7px 12px; font-size: .76rem; color: #475569; }
+    .pal-tot b { font-size: .82rem; color: #0f172a; }
+    @keyframes palPu { 0% { box-shadow: 0 0 0 0 rgba(30,41,59,.35); } 100% { box-shadow: 0 0 0 8px rgba(30,41,59,0); } }
+    @keyframes palPr { 0% { box-shadow: 0 0 0 0 rgba(220,38,38,.4); } 100% { box-shadow: 0 0 0 8px rgba(220,38,38,0); } }
+    @media (max-width: 640px) { .pal-row { flex-direction: column; align-items: stretch; } .pal-st { width: auto; text-align: left; display: grid; grid-template-columns: 34px 1fr; } .pal-st .pal-dot { margin: 0; grid-row: 1 / span 3; } .pal-ln { height: 34px; flex: none; } .pal-ln::before { left: 12px; right: auto; top: 0; bottom: 0; width: 2px; height: auto; } .pal-ln em { left: 34px; top: 7px; transform: none; } }
+    .dpk-sl-alur { background: #fff; padding: 12px 20px 10px; border-bottom: 1px solid var(--dpk-border); max-height: 260px; overflow: hidden; transition: max-height .25s ease, padding .25s ease, opacity .2s ease, border-width .25s ease; }
+    .dpk-sl-alur:empty { display: none; }
+    .dpk-sl.cmp .dpk-sl-alur { max-height: 0; padding-top: 0; padding-bottom: 0; opacity: 0; border-bottom-width: 0; }
+    .dpk-sl-alur .pal-row { margin-bottom: 8px; }
     .dpk-sl-tabs { display: flex; gap: 4px; padding: 0 12px; border-bottom: 1px solid var(--dpk-border); position: relative; }
     .dpk-sl-tab { border: 0; background: none; padding: 10px 14px; color: var(--dpk-muted); font-size: .85rem; font-weight: 600; display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; transition: color .2s; }
     .dpk-sl-tab[aria-selected="true"] { color: var(--dpk-text); }
@@ -357,6 +400,14 @@
     .kd-dsub { font-size: .82rem; color: #64748b; margin: 0; }
     .kd-acts { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; align-items: center; }
     .kd-acts .sp { flex: 1; }
+    .kd-sr { border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; background: #fff; margin-top: 8px; }
+    .kd-sr:first-child { margin-top: 12px; }
+    .kd-sr.kosong { background: #fafbfd; }
+    .kd-sr .t { flex: 1; min-width: 150px; }
+    .kd-sr .t b { display: block; font-size: .85rem; }
+    .kd-sr .t span { font-size: .75rem; color: #64748b; }
+    .kd-sr .ac { display: flex; gap: 8px; flex-wrap: wrap; }
+    .kd-btn:disabled { opacity: .45; cursor: not-allowed; }
     .kd-bdt { background: #fff; border: 1px solid #cbd5e1; color: #475569; border-radius: 8px; padding: 7px 12px; font-size: .78rem; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
     .kd-bdt:hover { border-color: #1e293b; color: #1e293b; }
     .kd-bdt .ch { font-size: .7rem; transition: transform .25s; }
@@ -441,17 +492,21 @@
     </style>
 
     <div class="dpk-root" id="dpkRoot">
-        <div class="dpk-head"><i class="bi bi-file-earmark-text"></i><h1>Perjanjian Kerja Sama (PKS)</h1></div>
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+            <div>
+                <h2 class="h4 fw-bold mb-0 text-dark d-flex align-items-center gap-2"><i class="bi bi-file-earmark-text text-primary"></i> Perjanjian Kerja Sama (PKS)</h2>
+            </div>
+        </div>
 
         <check if="{{ @error_message }}">
             <div class="dpk-alert" role="alert">{{ @error_message }}</div>
         </check>
 
 
-        <div class="dpk-card dpk-filter">
-            <div class="dpk-frow">
-                <label class="dpk-sbox"><span><i class="bi bi-search"></i></span><input type="search" id="dpkCari" placeholder="Cari nomor PKS, mitra, atau judul kegiatan" aria-label="Cari PKS" autocomplete="off"></label>
-                <div class="dpk-sa"><span class="ic"><i class="bi bi-grid"></i></span><select id="dpkLay" aria-label="Filter divisi"></select></div>
+        <div class="card border-0 shadow-sm mb-3"><div class="card-body p-3">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <div class="input-group flex-grow-1" style="flex-basis:260px;width:auto;min-width:0;"><span class="input-group-text bg-light border-end-0 text-muted"><i class="bi bi-search"></i></span><input type="search" id="dpkCari" class="form-control border-start-0 ps-0" placeholder="Cari nomor PKS, mitra, atau judul kegiatan" aria-label="Cari PKS" autocomplete="off"></div>
+                <div class="sel-a"><span class="sel-a-ic"><i class="bi bi-grid"></i></span><select name="divisi" id="dpkLay" class="sel-a-select" aria-label="Filter divisi"></select></div>
                 <div class="dpk-per" id="dpkPerWrap">
                     <button type="button" class="dpk-sa dpk-btn-per" id="dpkPerBtn" aria-expanded="false" aria-controls="dpkPerPanel" aria-haspopup="true"><span class="ic"><i class="bi bi-calendar3"></i></span><span class="k">Periode</span><span class="v" id="dpkPerLbl"></span><i class="bi bi-chevron-down c"></i></button>
                     <div class="dpk-per-panel" id="dpkPerPanel" role="dialog" aria-label="Tampilkan data berdasarkan" hidden>
@@ -474,12 +529,12 @@
                         <div class="note">Berlaku untuk PKS Selesai. Baru dan Draft selalu tampil semua.</div>
                     </div>
                 </div>
-                <button type="button" class="dpk-rst" id="dpkReset" title="Reset filter" aria-label="Reset filter" hidden><i class="bi bi-arrow-counterclockwise"></i></button>
+                <button type="button" class="btn-reset-filter" id="dpkReset" title="Reset filter" aria-label="Reset filter" hidden><i class="bi bi-arrow-counterclockwise"></i></button>
             </div>
-        </div>
+        </div></div>
 
-        <div class="dpk-card" style="overflow:hidden;">
-            <div class="dpk-tabs" id="dpkTabs"></div>
+        <div class="card border-0 shadow-sm overflow-hidden mb-4">
+            <div class="filter-tabs-wrapper"><div class="d-flex align-items-center gap-2 flex-wrap" id="dpkTabs"></div></div>
             <div id="dpkList"></div>
         </div>
 
@@ -489,15 +544,17 @@
         <aside class="dpk-sl" id="dpkSl" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="dpkSlNo">
             <div class="dpk-sl-head">
                 <div style="min-width:0;">
-                    <div class="k">PKS selesai</div>
+                    <div class="k" id="dpkSlK">PKS selesai</div>
                     <h2 id="dpkSlNo"></h2>
                     <div class="dpk-sub" id="dpkSlSub"></div>
                 </div>
                 <div class="dpk-sl-tools">
+                    <button type="button" class="dpk-x" id="dpkSlAlurBtn" aria-label="Sembunyikan alur" aria-pressed="false" title="Sembunyikan alur"><i class="bi bi-chevron-up"></i></button>
                     <button type="button" class="dpk-x wd" id="dpkSlWide" aria-label="Lebarkan panel" aria-pressed="false" title="Lebarkan panel (sembunyikan sidebar)"><i class="bi bi-arrows-angle-expand"></i></button>
                     <button type="button" class="dpk-x" id="dpkSlTutup" aria-label="Tutup" title="Tutup"><i class="bi bi-x-lg"></i></button>
                 </div>
             </div>
+            <div class="dpk-sl-alur" id="dpkSlAlur"></div>
             <div class="dpk-sl-tabs" id="dpkSlTabs" role="tablist">
                 <button type="button" class="dpk-sl-tab" role="tab" data-slt="pks" aria-selected="true">Dokumen PKS</button>
                 <button type="button" class="dpk-sl-tab" role="tab" data-slt="berkas" aria-selected="false">Berkas <span class="dpk-chip" id="dpkNBerkas">0</span></button>
@@ -517,6 +574,10 @@
                 </div>
                 <div class="dpk-sl-pane scroll" id="dpkPaneBerkas" hidden><div class="dpk-files" id="dpkBerkasList"></div></div>
             </div>
+            <div class="dpk-dock" id="dpkDock">
+              <div class="hintline" id="dpkDockHint"></div>
+              <div class="acts">
+                <a class="dpk-btn" id="dpkSlLanjut" href="#"><i class="bi bi-pencil-square"></i><span>Edit PKS</span></a>
             <div class="dpk-sl-foot">
                 <div class="dpk-dl" id="dpkDl">
                     <button type="button" class="dpk-btn pri" id="dpkDlBtn" aria-haspopup="true" aria-expanded="false"><i class="bi bi-download"></i><span id="dpkDlLbl">Unduh</span><i class="bi bi-chevron-down dpk-chev"></i><span class="dpk-prog"></span></button>
@@ -537,6 +598,8 @@
                         <button type="button" class="dpk-mi" role="menuitem" data-fmt="print"><span class="ic"><i class="bi bi-printer"></i></span><span><b>Cetak langsung</b><small>Buka dialog printer</small></span></button>
                     </div>
                 </div>
+            </div>
+              </div>
             </div>
             <div class="dpk-fv" id="dpkFv" hidden>
                 <div class="dpk-fv-top">
@@ -579,6 +642,35 @@
         var S = { q: '', lay: '', mode: 'bulan', bln: BLN0, thn: THN0, db: BLN0, dt: THN0, sb: BLN0, st: THN0, hal: 1 };
 
         function $(id) { return document.getElementById(id); }
+        /* ---- Alur waktu PKS: didisposisi -> dibuka Humas -> PKS dibuat (dipakai Detail Order Tahap 9 dan slide Lihat PKS) ---- */
+        function pksAlurHtml(w) {
+            var BL = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+            function p2(n) { return (n < 10 ? '0' : '') + n; }
+            function D(s) { var m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(s || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) : null; }
+            function tj(d) { return d.getDate() + ' ' + BL[d.getMonth()] + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()); }
+            function lama(a, b) {
+                var m = Math.max(0, Math.round((b - a) / 60000)), h = Math.floor(m / 60), hr = Math.floor(h / 24);
+                if (hr >= 1) { return hr + ' hari' + (h % 24 ? ' ' + (h % 24) + ' jam' : ''); }
+                if (h >= 1) { return h + ' jam' + (m % 60 ? ' ' + (m % 60) + ' mnt' : ''); }
+                return m + ' menit';
+            }
+            var disp = D(w.disp); if (!disp) { return ''; }
+            var buka = D(w.buka), sel = D(w.selesai), now = new Date();
+            var terbuka = !!buka || !!w.draft || !!sel;          // draf / selesai pasti sudah dibuka Humas
+            var ujung = sel || now, mulai2 = buka || disp;
+            var merah = !terbuka && !!w.lacak;                   // belum dibuka (hanya bila pelacakan baca tersedia)
+            var a = '<div class="pal-row">' +
+                '<div class="pal-st done"><div class="pal-dot">&#10003;</div><b>Didisposisi ke Humas</b><span>' + tj(disp) + '</span><span>Diverifikasi Tim Mitra</span></div>';
+            a += '<div class="pal-ln ' + (terbuka ? 'done' : (merah ? 'bad run' : 'run')) + '">' +
+                (terbuka ? (buka ? '<em>' + lama(disp, buka) + '</em>' : '') : '<em>' + (merah ? 'belum dibuka ' : '') + lama(disp, now) + (merah ? '' : ' &middot; berjalan') + '</em>') + '</div>';
+            a += '<div class="pal-st ' + (terbuka ? 'done' : (merah ? 'bad' : 'wait')) + '"><div class="pal-dot">' + (terbuka ? '&#10003;' : '2') + '</div><b>Dibuka Humas</b>' +
+                '<span>' + (buka ? tj(buka) : '') + '</span>' + (merah ? '<span class="sx">Belum dibuka</span>' : '') + '</div>';
+            a += '<div class="pal-ln ' + (sel ? 'done' : (terbuka ? 'run' : '')) + '">' + (terbuka ? '<em>' + lama(mulai2, ujung) + (sel ? '' : ' &middot; berjalan') + '</em>' : '') + '</div>';
+            a += '<div class="pal-st ' + (sel ? 'done' : (terbuka ? 'cur' : 'wait')) + '"><div class="pal-dot">' + (sel ? '&#10003;' : '3') + '</div><b>PKS dibuat</b><span>' + (sel ? tj(sel) : (terbuka ? 'Sedang diisi' : 'Menunggu')) + '</span></div></div>';
+            a += '<div class="pal-tot"><span>' + (sel ? 'Waktu pengerjaan Humas (sejak didisposisi sampai PKS dibuat)' : 'Sudah berjalan sejak didisposisi') + '</span><b>' + lama(disp, ujung) + '</b></div>';
+            return a;
+        }
+        function pksAlurData(p) { return { disp: p.masuk_at, buka: p.baca_at, selesai: p.selesai_waktu, draft: p.status === 'draft', lacak: !!p.baca_lacak }; }
         function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
         function rp(n) { return Math.round(n).toLocaleString('id-ID'); }
         function tglPendek(s) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? (+m[3]) + ' ' + BULAN_PENDEK[+m[2] - 1] + ' ' + m[1] : '-'; }
@@ -618,16 +710,65 @@
         /* ---------- potongan tampilan ---------- */
         /* Status Alur: nama tahap PKS (pill) */
         function pillHtml(p) {
-            /* Status Alur: PO Ditandatangani (PKS belum dimulai) > Penyusunan PKS (draf) > Menunggu TTD Klien (PKS selesai) > PKS Aktif (TTD klien sudah di-upload) */
+            /* Status Alur: Menunggu PKS (PKS belum dimulai) > Penyusunan PKS (draf) > Menunggu TTD Klien (PKS selesai) > PKS Aktif (TTD klien sudah di-upload) */
             var t, kls = p.status;
-            if (p.status === 'baru') { t = 'PO Ditandatangani'; }
+            if (p.status === 'baru') { t = 'Menunggu PKS'; }
             else if (p.status === 'draft') { t = 'Penyusunan PKS'; }
             else if (p.pks_ttd_lacak) { if (p.url_pks_ttd) { t = 'PKS Aktif'; } else { t = 'Menunggu TTD Klien'; kls = 'tunggu'; } }
             else { t = 'PKS Selesai'; }
             return '<span class="dpk-sp ' + esc(kls) + '"><i></i>' + t + '</span>';
         }
         /* Keterangan: nomor PKS, penanda sudah dibuka Humas, dan status TTD klien */
-        function ketHtml(p) { return nomorKontrakHtml(p) + bacaHtml(p); }
+        /* Waktu di bawah No. PKS: didisposisi, lalu dibuat (dan lamanya) atau lama berjalan */
+        function waktuPksHtml(p) {
+            function dj(s) { var m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(s || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) : null; }
+            function lm(a, z) { var mn = Math.max(0, Math.round((z - a) / 60000)), h = Math.floor(mn / 60), hr = Math.floor(h / 24); return hr >= 1 ? hr + ' hari' + (h % 24 ? ' ' + (h % 24) + ' jam' : '') : (h >= 1 ? h + ' jam' + (mn % 60 ? ' ' + (mn % 60) + ' mnt' : '') : mn + ' menit'); }
+            function tt(d) { return d.getDate() + ' ' + BULAN_PENDEK[d.getMonth()] + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+            var a = dj(p.masuk_at); if (!a) { return ''; }
+            var z = dj(p.selesai_waktu), now = new Date();
+            return '<div class="text-muted" style="font-size:.69rem;line-height:1.25;margin-top:3px;">Didisposisi ' + tt(a) + '</div>' +
+                (z ? '<div class="text-muted" style="font-size:.69rem;line-height:1.25;">Dibuat ' + tt(z) + '</div>' : '') +
+                '<div class="text-dark fw-semibold" style="font-size:.69rem;line-height:1.25;">' + (z ? 'Pengerjaan ' + lm(a, z) : 'Berjalan ' + lm(a, now)) + '</div>';
+        }
+        function ketHtml(p) {
+            /* Sama dengan kolom Keterangan di Daftar Order: baris Pelaksana (abu-abu kecil), judul status (tebal), lalu rincian abu-abu + penanda dibuka / TTD klien */
+            var h = '', judul = '', rinci = '', tanda = '';
+            if (p.ket_pelaksana) { h += '<div class="text-secondary fw-semibold" style="font-size:.7rem;line-height:1.25;margin-bottom:1px;">' + esc(p.ket_pelaksana) + '</div>'; }
+            var sudah = function (t) { return '<span class="text-success fw-semibold">' + t + '</span>'; };
+            var belum = function (t) { return '<span class="text-warning-emphasis fw-bold">' + t + '</span>'; };
+            if (p.status === 'selesai') {
+                judul = 'PKS selesai';
+                rinci = p.nomor_pks ? esc(p.nomor_pks) : '';
+                if (p.pks_ttd_lacak) { tanda = p.url_pks_ttd ? sudah('TTD klien di-upload ' + tglJam(p.pks_ttd_at)) + ' &middot; <a href="' + esc(p.url_pks_ttd) + '" target="_blank" rel="noopener" class="fw-bold text-decoration-none">Lihat</a>' : belum('Menunggu TTD klien'); }
+            } else if (p.status === 'draft') {
+                judul = 'Draf PKS tersimpan';
+                rinci = (p.total > 0) ? ('Terisi ' + p.terisi + ' dari ' + p.total + ' isian wajib') : 'Humas belum menyelesaikan PKS';
+            } else {
+                judul = 'Menunggu PKS dibuat';
+                rinci = p.masuk_at ? ('PO masuk Humas ' + tglJam(p.masuk_at)) : 'PO sudah diverifikasi Tim Mitra';
+                if (p.baca_lacak) { tanda = p.baca_at ? sudah('Dibuka Humas ' + tglJam(p.baca_at)) : belum('Belum dibuka Humas'); }
+            }
+            h += '<div class="text-dark fw-semibold" style="font-size:.74rem;line-height:1.25;">' + judul + '</div>';
+            if (rinci || tanda) { h += '<div class="text-muted" style="font-size:.69rem;line-height:1.25;margin-top:1px;">' + rinci + (rinci && tanda ? ' &middot; ' : '') + tanda + '</div>'; }
+            return h;
+        }
+        /* Tab Draft: Keterangan disalin persis dari kolom Keterangan Daftar Order (pelaksana, judul status, rincian + penanda dibaca) */
+        function ketOrderHtml(p) {
+            if (!p.ket_aksi && !p.ket_sub && !p.ket_detail && !p.ket_pelaksana) { return ketHtml(p); }
+            var h = '';
+            if (p.ket_pelaksana) { h += '<div class="text-secondary fw-semibold" style="font-size: 0.7rem; line-height: 1.25; margin-bottom: 1px;">' + esc(p.ket_pelaksana) + '</div>'; }
+            h += '<div class="text-dark fw-semibold" style="font-size: 0.74rem; line-height: 1.25;">' + esc(p.ket_sub || p.ket_aksi) + '</div>';
+            if (p.ket_detail) {
+                h += '<div class="text-muted mt-0.5" style="font-size: 0.69rem; line-height: 1.25;">' + esc(p.ket_detail) +
+                    (p.ket_baca ? ' &middot; <span class="' + (p.ket_baca_status === 'belum' ? 'text-warning-emphasis fw-bold' : 'text-success fw-semibold') + '">' + esc(p.ket_baca) + '</span>' : '') + '</div>';
+            }
+            return h;
+        }
+        /* Status Alur: disalin dari kolom Status Alur Daftar Order (tahap order saat ini); tanpa data order kembali ke pil PKS */
+        function pillOrderHtml(p) {
+            if (!p.ket_stage_label) { return pillHtml(p); }
+            return '<div class="d-flex flex-column align-items-center justify-content-center"><span class="' + esc(p.ket_stage_class) + '" style="white-space: nowrap;">' + esc(p.ket_stage_label) + '</span></div>';
+        }
         function statusHtml(p) { return pillHtml(p) + bacaHtml(p); }
         function bacaHtml(p) {
             var h = '';
@@ -635,6 +776,7 @@
                 h += p.baca_at ? '<div class="dpk-baca sudah"><i class="bi bi-envelope-open me-1"></i>Dibuka ' + tglJam(p.baca_at) + '</div>'
                                : '<div class="dpk-baca belum"><i class="bi bi-envelope me-1"></i>Belum dibuka Humas</div>';
             }
+            if (p.status === 'baru') { h += waktuPksHtml(p); }   // Didisposisi + lama berjalan
             // PKS selesai: status tanda tangan klien (di-upload Tim Mitra lewat menu PKS Mitra)
             if (p.status === 'selesai' && p.pks_ttd_lacak) {
                 h += p.url_pks_ttd ? '<div class="dpk-baca sudah"><i class="bi bi-patch-check me-1"></i>TTD klien di-upload ' + tglJam(p.pks_ttd_at) + ' &middot; <a href="' + esc(p.url_pks_ttd) + '" target="_blank" rel="noopener" style="font-weight:700;color:inherit;">Lihat</a></div>'
@@ -651,17 +793,23 @@
         function tipAksi(p, tombol) { return tombol; }
         function aksiHtml(p) {
             var form = BASE + '/pks/' + p.id + '/form';
-            // dua tombol ikon di semua status: Lihat PO (slide) dan Detail order, sama dengan Daftar PO
-            var ikon = '<button type="button" class="dpk-btn ic dpk-geser" data-po-lihat="' + p.id + '" title="Lihat PO" aria-label="Lihat PO"><i class="bi bi-eye"></i><span class="gl" style="--w:2.4em">Lihat</span></button>' +
-                (p.url_detail ? '<a class="dpk-btn ic dpk-geser" href="' + esc(p.url_detail) + '" title="Detail order" aria-label="Detail order"><i class="bi bi-box-arrow-up-right"></i><span class="gl" style="--w:3em">Detail</span></a>' : '');
-            if (p.status === 'selesai') {
-                return '<div class="dpk-acts">' + tipAksi(p, '<button type="button" class="dpk-btn pri dpk-geser" data-lihat="' + p.id + '" title="Lihat PKS" aria-label="Lihat PKS"><i class="bi bi-file-earmark-text"></i><span class="gl" style="--w:2em">PKS</span></button>') + ikon + '</div>';
+            // Gaya sama dengan kolom Aksi Daftar Order: tombol utama berlabel (selalu tampak), lalu tombol ikon kecil dengan tooltip (title). Tidak ada label yang bergeser.
+            var utama = function (ikon, label, judul, attr) { return '<' + (attr.indexOf('href=') === 0 ? 'a ' : 'button type="button" ') + attr + ' class="btn btn-sm btn-primary py-1 px-2 d-inline-flex align-items-center gap-1 shadow-sm" title="' + judul + '" aria-label="' + judul + '"><i class="bi ' + ikon + '"></i> <span>' + label + '</span></' + (attr.indexOf('href=') === 0 ? 'a' : 'button') + '>'; };
+            var ikonLihat = '<button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2" data-po-lihat="' + p.id + '" title="Lihat PO" aria-label="Lihat PO"><i class="bi bi-eye"></i></button>';
+            // Slot kosong (placeholder tak terlihat) menjaga susunan tombol tetap sejajar antar baris
+            var kosong = '<span class="btn btn-sm btn-outline-secondary py-1 px-2 invisible" aria-hidden="true"><i class="bi bi-box-arrow-up-right"></i></span>';
+            var detail = p.url_detail ? '<a class="btn btn-sm btn-outline-secondary py-1 px-2" href="' + esc(p.url_detail) + '" title="Detail order" aria-label="Detail order"><i class="bi bi-box-arrow-up-right"></i></a>' : kosong;
+            if (p.status === 'draft') {   // draf: tombol depan Edit PKS (ke form), ikon mata = Lihat PKS (Lihat PO ada di tab Berkas slide), lalu detail order
+                var ikonPks = '<button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2" data-lihat="' + p.id + '" title="Lihat PKS" aria-label="Lihat PKS"><i class="bi bi-eye"></i></button>';
+                return '<div class="dpk-acts">' + utama('bi-pencil-square', 'Edit PKS', 'Edit PKS', 'href="' + form + '"') + ikonPks + detail + '</div>';
+            }
+            if (p.status === 'selesai') {   // selesai: tombol depan Lihat PKS (ikon mata, buka slide), ikon pensil = Edit PKS (ke form), lalu detail order
+                var ikonEdit = '<a class="btn btn-sm btn-outline-secondary py-1 px-2" href="' + form + '" title="Edit PKS" aria-label="Edit PKS"><i class="bi bi-pencil-square"></i></a>';
+                return '<div class="dpk-acts">' + utama('bi-eye', 'Lihat PKS', 'Lihat PKS', 'data-lihat="' + p.id + '"') + ikonEdit + detail + '</div>';
             }
             // PKS baru (belum ada draf): langsung ke form Buat PKS. Ikon mata = slide PO, ikon panah = detail order.
-            if (p.status !== 'draft') { return '<div class="dpk-acts">' + tipAksi(p, '<a class="dpk-btn pri dpk-geser" href="' + form + '" title="Buat PKS" aria-label="Buat PKS"><i class="bi bi-file-earmark-plus"></i><span class="gl" style="--w:4.6em">Buat PKS</span></a>') + ikon + '</div>'; }
-            // Draf PKS: tombol utama membuka slide PO (seperti Daftar PO); Lanjutkan PKS ada di dock bawah slide
-            var detail = p.url_detail ? '<a class="dpk-btn ic dpk-geser" href="' + esc(p.url_detail) + '" title="Detail order" aria-label="Detail order"><i class="bi bi-box-arrow-up-right"></i><span class="gl" style="--w:3em">Detail</span></a>' : '';
-            return '<div class="dpk-acts">' + tipAksi(p, '<button type="button" class="dpk-btn dpk-geser" data-po-lihat="' + p.id + '" title="Lihat PO" aria-label="Lihat PO"><i class="bi bi-file-earmark-text"></i><span class="gl" style="--w:3.8em">Lihat PO</span></button>') + detail + '</div>';
+            if (p.status !== 'draft') { return '<div class="dpk-acts">' + utama('bi-file-earmark-plus', 'Buat PKS', 'Buat PKS', 'href="' + form + '"') + ikonLihat + detail + '</div>'; }
+            return '<div class="dpk-acts">' + utama('bi-file-earmark-text', 'Lihat PKS', 'Lihat PKS', 'data-lihat="' + p.id + '"') + ikonLihat + detail + '</div>';
         }
         /* Humas membuka Lihat PO: server mencatat tanggal baca (dipakai Map Kendali). Sekali per PO; gagal mencatat tidak mengganggu. */
         function catatBaca(p) {
@@ -703,15 +851,70 @@
             if (p.eb_sisa) { h += '<div class="text-danger fw-semibold" style="font-size: 0.725rem;">Sisa Rp ' + esc(p.eb_sisa) + '</div>'; }
             return h;
         }
-        // Kolom Nomor PO: nomor PO + waktu PO diverifikasi Tim Mitra / masuk ke Humas
-        function poCell(p) {
-            var h = '<span class="fw-bold text-primary small font-monospace d-block" style="word-break:break-all;" title="' + esc(p.nomor) + '">' + esc(p.nomor || '(belum bernomor)') + '</span>';
-            return h;
+        // Kolom No. PKS
+        function poCell(p) {   // kolom No. PKS (nomor PKS; belum ada sebelum PKS disimpan)
+            return p.nomor_pks
+                ? '<span class="fw-bold text-primary small font-monospace d-block" style="word-break:break-all;" title="' + esc(p.nomor_pks) + '">' + esc(p.nomor_pks) + '</span>'
+                : '<span class="text-muted fst-italic small d-block">Belum ada nomor</span>';
+        }
+        /* Lihat PO: slide baca-saja yang sama persis dengan Daftar PO (bukan tampilan lain). Gagal dimuat -> slide cadangan lama. */
+        function poBuatMuat() {
+            if (document.getElementById('poPanelMuat')) { return; }
+            if (!document.getElementById('poMuatCss')) {
+                var st = document.createElement('style'); st.id = 'poMuatCss';
+                st.textContent = '#poPanelMuat { position: fixed; inset: 0; z-index: 1079; background: rgba(15,23,42,.45); animation: poMuatBg .3s ease both; }' +
+                    '#poPanelMuat .pm-sl { position: absolute; top: 0; right: 0; bottom: 0; width: calc(100vw - var(--sidebar-expanded-width, 264px)); background: #e2e8f0; display: grid; place-content: center; justify-items: center; gap: 10px; color: #64748b; font-size: .85rem; box-shadow: -12px 0 40px rgba(15,23,42,.22); animation: poMuatSl .42s cubic-bezier(.22,.9,.25,1) both; }' +
+                    'body.sidebar-collapsed #poPanelMuat .pm-sl { width: calc(100vw - var(--sidebar-mini-width, 74px)); }' +
+                    '@media (max-width: 991.98px) { #poPanelMuat .pm-sl, body.sidebar-collapsed #poPanelMuat .pm-sl { width: 100vw; } }' +
+                    '#poPanelMuat .pm-sp { width: 22px; height: 22px; border: 2.5px solid #94a3b8; border-right-color: transparent; border-radius: 50%; animation: poMuatRot .7s linear infinite; }' +
+                    '@keyframes poMuatBg { from { opacity: 0; } to { opacity: 1; } }' +
+                    '@keyframes poMuatSl { from { transform: translateX(104%); } to { transform: none; } }' +
+                    '@keyframes poMuatRot { to { transform: rotate(1turn); } }';
+                document.head.appendChild(st);
+            }
+            var m = document.createElement('div');
+            m.id = 'poPanelMuat'; m.setAttribute('role', 'status');
+            m.innerHTML = '<div class="pm-sl"><span class="pm-sp"></span>Memuat dokumen PO...</div>';
+            document.body.appendChild(m);
+        }
+        var poPanelTimer = null, poPanelData = null;
+        function poPanelLepas() {
+            clearTimeout(poPanelTimer);
+            var m = document.getElementById('poPanelMuat'); if (m) { m.remove(); }
+            var f = document.getElementById('poPanelFr'); if (f) { f.remove(); }
         }
         function bukaPoSlide(id) {
-            var p = DATA.filter(function (x) { return String(x.id) === String(id); })[0];
-            if (!p || !window.PoSlide) { return; }
+            var p = cariKontrak(id);
+            if (!p) { return; }
             catatBaca(p);
+            if (document.getElementById('poPanelFr')) { return; }
+            poPanelData = p;
+            var sc = document.body.classList.contains('sidebar-collapsed') ? '&sc=1' : '';
+            poBuatMuat();
+            var f = document.createElement('iframe');
+            f.id = 'poPanelFr'; f.title = 'Panel PO'; f.setAttribute('allowtransparency', 'true');
+            f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:1080;background:transparent;color-scheme:normal;';
+            f.src = BASE + '/po-kegiatan/daftar?embed=1&lihat=1&ro=1&buka=' + encodeURIComponent(p.id) + sc + '&ph=1';
+            document.body.appendChild(f);
+            // slide tidak kunjung siap (gagal dimuat): pakai slide cadangan
+            poPanelTimer = setTimeout(function () { poPanelLepas(); bukaPoSlideLama(p); }, 12000);
+        }
+        window.addEventListener('message', function (e) {
+            if (e.origin !== window.location.origin) { return; }
+            var d = e.data;
+            if (!d || d.silopti !== 'po-panel') { return; }
+            if (d.jenis === 'siap') { clearTimeout(poPanelTimer); var m = document.getElementById('poPanelMuat'); if (m) { m.remove(); } return; }
+            if (d.jenis === 'tutup') {
+                clearTimeout(poPanelTimer);
+                var m2 = document.getElementById('poPanelMuat'); if (m2) { m2.remove(); }
+                var f = document.getElementById('poPanelFr');
+                if (f) { f.style.pointerEvents = 'none'; setTimeout(poPanelLepas, 460); }   // beri waktu animasi geser keluar
+                return;
+            }
+            if (d.jenis === 'keluar-selesai' || d.jenis === 'aksi' || d.jenis === 'edit') { poPanelLepas(); }
+        });
+        function bukaPoSlideLama(p) {
+            if (!p || !window.PoSlide) { return; }
             var form = BASE + '/pks/' + p.id + '/form', draft = (p.status === 'draft');
             var chrome = null;
             if (p.status !== 'selesai') {   // tampilan ala Daftar PO: badge, info, alur, dan dock tombol aksi
@@ -749,8 +952,8 @@
         }
         function gambarTab(d) {
             $('dpkTabs').innerHTML = ['semua', 'baru', 'draft', 'selesai'].map(function (k) {
-                return '<button type="button" class="dpk-pill' + (tab === k ? ' on' : '') + '" data-tab="' + k + '">' + (k === 'baru' && d.some(belumDibuka) ? '<span class="dpk-dot" title="Ada yang belum dibuka" style="margin-right:0"></span>' : '') + '<i class="bi ' + TAB_IKON[k] + '"></i>' + TAB_LABEL[k] +
-                    ' <span class="dpk-chip' + (k === 'baru' && jml(d, 'baru') > 0 ? ' dg' : '') + '">' + jml(d, k) + '</span></button>';
+                return '<button type="button" class="po-tab filter-tab-pill' + (tab === k ? ' active' : '') + '" data-tab="' + k + '">' + (k === 'baru' && d.some(belumDibuka) ? '<span class="dpk-dot" title="Ada yang belum dibuka" style="margin-right:0"></span>' : '') + '<i class="bi ' + TAB_IKON[k] + '"></i>' + TAB_LABEL[k] +
+                    ' <span class="count-chip' + (k === 'baru' && jml(d, 'baru') > 0 ? ' chip-danger' : '') + '">' + jml(d, k) + '</span></button>';
             }).join('');
         }
         function gambarDaftar(d) {
@@ -767,15 +970,16 @@
             }
 
             var alur = (tab !== 'baru');   // tab Perlu Tindakan: kolom Status Alur & Keterangan tidak ditampilkan
-            var tabel = '<div class="dpk-desk dpk-tw"><table class="table table-hover align-middle mb-0 dpk-table"><thead class="bg-light"><tr><th class="dpk-c" style="width:44px;">No</th><th style="width:155px;">No. &amp; Tgl Order</th><th style="width:170px;">Nomor PO</th><th style="min-width:260px;">Judul Kegiatan &amp; Klien</th><th class="dpk-c" style="width:110px;">Divisi OPTI</th><th style="width:150px;text-align:right;">Estimasi Biaya</th>' + (alur ? '<th class="dpk-c" style="width:150px;">Status Alur</th><th style="min-width:190px;">Keterangan</th>' : '') + '<th style="width:270px;">Aksi</th></tr></thead><tbody>' +
+            var punyaStatus = (tab !== 'baru' && tab !== 'draft');   // tab Draft: tanpa kolom Status Alur, Keterangan disalin dari Daftar Order
+            var tabel = '<div class="dpk-desk dpk-tw"><table class="table table-hover align-middle mb-0 dpk-table"><thead class="bg-light"><tr><th class="dpk-c" style="width:44px;">No</th><th style="width:155px;">No. &amp; Tgl Order</th><th style="width:170px;">No. PKS</th><th style="min-width:260px;">Judul Kegiatan &amp; Klien</th><th class="dpk-c" style="width:110px;">Divisi OPTI</th><th style="width:150px;text-align:right;">Estimasi Biaya</th>' + (alur ? (punyaStatus ? '<th class="dpk-c" style="width:150px;">Status Alur</th>' : '') + '<th style="min-width:190px;">Keterangan</th>' : '') + '<th class="dpk-c" style="width:220px;">Aksi</th></tr></thead><tbody>' +
                 pg.map(function (p, i) {
-                    return '<tr class="dpk-rise' + (belumDibuka(p) ? ' dpk-unread' : '') + '" style="animation-delay:' + (40 + i * 55) + 'ms"><td class="dpk-c dpk-sub">' + (mulai + i + 1) + '</td>' +
+                    return '<tr class="' + (belumDibuka(p) ? 'dpk-unread po-unread' : '') + '"><td class="dpk-c dpk-sub">' + (mulai + i + 1) + '</td>' +
                         '<td>' + orderCell(p) + '</td>' +
-                        '<td>' + poCell(p) + (alur ? '' : bacaHtml(p)) + '</td>' +
+                        '<td>' + poCell(p) + (alur ? waktuPksHtml(p) : bacaHtml(p)) + '</td>' +
                         '<td>' + judulCell(p) + '</td>' +
                         '<td class="dpk-c"><span class="badge rounded-pill bg-light text-dark border px-2 py-1 fw-semibold text-nowrap" style="font-size:.75rem;">' + esc(namaLayanan(p) || 'Belum Ditentukan') + '</span></td>' +
                         '<td style="white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;">' + biayaCell(p) + '</td>' +
-                        (alur ? '<td class="dpk-c">' + pillHtml(p) + '</td><td>' + ketHtml(p) + '</td>' : '') + '<td>' + aksiHtml(p) + '</td></tr>';
+                        (alur ? (punyaStatus ? '<td class="dpk-c">' + pillOrderHtml(p) + '</td>' : '') + '<td>' + ketOrderHtml(p) + '</td>' : '') + '<td class="dpk-c">' + aksiHtml(p) + '</td></tr>';
                 }).join('') + '</tbody></table></div>';
             var kartu = '<div class="dpk-mob">' + pg.map(function (p) {
                 return '<div class="dpk-pcard">' + (p.order ? '<div class="dpk-sub" style="margin-bottom:2px;">' + esc(p.order) + (p.tanggal_order ? ' &middot; ' + esc(p.tanggal_order) : '') + '</div>' : '') + nomorKontrakHtml(p) + '<span class="dpk-tag">' + esc(namaLayanan(p)) + '</span>' +
@@ -932,8 +1136,10 @@
                 '<div class="kd-dic" style="background:' + c[0] + ';color:' + c[1] + '"><i class="bi ' + esc(o.ikon) + '"></i></div><div class="kd-dbody">' +
                 '<div class="kd-dh"><h6>' + esc(o.label) + '</h6><span class="kd-bdw"><span class="kd-bd ' + (o.ada ? 'ok' : 'no') + '"><i class="bi ' + (o.ada ? 'bi-check-lg' : 'bi-dash-lg') + '"></i>' + esc(o.ada ? (o.badge || 'Tersedia') : (o.kosong || 'Belum Ada')) + '</span>' + (o.extra || '') + '</span></div>' +
                 '<p class="kd-dsub">' + esc(o.sub) + '</p>' +
-                '<div class="kd-acts">' + aksi + '<span class="sp"></span><button type="button" class="kd-bdt" data-dok-toggle aria-expanded="' + (buka ? 'true' : 'false') + '">Detail <i class="bi bi-chevron-down ch"></i></button></div>' +
-                '<div class="kd-dt"><div><div class="in">' + isi + '</div></div></div></div></div>';
+                (o.tetap != null ? o.tetap :
+                    '<div class="kd-acts">' + aksi + '<span class="sp"></span><button type="button" class="kd-bdt" data-dok-toggle aria-expanded="' + (buka ? 'true' : 'false') + '">Detail <i class="bi bi-chevron-down ch"></i></button></div>' +
+                    '<div class="kd-dt"><div><div class="in">' + isi + '</div></div></div>') +
+                '</div></div>';
         }
         function pillBayar(j) {
             var s = j.lunas ? { t: 'Lunas', k: 'ok', i: 'bi-check-circle-fill' } : ((j.kesanggupan && j.kesanggupan.ada) ? { t: 'Lunas (Surat Kesanggupan)', k: 'skb', i: 'bi-file-earmark-check-fill' } : { t: 'Belum Lunas', k: 'warn', i: 'bi-hourglass-split' });
@@ -948,7 +1154,7 @@
             return '<div class="kd-tm">' + info + aksi + '</div>';
         }
         /* Tab Berkas = berkas milik PO (sama seperti tab Berkas di slide PO Humas): surat masuk, proposal, penawaran, surat kesanggupan, bukti pembayaran */
-        var berkasSeq = 0, fvSeq = 0;
+        var berkasSeq = 0, fvSeq = 0, berkasP = null;
         /* ---------- Map Kendali (F.PJT-12-03/1), sama dengan slide PO Humas ---------- */
         var MK = null;
         function tglMap(s) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || ''); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; }
@@ -1014,16 +1220,21 @@
                 aksi: '<button type="button" class="kd-btn pri" data-mk-lihat><i class="bi bi-eye"></i>Lihat Pratinjau</button><button type="button" class="kd-btn" data-mk-cetak><i class="bi bi-printer"></i>Cetak</button>',
                 isi: '<div class="kd-dk" style="border-left-color:#1e293b"><i class="bi bi-info-circle"></i> Tanggal terisi otomatis dari sistem (jam tidak ditampilkan). Ikon gembok = tahap belum dilalui.</div>' });
             n++;
-            // PO bertanda tangan (kalau sudah diunggah)
-            if (j.po_ttd && j.po_ttd.ada && j.po_ttd.url) {
-                n++;
-                var mt = [];
-                if (j.po_ttd.oleh) { mt.push(['Diunggah oleh', j.po_ttd.oleh, 'n']); }
-                if (j.po_ttd.at) { mt.push(['Tanggal unggah', tglPendek(String(j.po_ttd.at).slice(0, 10)), 'n']); }
-                if (j.po_ttd.nama) { mt.push(['Berkas Fisik', j.po_ttd.nama, 'fl', 1]); }
-                h += dokKartu({ kunci: 'po_ttd', ikon: 'bi-pen-fill', warna: 'success', label: 'PO Bertanda Tangan', sub: 'PO yang sudah ditandatangani Ketua Tim, diunggah dari Tahap 8 detail order',
-                    ada: true, badge: 'Sudah di TTD', bukaAwal: false, url: j.po_ttd.url, subFv: j.po_ttd.nama || '', meta: mt });
-            }
+            // Dokumen PO: satu kartu, dua baris. Baris 1 = PO versi sistem (belum TTD basah, selalu ada), baris 2 = PO bertanda tangan (setelah diunggah Ketua Tim)
+            var ttdAda = !!(j.po_ttd && j.po_ttd.ada && j.po_ttd.url);
+            var urlSis = (berkasP && berkasP.url_dok) || '';
+            var nomorPo = (j.po && j.po.nomor) || '';
+            var btnBerkas = function (url, judul, sub) {
+                var off = url ? '' : ' disabled';
+                return '<div class="ac"><button type="button" class="kd-btn pri" data-bk-lihat="' + esc(url) + '" data-judul="' + esc(judul) + '" data-sub="' + esc(sub) + '"' + off + '><i class="bi bi-eye"></i>Lihat Pratinjau</button>' +
+                    '<button type="button" class="kd-btn" data-bk-tab="' + esc(url) + '"' + off + '><i class="bi bi-box-arrow-up-right"></i>Buka Tab Baru</button></div>';
+            };
+            var infoTtd = ttdAda ? ('Diunggah ' + esc(j.po_ttd.oleh || '') + (j.po_ttd.at ? ' &middot; ' + esc(tglPendek(String(j.po_ttd.at).slice(0, 10))) : '')) : 'Belum diunggah oleh Ketua Tim';
+            if (urlSis) { n++; }
+            if (ttdAda) { n++; }
+            h += dokKartu({ kunci: 'po_dok', ikon: 'bi-file-earmark-text-fill', warna: 'success', label: 'Dokumen PO', sub: 'PO versi sistem dan PO bertanda tangan', ada: true, badge: ttdAda ? 'Sudah di TTD' : 'Belum di TTD',
+                tetap: '<div class="kd-sr"><div class="t"><b>PO versi sistem</b><span>Belum memakai tanda tangan basah</span></div>' + btnBerkas(urlSis, 'PO (versi sistem)', nomorPo) + '</div>' +
+                    '<div class="kd-sr' + (ttdAda ? '' : ' kosong') + '"><div class="t"><b>PO bertanda tangan</b><span>' + infoTtd + '</span></div>' + btnBerkas(ttdAda ? j.po_ttd.url : '', 'PO Bertanda Tangan', ttdAda ? (j.po_ttd.nama || '') : '') + '</div>' });
             (j.dokumen || []).forEach(function (dk) {
                 var ada = !!(dk.ada && dk.url);
                 if (ada) { n++; }
@@ -1039,6 +1250,7 @@
         }
         function gambarBerkas(p) {
             var no = ++berkasSeq;
+            berkasP = p;
             dokBuka = {};
             $('dpkNBerkas').textContent = '0';
             if (p.layanan === 'sertifikasi') {
@@ -1079,8 +1291,15 @@
             if (!p) { return; }
             clearTimeout(slTimer);
             slId = p.id;
-            $('dpkSlNo').textContent = p.nomor_pks;
-            $('dpkSlSub').textContent = p.mitra + (p.selesai_at ? ' · Selesai ' + tglPendek(p.selesai_at) : '');
+            var draf = (p.status === 'draft');
+            $('dpkSlK').textContent = draf ? 'Draf PKS' : 'PKS selesai';
+            $('dpkSlNo').textContent = p.nomor_pks || (draf ? 'Draf PKS' : '');
+            $('dpkSlSub').textContent = p.mitra + (!draf && p.selesai_at ? ' · Selesai ' + tglPendek(p.selesai_at) : '');
+            $('dpkSlLanjut').href = BASE + '/pks/' + p.id + '/form';   // Edit PKS (draf maupun selesai): tombol di dock bawah slide
+            $('dpkSlLanjut').classList.toggle('pri', draf);            // draf: Edit PKS jadi tombol utama; selesai: Unduh yang utama
+            $('dpkDockHint').textContent = draf ? 'Draf PKS belum selesai. Lanjutkan pengisian lewat Edit PKS.' : 'Ada yang perlu diperbaiki? Gunakan Edit PKS.';
+            var ft = $('dpkSl').querySelector('.dpk-sl-foot'); if (ft) { ft.style.display = draf ? 'none' : ''; }   // draf belum bisa diunduh
+            $('dpkSlAlur').innerHTML = pksAlurHtml(pksAlurData(p));   // alur waktu: didisposisi > dibuka > dibuat
             gambarBerkas(p);
             tutupMenu();
             $('dpkSlLoad').classList.remove('off');
@@ -1102,6 +1321,18 @@
             slTimer = setTimeout(function () { $('dpkSlFrame').src = 'about:blank'; }, 480);
         }
         terapkanWide();
+        /* Alur di atas slide bisa disembunyikan (pilihan diingat, sama dengan slide Daftar PO) */
+        var alurCmp = false;
+        try { alurCmp = localStorage.getItem('siloptiShCmp') === '1'; } catch (e) {}
+        function terapkanAlur() {
+            $('dpkSl').classList.toggle('cmp', alurCmp);
+            var bt = $('dpkSlAlurBtn');
+            bt.innerHTML = '<i class="bi ' + (alurCmp ? 'bi-chevron-down' : 'bi-chevron-up') + '"></i>';
+            bt.title = alurCmp ? 'Tampilkan alur' : 'Sembunyikan alur';
+            bt.setAttribute('aria-label', bt.title); bt.setAttribute('aria-pressed', alurCmp ? 'true' : 'false');
+        }
+        $('dpkSlAlurBtn').addEventListener('click', function () { alurCmp = !alurCmp; try { localStorage.setItem('siloptiShCmp', alurCmp ? '1' : '0'); } catch (e) {} terapkanAlur(); });
+        terapkanAlur();
         /* Zoom pratinjau: menekan tombol zoom milik halaman PKS di dalam iframe (satu halaman asal), lalu menampilkan angkanya di sini */
         var ZM_ID = { out: 'dpkZo', 'in': 'dpkZi', fit: 'dpkZf', reset: 'dpkZl' };
         function labelZoom() {
@@ -1272,6 +1503,7 @@
             if ((el = e.target.closest('[data-dok-semua]'))) { var sb = el.getAttribute('data-dok-semua') === '1'; Array.prototype.forEach.call($('dpkBerkasList').querySelectorAll('[data-dok]'), function (kd2) { kd2.classList.toggle('open', sb); dokBuka[kd2.getAttribute('data-dok')] = sb; var b2 = kd2.querySelector('[data-dok-toggle]'); if (b2) { b2.setAttribute('aria-expanded', sb ? 'true' : 'false'); } }); return; }
             if (e.target.closest('[data-mk-lihat]')) { bukaMap(); return; }
             if (e.target.closest('[data-mk-cetak]') || e.target.closest('#dpkFvCetak')) { if (MK) { cetakMap(MK); } return; }
+            if ((el = e.target.closest('[data-bk-tab]'))) { if (el.getAttribute('data-bk-tab')) { window.open(el.getAttribute('data-bk-tab'), '_blank', 'noopener'); } return; }
             if ((el = e.target.closest('[data-bk-lihat]'))) { bukaFv(el.getAttribute('data-bk-lihat'), el.getAttribute('data-judul') || 'Berkas', el.getAttribute('data-sub') || ''); return; }
             if (e.target.closest('#dpkFvTutup')) { tutupFv(); return; }
             if ((el = e.target.closest('[data-zm]'))) { aksiZoom(el.getAttribute('data-zm')); return; }

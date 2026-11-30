@@ -88,6 +88,8 @@
 <script>
 (function () {
     var sl = document.getElementById('psSl'), sc = document.getElementById('psScrim');
+    /* Slide dipindah ke body: di Detail Order markup-nya ada di dalam tab Tahap 9 yang disembunyikan, jadi tidak akan tampil saat dibuka dari tahap lain (mis. tombol Lihat PO di Tahap 8) */
+    if (sl && sc && sl.parentNode !== document.body) { document.body.appendChild(sc); document.body.appendChild(sl); }
     if (!sl) { return; }
     var WORKER = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
     var STEPS = [50, 67, 80, 90, 100, 110, 125, 150, 175, 200, 250];

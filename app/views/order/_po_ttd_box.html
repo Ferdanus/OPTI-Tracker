@@ -1,0 +1,80 @@
+<div class="mt-3" id="poTtdBox">
+    <check if="{{ @po_alur.ttd.ada }}">
+        <true>
+        <check if="{{ @po_alur.info.html && !@po_alur.form_revisi }}">
+        <div class="pa-berkas">
+            <span class="pa-bk-ck"><i class="bi bi-check-lg"></i></span>
+            <div class="pa-bk-t">
+                <b>PO bertanda tangan sudah diunggah</b>
+                <span>{{ @po_alur.ttd.nama }} &middot; Diunggah {{ @po_alur.ttd.at }} oleh {{ @po_alur.ttd.oleh }}<check if="{{ @po_alur.ttd.asal }}"> &middot; {{ @po_alur.ttd.asal }} diubah otomatis ke PDF</check></span>
+            </div>
+            <div class="pa-bk-b">
+                <a class="btn btn-outline-dark btn-sm fw-semibold" href="{{ @po_alur.ttd.url_lihat }}" target="_blank" rel="noopener"><i class="bi bi-eye me-1"></i> Lihat</a>
+                <a class="btn btn-outline-dark btn-sm fw-semibold" href="{{ @po_alur.ttd.url_lihat }}?unduh=1"><i class="bi bi-download me-1"></i> Unduh</a>
+            </div>
+        </div>
+        </check>
+            <check if="{{ !(@po_alur.info.html && !@po_alur.form_revisi) }}">
+            <include href="order/_kartu_dokumen_css.html" />
+            <div class="kt-doc">
+                <a class="kt-th" href="{{ @po_alur.ttd.url_lihat }}" target="_blank" rel="noopener" aria-label="Lihat PO bertanda tangan" title="Lihat PO bertanda tangan"><div class="kt-th-mock" aria-hidden="true"><div class="lg"><i></i><i></i></div><div class="t"></div><div class="n"></div><div class="l"></div><div class="l"></div><div class="l"></div><div class="l"></div><div class="l s"></div><div class="l"></div><div class="l"></div><div class="l"></div><div class="l"></div><div class="l s"></div><div class="l"></div><div class="l"></div><div class="l"></div></div><span class="kt-th-tag">PDF</span></a>
+                <div style="min-width:0;">
+                    <h5 class="kt-doc-st"><span class="ck"><i class="bi bi-check-lg"></i></span>PO sudah ditandatangani</h5>
+                    <div class="kt-doc-no" style="word-break:break-word;">{{ @po_alur.ttd.nama }}</div>
+                    <div class="kt-grid">
+                        <div><small>Di-upload</small><span>{{ @po_alur.ttd.at }}</span></div>
+                        <div><small>Oleh</small><span>{{ @po_alur.ttd.oleh }}</span></div>
+                        <div><small>Nomor PO</small><span>{{ @po_kegiatan.nomor_po }}</span></div>
+                        <check if="{{ @po_alur.ttd.asal }}"><div><small>Format</small><span>{{ @po_alur.ttd.asal }} diubah otomatis ke PDF</span></div></check>
+                    </div>
+                </div>
+            </div>
+            <check if="{{ !@po_alur.ttd.kontrak_ada }}">
+                <div class="pt-next"><span class="pt-dot"></span><div><b>PO Aktif penuh.</b> Laporan Akhir (Tahap 10) sudah terbuka. PKS dibuat Humas di Tahap 9, dan BAST (Tahap 11) terbuka setelah PKS dibuat dan Laporan Akhir selesai.</div></div>
+            </check>
+            </check>
+        </true>
+        <false>
+            <check if="{{ @po_alur.ttd.boleh_unggah }}">
+                <div class="pt-drop" id="poTtdDrop">
+                    <i class="bi bi-cloud-arrow-up pt-ico"></i>
+                    <div class="flex-grow-1" style="min-width:200px;" id="poTtdInfo" title="Cetak PO, tandatangani, lalu unggah. PDF, atau foto JPG/PNG (bisa pilih beberapa foto sekaligus, maks. 10). Foto otomatis digabung jadi satu PDF. Maks. 30 MB. Tarik file ke sini atau pilih dari komputer.">
+                        <div class="fw-semibold">Berkas PO bertanda tangan <span class="badge rounded-pill bg-light text-secondary border ms-1" style="font-size:.68rem;letter-spacing:.04em;text-transform:uppercase;">Opsional</span></div>
+                        <div class="small text-secondary">Bisa diunggah kapan saja, tidak menghalangi alur.</div>
+                    </div>
+                    <a href="{{ @po_alur.ttd.url_cetak }}" target="_blank" rel="noopener" class="btn btn-outline-dark btn-sm fw-semibold" id="poTtdCetak"><i class="bi bi-printer me-1"></i> Cetak PO</a>
+                    <button type="button" class="btn btn-dark btn-sm px-3" id="poTtdPilih" onclick="document.getElementById('poTtdFile').click()"><i class="bi bi-upload me-1"></i> Pilih file</button>
+                </div>
+                <div class="pt-file d-none" id="poTtdTerpilih">
+                    <i class="bi bi-file-earmark-pdf pt-ico" id="poTtdIkonPilih"></i>
+                    <div class="flex-grow-1" style="min-width:200px;">
+                        <div class="fw-semibold" style="word-break:break-word;" id="poTtdNamaPilih"></div>
+                        <div id="poTtdTagPilih"></div>
+                        <div class="pt-prog d-none" id="poTtdProg"><div id="poTtdBar"></div></div>
+                    </div>
+                    <div class="d-flex gap-2 flex-wrap" id="poTtdAksiPilih">
+                        <button type="button" class="btn btn-outline-dark btn-sm" id="poTtdUlang"><i class="bi bi-arrow-repeat me-1"></i> Pilih ulang</button>
+                        <button type="button" class="btn btn-outline-dark btn-sm d-none" id="poTtdTambah"><i class="bi bi-plus-lg me-1"></i> Tambah foto</button>
+                        <button type="button" class="btn btn-outline-dark btn-sm" id="poTtdLihat"><i class="bi bi-eye me-1"></i> Lihat file</button>
+                        <button type="button" class="btn btn-dark btn-sm fw-semibold px-3" id="poTtdUpload"><i class="bi bi-cloud-arrow-up me-1"></i> Upload PO</button>
+                    </div>
+                    <div class="pt-list d-none" id="poTtdDaftar"></div>
+                </div>
+                <div class="small text-secondary mt-2 d-none" id="poTtdSiap"></div>
+                <div class="pt-warn d-none" id="poTtdWarn" role="alert"></div>
+            </check>
+        </false>
+    </check>
+    <check if="{{ @po_alur.ttd.boleh_unggah }}">
+        <input type="file" id="poTtdFile" multiple accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" style="display:none;">
+    </check>
+    <!-- PO bertanda tangan opsional: tidak ada lagi tombol "Lanjut ke Tahap 9" yang terkunci. PO Aktif langsung membuka PKS, Laporan Akhir, dan BAST. Tombol Cetak PO ada di strip berkas di atas. -->
+    <check if="{{ @po_alur.ttd.ada && !@kontrak_panel.alur && !@kontrak_panel.menunggu }}">
+        <div class="mt-3 d-flex gap-2 flex-wrap align-items-center">
+            <button type="button" class="btn btn-primary btn-sm fw-semibold shadow-sm" onclick="switchStage({{ @kontrak_panel.menunggu ? 10 : 9 }}, true)">
+                Lanjut ke Tahap {{ @kontrak_panel.menunggu ? '9 (PKS)' : (@kontrak_panel.alur ? '10 (BAST)' : '9 (BAST)') }} <i class="bi bi-arrow-right ms-1"></i>
+            </button>
+        </div>
+    </check>
+    <div id="poTtdPesan" class="small mt-2 text-danger" style="min-height:18px;"></div>
+</div>

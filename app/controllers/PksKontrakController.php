@@ -120,7 +120,7 @@ class PksKontrakController extends Controller {
                 }
             }
 
-            $ekstra = ['selesai_at' => '', 'file_word' => '', 'logo_url' => '', 'logo_kb' => 0, 'pks_ttd_lacak' => false, 'pks_ttd_at' => '', 'url_pks_ttd' => ''];
+            $ekstra = ['selesai_at' => '', 'selesai_waktu' => '', 'file_word' => '', 'logo_url' => '', 'logo_kb' => 0, 'pks_ttd_lacak' => false, 'pks_ttd_at' => '', 'url_pks_ttd' => ''];
             if ($k && $k['status'] === 'selesai') {
                 // PKS bertanda tangan klien (di-upload Tim Mitra). Kolomnya dibuat otomatis oleh PksMitraController::pastikanKolom.
                 if (array_key_exists('pks_ttd_file', $k)) {
@@ -131,6 +131,7 @@ class PksKontrakController extends Controller {
                     }
                 }
                 $ekstra['selesai_at'] = substr((string) $k['selesai_at'], 0, 10);
+                $ekstra['selesai_waktu'] = (string) $k['selesai_at'];   // tanggal + jam penuh (untuk alur waktu pengerjaan)
                 $ekstra['file_word'] = $this->namaBerkas($k, $vals, 'docx');
                 if (!empty($k['logo_file'])) {
                     $pl = $this->dirLogo() . '/' . basename((string) $k['logo_file']);
@@ -218,6 +219,13 @@ class PksKontrakController extends Controller {
         ];
 
         $f3->set('kontrak_json', json_encode($data, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP));
+        // ?fragment=1 : hanya isi form (tanpa layout), dipasang langsung di kartu Tahap 9 Detail Order (bukan di dalam iframe), sama seperti form BAST
+        if ((string) $f3->get('GET.fragment') === '1') {
+            header('Content-Type: text/html; charset=utf-8');
+            header('Cache-Control: private, no-store');
+            echo \Template::instance()->render('kontrak/form.html');
+            return;
+        }
         $this->render('kontrak/form.html', 'PKS untuk ' . $po['nomor_po'], 'kontrak');
     }
 
@@ -741,6 +749,14 @@ class PksKontrakController extends Controller {
             $lunas = $ro ? !empty($ro['bayar_lunas']) : false;
             $h['punya_info_order'] = $ro !== null;
             $h['order']            = $ro ? (string) ($ro['nomor_order'] ?? '') : '';
+            $h['ket_pelaksana']    = $ro ? (string) ($ro['keterangan_pelaksana'] ?? '') : '';   // baris "Pelaksana: ..." di kolom Keterangan, sama dengan Daftar Order
+            $h['ket_aksi'] = $ro ? (string) ($ro['keterangan_aksi'] ?? '') : '';
+            $h['ket_sub'] = $ro ? (string) ($ro['keterangan_sub'] ?? '') : '';
+            $h['ket_detail'] = $ro ? (string) ($ro['keterangan_detail'] ?? '') : '';
+            $h['ket_baca'] = $ro ? (string) ($ro['keterangan_baca'] ?? '') : '';
+            $h['ket_baca_status'] = $ro ? (string) ($ro['po_baca_status'] ?? '') : '';
+            $h['ket_stage_label'] = $ro ? (string) ($ro['stage_label'] ?? '') : '';   // pil Status Alur, sama dengan Daftar Order
+            $h['ket_stage_class'] = $ro ? (string) ($ro['stage_class'] ?? '') : '';
             $h['nomor_permintaan'] = $ro ? (string) ($ro['nomor_permintaan'] ?? '') : '';
             $h['tanggal_order']    = ($ro && !empty($ro['tanggal_masuk'])) ? date('d/m/Y', strtotime($ro['tanggal_masuk'])) : '';
             $h['media_label']      = $pm[0];

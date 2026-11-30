@@ -202,6 +202,7 @@
     .dpk-v.flash { animation: dpkFlash 1.1s ease; }
     @keyframes dpkFlash { 0%, 60% { background: #cbd5e1; box-shadow: 0 0 0 3px #cbd5e1; } 100% { box-shadow: 0 0 0 0 transparent; } }
     .dpk-preview .dpk-sheet { zoom: var(--dpk-zoom, 1); }
+    .dpk-preview { touch-action: pan-x pan-y; }   /* cubit dua jari memperbesar/memperkecil pratinjau, bukan seluruh halaman */
 
     /* ---------- Popup ---------- */
     .dpk-dlg { position: fixed; inset: 0; z-index: 1090; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(15,23,42,.55); opacity: 0; transition: opacity .15s; }
@@ -279,7 +280,12 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
 @media (min-width: 992px) {
     html.dpk-dlm .po-live-card { position: sticky; top: 12px; z-index: 5; height: calc(100vh - 24px); min-height: 420px; }
     html.dpk-dlm .po-sticky-bar .d-xl-none { display: none !important; }
-}</style>
+}
+/* Di Detail Order form PKS dipasang langsung di halaman (tanpa iframe), kelas dpk-inl pada #dpkRoot. Kartu pratinjau memakai sticky bawaan tema PO (menempel di bawah bar atas, mulus). */
+.dpk-root.dpk-inl .pp-back, .dpk-root.dpk-inl #dpkBtnKembali { display: none !important; }
+.dpk-root.dpk-inl .pp-head > div:first-child { display: none !important; }
+.dpk-root.dpk-inl .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
+</style>
 <include href="petunjuk_operasional/_tema_po.html" />
 <include href="kontrak/_dialog_nomor_kontrak.html" />
     
@@ -609,8 +615,10 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
         /* ---------- State (dari server) ---------- */
         var poAktif = KONTRAK.po;
         /* Dibuka di dalam Detail Order (Tahap 9, ?embed=1): selesai -> halaman induk pindah ke Tahap 9 (BAST terbuka); tombol Kembali disembunyikan. */
-        var DALAM_DETAIL = document.documentElement.classList.contains('dpk-dlm');
-        var BATAS_SPLIT = DALAM_DETAIL ? 992 : 1200;   // lebar minimal agar form dan pratinjau berdampingan
+        var INLINE_HOST = window.KT_INLINE === true;   // dipasang langsung di Detail Order oleh halaman induk (tanpa iframe)
+        var DALAM_DETAIL = INLINE_HOST || document.documentElement.classList.contains('dpk-dlm');
+        var BATAS_SPLIT = (DALAM_DETAIL && !INLINE_HOST) ? 992 : 1200;   // lebar minimal agar form dan pratinjau berdampingan (di bingkai iframe Detail Order mulai 992px)
+        if (INLINE_HOST && document.getElementById('dpkRoot')) { document.getElementById('dpkRoot').classList.add('dpk-inl'); }
         if (DALAM_DETAIL) { window.__poEmbedTop = true; }   // dialog nomor kontrak memakai penanda ini untuk memindahkan halaman induk
         function pergiHalaman(url) {
             var w = window;
@@ -958,7 +966,7 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
                 '<p class="c">ANTARA</p><p class="c"><b>' + perusahaan + '</b></p><p class="c">DENGAN</p>' +
                 '<p class="c"><b>BALAI BESAR STANDARDISASI DAN PELAYANAN<br>JASA INDUSTRI SELULOSA</b></p>' +
                 '<p class="c">TENTANG</p><p class="c"><b>' + judul + '</b></p>' +
-                '<div class="dpk-nomor">NOMOR : ' + V('nomorPihakPertama', T('nomorPihakPertama')) + ' &nbsp;(Nomor Pihak Pertama)<br>NOMOR : ' + nomor + '</div>' +
+                '<div class="dpk-nomor">NOMOR : ' + V('nomorPihakPertama', T('nomorPihakPertama')) + (T('nomorPihakPertama') === '' ? ' &nbsp;(Nomor Pihak Pertama)' : '') + '<br>NOMOR : ' + nomor + '</div>' +
                 '<p>' + tanggalKalimat + '</p>' +
                 '<table class="k">' + kv('1.', 'Nama', V('ttdNama', T('ttdNama'))) + kv('', 'Jabatan', V('ttdJabatan', T('ttdJabatan'))) + kv('', 'Alamat', V('alamatPerusahaan', T('alamatPerusahaan'))) + '</table>' +
                 '<p class="dpk-para">dalam hal ini bertindak untuk dan atas nama ' + perusahaan + ', untuk selanjutnya disebut PIHAK PERTAMA</p>' +
@@ -1673,7 +1681,7 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
         function setMode(m) {
             if (m !== 'form' && m !== 'preview') { m = 'split'; }
             modeLihat = m;
-            var bp = document.documentElement.classList.contains('dpk-dlm') ? 'lg' : 'xl';   // di Detail Order bingkai lebih sempit: berdampingan mulai 992px
+            var bp = (DALAM_DETAIL && !INLINE_HOST) ? 'lg' : 'xl';   // di Detail Order bingkai lebih sempit: berdampingan mulai 992px
             $('dpkFormCol').className = m === 'form' ? 'col-12' : (m === 'preview' ? 'd-none' : 'col-12 col-' + bp + '-7');
             $('dpkPvCol').className = m === 'form' ? 'd-none' : (m === 'preview' ? 'col-12' : 'col-12 col-' + bp + '-5');
             document.querySelectorAll('#dpkVm .po-mode-btn').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-dpk-mode') === m); });
@@ -1693,6 +1701,30 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
         $('dpkZi').addEventListener('click', function () { zoomNilai = Math.min(1.6, Math.round((zoomSkala + 0.1) * 100) / 100); zoomMode = 'manual'; terapkanZoom(); });
         $('dpkZf').addEventListener('click', function () { zoomMode = 'fit'; terapkanZoom(); });
         $('dpkZl').addEventListener('click', function () { zoomMode = 'manual'; zoomNilai = 1; terapkanZoom(); });
+        /* Pratinjau otomatis pas selebar kartu (mode Fit) dan tetap pas kalau lebar kartu berubah (jendela diubah, sidebar dibuka/ditutup). */
+        try { if (window.ResizeObserver && $('dpkPages')) { new ResizeObserver(function () { if (zoomMode === 'fit') { terapkanZoom(); } }).observe($('dpkPages')); } } catch (e) {}
+        /* Zoom dua jari: cubit di touchpad (browser mengirimnya sebagai Ctrl + roda) atau di layar sentuh. Tombol zoom tetap ada. Titik di bawah jari tetap di tempatnya. */
+        (function () {
+            var kotak = $('dpkPages'); if (!kotak) { return; }
+            function ubahZoom(z, cx, cy) {
+                var r = kotak.getBoundingClientRect(), ox = cx - r.left, oy = cy - r.top;
+                var rx = (kotak.scrollLeft + ox) / Math.max(1, kotak.scrollWidth), ry = (kotak.scrollTop + oy) / Math.max(1, kotak.scrollHeight);
+                zoomNilai = Math.max(0.3, Math.min(1.6, Math.round(z * 1000) / 1000)); zoomMode = 'manual'; terapkanZoom();
+                kotak.scrollLeft = rx * kotak.scrollWidth - ox; kotak.scrollTop = ry * kotak.scrollHeight - oy;
+            }
+            kotak.addEventListener('wheel', function (e) {
+                if (!e.ctrlKey) { return; }
+                e.preventDefault();
+                ubahZoom(zoomSkala * Math.exp(-Math.max(-25, Math.min(25, e.deltaY)) * 0.01), e.clientX, e.clientY);
+            }, { passive: false });
+            var jarak0 = 0, z0 = 1;
+            function jarak(t) { var dx = t[0].clientX - t[1].clientX, dy = t[0].clientY - t[1].clientY; return Math.sqrt(dx * dx + dy * dy); }
+            kotak.addEventListener('touchstart', function (e) { if (e.touches.length === 2) { jarak0 = jarak(e.touches); z0 = zoomSkala; } }, { passive: true });
+            kotak.addEventListener('touchmove', function (e) {
+                if (e.touches.length === 2 && jarak0 > 0) { e.preventDefault(); ubahZoom(z0 * jarak(e.touches) / jarak0, (e.touches[0].clientX + e.touches[1].clientX) / 2, (e.touches[0].clientY + e.touches[1].clientY) / 2); }
+            }, { passive: false });
+            kotak.addEventListener('touchend', function (e) { if (e.touches.length < 2) { jarak0 = 0; } });
+        })();
         $('dpkRf').addEventListener('click', function () {
             var rf = $('dpkRf'); rf.classList.remove('spin'); void rf.offsetWidth; rf.classList.add('spin');
             renderDoc(); terapkanZoom();

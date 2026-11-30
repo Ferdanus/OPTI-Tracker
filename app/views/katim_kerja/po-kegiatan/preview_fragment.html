@@ -34,6 +34,17 @@
     .po-doc-sheet .po-body div[style*="display:flex"] { gap: 0 !important; }
     .po-doc-sheet .po-body div[style*="display:flex"] > span:first-child { flex: 0 0 22px !important; }
     .po-doc-sheet .po-body p { margin: 0 0 3px; }
+    /* Uraian Tugas Tim Pelaksana (isi dari editor teks) */
+    .po-doc-sheet td.po-uraian-rt { text-align: left; }
+    .po-doc-sheet td.po-uraian-rt p, .po-doc-sheet td.po-uraian-rt div { margin: 0 0 2px; }
+    .po-doc-sheet td.po-uraian-rt ol, .po-doc-sheet td.po-uraian-rt ul { margin: 0 0 2px; padding-left: 20px; }
+    .po-doc-sheet td.po-uraian-rt ol { list-style: decimal; }
+    .po-doc-sheet td.po-uraian-rt ul { list-style: disc; }
+    .po-doc-sheet td.po-uraian-rt ol[type="a"], .po-doc-sheet td.po-uraian-rt ol.list-alpha { list-style-type: lower-alpha; }
+    .po-doc-sheet td.po-uraian-rt ol.list-alpha-upper { list-style-type: upper-alpha; }
+    .po-doc-sheet td.po-uraian-rt li { margin: 0; }
+    .po-doc-sheet td.po-uraian-rt table { border-collapse: collapse; margin: 3px 0; }
+    .po-doc-sheet td.po-uraian-rt table td, .po-doc-sheet td.po-uraian-rt table th { border: 1px solid #000; padding: 2px 5px; }
     .po-doc-sheet .po-body ol, .po-doc-sheet .po-body ul { list-style: none !important; margin: 0 0 3px; padding: 0; }
     .po-doc-sheet .po-body li { list-style: none !important; position: relative; padding-left: 22px; margin-bottom: 3px; text-align: justify; }
     .po-doc-sheet .po-body ol > li::before { content: counter(list-item) "."; position: absolute; left: 0; }
@@ -289,7 +300,7 @@
                             <td class="text-center">{{ @i + 1 }}</td>
                             <td>{{ @tp.nama }}</td>
                             <td>{{ @tp.tugas }}</td>
-                            <td>{{ @tp.uraian_tugas }}</td>
+                            <td class="po-uraian-rt">{{ @tp.uraian_html | raw }}</td>
                         </tr>
                     </repeat>
                 </check>

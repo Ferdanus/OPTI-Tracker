@@ -698,6 +698,28 @@
     #rvwList .rvw-pay { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
     @media (max-width: 767.98px) { .rvw-shbody { padding: 12px; } }
 </style>
+<style>
+    /* Kolom No dan No. & Tgl Order terkunci saat tabel digeser ke samping (seperti freeze panes di Excel), sama dengan Daftar PO. Layar sempit (< 768px) tidak dikunci.
+       Bayangan tipis di tepi muncul begitu tabel mulai bergeser (kelas po-scrolled). */
+    @media (min-width: 768px) {
+        .rvw-idx-table th:nth-child(-n+2), .rvw-idx-table td:nth-child(-n+2) { position: sticky; z-index: 2; }
+        .rvw-idx-table th:nth-child(-n+2) { z-index: 3; background-color: #f8f9fa; }
+        .rvw-idx-table td:nth-child(-n+2) { background-color: var(--bs-table-bg, #fff); }
+        .rvw-idx-table tr.po-unread td:nth-child(-n+2) { background-color: #f8fafc; }
+        .rvw-idx-table th:nth-child(1), .rvw-idx-table td:nth-child(1) { left: 0; box-sizing: border-box; width: 52px; min-width: 52px; max-width: 52px; padding-left: .5rem !important; padding-right: .5rem !important; white-space: nowrap; }
+        .rvw-idx-table th:nth-child(2), .rvw-idx-table td:nth-child(2) { left: 52px; }
+        .rvw-idx-table th:nth-child(2)::after, .rvw-idx-table td:nth-child(2)::after { content: ''; position: absolute; top: 0; bottom: 0; right: -9px; width: 9px; pointer-events: none; opacity: 0; transition: opacity .15s ease; background: linear-gradient(to right, rgba(15, 23, 42, .14), rgba(15, 23, 42, 0)); }
+        .table-responsive.po-scrolled .rvw-idx-table th:nth-child(2)::after, .table-responsive.po-scrolled .rvw-idx-table td:nth-child(2)::after { opacity: 1; }
+    }
+    #rvwList td:last-child .btn, #rvwList td:last-child a { white-space: nowrap; }
+</style>
+<script>
+    // Tandai wadah tabel yang sedang bergeser ke samping (untuk bayangan di tepi kolom terkunci); delegasi supaya tetap jalan setelah tabel dimuat ulang per tab.
+    document.addEventListener('scroll', function (e) {
+        var t = e.target;
+        if (t && t.classList && t.classList.contains('table-responsive')) { t.classList.toggle('po-scrolled', t.scrollLeft > 2); }
+    }, true);
+</script>
 <!-- Mode panel tunggal: dibuka dari detail order di dalam iframe (?embed=1&buka=ID). Hanya panel slide yang tampil, daftar disembunyikan. -->
 <style>
     html.rvw-solo, html.rvw-solo body, html.rvw-solo .content-wrapper { background: transparent !important; }
@@ -793,6 +815,7 @@
                     </div>
                     <button type="button" class="po-tab filter-tab-pill" data-tab="berjalan"><i class="bi bi-hourglass-split"></i>Sedang Berjalan <span class="count-chip" id="countBerjalan">0</span></button>
                     <button type="button" class="po-tab filter-tab-pill" data-tab="aktif"><i class="bi bi-check2-circle"></i>PO Aktif <span class="count-chip" id="countAktif">0</span></button>
+                    <button type="button" class="po-tab filter-tab-pill" data-tab="selesai"><i class="bi bi-patch-check"></i>PO Selesai <span class="count-chip" id="countSelesai">0</span></button>
                 </div>
             </div>
             <div id="rvwList"></div>
@@ -1079,18 +1102,20 @@
         // Tab Semua: gabungan tiga tab di bawah. tabAsal() = tab asal tiap baris (untuk tombol, penanda baca, dan periode).
         function tabAsal(p, t) {
             if (t !== 'semua') { return t; }
-            return p.state === 'ppk_cek' ? 'perlu' : (sedangRevisi(p) ? 'berjalan' : 'aktif');
+            return p.state === 'ppk_cek' ? 'perlu' : (sedangRevisi(p) ? 'berjalan' : (p.order_selesai ? 'selesai' : 'aktif'));
         }
         function dataTab(t) {
             if (t === 'semua') { return DATA.filter(function (p) { return p.state === 'ppk_cek' || sedangRevisi(p) || p.state === 'selesai'; }); }
             if (t === 'perlu') { return DATA.filter(function (p) { return p.state === 'ppk_cek'; }); }
             if (t === 'berjalan') { return DATA.filter(sedangRevisi); }
-            return DATA.filter(function (p) { return p.state === 'selesai'; });
+            if (t === 'selesai') { return DATA.filter(function (p) { return p.state === 'selesai' && !!p.order_selesai; }); }   // PO Selesai = order sudah diselesaikan Ketua Tim (Laporan Akhir / BAST)
+            return DATA.filter(function (p) { return p.state === 'selesai' && !p.order_selesai; });   // PO Aktif = sudah diverifikasi PPK BLU, order belum selesai
         }
         function tglAcuan(p, t) {
             t = tabAsal(p, t);
             if (t === 'perlu') { return p.status_at || p.mitra_valid_at || p.dikirim_at || ''; }
             if (t === 'berjalan') { return p.status_at || p.minta_at || p.dikirim_at || ''; }
+            if (t === 'selesai') { return p.order_selesai_at || p.ttd_at || p.ppk_valid_at || ''; }
             return p.ppk_valid_at || '';
         }
         function bulanTahun(x) { var m = /^(\d{4})-(\d{2})/.exec(x || ''); return m ? { b: String(+m[2]), t: m[1] } : null; }
@@ -1100,7 +1125,7 @@
             selBulan.innerHTML = BULAN_PANJANG.map(function (nama, i) { return '<option value="' + (i + 1) + '">' + nama + '</option>'; }).join('');
             selBulan.value = bulan;
             var tahunSet = {}; tahunSet[TAHUN_INI] = true;
-            ['perlu', 'berjalan', 'aktif'].forEach(function (t) {
+            ['perlu', 'berjalan', 'aktif', 'selesai'].forEach(function (t) {
                 dataTab(t).forEach(function (p) { var bt = bulanTahun(tglAcuan(p, t)); if (bt) { tahunSet[bt.t] = true; } });
             });
             if (tahun) { tahunSet[tahun] = true; }
@@ -1149,8 +1174,8 @@
                 case 'ketupel_kerja': return { key: 'ketupel', teks: 'Revisi PPK BLU dikerjakan', pill: 'Revisi PPK BLU', oleh: 'Ketua Pelaksana &middot; ' + esc(namaRingkas(p.pembuat)), cls: 'rose' };
                 case 'katim_review': return { key: 'katim', teks: 'Review hasil revisi PPK BLU', pill: 'Revisi PPK BLU', oleh: 'Ketua Tim &middot; ' + esc(namaRingkas(p.katim)), cls: 'rose' };
             }
-            // disetujui PPK BLU tetapi PO bertanda tangan belum di-upload Ketua Tim: belum PO Aktif
-            if (!p.ttd_at || /^0000/.test(p.ttd_at)) { return { key: 'ttd', teks: 'Menunggu Tanda Tangan', pill: 'Menunggu Tanda Tangan', oleh: 'Ketua Tim', cls: 'rose' }; }
+            if (p.order_selesai) { return { key: 'selesai', teks: 'PO Selesai', pill: 'PO Selesai', oleh: 'Order telah selesai', cls: 'emerald' }; }
+            // PO bertanda tangan opsional: disetujui PPK BLU = PO Aktif
             if (!p.kontrak_at || /^0000/.test(p.kontrak_at)) { return { key: 'aktif', teks: 'PO Aktif', pill: 'PO Aktif', oleh: 'PO sudah ditandatangani', cls: 'emerald' }; }
             return { key: 'aktif', teks: 'PO Aktif', pill: 'PO Aktif', oleh: 'PKS telah dibuat', cls: 'emerald' };
         }
@@ -1201,13 +1226,14 @@
             if (!tab) { tab = 'perlu'; }
             var n = unreadCount();
             var dasar = {}, hitungKartu = {};
-            ['semua', 'perlu', 'berjalan', 'aktif'].forEach(function (t) { dasar[t] = dasarTab(t); hitungKartu[t] = dataTab(t).filter(cocokDivisi).length; });
+            ['semua', 'perlu', 'berjalan', 'aktif', 'selesai'].forEach(function (t) { dasar[t] = dasarTab(t); hitungKartu[t] = dataTab(t).filter(cocokDivisi).length; });
             // chip di tab ikut semua filter (pencarian, layanan, periode)
             $('countSemua').textContent = dasar.semua.length;
             $('countPerlu').textContent = dasar.perlu.length;
             $('countPerlu').classList.toggle('chip-danger', dasar.perlu.length > 0);
             $('countBerjalan').textContent = dasar.berjalan.length;
             $('countAktif').textContent = dasar.aktif.length;
+            $('countSelesai').textContent = dasar.selesai.length;
             $('dotPerlu').hidden = n === 0;
             $('dotPerlu').title = n + ' belum dibaca';
             // Filter baca/belum hanya untuk Perlu Tindakan. Filter posisi (Ketua Tim / Ketua Pelaksana) hanya untuk Sedang Berjalan.
@@ -1282,25 +1308,27 @@
             if (o.extra) { d.push(esc(o.extra)); }
             if (sedangRevisi(p) && p.rn_total > 0) { d.push(p.rn_selesai + ' dari ' + p.rn_total + ' catatan diperbaiki'); }
             var baca = '';
-            if (o.nama) { baca = o.baca ? ' &middot; <span class="text-success fw-semibold">dibuka ' + fmt(o.baca) + '</span>' : ' &middot; <span class="text-warning-emphasis fw-bold">belum dibuka ' + esc(o.nama) + '</span>'; }
-            return h + '<div class="text-muted mt-0.5" style="font-size: 0.69rem; line-height: 1.25;">' + d.join(' &middot; ') + baca + '</div>';
+            if (o.nama) { baca = o.baca ? '<div class="text-success fw-semibold">dibuka ' + fmt(o.baca) + '</div>' : '<div class="text-warning-emphasis fw-bold">belum dibuka ' + esc(o.nama) + '</div>'; }   /* status dibuka di baris sendiri */
+            return h + '<div class="text-muted mt-0.5" style="font-size: 0.69rem; line-height: 1.25;">' + d.join(' &middot; ') + '</div>' + (baca ? '<div class="mt-0.5" style="font-size: 0.69rem; line-height: 1.25;">' + baca + '</div>' : '');
         }
         function renderList(rows, t, awal) {
             if (!rows.length) {
                 var pesan = filterAktif() ? 'Tidak ada PO yang cocok dengan pencarian/filter.'
-                    : (t === 'semua' ? 'Belum ada PO pada periode ini.' : t === 'berjalan' ? 'Belum ada PO sedang berjalan pada periode ini.' : (t === 'aktif' ? 'Belum ada PO aktif pada periode ini.' : (subP === 'aju' && t === 'perlu' ? 'Belum ada ajuan perbaikan yang perlu diputuskan.' : (subP === '' && t === 'perlu' ? 'Belum ada PO yang perlu ditindaklanjuti.' : 'Belum ada PO yang perlu diverifikasi.'))));
+                    : (t === 'semua' ? 'Belum ada PO pada periode ini.' : t === 'berjalan' ? 'Belum ada PO sedang berjalan pada periode ini.' : (t === 'aktif' ? 'Belum ada PO aktif pada periode ini.' : t === 'selesai' ? 'Belum ada PO selesai pada periode ini.' : (subP === 'aju' && t === 'perlu' ? 'Belum ada ajuan perbaikan yang perlu diputuskan.' : (subP === '' && t === 'perlu' ? 'Belum ada PO yang perlu ditindaklanjuti.' : 'Belum ada PO yang perlu diverifikasi.'))));
                 $('rvwList').innerHTML = '<div class="text-center py-5"><div class="d-inline-flex align-items-center justify-content-center bg-light rounded-circle p-3 mb-2" style="width: 64px; height: 64px;"><i class="bi bi-inbox fs-2 text-muted"></i></div>' +
                     '<h6 class="fw-bold text-dark mt-2 mb-1">Tidak Ada Data PO</h6><p class="text-muted small mb-0">' + pesan + '</p></div>';
                 return;
             }
-            var tbl = '<div class="table-responsive"><table class="table table-hover align-middle mb-0" data-page-size="5"><thead class="bg-light"><tr>' +
+            var tbl = '<div class="table-responsive"><table class="table table-hover align-middle mb-0 rvw-idx-table" data-page-size="5"><thead class="bg-light"><tr>' +
                 '<th class="text-center" style="width: 40px;">No</th><th style="width: 155px;">No. &amp; Tgl Order</th><th style="min-width: 290px;">Judul Kegiatan &amp; Klien</th>' +
                 '<th class="text-center" style="width: 110px;">Divisi OPTI</th><th class="text-end text-nowrap" style="width: 155px;">Estimasi Biaya</th>' +
-                '<th class="text-center" style="width: 130px;">Status Alur</th><th style="width: 185px;">Keterangan</th>' +
-                '<th class="text-center" style="width: 115px;">Aksi</th></tr></thead><tbody>' +
+                '<th class="text-center" style="width: 130px;">Status Alur</th><th style="width: 240px; min-width: 240px;">Keterangan</th>' +
+                '<th class="text-center" style="width: 120px;">Aksi</th></tr></thead><tbody>' +
                 rows.map(function (p, i) {
                     var ta = tabAsal(p, t), o = p.ord || {};
                     var tombol = '<button type="button" class="btn btn-sm btn-primary py-1 px-2 d-inline-flex align-items-center gap-1 shadow-sm" data-open="' + p.id + '" title="' + (ta === 'perlu' ? 'Review PO (buka panel)' : 'Lihat PO (hanya lihat)') + '"><i class="bi bi-eye"></i> <span>' + (ta === 'perlu' ? 'Review' : 'Lihat') + '</span></button>';
+                    // Aksi sama dengan Daftar PO / Verifikasi Mitra: tombol utama bertulisan + ikon Detail order (tooltip), tanpa geser.
+                    tombol += p.order_id ? ' <a href="' + BASE + '/order/' + p.order_id + '" class="btn btn-sm btn-outline-secondary py-1 px-2" title="Buka detail order" aria-label="Detail"><i class="bi bi-box-arrow-up-right"></i></a>' : '';
                     return '<tr class="' + (ta === 'perlu' && isUnread(p) ? 'po-unread' : '') + '" data-open="' + p.id + '">' +
                         '<td class="text-center text-muted small">' + (awal + i + 1) + '</td>' +
                         '<td>' + ordCell(p) + '</td>' +
@@ -1997,11 +2025,11 @@
             if (p.kontrak_oleh) { mk.push(['Dibuat oleh', p.kontrak_oleh, 'n']); }
             if (p.kontrak_at) { mk.push(['Tanggal selesai', f(p.kontrak_at), 'n']); }
             return dokKartu({ kunci: 'po_ttd', ikon: 'bi-pen-fill', warna: 'success', label: 'PO Bertanda Tangan', sub: 'PO yang sudah ditandatangani Ketua Tim, diunggah dari Tahap 8 detail order',
-                    ada: adaTtd, badge: 'Sudah di TTD', kosong: 'Belum di TTD', bukaAwal: true, url: adaTtd ? (p.url_ttd || '') : '',
+                    ada: adaTtd, badge: 'Sudah di TTD', kosong: 'Belum diunggah', bukaAwal: true, url: adaTtd ? (p.url_ttd || '') : '',
                     ket: adaTtd ? '' : 'Menunggu Ketua Tim meng-upload PO yang sudah ditandatangani (Tahap 8 detail order). Setelah itu PO diteruskan ke Humas untuk dibuatkan kontrak.', meta: mt }) +
                 dokKartu({ kunci: 'pks', ikon: 'bi-journal-text', warna: 'primary', label: 'Kontrak (PKS)', sub: 'Perjanjian Kerja Sama yang dibuat Humas dari PO ini',
                     ada: adaKon, badge: 'PKS Telah Dibuat', kosong: 'Belum Dibuat', bukaAwal: true, url: adaKon ? (p.kontrak_url || '') : '',
-                    ket: adaKon ? '' : (adaTtd ? 'PO sudah di-TTD. Menunggu Humas membuat kontrak (PKS).' : 'Kontrak baru bisa dibuat Humas setelah PO bertanda tangan diunggah.'), meta: adaKon ? mk : [] });
+                    ket: adaKon ? '' : (adaTtd ? 'PO sudah di-TTD. Menunggu Humas membuat kontrak (PKS).' : 'Kontrak (PKS) bisa dibuat Humas setelah PO diverifikasi Tim Mitra.'), meta: adaKon ? mk : [] });
         }
         function mapKartu(p) {
             if (!p) { return ''; }

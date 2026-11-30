@@ -6861,17 +6861,21 @@
                                 /* Kartu status PO + berkas PO bertanda tangan digabung (ilustrasi di kiri, status dan berkas di kanan) */
                                 .pa-stat.pa-gab { align-items:stretch; }
                                 .pa-gab .pa-art { display:flex; align-items:center; justify-content:center; padding:14px 6px; }
-                                .pa-gabf { margin-top:14px; padding-top:14px; border-top:1px solid #e2e8f0; display:flex; gap:18px; align-items:flex-start; flex-wrap:wrap; }
-                                .pa-gabf .kt-th { width:84px; height:110px; flex:none; }
-                                .pa-gabf .kt-th-mock { padding:9px 10px; gap:3px; }
-                                .pa-gabf .kt-th-mock .lg { margin-bottom:4px; }
-                                .pa-gabf .kt-th-mock .lg i { width:18px; height:7px; }
-                                .pa-gabf .kt-th-mock .t { height:3px; }
-                                .pa-gabf .kt-th-tag { bottom:8px; font-size:.55rem; padding:1px 6px; }
-                                .pa-gabf .kt-doc-st { font-size:1rem; }
-                                .pa-gabf .kt-doc-st .ck { width:24px; height:24px; font-size:.8rem; }
-                                .pa-gabf .kt-doc-no { font-size:.8rem; }
-                                .pa-gabf .kt-grid { margin:10px 0 12px; }
+                                .pa-gab > div:last-child { min-width:0; }
+                                .pa-gab #poTtdBox { margin-top:14px !important; padding-top:12px; border-top:1px dashed #cbd5e1; }
+                                .pa-gab #poTtdBox .pt-drop { border:0; background:transparent; padding:0; border-radius:0; animation:none; }
+                                .pa-gab #poTtdBox .pt-drop .pt-ico { display:none; }
+                                .pa-gab #poTtdBox .pt-drop.pt-drag { border:1.5px dashed #1e293b; background:#f1f5f9; padding:8px 10px; border-radius:10px; }
+                                .pa-gab #poTtdBox .pt-drop.pt-bad { border:1.5px solid #b91c1c; background:#fef2f2; padding:8px 10px; border-radius:10px; }
+                                .pa-gab #poTtdBox .pt-drop .fw-semibold { font-size:.9rem; }
+                                .pa-gab #poTtdBox .pt-drop .small { font-size:.78rem; }
+                                .pa-gab #poTtdPesan:empty { display:none; }
+                                .pa-berkas { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+                                .pa-bk-ck { width:22px; height:22px; border-radius:50%; background:#1e293b; color:#fff; display:grid; place-items:center; font-size:.8rem; flex:none; }
+                                .pa-bk-t { flex:1 1 220px; min-width:0; }
+                                .pa-bk-t b { display:block; font-size:.9rem; color:#0f172a; }
+                                .pa-bk-t span { font-size:.78rem; color:#64748b; word-break:break-word; }
+                                .pa-bk-b { display:flex; gap:8px; flex-wrap:wrap; }
                                 @media (max-width:700px) { .pa-stat { grid-template-columns:1fr; } .pa-art { max-width:260px; margin:0 auto; } }
                                 .pe-sc{width:100%;height:auto;display:block;overflow:visible}
                                 .pe-sc *{fill:none;stroke:none;stroke-linecap:round;stroke-linejoin:round;transform-box:fill-box}
@@ -7035,7 +7039,7 @@
                                             </check>
                                             <div class="pa-dot">{{ @l.dot | raw }}</div>
                                             <div class="pa-nm">{{ @l.nama }}</div>
-                                            <div class="pa-ac">{{ @l.aktor }}</div>
+                                            <check if="{{ @l.aktor }}"><div class="pa-ac">{{ @l.aktor }}</div></check>
                                             <check if="{{ @l.tag }}"><div class="pa-tg">{{ @l.tag }}</div></check>
                                             <repeat group="{{ @l.bk }}" value="{{ @b }}"><div class="pa-bk">{{ @b }}</div></repeat>
                                             <check if="{{ @l.tag2 }}"><div class="pa-tg" style="color: {{ @l.tag2_cls == 'u' ? '#dc2626' : '#475569' }}; font-weight: 600;">{{ @l.tag2 }}</div></check>
@@ -7054,7 +7058,6 @@
                                         </div>
                                     </repeat>
                                 </div>
-                                <div class="pa-lgd">Angka di atas garis = waktu pengerjaan langkah di sebelah kanannya: dihitung dari PO diterima (didisposisikan) sampai diteruskan ke pihak berikutnya, termasuk waktu menunggu dibuka. Untuk Penyusunan (langkah pertama) angkanya ditulis di bawah langkahnya.</div>
                                 <repeat group="{{ @po_alur.langkah }}" value="{{ @l }}">
                                     <check if="{{ @l.jalur }}"><div class="pa-jl" id="paJl{{ @l.no }}" hidden>{{ @l.jalur | raw }}</div></check>
                                 </repeat>
@@ -7089,7 +7092,7 @@
                                     });
                                 </script>
                                 <check if="{{ @po_alur.info.html }}">
-                                <div class="pa-stat{{ (@po_alur.aktif && @po_alur.ttd.ada && @po_alur.info.html && !@po_alur.form_revisi) ? ' pa-gab' : '' }}">
+                                <div class="pa-stat{{ (@po_alur.aktif && @po_alur.info.html && !@po_alur.form_revisi) ? ' pa-gab' : '' }}">
                                     <div class="pa-art" aria-hidden="true">
                                         <check if="{{ @po_alur.info.scene == 'tunggu' }}"><svg class="pe-sc" viewBox="0 0 240 158"><g transform="translate(0 30)"><g class="pe-cloud"><path class="pe-f-soft" d="M70 0h40a8 8 0 0 0 0-16 12 12 0 0 0-22-4 10 10 0 0 0-18 6 7 7 0 0 0 0 14z"></path></g></g><g transform="translate(70 124)"><g class="pe-cloud pe-c2"><path class="pe-f-soft" d="M70 0h40a8 8 0 0 0 0-16 12 12 0 0 0-22-4 10 10 0 0 0-18 6 7 7 0 0 0 0 14z"></path></g></g><g transform="translate(-20 150)"><g class="pe-cloud pe-c3"><path class="pe-f-soft" d="M70 0h40a8 8 0 0 0 0-16 12 12 0 0 0-22-4 10 10 0 0 0-18 6 7 7 0 0 0 0 14z"></path></g></g><path class="pe-speed pe-s-ink pe-sw2" d="M34 70h24M24 84h32M40 98h20"></path><g class="pe-fly"><g class="pe-wl"><path class="pe-f-bg pe-s-ink pe-sw2" d="M96 78q-24-14-34-2 8 12 34 9z"></path></g><g class="pe-wr"><path class="pe-f-bg pe-s-ink pe-sw2" d="M144 78q24-14 34-2-8 12-34 9z"></path></g><rect class="pe-f-bg pe-s-ink" x="96" y="62" width="48" height="36" rx="5"></rect><path class="pe-s-ink pe-sw2" d="M98 65l22 16 22-16"></path><g class="pe-eyes"><circle class="pe-f-ink" cx="110" cy="89" r="2.5"></circle><circle class="pe-f-ink" cx="130" cy="89" r="2.5"></circle></g><path class="pe-s-ink pe-sw2" d="M115 93.5q5 4 10 0"></path></g></svg></check>
                                         <check if="{{ @po_alur.info.scene == 'giliran' }}"><svg class="pe-sc" viewBox="0 0 240 158"><g transform="translate(0 40)"><g class="pe-cloud pe-c2" style="animation-duration:20s"><path class="pe-f-soft" d="M70 0h40a8 8 0 0 0 0-16 12 12 0 0 0-22-4 10 10 0 0 0-18 6 7 7 0 0 0 0 14z"></path></g></g><g class="pe-bounce"><g class="pe-wl pe-fast"><path class="pe-f-bg pe-s-ink pe-sw2" d="M96 78q-24-14-34-2 8 12 34 9z"></path></g><g class="pe-wr pe-fast"><path class="pe-f-bg pe-s-ink pe-sw2" d="M144 78q24-14 34-2-8 12-34 9z"></path></g><rect class="pe-f-bg pe-s-ink" x="96" y="62" width="48" height="36" rx="5"></rect><path class="pe-s-ink pe-sw2" d="M98 65l22 16 22-16"></path><g class="pe-eyes"><circle class="pe-f-ink" cx="110" cy="89" r="2.5"></circle><circle class="pe-f-ink" cx="130" cy="89" r="2.5"></circle></g><circle class="pe-s-ink pe-sw2" cx="120" cy="95" r="2.6"></circle></g><g class="pe-bubble"><rect class="pe-f-bg pe-s-ink" x="156" y="12" width="46" height="32" rx="14"></rect><path class="pe-f-bg pe-s-ink" d="M164 44l-4 11 14-11"></path><text class="pe-f-ink" x="179" y="35" text-anchor="middle" font-size="22" font-weight="800">!</text></g><path class="pe-spark pe-f-ink" d="M58 44l2.4 5.6 5.6 2.4-5.6 2.4-2.4 5.6-2.4-5.6-5.6-2.4 5.6-2.4z"></path><path class="pe-spark pe-b pe-f-ink" d="M190 92l2.4 5.6 5.6 2.4-5.6 2.4-2.4 5.6-2.4-5.6-5.6-2.4 5.6-2.4z"></path></svg></check>
@@ -7100,30 +7103,12 @@
                                     <div>
                                         <span class="pa-eyebrow">{{ @po_alur.info.eyebrow }}</span>
                                         <h3 class="pa-jdl">{{ @po_alur.info.judul }}<check if="{{ @po_alur.info.menunggu }}"><span class="pa-dots"><i></i><i></i><i></i></span></check></h3>
-                                        <check if="{{ !(@po_alur.aktif && @po_alur.ttd.ada && @po_alur.info.html && !@po_alur.form_revisi) }}">
-                                            <p class="pa-tx">{{ @po_alur.info.html | raw }}</p>
-                                            <div class="pa-metas">
-                                                <span class="pa-meta"><span class="pa-pd"></span>{{ @po_alur.info.pihak }}</span>
-                                            </div>
-                                        </check>
-                                        <check if="{{ @po_alur.aktif && @po_alur.ttd.ada && @po_alur.info.html && !@po_alur.form_revisi }}">
-                                            <include href="order/_kartu_dokumen_css.html" />
-                                            <div class="pa-gabf">
-                                                <a class="kt-th" href="{{ @po_alur.ttd.url_lihat }}" target="_blank" rel="noopener" aria-label="Lihat PO bertanda tangan" title="Lihat PO bertanda tangan"><div class="kt-th-mock" aria-hidden="true"><div class="lg"><i></i><i></i></div><div class="t"></div><div class="n"></div><div class="l"></div><div class="l"></div><div class="l"></div><div class="l"></div><div class="l s"></div><div class="l"></div></div><span class="kt-th-tag">PDF</span></a>
-                                                <div style="min-width:0; flex:1 1 240px;">
-                                                    <h5 class="kt-doc-st"><span class="ck"><i class="bi bi-check-lg"></i></span>PO sudah ditandatangani</h5>
-                                                    <div class="kt-doc-no" style="word-break:break-word;">{{ @po_alur.ttd.nama }}</div>
-                                                    <div class="kt-grid">
-                                                        <div><small>Di-upload</small><span>{{ @po_alur.ttd.at }}</span></div>
-                                                        <div><small>Oleh</small><span>{{ @po_alur.ttd.oleh }}</span></div>
-                                                        <div><small>Nomor PO</small><span>{{ @po_kegiatan.nomor_po }}</span></div>
-                                                        <check if="{{ @po_alur.ttd.asal }}"><div><small>Format</small><span>{{ @po_alur.ttd.asal }} diubah otomatis ke PDF</span></div></check>
-                                                    </div>
-                                                    <div class="kt-acts">
-                                                        <a class="kt-btn" href="{{ @po_alur.ttd.url_lihat }}?unduh=1"><i class="bi bi-download"></i> Unduh</a>
-                                                    </div>
-                                                </div>
-                                            </div>
+                                        <p class="pa-tx">{{ @po_alur.info.html | raw }}</p>
+                                        <div class="pa-metas">
+                                            <span class="pa-meta"><span class="pa-pd"></span>{{ @po_alur.info.pihak }}</span>
+                                        </div>
+                                        <check if="{{ @po_alur.aktif && @po_alur.info.html && !@po_alur.form_revisi && (@po_alur.ttd.ada || @po_alur.ttd.boleh_unggah) }}">
+                                            <include href="order/_po_ttd_box.html" />
                                         </check>
                                     </div>
                                 </div>
@@ -7191,84 +7176,9 @@
                                         .pt-dlg .pt-view.pt-scroll img { width:100%; height:auto; object-fit:fill; background:#fff; box-shadow:0 2px 8px rgba(15,23,42,.18); display:block; }
                                         @media (prefers-reduced-motion: reduce) { #poTtdBox *, .pt-ov, .pt-dlg { animation:none !important; transition:none !important; } }
                                     </style>
-                                    <div class="mt-3" id="poTtdBox">
-                                        <check if="{{ @po_alur.ttd.ada }}">
-                                            <true>
-                                                <check if="{{ !(@po_alur.info.html && !@po_alur.form_revisi) }}">
-                                                <include href="order/_kartu_dokumen_css.html" />
-                                                <div class="kt-doc">
-                                                    <a class="kt-th" href="{{ @po_alur.ttd.url_lihat }}" target="_blank" rel="noopener" aria-label="Lihat PO bertanda tangan" title="Lihat PO bertanda tangan"><div class="kt-th-mock" aria-hidden="true"><div class="lg"><i></i><i></i></div><div class="t"></div><div class="n"></div><div class="l"></div><div class="l"></div><div class="l"></div><div class="l"></div><div class="l s"></div><div class="l"></div><div class="l"></div><div class="l"></div><div class="l"></div><div class="l s"></div><div class="l"></div><div class="l"></div><div class="l"></div></div><span class="kt-th-tag">PDF</span></a>
-                                                    <div style="min-width:0;">
-                                                        <h5 class="kt-doc-st"><span class="ck"><i class="bi bi-check-lg"></i></span>PO sudah ditandatangani</h5>
-                                                        <div class="kt-doc-no" style="word-break:break-word;">{{ @po_alur.ttd.nama }}</div>
-                                                        <div class="kt-grid">
-                                                            <div><small>Di-upload</small><span>{{ @po_alur.ttd.at }}</span></div>
-                                                            <div><small>Oleh</small><span>{{ @po_alur.ttd.oleh }}</span></div>
-                                                            <div><small>Nomor PO</small><span>{{ @po_kegiatan.nomor_po }}</span></div>
-                                                            <check if="{{ @po_alur.ttd.asal }}"><div><small>Format</small><span>{{ @po_alur.ttd.asal }} diubah otomatis ke PDF</span></div></check>
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                                <check if="{{ !@po_alur.ttd.kontrak_ada }}">
-                                                    <div class="pt-next"><span class="pt-dot"></span><div><b>PO Aktif penuh.</b> Laporan Akhir (Tahap 10) sudah terbuka. PKS dibuat Humas di Tahap 9, dan BAST (Tahap 11) terbuka setelah PKS dibuat dan Laporan Akhir selesai.</div></div>
-                                                </check>
-                                                </check>
-                                            </true>
-                                            <false>
-                                                <check if="{{ @po_alur.ttd.boleh_unggah }}">
-                                                    <div class="pt-drop" id="poTtdDrop">
-                                                        <i class="bi bi-cloud-arrow-up pt-ico"></i>
-                                                        <div class="flex-grow-1" style="min-width:200px;" id="poTtdInfo">
-                                                            <div class="fw-semibold">Upload PO yang sudah ditandatangani.</div>
-                                                            <div class="small text-secondary">PDF, atau foto JPG/PNG (bisa pilih beberapa foto sekaligus, maks. 10). Foto otomatis digabung jadi satu PDF. Maks. 30 MB. Tarik file ke sini atau pilih dari komputer.</div>
-                                                        </div>
-                                                        <button type="button" class="btn btn-dark btn-sm px-3" id="poTtdPilih" onclick="document.getElementById('poTtdFile').click()"><i class="bi bi-upload me-1"></i> Pilih file</button>
-                                                    </div>
-                                                    <div class="pt-file d-none" id="poTtdTerpilih">
-                                                        <i class="bi bi-file-earmark-pdf pt-ico" id="poTtdIkonPilih"></i>
-                                                        <div class="flex-grow-1" style="min-width:200px;">
-                                                            <div class="fw-semibold" style="word-break:break-word;" id="poTtdNamaPilih"></div>
-                                                            <div id="poTtdTagPilih"></div>
-                                                            <div class="pt-prog d-none" id="poTtdProg"><div id="poTtdBar"></div></div>
-                                                        </div>
-                                                        <div class="d-flex gap-2 flex-wrap" id="poTtdAksiPilih">
-                                                            <button type="button" class="btn btn-outline-dark btn-sm" id="poTtdUlang"><i class="bi bi-arrow-repeat me-1"></i> Pilih ulang</button>
-                                                            <button type="button" class="btn btn-outline-dark btn-sm d-none" id="poTtdTambah"><i class="bi bi-plus-lg me-1"></i> Tambah foto</button>
-                                                            <button type="button" class="btn btn-outline-dark btn-sm" id="poTtdLihat"><i class="bi bi-eye me-1"></i> Lihat file</button>
-                                                            <button type="button" class="btn btn-dark btn-sm fw-semibold px-3" id="poTtdUpload"><i class="bi bi-cloud-arrow-up me-1"></i> Upload PO</button>
-                                                        </div>
-                                                        <div class="pt-list d-none" id="poTtdDaftar"></div>
-                                                    </div>
-                                                    <div class="small text-secondary mt-2 d-none" id="poTtdSiap"></div>
-                                                    <div class="pt-warn d-none" id="poTtdWarn" role="alert"></div>
-                                                </check>
-                                            </false>
-                                        </check>
-                                        <check if="{{ @po_alur.ttd.boleh_unggah }}">
-                                            <input type="file" id="poTtdFile" multiple accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" style="display:none;">
-                                        </check>
-                                        <div class="mt-3 d-flex gap-2 flex-wrap align-items-center">
-                                            <check if="{{ @po_alur.ttd.boleh_unggah }}">
-                                                <a href="{{ @po_alur.ttd.url_cetak }}" target="_blank" rel="noopener" class="btn btn-outline-dark btn-sm fw-semibold"><i class="bi bi-printer me-1"></i> Cetak PO</a>
-                                            </check>
-                                            <check if="{{ @po_alur.ttd.ada }}">
-                                                <true>
-                                                    <!-- Alur kontrak: tombol "Lanjut ke Tahap 9 (Kontrak)" dihapus, Humas yang membuat kontrak. Tombol tetap hanya untuk order tanpa alur kontrak. -->
-                                                    <check if="{{ !@kontrak_panel.alur && !@kontrak_panel.menunggu }}">
-                                                    <button type="button" class="btn btn-primary btn-sm fw-semibold shadow-sm" onclick="switchStage({{ @kontrak_panel.menunggu ? 10 : 9 }}, true)">
-                                                        Lanjut ke Tahap {{ @kontrak_panel.menunggu ? '9 (PKS)' : (@kontrak_panel.alur ? '10 (BAST)' : '9 (BAST)') }} <i class="bi bi-arrow-right ms-1"></i>
-                                                    </button>
-                                                    </check>
-                                                </true>
-                                                <false>
-                                                    <button type="button" class="btn btn-sm fw-semibold pt-lock" id="poTtdKunci" data-ttd="{{ @po_alur.ttd.ada ? '1' : '0' }}" onclick="poTtdKunciKlik(this)">
-                                                        <i class="bi bi-lock-fill me-1"></i> Lanjut ke Tahap {{ @kontrak_panel.alur ? '9 (PKS)' : '9 (BAST)' }}
-                                                    </button>
-                                                </false>
-                                            </check>
-                                        </div>
-                                        <div id="poTtdPesan" class="small mt-2 text-danger" style="min-height:18px;"></div>
-                                    </div>
+                                    <check if="{{ !(@po_alur.info.html && !@po_alur.form_revisi) }}">
+                                        <include href="order/_po_ttd_box.html" />
+                                    </check>
                                     <script>
                                     (function () {
                                         var pesan = document.getElementById('poTtdPesan');
@@ -7557,11 +7467,13 @@
                     .kp-ring::after { content:""; position:absolute; inset:-4px; border-radius:50%; border:2px solid transparent; border-top-color:#111827; opacity:.35; animation:kpSpin 1.4s linear infinite; }
                     @keyframes kpSpin { to { transform:rotate(360deg); } }
                     @media (prefers-reduced-motion:reduce) { .kp-ring::after { animation:none; } .kp-ring .kp-fg { transition:none; } }
-                    .kt-frame { margin:12px -1.5rem 0; border-top:1px solid #cbd5e1; border-bottom:1px solid #cbd5e1; background:#fff; }   /* sama dengan bingkai form PO: selebar kartu */
+                    .kt-frame { margin:12px -1.5rem 0; border-top:1px solid #cbd5e1; background:#f8fafc; }   /* sama dengan bingkai form PO: selebar kartu, tanpa garis di bawah */
+                    .kt-host { padding:12px 16px 24px; background:#f8fafc; }   /* form PKS dipasang langsung di kartu (tanpa iframe): tidak ada scrollbar sendiri, pratinjau menempel bawaan tema PO */
+                    .kt-frame.kt-full .kt-host { flex:1; min-height:0; overflow:auto; }
+                    .kt-frame.kt-full .po-live-card { top:12px; height:calc(100vh - 82px); }
                     .system-section-card:has(#ktWrap) { overflow:clip; }
                     #cardKontrak:has(#ktDoc) { overflow:visible; position:relative; z-index:5; }   /* kartu PKS jadi: menu Unduh boleh keluar dari tepi kartu (tidak kepotong) */
                     #cardKontrak:has(#ktDoc) .system-section-header { border-radius:11px 11px 0 0; }
-                    .kt-frame:not(.kt-full) { position:sticky; top:75px; z-index:40; }
                     .kt-fh { background:#f1f5f9; border-bottom:1px solid #cbd5e1; padding:8px 14px; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; font-size:.8rem; color:#1e293b; }
                     .kt-frame iframe { display:block; width:100%; height:calc(100vh - 75px - 46px); min-height:420px; border:0; background:#fff; }
                     .kt-frame.kt-full { position:fixed; inset:0; margin:0; z-index:1060; border-radius:0; border:0; display:flex; flex-direction:column; }
@@ -7573,8 +7485,9 @@
                     @media (max-width: 575.98px) { .kt-handle { padding:10px 7px; } }
                 </style>
                 <check if="{{ @kontrak_panel.po_json }}">
+                    <include href="kontrak/_slide_chrome.html" />
                     <include href="kontrak/_slide_po.html" />
-                    <button type="button" class="kt-handle" id="ktHandlePo" data-po-slide="{{ @kontrak_panel.po_json }}" title="Lihat PO bertanda tangan" aria-label="Lihat PO"><i class="bi bi-file-earmark-text"></i><span>Lihat PO</span></button>
+                    <button type="button" class="kt-handle" id="ktHandlePo" data-po-slide="{{ @kontrak_panel.po_json }}" data-po-id="{{ @kontrak_panel.po_id }}" data-po-state="{{ @po_alur.state }}" title="Lihat PO bertanda tangan" aria-label="Lihat PO"><i class="bi bi-file-earmark-text"></i><span>Lihat PO</span></button>
                 </check>
                 <div class="system-section-card mb-3" id="cardKontrak">
                     <div class="system-section-header">
@@ -7589,7 +7502,7 @@
                             <false>
                                 <check if="{{ @kontrak_panel.akses }}">
                                     <true><span class="badge bg-light text-secondary border"><i class="bi bi-hourglass-split me-1"></i> Menunggu Humas</span></true>
-                                    <false><span class="badge bg-light text-secondary border"><i class="bi bi-lock-fill me-1"></i> Terkunci (Menunggu PO TTD)</span></false>
+                                    <false><span class="badge bg-light text-secondary border"><i class="bi bi-lock-fill me-1"></i> Terkunci (Menunggu Tim Mitra)</span></false>
                                 </check>
                             </false>
                         </check>
@@ -7598,10 +7511,72 @@
                         <check if="{{ !@kontrak_panel.akses }}">
                             <div class="p-3 text-center text-muted bg-light rounded-3 small">
                                 <i class="bi bi-lock-fill text-secondary opacity-50 me-1"></i>
-                                PKS dibuat Humas setelah <strong>PO bertanda tangan di-upload</strong> pada <strong>Tahap 8</strong>.
+                                PKS dibuat Humas setelah PO <strong>diverifikasi Tim Mitra</strong> pada <strong>Tahap 8</strong>.
                             </div>
                         </check>
                         <check if="{{ @kontrak_panel.akses }}">
+                        <check if="{{ @kontrak_panel.alur_json }}">
+                            <style>
+    /* alur waktu PKS (didisposisi > dibuka > dibuat) */
+    .pal-row { display: flex; align-items: flex-start; margin-bottom: 10px; }
+    .pal-st { flex: 0 0 auto; width: 150px; text-align: center; }
+    .pal-dot { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #cbd5e1; background: #fff; margin: 0 auto 5px; display: grid; place-items: center; font-size: 11px; font-weight: 800; color: #94a3b8; }
+    .pal-st.done .pal-dot { background: #1e293b; border-color: #1e293b; color: #fff; }
+    .pal-st.cur .pal-dot { border-color: #1e293b; color: #1e293b; animation: palPu 1.6s infinite; }
+    .pal-st.bad .pal-dot { border-color: #dc2626; color: #dc2626; animation: palPr 1.6s infinite; }
+    .pal-st b { display: block; font-size: .78rem; color: #0f172a; }
+    .pal-st.wait b { color: #94a3b8; font-weight: 500; }
+    .pal-st span { display: block; font-size: .7rem; color: #64748b; font-variant-numeric: tabular-nums; }
+    .pal-st span.sx { color: #dc2626; font-weight: 700; }
+    .pal-ln { flex: 1 1 30px; position: relative; height: 26px; min-width: 30px; }
+    .pal-ln::before { content: ""; position: absolute; left: 0; right: 0; top: 12px; height: 2px; background: #e2e8f0; }
+    .pal-ln.done::before { background: #1e293b; }
+    .pal-ln em { position: absolute; left: 50%; top: 3px; transform: translateX(-50%); font-style: normal; font-size: .66rem; font-weight: 700; background: #fff; border: 1px solid #1e293b; color: #1e293b; border-radius: 999px; padding: 1px 7px; white-space: nowrap; }
+    .pal-ln.run em { border-style: dashed; }
+    .pal-ln.bad em { border-color: #dc2626; color: #dc2626; background: #fef2f2; }
+    .pal-tot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; background: #f1f5f9; border-radius: 8px; padding: 7px 12px; font-size: .76rem; color: #475569; }
+    .pal-tot b { font-size: .82rem; color: #0f172a; }
+    @keyframes palPu { 0% { box-shadow: 0 0 0 0 rgba(30,41,59,.35); } 100% { box-shadow: 0 0 0 8px rgba(30,41,59,0); } }
+    @keyframes palPr { 0% { box-shadow: 0 0 0 0 rgba(220,38,38,.4); } 100% { box-shadow: 0 0 0 8px rgba(220,38,38,0); } }
+    @media (max-width: 640px) { .pal-row { flex-direction: column; align-items: stretch; } .pal-st { width: auto; text-align: left; display: grid; grid-template-columns: 34px 1fr; } .pal-st .pal-dot { margin: 0; grid-row: 1 / span 3; } .pal-ln { height: 34px; flex: none; } .pal-ln::before { left: 12px; right: auto; top: 0; bottom: 0; width: 2px; height: auto; } .pal-ln em { left: 34px; top: 7px; transform: none; } }
+                                #ktAlur { margin-bottom: 14px; }
+                            </style>
+                            <div id="ktAlur" data-alur="{{ @kontrak_panel.alur_json }}"></div>
+                            <script>
+/* ---- Alur waktu PKS: didisposisi -> dibuka Humas -> PKS dibuat (dipakai Detail Order Tahap 9 dan slide Lihat PKS) ---- */
+function pksAlurHtml(w) {
+    var BL = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    function p2(n) { return (n < 10 ? '0' : '') + n; }
+    function D(s) { var m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(s || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) : null; }
+    function tj(d) { return d.getDate() + ' ' + BL[d.getMonth()] + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()); }
+    function lama(a, b) {
+        var m = Math.max(0, Math.round((b - a) / 60000)), h = Math.floor(m / 60), hr = Math.floor(h / 24);
+        if (hr >= 1) { return hr + ' hari' + (h % 24 ? ' ' + (h % 24) + ' jam' : ''); }
+        if (h >= 1) { return h + ' jam' + (m % 60 ? ' ' + (m % 60) + ' mnt' : ''); }
+        return m + ' menit';
+    }
+    var disp = D(w.disp); if (!disp) { return ''; }
+    var buka = D(w.buka), sel = D(w.selesai), now = new Date();
+    var terbuka = !!buka || !!w.draft || !!sel;          // draf / selesai pasti sudah dibuka Humas
+    var ujung = sel || now, mulai2 = buka || disp;
+    var merah = !terbuka && !!w.lacak;                   // belum dibuka (hanya bila pelacakan baca tersedia)
+    var a = '<div class="pal-row">' +
+        '<div class="pal-st done"><div class="pal-dot">&#10003;</div><b>Didisposisi ke Humas</b><span>' + tj(disp) + '</span><span>Diverifikasi Tim Mitra</span></div>';
+    a += '<div class="pal-ln ' + (terbuka ? 'done' : (merah ? 'bad run' : 'run')) + '">' +
+        (terbuka ? (buka ? '<em>' + lama(disp, buka) + '</em>' : '') : '<em>' + (merah ? 'belum dibuka ' : '') + lama(disp, now) + (merah ? '' : ' &middot; berjalan') + '</em>') + '</div>';
+    a += '<div class="pal-st ' + (terbuka ? 'done' : (merah ? 'bad' : 'wait')) + '"><div class="pal-dot">' + (terbuka ? '&#10003;' : '2') + '</div><b>Dibuka Humas</b>' +
+        '<span>' + (buka ? tj(buka) : '') + '</span>' + (merah ? '<span class="sx">Belum dibuka</span>' : '') + '</div>';
+    a += '<div class="pal-ln ' + (sel ? 'done' : (terbuka ? 'run' : '')) + '">' + (terbuka ? '<em>' + lama(mulai2, ujung) + (sel ? '' : ' &middot; berjalan') + '</em>' : '') + '</div>';
+    a += '<div class="pal-st ' + (sel ? 'done' : (terbuka ? 'cur' : 'wait')) + '"><div class="pal-dot">' + (sel ? '&#10003;' : '3') + '</div><b>PKS dibuat</b><span>' + (sel ? tj(sel) : (terbuka ? 'Sedang diisi' : 'Menunggu')) + '</span></div></div>';
+    a += '<div class="pal-tot"><span>' + (sel ? 'Waktu pengerjaan Humas (sejak didisposisi sampai PKS dibuat)' : 'Sudah berjalan sejak didisposisi') + '</span><b>' + lama(disp, ujung) + '</b></div>';
+    return a;
+}
+                            (function () {
+                                var el = document.getElementById('ktAlur'); if (!el) { return; }
+                                try { el.innerHTML = pksAlurHtml(JSON.parse(el.getAttribute('data-alur'))); } catch (e) {}
+                            })();
+                            </script>
+                        </check>
                         <check if="{{ @kontrak_panel.ada }}">
                             <true>
                                 <include href="order/_kartu_dokumen_css.html" />
@@ -7657,7 +7632,7 @@
                                                     <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" id="ktFull"><i class="bi bi-arrows-fullscreen me-1"></i><span>Layar penuh</span></button>
                                                 </span>
                                             </div>
-                                            <iframe id="ktFrame" src="{{ @kontrak_panel.embed_url }}" title="Form PKS" loading="lazy"></iframe>
+                                            <div class="kt-host" id="ktHost" data-src="{{ @kontrak_panel.embed_url }}"><div class="text-secondary small py-4 text-center">Memuat form PKS...</div></div>
                                         </div>
                                     </true>
                                     <false>
@@ -7676,6 +7651,9 @@
                                                         </false>
                                                     </check>
                                                 </div>
+                                                <check if="{{ !@kontrak_panel.po_aktif }}">
+                                                    <div class="kp-st" style="margin-top:3px;">PKS boleh disimpan sebagai draf. PO baru berstatus <b>PO Aktif</b> setelah PPK BLU ACC dan PO TTD di-upload.</div>
+                                                </check>
                                             </div>
                                         </div>
                                         <script>
@@ -7699,11 +7677,40 @@
                 (function () {
                     document.addEventListener('click', function (e) {
                         var b = e.target.closest ? e.target.closest('[data-po-slide]') : null;
-                        if (!b || !window.PoSlide) { return; }
+                        if (!b) { return; }
+                        // Lihat PO: slide yang sama dengan Daftar PO (lihatPoOpti memilihnya sesuai peran; slide PKS lama hanya cadangan)
+                        if (b.getAttribute('data-po-id') && window.lihatPoOpti) { window.lihatPoOpti(parseInt(b.getAttribute('data-po-id'), 10), b.getAttribute('data-po-state') || ''); return; }
+                        if (!window.PoSlide) { return; }
                         try { window.PoSlide.buka(JSON.parse(b.getAttribute('data-po-slide'))); } catch (x) {}
                     });
-                    var wrap = document.getElementById('ktWrap'), fr = document.getElementById('ktFrame'), full = document.getElementById('ktFull'), buka = document.getElementById('ktBuka');
-                    if (!wrap || !fr) { return; }
+                    var wrap = document.getElementById('ktWrap'), full = document.getElementById('ktFull'), buka = document.getElementById('ktBuka');
+                    if (!wrap) { return; }
+                    /* Muat form PKS langsung ke kartu (fragment tanpa layout), sama seperti form BAST. Kalau gagal, jatuh ke iframe seperti sebelumnya. */
+                    var host = document.getElementById('ktHost');
+                    if (host) {
+                        var src = host.getAttribute('data-src') || '';
+                        var pakaiIframe = function () {
+                            host.className = ''; host.innerHTML = '';
+                            var f = document.createElement('iframe'); f.id = 'ktFrame'; f.title = 'Form PKS'; f.src = src; host.appendChild(f);
+                        };
+                        fetch(src.replace(/([?&])embed=1/, '$1fragment=1'), { credentials: 'same-origin', headers: { 'Accept': 'text/html' } })
+                            .then(function (r) { if (!r.ok) { throw new Error('http ' + r.status); } return r.text(); })
+                            .then(function (html) {
+                                if (html.indexOf('id="dpkRoot"') === -1) { throw new Error('bukan form PKS'); }
+                                window.KT_INLINE = true;
+                                var tpl = document.createElement('template'); tpl.innerHTML = html;
+                                var skrip = [].slice.call(tpl.content.querySelectorAll('script'));
+                                skrip.forEach(function (s) { s.parentNode.removeChild(s); });
+                                host.innerHTML = '';
+                                host.appendChild(tpl.content);
+                                skrip.forEach(function (lama) {
+                                    var baru = document.createElement('script');
+                                    if (lama.src) { baru.src = lama.src; baru.async = false; } else { baru.text = lama.textContent; }
+                                    host.appendChild(baru);
+                                });
+                            })
+                            .catch(function (e) { try { console.error('[PKS]', e); } catch (x) {} pakaiIframe(); });
+                    }
                     function penuh(on) {
                         wrap.classList.toggle('kt-full', on);
                         document.body.style.overflow = on ? 'hidden' : '';
@@ -7715,7 +7722,7 @@
                         buka.addEventListener('click', function () {
                             var tampil = wrap.hidden;
                             wrap.hidden = !tampil;
-                            if (tampil && !fr.getAttribute('src')) { fr.setAttribute('src', fr.getAttribute('data-src')); }
+                            var fr = document.getElementById('ktFrame'); if (tampil && fr && !fr.getAttribute('src')) { fr.setAttribute('src', fr.getAttribute('data-src')); }
                             buka.querySelector('span').textContent = tampil ? 'Tutup PKS' : 'Buka PKS';
                         });
                     }
@@ -7757,7 +7764,7 @@
                             <true><span class="badge bg-success text-white"><i class="bi bi-check2-circle me-1"></i> BAST Diterbitkan</span></true>
                             <false>
                                 <check if="{{ @bast.status_bast == 'proses_ttd' }}">
-                                    <true><span class="badge bg-info-subtle text-info-emphasis border border-info-subtle"><i class="bi bi-send-check me-1"></i> Menunggu Nomor Humas</span></true>
+                                    <true><span class="badge bg-info-subtle text-info-emphasis border border-info-subtle"><i class="bi bi-send-check me-1"></i> Menunggu Humas</span></true>
                                     <false><span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle"><i class="bi bi-pencil-square me-1"></i> Draft BAST</span></false>
                                 </check>
                             </false>
@@ -7783,7 +7790,7 @@
                                         <i class="bi bi-magic text-primary me-1"></i> BAST disiapkan otomatis dari PKS
                                     </div>
                                     <span class="text-muted small">
-                                        Draf BAST dibuat sistem. Ketua Tim melengkapi jabatan dan NIP Pihak Kedua, lalu mengirimnya ke Humas untuk diberi nomor.
+                                        Draf BAST dibuat sistem. Ketua Tim melengkapi jabatan dan NIP Pihak Kedua, lalu mengirimnya ke Humas. Nomor BAST otomatis sama dengan nomor PKS.
                                     </span>
                                 </div>
                                 <check if="{{ @bast_mode == 'penuh' }}">
@@ -7818,11 +7825,11 @@
                                 </style>
                                 <div class="small text-secondary mb-1">
                                     <check if="{{ @bast_mode == 'humas' }}">
-                                        <true>Dikirim Ketua Tim. Isi <b>nomor urut</b> dan pilih <b>pejabat yang mengetahui</b> di bawah, lalu klik <b>Selesai</b>. Tanggal BAST otomatis hari ini.</true>
+                                        <true>Dikirim Ketua Tim. Nomor BAST otomatis memakai nomor PKS. Pilih <b>pejabat yang mengetahui</b> di bawah, lalu klik <b>Selesai</b>. Tanggal BAST otomatis hari ini.</true>
                                         <false>
                                             <check if="{{ @bast_mode == 'katim' }}">
                                                 <true>BAST sudah disiapkan otomatis dari PKS. Lengkapi <b>jabatan</b> dan <b>NIP</b> Anda di bawah, lalu klik <b>Kirim ke Humas</b>.</true>
-                                                <false>Isi BAST di bawah. Ketua Tim melengkapi lalu mengirim ke Humas, Humas memberi nomor.</false>
+                                                <false>Isi BAST di bawah. Ketua Tim melengkapi lalu mengirim ke Humas, Humas memilih pejabat yang mengetahui lalu menyelesaikan. Nomor BAST sama dengan nomor PKS.</false>
                                             </check>
                                         </false>
                                     </check>
@@ -7881,7 +7888,7 @@
                         <include href="order/_slide_bast.html" />
                         <check if="{{ @bast.status_bast == 'proses_ttd' }}">
                         <true>
-                        <!-- BAST sudah dikirim, menunggu nomor Humas: kartu dokumen bergaya PKS (miniatur + rincian + animasi) -->
+                        <!-- BAST sudah dikirim, menunggu Humas menyelesaikan: kartu dokumen bergaya PKS (miniatur + rincian + animasi) -->
                         <include href="order/_kartu_dokumen_css.html" />
                         <style>
                             /* Hanya animasi saat disentuh: kartu diam, miniatur terangkat dan tombol naik saat kursor di atas kartu (gaya kt- bawaan) */
@@ -7907,11 +7914,11 @@
                                 <span class="kt-th-tag">NOMOR BELUM ADA</span>
                             </div>
                             <div style="min-width:0;">
-                                <h5 class="kt-doc-st"><span class="ck"><i class="bi bi-hourglass-split"></i></span>Menunggu nomor dari Humas</h5>
+                                <h5 class="kt-doc-st"><span class="ck"><i class="bi bi-hourglass-split"></i></span>Menunggu Humas menyelesaikan BAST</h5>
                                 <p class="bw-sub">
                                     <check if="{{ @bast_mode == 'katim' }}">
-                                        <true>Jabatan dan NIP Anda sudah terkirim dan tidak bisa diubah lagi. Humas akan memberi nomor dan memilih pejabat yang mengetahui.</true>
-                                        <false>Humas mengisi nomor urut dan memilih pejabat yang mengetahui; tanggal BAST otomatis hari nomor diberikan.</false>
+                                        <true>Jabatan dan NIP Anda sudah terkirim dan tidak bisa diubah lagi. Humas akan memilih pejabat yang mengetahui lalu menyelesaikan BAST. Nomor BAST sama dengan nomor PKS.</true>
+                                        <false>Humas memilih pejabat yang mengetahui; nomor BAST sama dengan nomor PKS dan tanggal BAST otomatis hari BAST diselesaikan.</false>
                                     </check>
                                 </p>
                                 <div class="bw-steps" aria-label="Posisi BAST">
@@ -7929,7 +7936,7 @@
                                 </div>
                                 <div class="kt-acts">
                                     <check if="{{ @bast_mode == 'humas' || @bast_mode == 'penuh' }}">
-                                        <true><a href="{{ @BASE }}/order/{{ @order.id }}/bast/buat" class="kt-btn pri" onclick="triggerStageRead(9)"><i class="bi bi-pencil-square"></i>Isi Nomor BAST</a></true>
+                                        <true><a href="{{ @BASE }}/order/{{ @order.id }}/bast/buat" class="kt-btn pri" onclick="triggerStageRead(9)"><i class="bi bi-pencil-square"></i>Selesaikan BAST</a></true>
                                         <false><a href="{{ @BASE }}/order/{{ @order.id }}/bast/buat" class="kt-btn pri" data-bast-slide data-no-loader="true"><i class="bi bi-eye"></i>Lihat BAST</a></false>
                                     </check>
                                 </div>
@@ -7952,7 +7959,7 @@
                                                 <check if="{{ @bast.status_bast == 'proses_ttd' }}">
                                                     <true>
                                                         <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle fw-bold px-2 py-0.5">
-                                                            <i class="bi bi-send-check me-1"></i> Menunggu Nomor dari Humas
+                                                            <i class="bi bi-send-check me-1"></i> Menunggu Humas
                                                         </span>
                                                         <span class="text-muted small">{{ @bast.dibuka_humas_at ? 'Sudah dibuka Humas' : 'Belum dibuka Humas' }}</span>
                                                     </true>
@@ -7993,7 +8000,7 @@
                                                     <check if="{{ @bast_mode == 'humas' }}">
                                                         <true>
                                                             <check if="{{ @bast.status_bast == 'proses_ttd' }}">
-                                                                <a href="{{ @BASE }}/order/{{ @order.id }}/bast/buat" class="btn btn-primary btn-sm fw-semibold shadow-xs d-inline-flex align-items-center gap-1" onclick="triggerStageRead(9)"><i class="bi bi-pencil-square me-1"></i> Isi Nomor</a>
+                                                                <a href="{{ @BASE }}/order/{{ @order.id }}/bast/buat" class="btn btn-primary btn-sm fw-semibold shadow-xs d-inline-flex align-items-center gap-1" onclick="triggerStageRead(9)"><i class="bi bi-pencil-square me-1"></i> Selesaikan</a>
                                                             </check>
                                                         </true>
                                                         <false>
@@ -9387,12 +9394,15 @@ window.addEventListener('message', function (e) {
 <script>
 var PO_ROLE = '{{ @user_role }}';
 function lihatPoOpti(poId, state) {
-    // Superadmin / Ketua Tim / Tim Kerja: slide baca-saja yang sama dengan Daftar PO (bukan modal). Peran lain tetap memakai modal pratinjau.
-    if (['superadmin', 'ketua_tim', 'tim_kerja'].indexOf(PO_ROLE) !== -1) {
+    // Semua peran yang boleh membaca PO: slide baca-saja yang sama dengan Daftar PO (bukan modal). Peran lain memakai slide Lihat PO Tahap 9 (modal pratinjau hanya cadangan bila slide tidak tersedia).
+    if (['superadmin', 'ketua_tim', 'tim_kerja', 'humas', 'admin_kontrak', 'ppk', 'ppk_blu', 'pejabat', 'keuangan', 'ketua_tim_keuangan', 'sekretaris', 'tim_mitra', 'tim_mitra_industri', 'ketua_tim_mitra', 'admin_order'].indexOf(PO_ROLE) !== -1) {
         var sudahAktif = ['aktif', 'verif_humas', 'verif_mitra', 'verif_ppk'].indexOf(state) !== -1;
         bukaPanelPo(poId, sudahAktif ? 'lihat1ro' : 'lihat2ro');
         return;
     }
+    // Peran lain (Humas, Admin PKS, Tim Pelaksana, dll): slide Lihat PO yang sama dengan tombol Lihat PO di Tahap 9 (bukan modal)
+    var hp = document.getElementById('ktHandlePo');
+    if (hp && window.PoSlide) { try { window.PoSlide.buka(JSON.parse(hp.getAttribute('data-po-slide'))); return; } catch (e) {} }
     var body = document.getElementById('modalLihatPoOptiBody');
     body.innerHTML = '<div class="text-center py-5"><div class="spinner-border text-primary" role="status"></div><p class="small text-muted mt-2 mb-0">Memuat PO...</p></div>';
     document.getElementById('modalLihatPoOptiPdf').href = '{{ @BASE }}/po-kegiatan/' + poId + '/cetak';

@@ -44,6 +44,15 @@
     .point-row ul, .point-row ol { margin: 0 0 3px -5px; padding-left: 27px; }
     .point-row li { margin: 0; }
     .point-row ol.list-alpha-upper { list-style-type: upper-alpha; }   /* A. B. C. */
+    /* Uraian Tugas Tim Pelaksana (isi dari editor teks) */
+    table.isi td.uraian-rt { text-align: left; }
+    table.isi td.uraian-rt p, table.isi td.uraian-rt div { margin: 0 0 2px 0; }
+    table.isi td.uraian-rt ul, table.isi td.uraian-rt ol { margin: 0 0 2px 0; padding-left: 18px; }
+    table.isi td.uraian-rt ol[type="a"], table.isi td.uraian-rt ol.list-alpha { list-style-type: lower-alpha; }
+    table.isi td.uraian-rt ol.list-alpha-upper { list-style-type: upper-alpha; }
+    table.isi td.uraian-rt li { margin: 0; }
+    table.isi td.uraian-rt table { width: 100%; border-collapse: collapse; margin: 3px 0; }
+    table.isi td.uraian-rt table td, table.isi td.uraian-rt table th { border: 1px solid #000; padding: 2px 5px; font-size: 10pt; }
     .point-marker { display: inline-block; width: 22px; text-indent: 0; vertical-align: top; }
 
     .jadwal-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 7pt; margin-bottom: 6px; }
@@ -203,7 +212,7 @@
                         <td style="text-align:center;">{{ @i + 1 }}</td>
                         <td>{{ @tp.nama }}</td>
                         <td>{{ @tp.tugas }}</td>
-                        <td>{{ @tp.uraian_tugas }}</td>
+                        <td class="uraian-rt">{{ @tp.uraian_html | raw }}</td>
                     </tr>
                 </repeat>
             </check>
