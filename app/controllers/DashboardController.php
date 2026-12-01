@@ -7,20 +7,20 @@ class DashboardController extends Controller
 {
     public function index($f3)
     {
-        // Ambil role dari session
-        $role = $f3->get('SESSION.role');
-
-        // Pastikan hanya admin_order yang bisa masuk
-        if ($role !== 'admin_order') {
-            $f3->reroute('/login');
+        $this->requireAuth();
+        if (!$this->isAdminOrder() && !$this->isTimMitra() && !$this->isSuperadmin()) {
+            $f3->reroute('/dashboard');
             return;
         }
 
-        // Tampilkan dashboard Admin Order
-        $this->render(
-            'admin-order/dashboard.html',
-            'Dashboard Admin Order',
-            'dashboard'
-        );
+        $f3->reroute('/order');
+    }
+
+    /**
+     * Route: GET /admin-order
+     */
+    public function adminOrder($f3)
+    {
+        $this->index($f3);
     }
 }

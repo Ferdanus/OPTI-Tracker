@@ -8,8 +8,7 @@ class KetuaTimController extends Controller {
     public function beforeRoute($f3) {
         parent::beforeRoute($f3);
         $this->requireAuth();
-        $role = $this->getUserRole();
-        if ($role !== 'superadmin' && $role !== 'ketua_tim') {
+        if (!$this->isSuperadmin() && !$this->isKetuaTim()) {
             $this->setFlashError('Akses Ditolak: Halaman Daftar Order Lunas hanya dapat diakses oleh Ketua Tim OPTI dan Superadmin.');
             $f3->reroute('/dashboard');
             return;
@@ -27,13 +26,14 @@ class KetuaTimController extends Controller {
 
     $userRole     = $this->getUserRole();
     $isSuperadmin = $this->isSuperadmin();
-    $divisiKatim  = $_SESSION['jenis_layanan_opti'] ?? '';
+    $divisiKatim  = ($userRole === 'kepala_lab_lingkungan') ? 'lingkungan' : ($_SESSION['jenis_layanan_opti'] ?? '');
 
     $filterDivisi = null;
-    if ($userRole === 'ketua_tim' && !$isSuperadmin && in_array($divisiKatim, ['selulosa', 'lingkungan'], true)) {
+    if ($this->isKetuaTim() && !$isSuperadmin && in_array($divisiKatim, ['selulosa', 'lingkungan'], true)) {
         $filterDivisi = $divisiKatim;
     }
 
+    $bukanSertif = class_exists('PoSchema') ? \PoSchema::bukanSertifikasi('') : '';
     $sql = "SELECT o.id, o.nomor_order, o.judul_kegiatan, o.estimasi_biaya,
                o.jenis_layanan_opti, o.disposisi_katim_at,
                o.status_keuangan, o.tanggal_terima_sampel,
@@ -43,17 +43,18 @@ class KetuaTimController extends Controller {
                    COALESCE((SELECT SUM(p.jumlah) FROM opti_pembayaran p WHERE p.order_id = o.id AND p.status_verifikasi = 'terverifikasi'), 0) AS total_terbayar,
                    COALESCE((SELECT MAX(p.is_kesanggupan_bayar) FROM opti_pembayaran p WHERE p.order_id = o.id), 0) AS punya_kesanggupan_bayar,
                    (SELECT MAX(p.tanggal_bayar) FROM opti_pembayaran p WHERE p.order_id = o.id AND p.status_verifikasi = 'terverifikasi') AS tanggal_lunas,
-                   (SELECT id FROM po_kegiatan WHERE order_id = o.id LIMIT 1) AS po_id,
-                   (SELECT status FROM po_kegiatan WHERE order_id = o.id LIMIT 1) AS po_status
+                   (SELECT id FROM po_kegiatan WHERE order_id = o.id{$bukanSertif} ORDER BY id DESC LIMIT 1) AS po_id,
+                   (SELECT status FROM po_kegiatan WHERE order_id = o.id{$bukanSertif} ORDER BY id DESC LIMIT 1) AS po_status
             FROM order_layanan o
             JOIN tb_customer c ON o.id_customer = c.id_customer
             LEFT JOIN tb_surat_penawaran sp ON sp.id = (
                 SELECT id FROM tb_surat_penawaran 
                 WHERE order_id = o.id 
-                ORDER BY (status_respon_klien = 'deal') DESC, (surat_kesanggupan_bayar IS NOT NULL AND surat_kesanggupan_bayar != '') DESC, id DESC 
+                ORDER BY (status != 'draft' AND status_respon_klien = 'deal') DESC, (surat_kesanggupan_bayar IS NOT NULL AND surat_kesanggupan_bayar != '') DESC, id DESC 
                 LIMIT 1
             )
             WHERE o.disposisi_katim_at IS NOT NULL
+              AND COALESCE(o.status, '') NOT IN ('batal', 'ditolak', 'selesai')
               AND (o.status_keuangan = 'lunas'
                    OR EXISTS (SELECT 1 FROM opti_pembayaran pb WHERE pb.order_id = o.id AND pb.is_kesanggupan_bayar = 1 AND pb.status_verifikasi = 'terverifikasi')
                    OR (sp.surat_kesanggupan_bayar IS NOT NULL AND sp.surat_kesanggupan_bayar <> ''
@@ -183,11 +184,20 @@ unset($o);
 
         $orderId     = (int) ($params['id'] ?? 0);
         $pelaksanaId = (int) ($f3->get('POST.ketua_pelaksana_id') ?? 0);
-        $redirectUrl = $f3->get('POST.redirect_url');
-        $fallbackUrl = !empty($redirectUrl) ? $redirectUrl : ($orderId > 0 ? "/order/{$orderId}#pane-stage-7" : '/ketua-tim/siap-po');
+        // Sanitasi redirect_url agar hanya menerima path internal relatif (anti open-redirect)
+        $rawRedirect = trim((string) ($f3->get('POST.redirect_url') ?? ''));
+        $redirectUrl = ($rawRedirect !== '' && strpos($rawRedirect, '/') === 0 && strpos($rawRedirect, '//') !== 0) ? $rawRedirect : '';
+        $fallbackUrl = $redirectUrl !== '' ? $redirectUrl : ($orderId > 0 ? "/order/{$orderId}#pane-stage-7" : '/ketua-tim/siap-po');
 
         if ($orderId <= 0 || $pelaksanaId <= 0) {
             $this->setFlashError('Order atau Ketua Pelaksana tidak valid.');
+            $f3->reroute($fallbackUrl);
+            return;
+        }
+
+        $uPelaksanaRow = $this->db->exec('SELECT id_user, nama_user FROM tb_arsipuser WHERE id_user = ? LIMIT 1', [1 => $pelaksanaId]);
+        if (empty($uPelaksanaRow)) {
+            $this->setFlashError('Personil Ketua Pelaksana yang dipilih tidak ditemukan di data pengguna.');
             $f3->reroute($fallbackUrl);
             return;
         }
@@ -207,8 +217,12 @@ unset($o);
             return;
         }
 
+        if ($this->blockIfOrderTerminated($curr, $f3, $fallbackUrl)) {
+            return;
+        }
+
         $statusOrder = strtolower(trim((string)($curr['status'] ?? '')));
-        if (in_array($statusOrder, ['selesai', 'batal', 'ditolak'], true) && !$this->canEditSubmittedData(true, $orderId)) {
+        if ($statusOrder === 'selesai' && !$this->canEditSubmittedData(true, $orderId)) {
             $this->setFlashError("Akses Ditolak: Order berstatus '{$statusOrder}' dan terkunci. Hubungi Superadmin untuk membuka izin edit.");
             $f3->reroute($fallbackUrl);
             return;
@@ -327,7 +341,7 @@ unset($o);
     public static function notifikasiJikaSiapPenunjukan($db, $orderId, $userId = null) {
         try {
             $rows = $db->exec(
-                "SELECT o.nomor_order, o.jenis_layanan_opti, c.nmcustomer AS nama_perusahaan, c.pt_cv
+                "SELECT o.nomor_order, o.jenis_layanan_opti, o.status_keuangan, c.nmcustomer AS nama_perusahaan, c.pt_cv
                  FROM order_layanan o
                  JOIN tb_customer c ON c.id_customer = o.id_customer
                  WHERE o.id = ?
@@ -336,6 +350,7 @@ unset($o);
                         OR EXISTS (SELECT 1 FROM opti_pembayaran pb WHERE pb.order_id = o.id AND pb.is_kesanggupan_bayar = 1 AND pb.status_verifikasi = 'terverifikasi')
                         OR (EXISTS (SELECT 1 FROM tb_surat_penawaran skx WHERE skx.order_id = o.id AND skx.surat_kesanggupan_bayar IS NOT NULL AND skx.surat_kesanggupan_bayar <> '')
                             AND EXISTS (SELECT 1 FROM opti_pembayaran pb2 WHERE pb2.order_id = o.id AND pb2.status_verifikasi = 'terverifikasi' AND pb2.jumlah > 0)))
+                   AND COALESCE(o.status, '') NOT IN ('batal', 'ditolak', 'selesai')
                    AND o.ketua_pelaksana_id IS NULL",
                 [1 => (int) $orderId]
             );
@@ -350,13 +365,16 @@ unset($o);
             if (!empty($sudah)) { return; }
 
             $namaPerusahaan = trim((string) (($o['pt_cv'] ?? '') . ' ' . $o['nama_perusahaan']));
+            $statusBayarTxt = (($o['status_keuangan'] ?? '') === 'lunas')
+                ? 'lunas'
+                : 'memenuhi syarat pembayaran (SKB / termin)';
             // Notif ke Ketua Tim OPTI (action: tunjuk Ketua Pelaksana)
             \NotificationService::send($db, [
                 'order_id'        => $orderId,
                 'target_role'     => 'ketua_tim',
                 'target_layanan'  => $o['jenis_layanan_opti'] ?? 'semua',
                 'judul'           => 'Tunjuk Ketua Pelaksana',
-                'pesan'           => "Order #{$o['nomor_order']} ({$namaPerusahaan}) lunas & siap ditunjuk Ketua Pelaksana.",
+                'pesan'           => "Order #{$o['nomor_order']} ({$namaPerusahaan}) {$statusBayarTxt} & siap ditunjuk Ketua Pelaksana.",
                 'tipe'            => 'success',
                 'icon'            => 'bi-person-check-fill',
                 'link_url'        => '/ketua-tim/siap-po',

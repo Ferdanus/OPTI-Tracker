@@ -55,7 +55,7 @@ class NotificationService
             $pesan = preg_replace('/\(\s*((?:PT\.?|CV\.?|UD\.?|PO\.?|Perum|Koperasi|BUMN|Instansi|Yayasan)\b[^)]+)\)/i', '$1', $pesan);
             $pesan = preg_replace('/\(\s*(Klien|Pelanggan)\s*\)/i', '$1', $pesan);
             try {
-                $rCust = $db->exec("SELECT TRIM(CONCAT(COALESCE(o.pt_cv, ''), ' ', COALESCE(c.nmcustomer, ''))) AS nama_perusahaan FROM order_layanan o LEFT JOIN tb_customer c ON o.id_customer = c.id_customer WHERE o.id = ?", [1 => $orderId]);
+                $rCust = $db->exec("SELECT TRIM(CONCAT(COALESCE(c.pt_cv, ''), ' ', COALESCE(c.nmcustomer, ''))) AS nama_perusahaan FROM order_layanan o LEFT JOIN tb_customer c ON o.id_customer = c.id_customer WHERE o.id = ?", [1 => $orderId]);
                 if (!empty($rCust[0]['nama_perusahaan'])) {
                     $np = trim((string)$rCust[0]['nama_perusahaan']);
                     if (!empty($np)) {
@@ -87,19 +87,21 @@ class NotificationService
         }
 
 
-        // Cegah notifikasi ganda: jika notifikasi belum dibaca dengan target, judul, dan pesan identik sudah ada, perbarui waktunya saja
+        // Cegah notifikasi ganda: hanya gabungkan jika notifikasi identik BELUM dibaca oleh siapa pun
+        // (jika sudah ada di opti_notifikasi_user_read, mis. ajuan ulang pasca revisi, tetap buat baris baru agar muncul lagi di lonceng)
         try {
             $dup = $db->exec(
-                "SELECT id FROM `opti_notifikasi`
-                 WHERE COALESCE(`order_id`, 0) = ?
-                   AND COALESCE(`po_id`, 0) = ?
-                   AND `target_role` = ?
-                   AND COALESCE(`target_user_id`, 0) = ?
-                   AND `target_layanan` = ?
-                   AND `judul` = ?
-                   AND `pesan` = ?
-                   AND `is_read` = 0
-                 ORDER BY `id` DESC LIMIT 1",
+                "SELECT n.id FROM `opti_notifikasi` n
+                 WHERE COALESCE(n.`order_id`, 0) = ?
+                   AND COALESCE(n.`po_id`, 0) = ?
+                   AND n.`target_role` = ?
+                   AND COALESCE(n.`target_user_id`, 0) = ?
+                   AND n.`target_layanan` = ?
+                   AND n.`judul` = ?
+                   AND n.`pesan` = ?
+                   AND n.`is_read` = 0
+                   AND NOT EXISTS (SELECT 1 FROM `opti_notifikasi_user_read` nr WHERE nr.`notifikasi_id` = n.`id`)
+                 ORDER BY n.`id` DESC LIMIT 1",
                 [
                     1 => (int)($orderId ?? 0),
                     2 => (int)($poId ?? 0),
@@ -218,7 +220,8 @@ class NotificationService
         } elseif ($role === 'ketua_tim') {
             $roleMatch[] = "n.target_role IN ('ketua_tim', 'all')";
         } elseif (in_array($role, ['tim_kerja', 'tim_kerja_selulosa', 'tim_kerja_lingkungan', 'tim_kerja_pengujian', 'tim_kerja_sertifikasi'], true)) {
-            $roleMatch[] = "n.target_role IN ('tim_kerja', 'all')";
+            $roleMatch[] = "(n.target_role IN ('tim_kerja', 'all') OR n.target_role = ?)";
+            $params[] = $role;
         } else {
             $roleMatch[] = "(n.target_role = ? OR n.target_role = 'all')";
             $params[] = $role;

@@ -303,7 +303,13 @@ class SuratMasukRepository {
             if ($this->isArsipSurat()) {
                 $rows = $this->dbSekretariat->exec(
                     "SELECT a.*, a.id_arsip as id FROM `{$this->tableSekretariat}` a 
-                     WHERE a.id_arsip = ? AND a.status_klaim = 'N' AND COALESCE(a.status_disposisi_surat, '') != 'ditolak' FOR UPDATE",
+                     WHERE a.id_arsip = ?
+                       AND a.id_layanan = 1
+                       AND a.surat_permohonan = 'Y'
+                       AND a.nama_layanan_opti IS NOT NULL
+                       AND a.status_klaim = 'N'
+                       AND COALESCE(a.status_disposisi_surat, '') != 'ditolak'
+                     FOR UPDATE",
                     [1 => $suratId]
                 );
     

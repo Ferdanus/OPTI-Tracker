@@ -368,6 +368,12 @@ class SuratMasukController extends Controller {
      */
     public function suratRawData() {
         $this->requireAuth();
+        if (!$this->hasPermission('surat_masuk:view') && !$this->hasPermission('order:view')) {
+            http_response_code(403);
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'Akses ditolak: Anda tidak memiliki izin melihat berkas surat masuk.']);
+            exit;
+        }
 
         $suratId = (int)$this->f3->get('PARAMS.id');
         if ($suratId <= 0) {

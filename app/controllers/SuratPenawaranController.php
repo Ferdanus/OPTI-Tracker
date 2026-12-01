@@ -103,7 +103,7 @@ class SuratPenawaranController extends Controller
         if (!$order) {
             return false;
         }
-        if (($order['status'] ?? '') === 'selesai') {
+        if (($order['status'] ?? '') === 'selesai' || $this->isOrderTerminated($order)) {
             return true;
         }
         if (in_array($order['status_keuangan'] ?? '', ['menunggu_pembayaran', 'terbayar_sebagian', 'lunas'], true)) {
@@ -339,13 +339,12 @@ class SuratPenawaranController extends Controller
                            o.status_proposal_biaya, o.status_penawaran, o.created_at, c.nmcustomer, c.pt_cv
                     FROM order_layanan o
                     LEFT JOIN tb_customer c ON c.id_customer = o.id_customer
-                    WHERE (o.status_tinjauan = 'layak' OR o.status NOT IN ('permintaan_masuk', 'draft_disimpan'))
+                    WHERE o.status NOT IN ('permintaan_masuk', 'draft', 'draft_disimpan', 'ditolak', 'batal', 'selesai')
+                      AND o.status_tinjauan = 'layak'
                       AND (
-                          (o.jenis_layanan_opti = 'selulosa' AND o.status_proposal_biaya = 'siap_penawaran' AND o.id IN (SELECT order_id FROM opti_proposal_riset WHERE file_proposal IS NOT NULL AND file_proposal != '' AND estimasi_total_biaya > 0 AND status_proposal IN ('disetujui', 'disetujui_ketua', 'disetujui_pimpinan')))
+                          (o.jenis_layanan_opti = 'selulosa' AND o.status_proposal_biaya IN ('siap_penawaran', 'disetujui') AND o.id IN (SELECT order_id FROM opti_proposal_riset WHERE file_proposal IS NOT NULL AND file_proposal != '' AND estimasi_total_biaya > 0 AND status_proposal IN ('disetujui', 'disetujui_ketua', 'disetujui_pimpinan')))
                           OR
-                          (o.jenis_layanan_opti = 'lingkungan' AND o.status_proposal_biaya = 'siap_penawaran')
-                          OR
-                          (o.jenis_layanan_opti NOT IN ('selulosa', 'lingkungan') AND (o.status_proposal_biaya = 'siap_penawaran' OR o.status_penawaran IN ('belum_ada', 'draft', '')))
+                          (o.jenis_layanan_opti = 'lingkungan' AND o.status_proposal_biaya IN ('siap_penawaran', 'disetujui'))
                       )
                       AND (o.status_penawaran != 'deal' OR o.status_penawaran IS NULL)
                     ORDER BY o.id DESC LIMIT 20";
@@ -384,6 +383,7 @@ class SuratPenawaranController extends Controller
     }
     public function edit($f3, $params)
     {
+        $this->requirePermission('penawaran:view', '/order');
         $id = (int) ($params['id'] ?? 0);
 
         $db = $f3->get('DB');
@@ -451,6 +451,7 @@ $daftarPegawai = $arsipUser->find(
     }
     public function show($f3, $params)
     {
+        $this->requirePermission('penawaran:view', '/order');
         $id = (int) ($params['id'] ?? 0);
         $db = $f3->get('DB');
         $sp = new DB\SQL\Mapper($db, 'tb_surat_penawaran');
@@ -1236,19 +1237,13 @@ $daftarPegawai = $arsipUser->find(
             }
         }
 
-        // Proteksi State Guard:
-        // Jika dokumen ini sebelumnya sudah berstatus DEAL, atau order sudah lanjut ke pembayaran/pelaksanaan:
-        // Jangan izinkan downgrade status menjadi 'draft' dan jangan izinkan membuat revisi baru yang merusak alur.
-        $isLockedDeal = false;
-        $orderHasDeal = (($order['status_penawaran'] ?? '') === 'deal') || (!empty($spExisting) && ($spExisting['status'] ?? '') !== 'draft' && ($spExisting['status_respon_klien'] ?? '') === 'deal');
-        $isMembuatBaruSimpan = ($isRevisiBaru || empty($spExisting) || ($post['mode'] ?? '') === 'baru');
-        if ($orderHasDeal && !$isMembuatBaruSimpan) {
-            $isLockedDeal = true;
+        // Proteksi State Guard terpusat:
+        // Blokir order berstatus ditolak/batal dan seluruh order yang sudah DEAL / masuk Keuangan / SPM / Selesai.
+        if ($this->blockIfOrderTerminated($order, $f3, "/order/{$orderId}#pane-stage-5")) {
+            return;
         }
-
-        $isSpDeal = $isLockedDeal || $orderHasDeal;
-        if ($isSpDeal && !$this->canEditSubmittedData(true, $orderId)) {
-            $this->setFlashError("Akses Ditolak: Surat Penawaran telah DEAL dan dikunci. Hubungi Superadmin untuk membuka izin edit.");
+        if ($this->isPenawaranLocked($orderId, $spExisting ?: null)) {
+            $this->setFlashError("Akses Ditolak: Surat Penawaran / order telah DEAL, masuk Keuangan, aktif SPM, atau Selesai dan dikunci. Hubungi Superadmin untuk membuka izin edit.");
             $f3->reroute("/order/{$orderId}#pane-stage-5");
             return;
         }
@@ -1495,7 +1490,12 @@ $daftarPegawai = $arsipUser->find(
             return;
         }
         $post = $f3->get('POST');
-        $statusRespon = $post['status_respon_klien'] ?? 'draft';
+        $statusRespon = strtolower(trim((string)($post['status_respon_klien'] ?? '')));
+        if (!in_array($statusRespon, ['terkirim', 'nego', 'deal', 'batal'], true)) {
+            $this->setFlashError('Status respon penawaran tidak valid.');
+            $f3->reroute("/order/{$orderId}");
+            return;
+        }
         $catatanNego  = trim($post['catatan_nego'] ?? '');
 
         $spModel = new SuratPenawaran($this->db);
@@ -4145,6 +4145,7 @@ $daftarPegawai = $arsipUser->find(
      */
     public function previewLampiranUser($f3, $params)
     {
+        $this->requirePermission('penawaran:view', '/order');
         $targetId = (int)($params['id'] ?? 0);
         $spIdExplicit = (int)($f3->get('GET.id') ?? 0);
         $spModel = new SuratPenawaran($this->db);
@@ -4206,6 +4207,12 @@ $daftarPegawai = $arsipUser->find(
      */
     public function daftarSuratKeluarTersedia($f3, $params)
     {
+        if (!$this->hasPermission('penawaran:view') && !$this->canManagePenawaran()) {
+            http_response_code(403);
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(['success' => false, 'message' => 'Akses ditolak: Anda tidak memiliki izin mengakses arsip surat keluar penawaran.']);
+            exit;
+        }
         $id = (int)($params['id'] ?? 0);
         $q = trim((string)($f3->get('GET.q') ?? ''));
         $spIdExplicit = (int)($f3->get('GET.sp_id') ?? $f3->get('POST.sp_id') ?? 0);
@@ -4432,6 +4439,7 @@ $daftarPegawai = $arsipUser->find(
      */
     public function previewSuratKeluar($f3, $params)
     {
+        $this->requirePermission('penawaran:view', '/order');
         $id = (int)($params['id'] ?? 0);
         if ($id <= 0) {
             $f3->error(404, 'ID Surat Keluar tidak valid.');

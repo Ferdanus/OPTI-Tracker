@@ -6529,7 +6529,7 @@
                                 <!-- Footer Bar: Tombol Aksi di Kanan -->
                                 <div class="d-flex justify-content-end align-items-center gap-2 flex-wrap pt-2 border-top" style="border-color: #e2e8f0 !important;">
                                     <check if="{{ @can_aktif_spm }}">
-                                        <check if="{{ ((empty(@order.po_id) || @stepper[8].state == 'waiting') && !@is_order_selesai) || @can_koreksi }}">
+                                        <check if="{{ (empty(@order.po_id) && empty(@po_kegiatan) && !@is_order_selesai) || @can_koreksi }}">
                                             <true>
                                                 <button type="button" class="btn btn-outline-secondary btn-sm px-3 py-1.5 fw-semibold d-inline-flex align-items-center gap-1.5" data-bs-toggle="collapse" data-bs-target="#collapseEditSampel" title="Koreksi / Ubah Titik Awal SPM" style="font-size: 0.82rem;">
                                                     <i class="bi bi-pencil"></i>
@@ -6537,7 +6537,7 @@
                                                 </button>
                                             </true>
                                             <false>
-                                                <button type="button" class="btn btn-light btn-sm px-3 py-1.5 fw-semibold d-inline-flex align-items-center gap-1.5 border text-muted" disabled title="Ubah titik awal dikunci karena PO telah diproses. Hubungi Superadmin untuk membuka izin edit order ini." style="font-size: 0.82rem;">
+                                                <button type="button" class="btn btn-light btn-sm px-3 py-1.5 fw-semibold d-inline-flex align-items-center gap-1.5 border text-muted" disabled title="Ubah titik awal dikunci karena PO telah dibuat/diproses. Hubungi Superadmin untuk membuka izin edit order ini." style="font-size: 0.82rem;">
                                                     <i class="bi bi-lock-fill text-muted"></i>
                                                     <span>Ubah Titik Awal</span>
                                                 </button>
@@ -6545,10 +6545,10 @@
                                         </check>
                                     </check>
                                     <button type="button" class="btn btn-primary btn-sm px-3.5 py-1.5 fw-semibold shadow-xs d-inline-flex align-items-center gap-1.5" onclick="switchStage(8, true)" style="font-size: 0.82rem;">
-                                        <check if="{{ !@order.po_id }}">
+                                        <check if="{{ !@order.po_id && empty(@po_kegiatan) }}">
                                             <span>Lanjut ke Tahap 8: Terbitkan PO</span>
                                         </check>
-                                        <check if="{{ @order.po_id }}">
+                                        <check if="{{ @order.po_id || !empty(@po_kegiatan) }}">
                                             <span>Lihat PO Kegiatan</span>
                                         </check>
                                         <i class="bi bi-arrow-right"></i>
@@ -13735,8 +13735,8 @@ var INITIAL_ITEMS_LINGKUNGAN = [
     {
         sub_layanan: "{{ @it.sub_layanan }}",
         metode_uji_id: {{ @it.metode_uji_id ?: 'null' }},
-        nama_pengujian: "{{ addslashes(@it.nama_pengujian) }}",
-        standar_rujukan: "{{ addslashes(@it.standar_rujukan) }}",
+        nama_pengujian: {{ json_encode((string)@it.nama_pengujian, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT) | raw }},
+        standar_rujukan: {{ json_encode((string)@it.standar_rujukan, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT) | raw }},
         tarif_per_sampel: {{ (float)@it.tarif_per_sampel }},
         jumlah_sampel: {{ (int)@it.jumlah_sampel }},
         durasi_nilai: {{ (isset(@it.durasi_nilai) && @it.durasi_nilai !== null && @it.durasi_nilai !== '') ? (int)@it.durasi_nilai : (@it.metode_uji_id ? (int)(@it.master_durasi_nilai ?: 1) : "''") }},

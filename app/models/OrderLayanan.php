@@ -1477,13 +1477,13 @@ class OrderLayanan extends \DB\SQL\Mapper {
              JOIN tb_customer c ON o.id_customer = c.id_customer
              LEFT JOIN tb_arsipsurat a ON o.id_surat_masuk = a.id_arsip
              LEFT JOIN po p ON o.id = p.order_id
-             LEFT JOIN tb_surat_penawaran sp ON sp.id = (SELECT id FROM tb_surat_penawaran WHERE order_id = o.id ORDER BY (status_respon_klien = 'deal') DESC, id DESC LIMIT 1)
+             LEFT JOIN tb_surat_penawaran sp ON sp.id = (SELECT id FROM tb_surat_penawaran WHERE order_id = o.id ORDER BY (status != 'draft' AND status_respon_klien = 'deal') DESC, id DESC LIMIT 1)
              LEFT JOIN tb_arsipuser u_pic ON o.pic_proposal_id = u_pic.id_user
              LEFT JOIN tb_arsipuser u_pic_cadangan ON o.pic_proposal_cadangan_id = u_pic_cadangan.id_user
              LEFT JOIN tb_arsipuser u_pelaksana ON o.ketua_pelaksana_id = u_pelaksana.id_user
              LEFT JOIN tb_arsipuser u_klaim ON o.diklaim_oleh = u_klaim.id_user
               LEFT JOIN tb_arsipuser u_unlock ON o.unlocked_by = u_unlock.id_user
-             LEFT JOIN opti_proposal_riset pr ON o.id = pr.order_id
+             LEFT JOIN opti_proposal_riset pr ON pr.id = (SELECT id FROM opti_proposal_riset WHERE order_id = o.id ORDER BY id DESC LIMIT 1)
              LEFT JOIN opti_bast b ON b.id = (SELECT id FROM opti_bast WHERE order_id = o.id ORDER BY id DESC LIMIT 1)
              WHERE o.id = ?",
             array(1 => $id)
@@ -1955,30 +1955,55 @@ class OrderLayanan extends \DB\SQL\Mapper {
         $keputusan = ($data['keputusan'] ?? '') === 'tidak_dapat_dilaksanakan' ? 'tidak_dapat_dilaksanakan' : 'dapat_dilaksanakan';
         $alasanPenolakan = trim($data['alasan_penolakan'] ?? '');
 
-        // Hapus tinjauan lama jika ada untuk order ini
-        $this->db->exec("DELETE FROM opti_tinjauan_kelayakan WHERE order_id = ?", array(1 => $orderId));
-
-        // Insert tinjauan baru
-        $this->db->exec(
-            "INSERT INTO opti_tinjauan_kelayakan 
-            (order_id, sdm_tersedia, sdm_catatan, peralatan_tersedia, peralatan_catatan, bahan_tersedia, bahan_catatan, metode_tersedia, metode_catatan, keputusan, is_draft, alasan_penolakan, ditinjau_oleh, tanggal_tinjauan) 
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())",
-            array(
-                1 => $orderId,
-                2 => $sdmTersedia,
-                3 => $sdmCatatan,
-                4 => $alatTersedia,
-                5 => $alatCatatan,
-                6 => $bahanTersedia,
-                7 => $bahanCatatan,
-                8 => $metodeTersedia,
-                9 => $metodeCatatan,
-                10 => $keputusan,
-                11 => $isDraft ? 1 : 0,
-                12 => $alasanPenolakan,
-                13 => $userId
-            )
-        );
+        // Perbarui baris tinjauan yang ada (pertahankan tanggal_tinjauan asli) atau buat baru jika belum ada
+        $existingTinj = $this->db->exec("SELECT id FROM opti_tinjauan_kelayakan WHERE order_id = ? ORDER BY id DESC LIMIT 1", array(1 => $orderId));
+        if (!empty($existingTinj[0]['id'])) {
+            $tinjId = (int)$existingTinj[0]['id'];
+            $this->db->exec(
+                "UPDATE opti_tinjauan_kelayakan
+                 SET sdm_tersedia = ?, sdm_catatan = ?, peralatan_tersedia = ?, peralatan_catatan = ?,
+                     bahan_tersedia = ?, bahan_catatan = ?, metode_tersedia = ?, metode_catatan = ?,
+                     keputusan = ?, is_draft = ?, alasan_penolakan = ?, ditinjau_oleh = ?,
+                     tanggal_tinjauan = COALESCE(tanggal_tinjauan, NOW())
+                 WHERE id = ?",
+                array(
+                    1 => $sdmTersedia,
+                    2 => $sdmCatatan,
+                    3 => $alatTersedia,
+                    4 => $alatCatatan,
+                    5 => $bahanTersedia,
+                    6 => $bahanCatatan,
+                    7 => $metodeTersedia,
+                    8 => $metodeCatatan,
+                    9 => $keputusan,
+                    10 => $isDraft ? 1 : 0,
+                    11 => $alasanPenolakan,
+                    12 => $userId,
+                    13 => $tinjId
+                )
+            );
+        } else {
+            $this->db->exec(
+                "INSERT INTO opti_tinjauan_kelayakan 
+                (order_id, sdm_tersedia, sdm_catatan, peralatan_tersedia, peralatan_catatan, bahan_tersedia, bahan_catatan, metode_tersedia, metode_catatan, keputusan, is_draft, alasan_penolakan, ditinjau_oleh, tanggal_tinjauan) 
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())",
+                array(
+                    1 => $orderId,
+                    2 => $sdmTersedia,
+                    3 => $sdmCatatan,
+                    4 => $alatTersedia,
+                    5 => $alatCatatan,
+                    6 => $bahanTersedia,
+                    7 => $bahanCatatan,
+                    8 => $metodeTersedia,
+                    9 => $metodeCatatan,
+                    10 => $keputusan,
+                    11 => $isDraft ? 1 : 0,
+                    12 => $alasanPenolakan,
+                    13 => $userId
+                )
+            );
+        }
 
         $picProposalId = !empty($data['pic_proposal_id']) ? (int)$data['pic_proposal_id'] : null;
         $picProposalCadanganId = !empty($data['pic_proposal_cadangan_id']) ? (int)$data['pic_proposal_cadangan_id'] : null;
@@ -2015,7 +2040,11 @@ class OrderLayanan extends \DB\SQL\Mapper {
         if (!$isDraft) {
             if ($keputusan === 'dapat_dilaksanakan') {
                 $this->status_tinjauan = 'layak';
-                $this->status = 'baru';
+                // Jangan menurunkan status order yang sudah berada di tahap lanjutan (mode koreksi Superadmin/unlocked)
+                $currentOrdStatus = strtolower(trim((string)($this->status ?? '')));
+                if (in_array($currentOrdStatus, array('', 'permintaan_masuk', 'draft', 'draft_disimpan', 'ditolak'), true)) {
+                    $this->status = 'baru';
+                }
                 $this->alasan_tolak = null;
                 $this->ditolak_oleh = null;
                 $this->tanggal_tolak = null;
