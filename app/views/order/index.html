@@ -1436,8 +1436,104 @@ document.addEventListener('DOMContentLoaded', function () {
     var namaPtLampiranEl = document.getElementById('modalLampiranNamaPerusahaan');
 
     // Handler Pratinjau Dokumen Bebas Intersepsi IDM (PDF.js Canvas Engine)
+    // PKS dan BAST adalah halaman dokumen (bukan file PDF di server): ditampilkan di dalam modal pratinjau standar (#modalUniversalPdfPreview),
+    // isinya iframe halaman "lihat" sehingga cepat. Judul, badge halaman, zoom, Cetak, dan Unduh tetap memakai tombol modal yang sama.
+    var POLA_HALAMAN_DOK = /\/pks\/\d+\/form\?lihat=1|\/order\/\d+\/bast\/buat\?lihat=1/;
+    var halamanDok = { aktif: false, frame: null, url: '', word: '', zoom: 1, dibungkus: false, awal: {} };
+    function wordHalamanDok(url) {
+        var m = /\/pks\/(\d+)\/form/.exec(url); if (m) { return '{{ @BASE }}/pks/' + m[1] + '/unduh'; }
+        m = /\/order\/(\d+)\/bast\//.exec(url); if (m) { return '{{ @BASE }}/order/' + m[1] + '/bast/unduh'; }
+        return '';
+    }
+    function pasangPembungkusHalamanDok() {
+        if (halamanDok.dibungkus) { return; }
+        halamanDok.dibungkus = true;
+        var cetakAsli = window.printCurrentUniversalDoc, unduhAsli = window.downloadCurrentUniversalDoc,
+            wordAsli = window.downloadCurrentUniversalWord, zoomAsli = window.zoomUniversalPdf;
+        function unduhWord() {
+            if (!halamanDok.word) { return; }
+            var a = document.createElement('a'); a.href = halamanDok.word; a.setAttribute('download', ''); a.setAttribute('data-no-loader', 'true');
+            document.body.appendChild(a); a.click(); a.remove();
+        }
+        window.printCurrentUniversalDoc = function () {
+            if (halamanDok.aktif && halamanDok.frame) { try { halamanDok.frame.contentWindow.focus(); halamanDok.frame.contentWindow.print(); } catch (x) {} return; }
+            return cetakAsli && cetakAsli.apply(this, arguments);
+        };
+        window.downloadCurrentUniversalDoc = function () { if (halamanDok.aktif) { unduhWord(); return; } return unduhAsli && unduhAsli.apply(this, arguments); };
+        window.downloadCurrentUniversalWord = function () { if (halamanDok.aktif) { unduhWord(); return; } return wordAsli && wordAsli.apply(this, arguments); };
+        window.zoomUniversalPdf = function (delta) {
+            if (halamanDok.aktif && halamanDok.frame) {
+                halamanDok.zoom = Math.min(2.4, Math.max(0.4, Math.round((halamanDok.zoom + delta) * 10) / 10));
+                try { halamanDok.frame.contentDocument.body.style.zoom = halamanDok.zoom; } catch (x) {}
+                var zb = document.getElementById('universalZoomBadge'); if (zb) { zb.textContent = Math.round(halamanDok.zoom * 100) + '%'; }
+                return;
+            }
+            return zoomAsli && zoomAsli.apply(this, arguments);
+        };
+    }
+    function bukaModalHalamanDok(url, label, sub) {
+        var modalEl = document.getElementById('modalUniversalPdfPreview');
+        if (!modalEl || !window.bootstrap) { window.open(url, '_blank'); return; }
+        pasangPembungkusHalamanDok();
+        var $ = function (id) { return document.getElementById(id); };
+        var body = modalEl.querySelector('.modal-body');
+        var lama = $('univHalamanFrame'); if (lama) { lama.remove(); }
+        halamanDok.aktif = true; halamanDok.url = url; halamanDok.zoom = 1; halamanDok.word = wordHalamanDok(url);
+        $('universalPdfTitle').textContent = label || 'Pratinjau Dokumen';
+        $('universalPdfSubtitle').textContent = sub || 'Dokumen Sistem OPTI';
+        var ic = $('universalPdfIcon'); if (ic) { ic.className = 'bi bi-file-earmark-pdf-fill fs-5 text-danger'; }
+        var kop = $('universalKopSwitch'); if (kop) { kop.classList.add('d-none'); }
+        var zc = $('universalZoomControls'); if (zc) { zc.style.visibility = 'hidden'; }
+        var zb = $('universalZoomBadge'); if (zb) { zb.textContent = '100%'; }
+        var pb = $('universalPagesBadge'); if (pb) { pb.classList.add('d-none'); }
+        ['universalPdfPagesContainer', 'universalImageViewer', 'universalPdfError'].forEach(function (i) { var e = $(i); if (e) { e.classList.add('d-none'); e.classList.remove('d-flex'); } });
+        var sp = $('universalPdfSpinner'); if (sp) { sp.style.display = 'block'; }
+        var sm = $('universalPdfSpinnerMsg'); if (sm) { sm.textContent = 'Memuat dokumen...'; }
+        var liPdf = $('universalOptDownloadPdf') && $('universalOptDownloadPdf').closest('li'), liWord = $('universalOptWordLi'), tx = $('universalPdfBtnDownloadText');
+        if (liPdf) { liPdf.classList.add('d-none'); }
+        if (liWord) { liWord.classList.toggle('d-none', !halamanDok.word); }
+        if (tx) { tx.textContent = 'Unduh Word'; }
+        var fr = document.createElement('iframe'); fr.id = 'univHalamanFrame'; fr.title = label || 'Pratinjau';
+        fr.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0;background:#2b2e31;';
+        fr.setAttribute('data-no-loader', 'true');
+        halamanDok.frame = fr;
+        fr.addEventListener('load', function () {
+            var n = 0, akhir = -1, stabil = 0;
+            (function cek() {
+                if (halamanDok.frame !== fr) { return; }
+                var d = null, hal = 0;
+                try { d = fr.contentDocument; hal = d ? d.querySelectorAll('#dpkPages .dpk-sheet:not(.dpk-printflow):not(.dpk-measure)').length : 0; } catch (x) { hal = 0; }
+                if (hal && hal === akhir) { stabil++; } else { stabil = 0; akhir = hal; }
+                if (hal && stabil >= 2) {
+                    try {
+                        var st = d.createElement('style');
+                        st.textContent = 'html,body{background:#2b2e31!important}@media screen{body{padding-top:6px}}';
+                        d.head.appendChild(st);
+                    } catch (x) {}
+                    if (sp) { sp.style.display = 'none'; }
+                    if (zc) { zc.style.visibility = 'visible'; }
+                    if (pb) { pb.textContent = hal + ' Halaman'; pb.classList.remove('d-none'); }
+                    return;
+                }
+                if (++n > 260) { if (sp) { sp.style.display = 'none'; } return; }
+                setTimeout(cek, 150);
+            })();
+        });
+        body.appendChild(fr);
+        fr.src = url + (url.indexOf('?') === -1 ? '?' : '&') + 'embed=1';
+        modalEl.addEventListener('hidden.bs.modal', function pulihkan() {
+            modalEl.removeEventListener('hidden.bs.modal', pulihkan);
+            halamanDok.aktif = false; halamanDok.frame = null;
+            var f = $('univHalamanFrame'); if (f) { f.remove(); }
+            if (liPdf) { liPdf.classList.remove('d-none'); }
+            if (liWord) { liWord.classList.add('d-none'); }
+            if (tx) { tx.textContent = 'Unduh'; }
+        });
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    }
     window.bukaPratinjauBerkas = function(url, label, sub) {
         if (!url) return;
+        if (POLA_HALAMAN_DOK.test(url)) { bukaModalHalamanDok(url, label, sub); return; }
         if (typeof openPdfPreviewModal === 'function') {
             openPdfPreviewModal(url, label || 'Pratinjau Dokumen', sub || '');
         } else {
