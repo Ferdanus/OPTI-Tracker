@@ -103,6 +103,36 @@
     .mps-toast { position: fixed; left: 50%; top: 16px; transform: translate(-50%, -14px); background: #1e293b; color: #fff; padding: 11px 16px; border-radius: 12px; font-size: .82rem; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 1090; max-width: min(92vw, 520px); box-shadow: 0 12px 30px rgba(15,23,42,.3); }
     .mps-toast.show { opacity: 1; transform: translate(-50%, 0); }
     .mps-toast.err { background: #b91c1c; }
+    /* Tab Berkas (daftar berkas order + PKS, laporan akhir, BAST) */
+    .mps-chip { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: #e2e8f0; color: #0f172a; font-size: .7rem; font-weight: 700; }
+    .mps-bk { overflow: auto; padding: 18px 20px 40px; background: #f1f5f9; }
+    .mps-files { display: grid; gap: 10px; }
+    .mps-file { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px; align-items: center; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 14px; animation: mpsRise .35s ease-out both; }
+    .mps-file .ic { width: 40px; height: 40px; border-radius: 10px; background: #f1f5f9; display: grid; place-items: center; color: #64748b; font-size: 1.15rem; }
+    .mps-file b { display: block; font-weight: 600; font-size: .85rem; overflow-wrap: anywhere; color: #0f172a; }
+    .mps-file small { color: #64748b; font-size: .75rem; overflow-wrap: anywhere; }
+    .mps-bk-aksi { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+    .mps-bk-b { border: 1.5px solid #cbd5e1; background: #fff; color: #334155; border-radius: 9px; padding: .4rem .8rem; font-size: .78rem; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; text-decoration: none; transition: border-color .15s, color .15s; }
+    .mps-bk-b:hover { border-color: #334155; color: #0f172a; }
+    .mps-bk-b.pri { background: #334155; border-color: #334155; color: #fff; }
+    .mps-bk-b.pri:hover { background: #1e293b; color: #fff; }
+    .mps-bk-no { font-size: .72rem; font-weight: 600; color: #64748b; background: #f1f5f9; border-radius: 999px; padding: 4px 10px; white-space: nowrap; }
+    .mps-bk-sec { font-size: .72rem; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: .4px; margin: 8px 2px 0; }
+    .mps-bk-info { display: grid; justify-items: center; gap: 8px; padding: 40px 16px; color: #64748b; font-size: .85rem; text-align: center; }
+    .mps-bk-info.err { color: #b91c1c; }
+    .mps-fv { position: absolute; inset: 0; z-index: 9; display: flex; flex-direction: column; background: #fff; animation: mpsRise .25s ease both; }
+    .mps-fv[hidden] { display: none; }
+    .mps-fv-top { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid #e2e8f0; }
+    .mps-fv-back { width: 36px; height: 36px; flex-shrink: 0; border-radius: 50%; border: 0; background: #f1f5f9; color: #0f172a; display: grid; place-items: center; transition: background .15s, transform .2s; }
+    .mps-fv-back:hover { background: #e2e8f0; transform: translateX(-2px); }
+    .mps-fv-tt { flex: 1; min-width: 0; }
+    .mps-fv-tt b { display: block; font-size: .92rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #0f172a; }
+    .mps-fv-tt small { display: block; color: #64748b; font-size: .75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mps-fv-body { flex: 1; position: relative; background: #2b2e31; min-height: 0; }
+    .mps-fv-body iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; }
+    .mps-fv-doc { position: absolute; inset: 0; overflow: auto; background: #e2e8f0; }
+    .mps-fv-doc .docx-wrapper { background: transparent !important; padding: 16px !important; }
+    @media (max-width: 575.98px) { .mps-fv-top .mps-bk-b span { display: none; } .mps-file { grid-template-columns: 40px minmax(0, 1fr); } .mps-file .mps-bk-aksi, .mps-file .mps-bk-no { grid-column: 1 / -1; justify-content: flex-start; } }
     @media (prefers-reduced-motion: reduce) { .mps-root * { transition: none !important; animation: none !important; } }
 </style>
 
@@ -123,6 +153,7 @@
         <div class="mps-tabs" id="mpsTabs" role="tablist">
             <button type="button" class="mps-tab" role="tab" data-mpt="dok" aria-selected="true">Dokumen PKS</button>
             <button type="button" class="mps-tab" role="tab" data-mpt="ttd" aria-selected="false">PKS Ditandatangani <span class="mps-tg" id="mpsTg" hidden>Belum</span></button>
+            <button type="button" class="mps-tab" role="tab" data-mpt="berkas" aria-selected="false">Berkas <span class="mps-chip" id="mpsNBk">0</span></button>
             <span class="mps-ind" id="mpsInd"></span>
         </div>
         <div class="mps-info" id="mpsInfo"><span id="mpsInfoT"></span><span class="r" id="mpsInfoR"></span></div>
@@ -135,6 +166,16 @@
                 <div class="mps-tscroll" id="mpsTScroll"><div class="mps-tpages" id="mpsTPages"></div></div>
                 <div class="mps-kos" id="mpsKos" hidden></div>
                 <div class="mps-load off" id="mpsTLoad"><span class="mps-spin"></span>Memuat PKS bertanda tangan...</div>
+            </div>
+            <div class="mps-pane mps-bk" id="mpsPaneBk" hidden><div class="mps-files" id="mpsBkList"></div></div>
+            <div class="mps-fv" id="mpsFv" hidden>
+                <div class="mps-fv-top">
+                    <button type="button" class="mps-fv-back" id="mpsFvTutup" title="Kembali ke daftar berkas" aria-label="Kembali ke daftar berkas"><i class="bi bi-arrow-left"></i></button>
+                    <div class="mps-fv-tt"><b id="mpsFvJudul">Berkas</b><small id="mpsFvSub"></small></div>
+                    <a class="mps-bk-b" id="mpsFvTab" href="#" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i><span>Tab baru</span></a>
+                    <a class="mps-bk-b pri" id="mpsFvUnduh" href="#" download data-no-loader="true"><i class="bi bi-download"></i><span>Unduh</span></a>
+                </div>
+                <div class="mps-fv-body"><iframe id="mpsFvFrame" title="Pratinjau berkas"></iframe><div class="mps-fv-doc" id="mpsFvDoc" style="display:none;"></div></div>
             </div>
             <div class="mps-zm" id="mpsZm" role="group" aria-label="Zoom dokumen">
                 <button type="button" data-zm="out" title="Perkecil" aria-label="Perkecil"><i class="bi bi-zoom-out"></i></button>
@@ -501,6 +542,9 @@
         if (tabNow === 'dok') {
             $('mpsInfoT').innerHTML = '<b>Dokumen PKS</b> dari sistem' + (cur && cur.dibuat ? ' &middot; dibuat Humas ' + esc(cur.dibuat) : '');
             $('mpsInfoR').textContent = '';
+        } else if (tabNow === 'berkas') {
+            $('mpsInfoT').innerHTML = '<b>Berkas</b> order ini: dokumen order, bukti bayar, PO, PKS, laporan akhir dan BAST';
+            $('mpsInfoR').textContent = '';
         } else {
             $('mpsInfoT').innerHTML = sudah ? ('<b>PKS bertanda tangan</b> &middot; ' + esc(cur.info_ttd || '')) : '<b>PKS bertanda tangan</b> &middot; belum di-upload';
             $('mpsInfoR').textContent = (V && V.pages.length) ? (V.pages.length + ' halaman') : '';
@@ -513,16 +557,98 @@
         $('mpsTg').hidden = sudah;
         $('mpsPaneDok').hidden = t !== 'dok';
         $('mpsPaneTtd').hidden = t !== 'ttd';
+        $('mpsPaneBk').hidden = t !== 'berkas';
+        if (t !== 'berkas') { tutupFv(); }
         $('mpsDl').hidden = t !== 'dok';
         $('mpsTUnduh').hidden = !(t === 'ttd' && sudah);
         $('mpsTUlang').hidden = !(t === 'ttd' && sudah);
         if (sudah) { $('mpsTUnduh').href = cur.url_ttd_unduh; }
-        $('mpsZm').hidden = (t === 'ttd' && !(sudah && V && V.state === 'ok'));
+        $('mpsZm').hidden = (t === 'berkas') || (t === 'ttd' && !(sudah && V && V.state === 'ok'));
         tutupMenu();
         infoTeks();
         geserInd();
         if (t === 'ttd') { muatTtd(); $('mpsZm').hidden = !(sudah && V && V.state === 'ok'); if (V && V.state === 'ok') { labelZoomTtd(); } }
+        else if (t === 'berkas') { /* daftar sudah dimuat saat slide dibuka */ }
         else { setTimeout(labelZoomDok, 30); }
+    }
+
+    /* ---------- Tab Berkas: berkas order (endpoint sesuai peran) + PO ttd, PKS, PKS ttd, laporan akhir, BAST ---------- */
+    var bkSeq = 0, fvSeq = 0;
+    var BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    function tglBk(s) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || ''); return m ? (+m[3]) + ' ' + BLN[+m[2] - 1] + ' ' + m[1] : ''; }
+    function rpBk(n) { return 'Rp ' + Math.round(parseFloat(n) || 0).toLocaleString('id-ID'); }
+    function ambilJson(u) {
+        return fetch(u, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+            .then(function (r) { if (!r.ok) { throw new Error('http ' + r.status); } return r.json(); })
+            .then(function (j) { if (!j || j.ok === false) { throw new Error('ditolak'); } return j; });
+    }
+    function muatBerkasGabung(id) {
+        var urls = [BASE + '/po-kegiatan/' + id + '/berkas', BASE + '/po-humas/' + id + '/berkas', BASE + '/po-kegiatan/' + id + '/validasi-detail'];
+        var utama = urls.reduce(function (pr, u) { return pr.catch(function () { return ambilJson(u); }); }, Promise.reject(new Error('mulai'))).catch(function () { return null; });
+        var akhir = ambilJson(BASE + '/po-berkas-akhir/' + id + '?po_ttd=1').catch(function () { return null; });
+        return Promise.all([utama, akhir]).then(function (r) {
+            if (!r[0] && !r[1]) { throw new Error('Berkas PKS ini belum bisa dimuat.'); }
+            var j = r[0] || { ok: true, dokumen: [], termin: [] };
+            if (r[1]) { j.dokumen_akhir = r[1].dokumen_akhir; }
+            return j;
+        });
+    }
+    function aksiBk(url, judul, sub, urlUnduh) {
+        return '<div class="mps-bk-aksi"><button type="button" class="mps-bk-b pri" data-bk-lihat="' + esc(url) + '" data-judul="' + esc(judul) + '" data-sub="' + esc(sub || '') + '" data-unduh="' + esc(urlUnduh || url) + '"><i class="bi bi-eye"></i>Lihat</button>' +
+            '<a class="mps-bk-b" href="' + esc(urlUnduh || url) + '" download data-no-loader="true" title="Unduh"><i class="bi bi-download"></i>Unduh</a></div>';
+    }
+    function barisBk(ikon, nama, ket, aksi, jeda) {
+        return '<div class="mps-file" style="animation-delay:' + jeda + 'ms"><span class="ic"><i class="bi ' + esc(ikon) + '"></i></span><div><b>' + esc(nama) + '</b><small>' + ket + '</small></div>' + aksi + '</div>';
+    }
+    function barisDok(dk, jeda) {
+        var ket = esc(dk.sub || '');
+        if (dk.nomor) { ket += ' &middot; ' + esc(dk.nomor); }
+        if (dk.file_name) { ket += ' &middot; ' + esc(dk.file_name); }
+        if (dk.ada && dk.tanggal) { ket += ' &middot; ' + esc(tglBk(String(dk.tanggal).slice(0, 10))); }
+        var ada = !!(dk.ada && dk.url);
+        return { ada: ada, html: barisBk(dk.ikon || 'bi-file-earmark', dk.label, ket, ada ? aksiBk(dk.url, dk.label, dk.nomor || dk.file_name, dk.url_unduh) : '<span class="mps-bk-no">' + esc(dk.kosong || 'Belum ada') + '</span>', jeda) };
+    }
+    function isiBk(j) {
+        var h = '', n = 0, t = 0, r;
+        var dok = j.dokumen || [];
+        if (dok.length) { h += '<div class="mps-bk-sec">Dokumen order</div>'; }
+        dok.forEach(function (dk) { r = barisDok(dk, t++ * 40); if (r.ada) { n++; } h += r.html; });
+        var tm = j.termin || [];
+        if (tm.length) { h += '<div class="mps-bk-sec">Bukti pembayaran</div>'; }
+        tm.forEach(function (x) {
+            var st = x.status_verifikasi === 'terverifikasi' ? 'Terverifikasi' : (x.status_verifikasi === 'ditolak' ? 'Ditolak' : 'Menunggu verifikasi');
+            var nama = 'Bukti Pembayaran Termin ke-' + x.termin_ke;
+            if (x.url) { n++; }
+            h += barisBk('bi-receipt', nama, esc(rpBk(x.jumlah) + ' \u00b7 ' + tglBk(String(x.tanggal_bayar || '').slice(0, 10)) + ' \u00b7 ' + st), x.url ? aksiBk(x.url, nama, rpBk(x.jumlah)) : '<span class="mps-bk-no">Tanpa file</span>', t++ * 40);
+        });
+        var ak = j.dokumen_akhir || [];
+        if (ak.length) { h += '<div class="mps-bk-sec">PO, PKS, laporan akhir dan BAST</div>'; }
+        ak.forEach(function (dk) { r = barisDok(dk, t++ * 40); if (r.ada) { n++; } h += r.html; });
+        if (!h) { h = '<div class="mps-bk-info"><i class="bi bi-folder2-open" style="font-size:26px"></i>Belum ada berkas pada order ini.</div>'; }
+        $('mpsBkList').innerHTML = h;
+        $('mpsNBk').textContent = n;
+    }
+    function muatBk() {
+        if (!cur) { return; }
+        var no = ++bkSeq;
+        $('mpsNBk').textContent = '0';
+        $('mpsBkList').innerHTML = '<div class="mps-bk-info"><span class="mps-spin"></span>Memuat berkas...</div>';
+        muatBerkasGabung(cur.id).then(function (j) { if (no === bkSeq) { isiBk(j); } })
+            .catch(function (e) { if (no === bkSeq) { $('mpsBkList').innerHTML = '<div class="mps-bk-info err"><i class="bi bi-exclamation-triangle" style="font-size:24px"></i>' + esc(e && e.message ? e.message : 'Berkas belum bisa dimuat.') + '</div>'; } });
+    }
+    function bukaFv(url, judul, sub, urlUnduh) {
+        $('mpsFvJudul').textContent = judul; $('mpsFvSub').textContent = sub || '';
+        $('mpsFvUnduh').href = urlUnduh || url; $('mpsFvTab').href = url;
+        $('mpsFv').hidden = false;
+        var n = ++fvSeq, akt = function () { return n === fvSeq && !$('mpsFv').hidden; };
+        if (window.optiTampilkanBerkas) { window.optiTampilkanBerkas(url, $('mpsFvFrame'), $('mpsFvDoc'), akt); }
+        else { $('mpsFvFrame').src = url + (url.indexOf('#') === -1 ? '#toolbar=0&navpanes=0' : ''); }
+    }
+    function tutupFv() {
+        fvSeq++;
+        if ($('mpsFv').hidden) { return; }
+        $('mpsFv').hidden = true; $('mpsFvFrame').src = 'about:blank'; $('mpsFvFrame').style.display = '';
+        $('mpsFvDoc').innerHTML = ''; $('mpsFvDoc').style.display = 'none';
     }
 
     function buka(baris, opsi) {
@@ -545,6 +671,7 @@
         $('mpsScrim').classList.add('on');
         document.body.style.overflow = 'hidden';
         hancur();
+        tutupFv(); muatBk();
         setTab(opsi.tab === 'ttd' ? 'ttd' : 'dok');
         setTimeout(function () { geserInd(); $('mpsTutup').focus(); }, 80);
         kabari('pksmitra:dibuka', baris.id);
@@ -563,6 +690,7 @@
         $('mpsSl').classList.remove('on'); $('mpsSl').setAttribute('aria-hidden', 'true');
         $('mpsScrim').classList.remove('on');
         document.body.style.overflow = '';
+        tutupFv(); bkSeq++;
         hancur();
         frameTimer = setTimeout(function () { $('mpsFrame').src = 'about:blank'; }, 480);
     }
@@ -573,6 +701,8 @@
         var el;
         if (!e.target.closest('#mpsDl')) { tutupMenu(); }
         if ((el = e.target.closest('[data-mpt]'))) { setTab(el.getAttribute('data-mpt')); return; }
+        if ((el = e.target.closest('[data-bk-lihat]'))) { bukaFv(el.getAttribute('data-bk-lihat'), el.getAttribute('data-judul') || 'Berkas', el.getAttribute('data-sub') || '', el.getAttribute('data-unduh') || ''); return; }
+        if (e.target.closest('#mpsFvTutup')) { tutupFv(); return; }
         if ((el = e.target.closest('[data-kertas]'))) { kertas = el.getAttribute('data-kertas'); try { localStorage.setItem('siloptiPksKertas', kertas); } catch (x) {} terapkanKertas(); return; }
         if ((el = e.target.closest('[data-zm]'))) { if (tabNow === 'ttd') { ubahZoomTtd(el.getAttribute('data-zm')); } else { zoomDok(el.getAttribute('data-zm')); } return; }
         if ((el = e.target.closest('[data-fmt]'))) { aksiUnduh(el.getAttribute('data-fmt')); return; }
@@ -584,7 +714,7 @@
     document.addEventListener('keydown', function (e) {
         if (e.key !== 'Escape' || !aktif) { return; }
         if (document.getElementById('mpkDlg') && !document.getElementById('mpkDlg').hidden) { return; }   // dialog upload menutup dirinya dulu
-        if ($('mpsDl').classList.contains('open')) { tutupMenu(); } else { tutup(); }
+        if ($('mpsDl').classList.contains('open')) { tutupMenu(); } else if (!$('mpsFv').hidden) { tutupFv(); } else { tutup(); }
     });
 
     window.PksMitraSlide = { buka: buka, perbarui: perbarui, tutup: tutup, unduhWord: function (id) { return unduhWord(id); }, toast: toast };

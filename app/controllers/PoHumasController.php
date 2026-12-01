@@ -306,6 +306,26 @@ class PoHumasController extends Controller {
         else { $q['ket'] = 'Surat Penawaran Harga (SPH) belum diterbitkan oleh Tim Pemasaran.'; }
         $hasil[] = $q;
 
+        // 3b. Surat Penawaran Bertanda Tangan (sama dengan modal berkas di detail order: file TTD yang ditautkan pada Tahap 5 Deal)
+        $tt = $this->safeExec(
+            "SELECT id, nomor_surat, tanggal_surat, file_penawaran_ttd FROM tb_surat_penawaran
+             WHERE order_id = ? ORDER BY (COALESCE(file_penawaran_ttd, '') <> '') DESC, (status_respon_klien = 'deal') DESC, id DESC LIMIT 1",
+            [1 => $orderId]
+        );
+        $tt = !empty($tt) ? $tt[0] : [];
+        $qt = $baru('penawaran_ttd', 'Surat Penawaran Bertanda Tangan', 'bi-patch-check-fill', 'success', 'Arsip Surat Penawaran Resmi yang telah ditandatangani (Tahap 5 Deal)', 'Belum Ada');
+        if (!empty($tt['file_penawaran_ttd'])) {
+            $qt['ada'] = true;
+            $qt['url'] = $base . '/surat-penawaran/' . (int) $tt['id'] . '/dokumen-deal/penawaran_ttd/preview';
+            $qt['file_name'] = basename((string) $tt['file_penawaran_ttd']);
+            $qt['nomor'] = (string) (isset($tt['nomor_surat']) ? $tt['nomor_surat'] : '');
+            $qt['tanggal'] = (string) (isset($tt['tanggal_surat']) ? $tt['tanggal_surat'] : '');
+            $qt['ket'] = 'Surat Penawaran Bertanda Tangan telah ditautkan dari arsip surat keluar.';
+        } else {
+            $qt['ket'] = 'Surat Penawaran Bertanda Tangan belum ditautkan pada Tahap 5 Deal.';
+        }
+        $hasil[] = $qt;
+
         // 4. Surat Kesanggupan Bayar
         $skb = $this->safeExec(
             "SELECT surat_kesanggupan_bayar FROM tb_surat_penawaran WHERE order_id = ? AND surat_kesanggupan_bayar IS NOT NULL AND surat_kesanggupan_bayar <> '' ORDER BY (status_respon_klien = 'deal') DESC, id DESC LIMIT 1",
@@ -400,6 +420,8 @@ class PoHumasController extends Controller {
             'termin'  => $termin,
             'dokumen' => $this->dokumenOrder($orderId, $kesanggupanAda ? ($f3->get('BASE') . '/penawaran/surat-kesanggupan/' . $orderId) : null),
             'riwayat' => $riwayat,
+            // PKS, PKS bertanda tangan, Laporan Akhir dan BAST untuk tab Berkas di slide PKS (ditambahkan Kaa)
+            'dokumen_akhir' => \BerkasAkhir::daftar($this->db, $orderId, (int) $po['id'], array('url_pks' => $f3->get('BASE') . '/pks/' . (int) $po['id'] . '/unduh', 'boleh_ttd' => true)),
             // bahan Map Kendali + PO bertanda tangan (dipakai tab Berkas di slide PKS)
             'judul'     => (string) (!empty($po['judul_kegiatan']) ? $po['judul_kegiatan'] : (isset($o['judul_kegiatan']) ? $o['judul_kegiatan'] : '')),
             'disiapkan' => !empty($mi['jenis_layanan_opti']) ? 'Tim Kerja OPTI ' . ucfirst(strtolower((string) $mi['jenis_layanan_opti'])) : 'Tim Kerja OPTI',

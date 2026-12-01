@@ -641,7 +641,35 @@ class OrderController extends Controller {
             'po'          => $bsPo,
             'urlDokPo'      => ($bsPoId > 0) ? ($bsBase . '/po-kegiatan/' . $bsPoId . '/cetak') : '',
             'urlDokPoUnduh' => ($bsPoId > 0) ? ($bsBase . '/po-kegiatan/' . $bsPoId . '/unduh') : '',
+            // PKS bertanda tangan, Laporan Akhir dan BAST untuk tab Berkas (ditambahkan Kaa)
+            'dokAkhir'      => \BerkasAkhir::daftar($this->db, $id, $bsPoId, array('url_pks' => ($bsPoId > 0) ? $this->urlPksKartu($bsPoId) : '', 'boleh_ttd' => $this->bolehBukaPksTtd())),
         );
+    }
+
+    /**
+     * GET /po-berkas-akhir/@id (id = id PO) : PKS, PKS bertanda tangan, Laporan Akhir dan BAST milik PO/order ini (JSON).
+     * Dipakai tab Berkas di slide PKS dan slide PO untuk semua peran yang boleh melihat order; tiap berkas tetap dijaga hak aksesnya
+     * oleh endpointnya sendiri. ?po_ttd=1 menambahkan baris PO bertanda tangan.
+     */
+    public function berkasAkhirJson($f3, $params) {
+        $this->requireAuth();
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: private, no-store');
+        $peran = (string) $this->getUserRole();
+        $boleh = $this->isSuperadmin() || $this->isTimMitra() || $this->hasPermission('order:view') || in_array($peran, array('humas', 'admin_kontrak', 'ketua_tim'), true);
+        if (!$boleh) { http_response_code(403); echo json_encode(array('ok' => false, 'pesan' => 'Tidak punya akses.')); return; }
+        $poId = (int) (isset($params['id']) ? $params['id'] : 0);
+        $r = $poId > 0 ? $this->db->exec('SELECT id, order_id FROM po_kegiatan WHERE id = ? LIMIT 1', array(1 => $poId)) : array();
+        if (empty($r)) { http_response_code(404); echo json_encode(array('ok' => false, 'pesan' => 'PO tidak ditemukan.')); return; }
+        $dok = \BerkasAkhir::daftar($this->db, (int) $r[0]['order_id'], $poId, array(
+            'url_pks' => $this->urlPksKartu($poId), 'boleh_ttd' => $this->bolehBukaPksTtd(), 'dengan_po_ttd' => ((string) $f3->get('GET.po_ttd') === '1'),
+        ));
+        echo json_encode(array('ok' => true, 'dokumen_akhir' => $dok), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    }
+
+    /** Peran yang boleh membuka PKS bertanda tangan (sama dengan PksMitraController::ttd). */
+    protected function bolehBukaPksTtd() {
+        return $this->isSuperadmin() || $this->isTimMitra() || in_array((string) $this->getUserRole(), array('humas', 'admin_kontrak', 'ketua_tim'), true);
     }
 
     /** GET /order/@id/bast/slide-data : data slide BAST satu order (JSON), dipakai slide di halaman Humas BAST */
@@ -1521,6 +1549,11 @@ class OrderController extends Controller {
                 'pks'       => ($poKontrakAda && !empty($poKegiatan['kontrak_nomor'])) ? (string) $poKegiatan['kontrak_nomor'] : '',
             ),
             'url'         => array('lihat' => $laBase, 'unggah' => $laBase . '/unggah', 'hapus' => $laBase . '/hapus', 'selesai' => $laBase . '/selesai'),
+            // tab Berkas di slide Lihat laporan: berkas order (dicoba berurutan sesuai hak akses peran) + PKS, PKS ttd, Laporan Akhir, BAST
+            'poId'        => (int) $kontrakPoId,
+            'base'        => (string) $f3->get('BASE'),
+            'urlBerkas'   => ($kontrakPoId > 0) ? array($f3->get('BASE') . '/po-kegiatan/' . $kontrakPoId . '/berkas', $f3->get('BASE') . '/po-humas/' . $kontrakPoId . '/berkas') : array(),
+            'dokAkhir'    => \BerkasAkhir::daftar($this->db, (int) $id, (int) $kontrakPoId, array('url_pks' => ($kontrakPoId > 0) ? $this->urlPksKartu($kontrakPoId) : '', 'boleh_ttd' => $this->bolehBukaPksTtd(), 'dengan_po_ttd' => true)),
         );
         $laData['json'] = json_encode($laData, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $f3->set('laporan_akhir', $laData);
@@ -1598,9 +1631,9 @@ class OrderController extends Controller {
             'menunggu'  => $kontrakMenunggu,
             'tampil'    => $kontrakAkses,
             'boleh'     => ($this->isSuperadmin() || in_array((string) $this->getUserRole(), array('humas', 'admin_kontrak'), true)),
-            // Semua user boleh MELIHAT PKS yang sudah selesai; mengunduh / mencetak hanya Tim Mitra, Humas, Admin PKS, dan Superadmin. Ketua Tim: belum diputuskan (sementara lihat saja).
+            // Semua user boleh MELIHAT PKS yang sudah selesai; mengunduh / mencetak hanya Tim Mitra, Ketua Tim, Humas, Admin PKS, dan Superadmin.
             'lihat'     => true,
-            'unduh'     => ($this->isSuperadmin() || $this->isTimMitra() || in_array((string) $this->getUserRole(), array('humas', 'admin_kontrak'), true)),
+            'unduh'     => ($this->isSuperadmin() || $this->isTimMitra() || $this->isKetuaTim() || in_array((string) $this->getUserRole(), array('humas', 'admin_kontrak'), true)),
             'ada'       => $poKontrakAda,
             'nomor'     => $poKontrakAda ? (string) (isset($poKegiatan['kontrak_nomor']) ? $poKegiatan['kontrak_nomor'] : '') : '',
             'oleh'      => $poKontrakAda ? (string) (isset($poKegiatan['kontrak_dibuat_oleh_nama']) ? $poKegiatan['kontrak_dibuat_oleh_nama'] : '') : '',

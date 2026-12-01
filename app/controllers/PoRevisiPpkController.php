@@ -1437,7 +1437,7 @@ class PoRevisiPpkController extends Controller {
             if ($id <= 0 || isset($sudah[$id])) { continue; }
             $sudah[$id] = true;
             try {
-                \PushNotifikasi::kirim($this->db, $id, $judul, $pesan, $base . $urlRelatif, 'po-review');
+                \PushNotifikasi::kirim($this->db, $id, $judul, $pesan, $base . \PoReviewController::linkTujuan($this->db, $id, $urlRelatif), 'po-review');
             } catch (\Throwable $e) {
                 // notifikasi bersifat pelengkap
             }
@@ -2028,6 +2028,26 @@ class PoRevisiPpkController extends Controller {
         elseif ($q['ada']) { $q['badge'] = 'Draft Penawaran'; $q['ket'] = 'Surat penawaran telah dirancang dan tersimpan dalam sistem.'; }
         else { $q['ket'] = 'Surat Penawaran Harga (SPH) belum diterbitkan oleh Tim Pemasaran.'; }
         $hasil[] = $q;
+
+        // 3b. Surat Penawaran Bertanda Tangan (sama dengan modal berkas di detail order: file TTD yang ditautkan pada Tahap 5 Deal)
+        $tt = $this->safeExec(
+            "SELECT id, nomor_surat, tanggal_surat, file_penawaran_ttd FROM tb_surat_penawaran
+             WHERE order_id = ? ORDER BY (COALESCE(file_penawaran_ttd, '') <> '') DESC, (status_respon_klien = 'deal') DESC, id DESC LIMIT 1",
+            [1 => $orderId]
+        );
+        $tt = !empty($tt) ? $tt[0] : [];
+        $qt = $baru('penawaran_ttd', 'Surat Penawaran Bertanda Tangan', 'bi-patch-check-fill', 'success', 'Arsip Surat Penawaran Resmi yang telah ditandatangani (Tahap 5 Deal)', 'Belum Ada');
+        if (!empty($tt['file_penawaran_ttd'])) {
+            $qt['ada'] = true;
+            $qt['url'] = $base . '/surat-penawaran/' . (int) $tt['id'] . '/dokumen-deal/penawaran_ttd/preview';
+            $qt['file_name'] = basename((string) $tt['file_penawaran_ttd']);
+            $qt['nomor'] = (string) (isset($tt['nomor_surat']) ? $tt['nomor_surat'] : '');
+            $qt['tanggal'] = (string) (isset($tt['tanggal_surat']) ? $tt['tanggal_surat'] : '');
+            $qt['ket'] = 'Surat Penawaran Bertanda Tangan telah ditautkan dari arsip surat keluar.';
+        } else {
+            $qt['ket'] = 'Surat Penawaran Bertanda Tangan belum ditautkan pada Tahap 5 Deal.';
+        }
+        $hasil[] = $qt;
 
         // 4. Surat Kesanggupan Bayar
         $skb = $this->safeExec(

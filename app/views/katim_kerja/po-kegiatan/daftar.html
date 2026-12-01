@@ -1866,9 +1866,30 @@
                 isi: '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:2px;"><div class="rvw-dk" style="border-left-color:#1e293b;margin:0;flex:1;min-width:220px;"><i class="bi bi-info-circle"></i> Isi RAB di dokumen PO dibuat dari file ini. Hasil pengecekan dicatat saat PO disimpan.</div>' + pill + '</div>' +
                       '<div class="rvw-xlwrap"><iframe data-rab-frame src="' + esc(x.url) + '" title="Isi file Excel RAB" loading="lazy" sandbox="allow-scripts allow-downloads"></iframe>' + laci + '</div>' });
         }
+        /* PKS bertanda tangan, Laporan Akhir dan BAST di tab Berkas (ditambahkan Kaa): diambil sekali per PO lewat endpoint untuk semua peran. Kartu PO dan Kontrak (PKS) sudah ada di atas. */
+        var akhirData = [], akhirId = 0;
+        function akhirPastikan(id) {
+            if (!id || akhirId === id) { return; }
+            akhirId = id; akhirData = [];
+            fetch(BASE + '/po-berkas-akhir/' + id, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+                .then(function (r) { return r.ok ? r.json() : null; })
+                .then(function (j) { if (akhirId !== id || !j || j.ok === false) { return; } akhirData = j.dokumen_akhir || []; renderBerkas(); })
+                .catch(function () {});
+        }
+        function akhirTgl(s) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || ''); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; }
+        function akhirKartus() {
+            akhirPastikan(current);
+            return akhirData.filter(function (dk) { return dk.kunci !== 'pks'; }).map(function (dk) {
+                var ada = !!(dk.ada && dk.url), tg = akhirTgl(dk.tanggal);
+                var meta = [['Nomor Dokumen', dk.nomor, 'mono'], ['Tanggal', tg, 'n'], ['Oleh', dk.pengirim, 'n'], ['Berkas Fisik', dk.file_name, 'fl', 1]].filter(function (x) { return x[1]; });
+                return dokKartu({ kunci: dk.kunci, ikon: dk.ikon || 'bi-file-earmark', warna: dk.warna, label: dk.label, sub: dk.sub, ada: dk.ada, badge: dk.badge, kosong: dk.kosong, url: dk.url, ket: dk.ket, meta: meta, bukaAwal: ada && dk.kunci !== 'bast',
+                    aksi: ada ? ('<button type="button" class="rvw-btn pri" data-fv="' + esc(dk.url) + '" data-judul="' + esc(dk.label) + '"><i class="bi bi-eye"></i>Lihat Pratinjau</button>' +
+                        '<a class="rvw-btn" style="text-decoration:none" href="' + esc(dk.url_unduh || dk.url) + '" download data-no-loader="true"><i class="bi bi-download"></i>Unduh</a>') : '' });
+            }).join('');
+        }
         function berkasHtml() {
-            if (berkasGalat) { return mapKartu(curPo()) + '<div class="rvw-loading err"><i class="bi bi-exclamation-triangle d-block mb-1" style="font-size:22px;"></i>' + esc(berkasGalat) + '</div>'; }
-            if (!berkas) { return mapKartu(curPo()) + '<div class="rvw-loading"><i class="bi bi-hourglass-split d-block mb-1" style="font-size:22px;"></i>Memuat dokumen...</div>'; }
+            if (berkasGalat) { return mapKartu(curPo()) + akhirKartus() + '<div class="rvw-loading err"><i class="bi bi-exclamation-triangle d-block mb-1" style="font-size:22px;"></i>' + esc(berkasGalat) + '</div>'; }
+            if (!berkas) { return mapKartu(curPo()) + akhirKartus() + '<div class="rvw-loading"><i class="bi bi-hourglass-split d-block mb-1" style="font-size:22px;"></i>Memuat dokumen...</div>'; }
             var j = berkas, sisa = Math.max(0, (parseFloat(j.nilai) || 0) - (parseFloat(j.total_terbayar) || 0));
             var nFile = j.termin.filter(function (t) { return t.url; }).length;
             var h = '<div class="rvw-sumgrid">' +
@@ -1885,6 +1906,7 @@
                 isi: (buktiMode ? '<div class="rvw-cat-bar"><label class="rvw-chk"><input type="checkbox" data-bukti-all' + (nPilih === nFile ? ' checked' : '') + (buktiSibuk ? ' disabled' : '') + '>Pilih semua</label><span class="sp"></span>' +
                     '<button type="button" class="rvw-btn sm" data-bukti-batal' + (buktiSibuk ? ' disabled' : '') + '>Batal</button>' +
                     '<button type="button" class="rvw-btn pri sm" data-bukti-go' + (!nPilih || buktiSibuk ? ' disabled' : '') + '>' + (buktiSibuk ? '<i class="bi bi-hourglass-split"></i>Menggabungkan...' : '<i class="bi bi-download"></i>' + (nPilih > 1 ? 'Unduh PDF gabungan (' : 'Unduh (') + nPilih + ')') + '</button></div>' : '') + tBukti });
+            h += akhirKartus();
             return h;
         }
         function renderBerkas() { var box = $('rvwBerkasPane'); if (box && shTab === 'berkas') { box.innerHTML = berkasHtml(); } }

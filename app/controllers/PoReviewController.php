@@ -1137,6 +1137,26 @@ class PoReviewController extends Controller {
         else { $q['ket'] = 'Surat Penawaran Harga (SPH) belum diterbitkan oleh Tim Pemasaran.'; }
         $hasil[] = $q;
 
+        // 3b. Surat Penawaran Bertanda Tangan (sama dengan modal berkas di detail order: file TTD yang ditautkan pada Tahap 5 Deal)
+        $tt = $this->safeExec(
+            "SELECT id, nomor_surat, tanggal_surat, file_penawaran_ttd FROM tb_surat_penawaran
+             WHERE order_id = ? ORDER BY (COALESCE(file_penawaran_ttd, '') <> '') DESC, (status_respon_klien = 'deal') DESC, id DESC LIMIT 1",
+            [1 => $orderId]
+        );
+        $tt = !empty($tt) ? $tt[0] : [];
+        $qt = $baru('penawaran_ttd', 'Surat Penawaran Bertanda Tangan', 'bi-patch-check-fill', 'success', 'Arsip Surat Penawaran Resmi yang telah ditandatangani (Tahap 5 Deal)', 'Belum Ada');
+        if (!empty($tt['file_penawaran_ttd'])) {
+            $qt['ada'] = true;
+            $qt['url'] = $base . '/surat-penawaran/' . (int) $tt['id'] . '/dokumen-deal/penawaran_ttd/preview';
+            $qt['file_name'] = basename((string) $tt['file_penawaran_ttd']);
+            $qt['nomor'] = (string) (isset($tt['nomor_surat']) ? $tt['nomor_surat'] : '');
+            $qt['tanggal'] = (string) (isset($tt['tanggal_surat']) ? $tt['tanggal_surat'] : '');
+            $qt['ket'] = 'Surat Penawaran Bertanda Tangan telah ditautkan dari arsip surat keluar.';
+        } else {
+            $qt['ket'] = 'Surat Penawaran Bertanda Tangan belum ditautkan pada Tahap 5 Deal.';
+        }
+        $hasil[] = $qt;
+
         // 4. Surat Kesanggupan Bayar
         $skb = $this->safeExec(
             "SELECT surat_kesanggupan_bayar FROM tb_surat_penawaran WHERE order_id = ? AND surat_kesanggupan_bayar IS NOT NULL AND surat_kesanggupan_bayar <> '' ORDER BY (status_respon_klien = 'deal') DESC, id DESC LIMIT 1",
@@ -1325,7 +1345,7 @@ class PoReviewController extends Controller {
                 'cuplikan' => mb_substr((string) $r['pesan'], 0, 120, 'UTF-8'),
                 'waktu'    => (string) $r['created_at'],
                 'jumlah'   => $jumlah,
-                'url'      => $f3->get('BASE') . '/po-kegiatan/daftar',
+                'url'      => $f3->get('BASE') . '/po-kegiatan',   // Daftar PO (halaman Review PO lama sudah tidak dipakai sebagai tujuan)
             ];
         }
         $this->keluarkanJson(['ok' => true, 'total' => $total, 'items' => $items]);
@@ -1712,13 +1732,37 @@ class PoReviewController extends Controller {
                     'pesan'           => $pesan,
                     'tipe'            => $tipe,
                     'icon'            => $icon,
-                    'link_url'        => $link,
+                    'link_url'        => self::linkTujuan($db, $id, $link),
                     'created_by_name' => $nama,
                 ]);
             } catch (\Throwable $e) {
                 // notifikasi bersifat pelengkap
             }
         }
+    }
+
+    /**
+     * Tujuan tautan notifikasi PO per penerima. Menu "Daftar Review PO" sudah disembunyikan, jadi Ketua Tim / Ketua Pelaksana / PJT / Kepala Lab
+     * dibawa ke Daftar PO (/po-kegiatan, tab bawaan sesuai peran). Peran lain (PPK BLU, Humas, dst.) tetap memakai tautan aslinya.
+     */
+    public static function linkTujuan($db, $userId, $link) {
+        if ($link !== '/po-kegiatan/daftar') { return $link; }
+        static $cache = [];
+        $userId = (int) $userId;
+        if (!isset($cache[$userId])) {
+            $cache[$userId] = false;
+            try {
+                $r = $db->exec(
+                    "SELECT COUNT(*) AS c FROM opti_user_map
+                      WHERE id_user = ? AND is_active = 1 AND role IN ('ketua_tim', 'tim_kerja', 'kepala_lab_lingkungan', 'pjt_lingkungan', 'superadmin')",
+                    [1 => $userId]
+                );
+                $cache[$userId] = !empty($r) && (int) $r[0]['c'] > 0;
+            } catch (\Exception $e) {
+                $cache[$userId] = false;
+            }
+        }
+        return $cache[$userId] ? '/po-kegiatan' : $link;
     }
 
     /**
@@ -1735,7 +1779,7 @@ class PoReviewController extends Controller {
             if ($id <= 0 || isset($sudah[$id])) { continue; }
             $sudah[$id] = true;
             try {
-                \PushNotifikasi::kirim($db, $id, $judul, $pesan, $base . $link, 'po-review');
+                \PushNotifikasi::kirim($db, $id, $judul, $pesan, $base . self::linkTujuan($db, $id, $link), 'po-review');
             } catch (\Throwable $e) {
                 // notifikasi bersifat pelengkap
             }

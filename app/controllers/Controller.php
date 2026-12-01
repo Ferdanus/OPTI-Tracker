@@ -446,9 +446,25 @@ try {
                            AND (
                                 (o.ketua_pelaksana_id = ? AND (p.status IN ('draft', 'terkirim', 'disetujui_mitra', 'disetujui') OR p.validasi_keuangan_at IS NOT NULL)
                                  AND (COALESCE(p.status_review, '') = 'perlu_revisi' OR (COALESCE(p.status_review, '') = 'disetujui' AND COALESCE(p.ppk_status, '') = 'ketupel_kerja')))
+                                OR (o.ketua_pelaksana_id = ? AND p.status = 'draft')
                            )"
                       . \PoSchema::bukanSertifikasi('p') . " GROUP BY o.jenis_layanan_opti";
-            foreach ($this->db->exec($sqlPerlu, array(1 => (int)$userId)) as $r) {
+            foreach ($this->db->exec($sqlPerlu, array(1 => (int)$userId, 2 => (int)$userId)) as $r) {
+                $kDiv = strtolower($r['divisi']);
+                $notifPo[$kDiv] = (isset($notifPo[$kDiv]) ? (int)$notifPo[$kDiv] : 0) + (int)$r['c'];
+            }
+        }
+
+        // PO yang masih draft ikut dihitung di badge Daftar PO (sebelumnya hilang dari badge begitu PO draft dibuat). Superadmin: semua draft; Ketua Pelaksana sudah dihitung di atas
+        if ($role === 'superadmin') {
+            $sqlDraf = "SELECT o.jenis_layanan_opti AS divisi, COUNT(DISTINCT p.id) AS c
+                        FROM po_kegiatan p
+                        JOIN order_layanan o ON o.id = p.order_id
+                        WHERE o.ketua_pelaksana_id IS NOT NULL
+                          AND o.jenis_layanan_opti IN ('lingkungan', 'selulosa')
+                          AND p.status = 'draft'"
+                     . \PoSchema::bukanSertifikasi('p') . " GROUP BY o.jenis_layanan_opti";
+            foreach ($this->db->exec($sqlDraf) as $r) {
                 $kDiv = strtolower($r['divisi']);
                 $notifPo[$kDiv] = (isset($notifPo[$kDiv]) ? (int)$notifPo[$kDiv] : 0) + (int)$r['c'];
             }

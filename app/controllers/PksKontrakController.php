@@ -565,7 +565,7 @@ class PksKontrakController extends Controller {
                     $o = !empty($o) ? $o[0] : [];
                     $div = (string) (isset($o['jenis_layanan_opti']) ? $o['jenis_layanan_opti'] : '');
                     $katim = \ArsipUser::getKatimMap($this->db, ['selulosa', 'lingkungan']);
-                    $penerima = [isset($katim[$div]) ? (int) $katim[$div] : 0, (int) (isset($o['ketua_pelaksana_id']) ? $o['ketua_pelaksana_id'] : 0)];
+                    $penerima = [isset($katim[$div]) ? (int) $katim[$div] : 0];   // "PKS Sudah Dibuat" hanya untuk Ketua Tim divisi (bukan Ketua Pelaksana)
                     \PoReviewController::kabari(
                         $this->db, $penerima, 'PKS Sudah Dibuat',
                         'Humas sudah membuat PKS untuk PO ' . $po['nomor_po'] . ' (Order #' . (isset($o['nomor_order']) ? $o['nomor_order'] : '-') . '). BAST (Tahap 11) terbuka setelah Laporan Akhir selesai.',
@@ -1642,8 +1642,7 @@ class PksKontrakController extends Controller {
     /**
      * Akses BACA PKS yang sudah SELESAI dibuat Humas.
      *  - Melihat (halaman form hanya dengan ?lihat=1, logo untuk tampilan): semua user yang sudah login.
-     *  - Mengunduh / mencetak ($unduh = true: Word, PDF, unduh logo): Humas, Admin PKS, Superadmin, dan Tim Mitra.
-     *    Ketua Tim belum diputuskan, jadi sementara hanya boleh melihat.
+     *  - Mengunduh / mencetak ($unduh = true: Word, PDF, unduh logo): Humas, Admin PKS, Superadmin, Tim Mitra, dan Ketua Tim.
      * Menyimpan / menyelesaikan PKS tetap hanya untuk Humas, Admin PKS, dan Superadmin (lihat izinkan()).
      * $halamanForm = true untuk GET /pks/@id/form.
      */
@@ -1653,8 +1652,8 @@ class PksKontrakController extends Controller {
         $k = $this->ambilKontrak((int) $poId);
         $selesai = ($k && $k['status'] === 'selesai');
         if ($unduh) {
-            if ($selesai && $this->isTimMitra()) { return; }
-            $this->f3->error(403, 'Mengunduh PKS hanya untuk Tim Mitra, Humas, dan Superadmin. Anda masih bisa melihatnya lewat tombol Lihat PKS.');
+            if ($selesai && ($this->isTimMitra() || $this->isKetuaTim())) { return; }
+            $this->f3->error(403, 'Mengunduh PKS hanya untuk Tim Mitra, Ketua Tim, Humas, dan Superadmin. Anda masih bisa melihatnya lewat tombol Lihat PKS.');
             exit;
         }
         if ($selesai && (!$halamanForm || (string) $this->f3->get('GET.lihat') === '1')) { return; }

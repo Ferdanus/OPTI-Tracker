@@ -49,6 +49,23 @@ class OrderLayanan extends \DB\SQL\Mapper {
         return $ada ? "COALESCE((SELECT MAX(CASE WHEN is_kesanggupan_bayar = 1 AND status_verifikasi = 'terverifikasi' THEN 1 ELSE 0 END) FROM opti_pembayaran WHERE order_id = o.id), 0)" : "0";
     }
 
+    /**
+     * Kondisi SQL (alias o & sp) "benar-benar LUNAS": status keuangan 'lunas', atau pembayaran terverifikasi (di luar Surat Kesanggupan Bayar) >= biaya acuan.
+     * Surat Kesanggupan Bayar TIDAK dianggap lunas. Dipakai untuk menentukan kapan order yang sudah diselesaikan boleh pindah ke tab Selesai.
+     */
+    protected function sqlLunasPenuh(): string {
+        static $skbKolom = null;
+        if ($skbKolom === null) {
+            try {
+                $r = $this->db->exec("SELECT COUNT(*) AS c FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'opti_pembayaran' AND COLUMN_NAME = 'is_kesanggupan_bayar'");
+                $skbKolom = !empty($r) && (int) $r[0]['c'] > 0;
+            } catch (\Throwable $e) { $skbKolom = false; }
+        }
+        $bukanSkb = $skbKolom ? " AND COALESCE(is_kesanggupan_bayar, 0) = 0" : "";
+        $acuan = "COALESCE(NULLIF(sp.nominal_penawaran, 0), NULLIF(o.estimasi_biaya, 0), 0)";
+        return "(COALESCE(o.status_keuangan, '') = 'lunas' OR ({$acuan} > 0 AND COALESCE((SELECT SUM(jumlah) FROM opti_pembayaran WHERE order_id = o.id AND status_verifikasi = 'terverifikasi'{$bukanSkb}), 0) >= {$acuan}))";
+    }
+
     public function __construct(\DB\SQL $db) {
         if (date_default_timezone_get() !== 'Asia/Jakarta') {
             date_default_timezone_set('Asia/Jakarta');
@@ -628,6 +645,11 @@ class OrderLayanan extends \DB\SQL\Mapper {
                   . (class_exists('PoSchema') ? \PoSchema::bukanSertifikasi('ph') : '') . ")";
         }
 
+        // Order "tuntas" (Katim menekan Selesai / Laporan Akhir selesai / BAST terbit) baru masuk tab Selesai kalau pembayarannya LUNAS.
+        // Belum lunas (termasuk yang hanya punya Surat Kesanggupan Bayar) tetap di Berlangsung sampai dilunasi.
+        $sqlTuntas = "(COALESCE(o.status, '') = 'selesai' OR COALESCE(o.status_pelaksanaan, '') = 'laporan_selesai' OR (b.id IS NOT NULL AND COALESCE(b.status_bast, '') IN ('disetujui', 'selesai', 'terbit')))";
+        $sqlSelesaiFinal = "(" . $sqlTuntas . " AND " . $this->sqlLunasPenuh() . ")";
+
         // Filter tab: masuk (tahap REQ / permohonan baru s.d. sebelum deal & pembayaran), berlangsung (sudah deal / di tahap pembayaran / ORD & pengerjaan berjalan), selesai (tuntas BAST / laporan selesai), ditolak, atau aktif
         if ($filterTab === 'masuk') {
             $sql .= " AND o.status != 'ditolak' AND (o.status_tinjauan != 'tidak_layak' OR o.status_tinjauan IS NULL)
@@ -651,18 +673,13 @@ class OrderLayanan extends \DB\SQL\Mapper {
                           OR o.status_keuangan IN ('menunggu_pembayaran', 'terbayar_sebagian', 'lunas')
                           OR p.id IS NOT NULL
                           OR o.status IN ('penawaran_deal', 'disetujui', 'po_dibuat', 'proses', 'lapor_selesai')
+                          OR " . $sqlTuntas . "
                       )
-                      AND o.status != 'selesai'
-                      AND (o.status_pelaksanaan IS NULL OR o.status_pelaksanaan != 'laporan_selesai')
-                      AND (b.id IS NULL OR b.status_bast NOT IN ('disetujui', 'selesai', 'terbit'))";
+                      AND NOT " . $sqlSelesaiFinal;
         } elseif ($filterTab === 'selesai') {
             $sql .= " AND o.status != 'ditolak' AND (o.status_tinjauan != 'tidak_layak' OR o.status_tinjauan IS NULL)
                       AND (sp.status = 'draft' OR sp.status_respon_klien NOT IN ('ditolak', 'batal') OR sp.status_respon_klien IS NULL)
-                      AND (
-                          o.status = 'selesai' 
-                          OR o.status_pelaksanaan = 'laporan_selesai' 
-                          OR (b.id IS NOT NULL AND b.status_bast IN ('disetujui', 'selesai', 'terbit'))
-                      )";
+                      AND " . $sqlSelesaiFinal;
         } elseif ($filterTab === 'ditolak') {
             $sql .= " AND (o.status = 'ditolak' OR o.status_tinjauan = 'tidak_layak' OR (sp.status != 'draft' AND sp.status_respon_klien IN ('ditolak', 'batal')))";
         } elseif ($filterTab === 'aktif') {
@@ -2574,6 +2591,9 @@ class OrderLayanan extends \DB\SQL\Mapper {
                     $perluPoKatim = ((string) ($r['po_pemegang'] ?? '') === 'katim');
                     // 6. PO sudah disetujui PPK BLU: Ketua Tim mencetak dan meng-upload PO bertanda tangan
                     $perluUploadTtd = ((string) ($r['po_pemegang'] ?? '') === 'katim_ttd');
+                    // 7. PKS sudah dibuat, Laporan Akhir belum diselesaikan (Penyusunan Laporan Akhir)
+                    $perluLaporanAkhir = (($r['stage_label'] ?? '') === 'Penyusunan Laporan Akhir')
+                        && !in_array($r['status'] ?? '', ['selesai', 'ditolak', 'batal'], true);
 
                     if ($perluKajiKelayakan) {
                         $isTask = true;
@@ -2610,6 +2630,10 @@ class OrderLayanan extends \DB\SQL\Mapper {
                         $isTask = true;
                         $reason = 'PO sudah disetujui PPK BLU, menunggu Anda mencetak dan meng-upload PO bertanda tangan';
                         $badge = 'Upload PO';
+                    } elseif ($perluLaporanAkhir) {
+                        $isTask = true;
+                        $reason = 'PKS sudah dibuat, Laporan Akhir menunggu Anda (upload bila ada, lalu tekan Selesai)';
+                        $badge = 'Laporan Akhir';
                     }
                 }
             } elseif (in_array($userRole, ['tim_mitra_industri', 'admin_order', 'tim_mitra', 'ketua_tim_mitra'])) {
