@@ -1269,13 +1269,13 @@ $daftarPo = $this->safeQuery($sql, $params);
             if ($sr === 'disetujui') {
                 if (!empty($pPos['ajuan_id'])) {
                     // Ajuan perbaikan PO (PO sudah Aktif, PO versi lama tetap berlaku): tahapnya diberi awalan "Ajuan" supaya tidak tertukar dengan revisi PO baru
-                    if ($ps === 'minta') { $pos = $set('PPK BLU meminta revisi ajuan perbaikan', 'Ketua Tim', 'rose', true, 'revisi', 'Putuskan', 'baca_ppk'); }
+                    if ($ps === 'minta') { $pos = $set('PPK BLU meminta revisi ajuan perbaikan', 'Ketua Tim', 'rose', true, 'revisi', 'Review', 'baca_ppk'); }
                     elseif ($ps === 'katim_kerja') { $pos = $set('Ajuan perbaikan dikerjakan', 'Ketua Tim', 'rose', true, 'revisi', 'Buka'); }
                     elseif ($ps === 'ketupel_kerja') { $pos = $set('Ajuan perbaikan dikerjakan', 'Ketua Pelaksana', 'rose', true, 'revisi', 'Buka', 'baca_ppk'); }
                     elseif ($ps === 'katim_review') { $pos = $set('Review hasil revisi ajuan perbaikan', 'Ketua Tim', 'rose', true, 'revisi', 'Review', 'baca_ppk'); }
                     else { $pos = $set('Ajuan menunggu keputusan PPK BLU', 'PPK BLU', 'blue'); }
                 }
-                elseif ($ps === 'minta') { $pos = $set('PPK BLU meminta revisi', 'Ketua Tim', 'rose', true, 'revisi', 'Putuskan', 'baca_ppk'); }
+                elseif ($ps === 'minta') { $pos = $set('PPK BLU meminta revisi', 'Ketua Tim', 'rose', true, 'revisi', 'Review', 'baca_ppk'); }
                 elseif ($ps === 'katim_kerja') { $pos = $set('Revisi PPK BLU dikerjakan', 'Ketua Tim', 'rose', true, 'revisi', 'Buka'); }
                 elseif ($ps === 'ketupel_kerja') { $pos = $set('Revisi PPK BLU dikerjakan', 'Ketua Pelaksana', 'rose', true, 'revisi', 'Buka', 'baca_ppk'); }
                 elseif ($ps === 'katim_review') { $pos = $set('Review hasil revisi PPK BLU', 'Ketua Tim', 'rose', true, 'revisi', 'Review', 'baca_ppk'); }

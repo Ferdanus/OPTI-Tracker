@@ -2243,8 +2243,8 @@
         </div>
     </check>
 
-    <!-- Action Guide / Alert Panduan Langkah Berikutnya -->
-    <check if="{{ !empty(@langkah_berikutnya) }}">
+    <!-- Action Guide / Alert Panduan Langkah Berikutnya: DISEMBUNYIKAN di semua tahap (permintaan Kaa). Untuk menampilkan lagi, hapus 'false &&' di bawah. -->
+    <check if="{{ false && !empty(@langkah_berikutnya) }}">
         <div class="action-guide-card type-{{ @langkah_berikutnya.tipe_badge ?: (@langkah_berikutnya.tipe ?: 'primary') }} mb-3">
             <div class="action-guide-body">
                 <div class="action-guide-main">
@@ -7619,10 +7619,21 @@ function pksAlurHtml(w) {
                                             <check if="{{ @kontrak_panel.unduh }}">
                                                 <div class="kt-dd">
                                                     <button type="button" class="kt-btn" data-kt-menu aria-haspopup="true" aria-expanded="false"><i class="bi bi-download"></i>Unduh<i class="bi bi-chevron-down kt-chev"></i></button>
-                                                    <div class="kt-menu" role="menu">
+                                                    <div class="kt-menu kt-menu-w" role="menu">
+                                                        <div class="kt-paper">
+                                                            <div class="lb"><i class="bi bi-file-earmark-text"></i>Ukuran kertas (untuk Cetak)</div>
+                                                            <div class="kt-seg" role="radiogroup" aria-label="Ukuran kertas cetak">
+                                                                <button type="button" role="radio" data-kertas="letter">Letter</button>
+                                                                <button type="button" role="radio" data-kertas="a4">A4</button>
+                                                                <button type="button" role="radio" data-kertas="legal">Legal</button>
+                                                                <button type="button" role="radio" data-kertas="f4">F4</button>
+                                                                <button type="button" role="radio" data-kertas="auto">Bebas</button>
+                                                            </div>
+                                                            <div class="ket"></div>
+                                                        </div>
                                                         <button type="button" class="kt-mi" role="menuitem" data-kt-unduh="word"><span class="ic"><i class="bi bi-file-earmark-word"></i></span><span><b>Word (.docx)</b><small>Bisa diedit lagi</small></span></button>
                                                         <button type="button" class="kt-mi" role="menuitem" data-kt-unduh="pdf"><span class="ic"><i class="bi bi-file-earmark-pdf"></i></span><span><b>PDF</b><small>Siap dikirim ke perusahaan</small></span></button>
-                                                        <button type="button" class="kt-mi" role="menuitem" data-kt-unduh="cetak"><span class="ic"><i class="bi bi-printer"></i></span><span><b>Cetak langsung</b><small>Pilih ukuran kertas di panel</small></span></button>
+                                                        <button type="button" class="kt-mi" role="menuitem" data-kt-unduh="cetak"><span class="ic"><i class="bi bi-printer"></i></span><span><b>Cetak langsung</b><small>Buka dialog printer</small></span></button>
                                                     </div>
                                                 </div>
                                             </check>
@@ -7957,6 +7968,279 @@ function pksAlurHtml(w) {
                         </div>
                         </true>
                         <false>
+                        <check if="{{ @bast.status_bast == 'selesai' }}">
+                        <true>
+                        <!-- BAST diterbitkan: kartu dokumen bergaya PKS (miniatur halaman 1 asli + rincian + tombol, menu Unduh untuk Ketua Tim dan Humas) -->
+                        <include href="order/_kartu_dokumen_css.html" />
+                        <style>
+                            .bd-doc .kt-th, .bd-doc .kt-doc-st .ck { animation:none; }
+                            .bd-doc .kt-th.ok .kt-th-tag { display:none; }
+                            .bd-doc .kt-th iframe { width:794px; height:1056px; transform:scale(.2116); }   /* BAST berkertas A4 (794 px), kartu PKS memakai Letter (816 px) */
+                            .bd-doc a.kt-mi { text-decoration:none; color:inherit; }
+                            #cardBast:has(#bdDoc) { overflow:visible; position:relative; z-index:5; }   /* menu Unduh boleh keluar dari tepi kartu (tidak kepotong) */
+                            #cardBast:has(#bdDoc) .system-section-header { border-radius:11px 11px 0 0; }
+                        </style>
+                        <div class="kt-doc bd-doc" id="bdDoc" data-nomor="{{ @bast.nomor_bast }}" data-per="{{ @bast.pihak_pertama_perusahaan }}">
+                            <a class="kt-th" id="bdTh" href="{{ @BASE }}/order/{{ @order.id }}/bast/buat" data-bast-slide data-no-loader="true" aria-label="Lihat BAST" title="Lihat BAST">
+                                <div class="kt-th-mock" aria-hidden="true"><div class="lg"><i></i><i></i></div><div class="t"></div><div class="n"></div><div class="l"></div><div class="l"></div><div class="l"></div><div class="l"></div><div class="l s"></div><div class="l"></div><div class="l"></div><div class="l"></div><div class="l"></div><div class="l s"></div><div class="l"></div><div class="l"></div></div>
+                                <iframe id="bdThFrame" data-src="{{ @BASE }}/order/{{ @order.id }}/bast/buat?embed=1" title="Miniatur halaman 1 BAST" tabindex="-1" aria-hidden="true"></iframe>
+                                <span class="kt-th-tag">BAST</span>
+                            </a>
+                            <div style="min-width:0;">
+                                <h5 class="kt-doc-st"><span class="ck"><i class="bi bi-check-lg"></i></span>BAST telah diterbitkan</h5>
+                                <div class="kt-doc-no">{{ @bast.nomor_bast }}</div>
+                                <div class="kt-grid">
+                                    <div><small>Tanggal</small><span>{{ date('d M Y', strtotime(@bast.tanggal_bast)) }}</span></div>
+                                    <div><small>Pihak Pertama</small><span>{{ @bast.pihak_pertama_nama ?: '-' }}</span></div>
+                                    <div><small>Pihak Kedua (Ketua Tim)</small><span>{{ @bast.pihak_kedua_nama ?: '-' }}</span></div>
+                                    <div><small>Mitra</small><span>{{ @order.nama_perusahaan }}</span></div>
+                                </div>
+                                <div class="kt-acts">
+                                    <a href="{{ @BASE }}/order/{{ @order.id }}/bast/buat" class="kt-btn pri" id="bdBuka" data-bast-slide data-no-loader="true"><i class="bi bi-eye"></i>Lihat BAST</a>
+                                    <check if="{{ @bast_mode != 'lihat' }}">
+                                        <true>
+                                            <div class="kt-dd" id="bdDd">
+                                                <button type="button" class="kt-btn" data-bd-menu aria-haspopup="true" aria-expanded="false"><i class="bi bi-download"></i>Unduh<i class="bi bi-chevron-down kt-chev"></i></button>
+                                                <div class="kt-menu kt-menu-w" role="menu">
+                                                    <div class="kt-paper">
+                                                        <div class="lb"><i class="bi bi-file-earmark-text"></i>Ukuran kertas (untuk Cetak)</div>
+                                                        <div class="kt-seg" role="radiogroup" aria-label="Ukuran kertas cetak">
+                                                            <button type="button" role="radio" data-kertas="letter">Letter</button>
+                                                            <button type="button" role="radio" data-kertas="a4">A4</button>
+                                                            <button type="button" role="radio" data-kertas="legal">Legal</button>
+                                                            <button type="button" role="radio" data-kertas="f4">F4</button>
+                                                            <button type="button" role="radio" data-kertas="auto">Bebas</button>
+                                                        </div>
+                                                        <div class="ket"></div>
+                                                    </div>
+                                                    <a class="kt-mi" role="menuitem" data-bd-word data-no-loader="true" href="{{ @BASE }}/order/{{ @order.id }}/bast/unduh"><span class="ic"><i class="bi bi-file-earmark-word"></i></span><span><b>Word (.docx)</b><small>Bisa diedit lagi</small></span></a>
+                                                    <button type="button" class="kt-mi" role="menuitem" data-bd-unduh="pdf"><span class="ic"><i class="bi bi-file-earmark-pdf"></i></span><span><b>PDF</b><small>Siap dikirim ke perusahaan</small></span></button>
+                                                    <button type="button" class="kt-mi" role="menuitem" data-bd-unduh="cetak"><span class="ic"><i class="bi bi-printer"></i></span><span><b>Cetak langsung</b><small>Buka dialog printer</small></span></button>
+                                                </div>
+                                            </div>
+                                        </true>
+                                        <false>
+                                            <a href="{{ @BASE }}/order/{{ @order.id }}/bast/unduh" class="kt-btn" data-bd-word data-no-loader="true"><i class="bi bi-file-earmark-word"></i>Unduh Word</a>
+                                        </false>
+                                    </check>
+                                    <check if="{{ @bast.file_dokumen_bast }}">
+                                        <button type="button" class="kt-btn btn-preview-pdf" data-preview-pdf="{{ @BASE }}/{{ @bast.file_dokumen_bast }}" data-title="Dokumen BAST" data-subtitle="Nomor: {{ @bast.nomor_bast }}"><i class="bi bi-file-earmark-pdf"></i>Berkas BAST</button>
+                                    </check>
+                                </div>
+                            </div>
+                        </div>
+                        <script>
+                        (function () {
+                            var dd = document.getElementById('bdDd');
+                            function pilihArah(dd) {
+                                /* menu turun ke bawah kalau ruangnya cukup; kalau tidak (dan di atas lebih lega) menu naik ke atas tombol */
+                                var m = dd.querySelector('.kt-menu'), b = dd.querySelector('[data-kt-menu],[data-bd-menu]');
+                                dd.classList.remove('up');
+                                if (!m || !b) { return; }
+                                m.classList.add('mengukur'); var h = m.offsetHeight; m.classList.remove('mengukur');
+                                var r = b.getBoundingClientRect(), bawah = window.innerHeight, atas = 0, p = dd.parentElement;
+                                while (p && p !== document.body && p !== document.documentElement) {
+                                    var cs = window.getComputedStyle(p);
+                                    if (/(auto|scroll|hidden)/.test(cs.overflowY)) { var pr = p.getBoundingClientRect(); bawah = Math.min(bawah, pr.bottom); atas = Math.max(atas, pr.top); }
+                                    p = p.parentElement;
+                                }
+                                var lapangBawah = bawah - r.bottom, lapangAtas = r.top - atas;
+                                if (lapangBawah < h + 14 && lapangAtas > lapangBawah) { dd.classList.add('up'); }
+                            }
+function tutup() { if (!dd) { return; } dd.classList.remove('open'); var b = dd.querySelector('[data-bd-menu]'); if (b) { b.setAttribute('aria-expanded', 'false'); } }
+                            /* PDF dan Cetak langsung: dokumen BAST disiapkan di balik layar (slide TIDAK dibuka). PDF terunduh sendiri; Cetak membuka dialog printer. */
+                            var dok = document.getElementById('bdDoc'), fr = document.getElementById('bdThFrame'), jalan = false;
+                            /* Ukuran kertas cetak: pilihan sama dengan menu Unduh PKS. Dokumen BAST berukuran A4, Letter diperkecil sedikit supaya muat satu halaman. */
+                            var KERTAS = { letter: ['8.5in 11in', 'Letter 21,6 x 27,9 cm (halaman diperkecil sedikit supaya muat)'], a4: ['210mm 297mm', 'A4 21 x 29,7 cm (ukuran asli BAST)'], legal: ['8.5in 14in', 'Legal 21,6 x 35,6 cm'], f4: ['215mm 330mm', 'F4 / Folio 21,5 x 33 cm'], auto: ['', 'Ukuran kertas dipilih sendiri di dialog cetak'] };
+                            var kertas = 'a4';
+                            try { var kk = localStorage.getItem('siloptiBastKertas'); if (kk && KERTAS[kk]) { kertas = kk; } } catch (x) {}
+                            function tandaiKertas() {
+                                if (!dd) { return; }
+                                Array.prototype.forEach.call(dd.querySelectorAll('[data-kertas]'), function (b) { var on = b.getAttribute('data-kertas') === kertas; b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); });
+                                var k = dd.querySelector('.kt-paper .ket'); if (k) { k.textContent = KERTAS[kertas][1]; }
+                            }
+                            tandaiKertas();
+                            function bersih(s) { return String(s || '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, ''); }
+                            var NAMA = 'BAST' + (bersih(dok && dok.getAttribute('data-nomor')) ? '_' + bersih(dok.getAttribute('data-nomor')) : '') + (bersih(dok && dok.getAttribute('data-per')) ? '_' + bersih(dok.getAttribute('data-per')) : '');
+                            function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+                            /* Pemberitahuan: tampilan sama dengan toast di slide PKS (kotak gelap di tengah atas) */
+                            var toastEl = null, toastTm = null;
+                            function info(t, galat) {
+                                try {
+                                    if (!toastEl) {
+                                        var st = document.createElement('style');
+                                        st.textContent = '.bd-toast{position:fixed;left:50%;top:16px;transform:translate(-50%,-14px);background:#1e293b;color:#fff;padding:11px 16px;border-radius:12px;font-size:.82rem;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:2100;max-width:calc(100vw - 24px)}.bd-toast.show{opacity:1;transform:translate(-50%,0)}.bd-toast.err{background:#b91c1c}';
+                                        document.head.appendChild(st);
+                                        toastEl = document.createElement('div'); toastEl.className = 'bd-toast'; toastEl.setAttribute('role', 'status');
+                                        document.body.appendChild(toastEl);
+                                    }
+                                    toastEl.textContent = t;
+                                    toastEl.classList.toggle('err', !!galat);
+                                    toastEl.classList.add('show');
+                                    clearTimeout(toastTm);
+                                    toastTm = setTimeout(function () { toastEl.classList.remove('show'); }, galat ? 7000 : 4200);
+                                } catch (x) {}
+                            }
+                            /* Word: diunduh lewat halaman ini supaya ada pemberitahuan, sama seperti di PKS */
+                            var jalanWord = false;
+                            function unduhWord(url) {
+                                if (jalanWord) { return; }
+                                jalanWord = true;
+                                info('Menyiapkan Word...');
+                                fetch(url, { credentials: 'same-origin' }).then(function (r) {
+                                    var tipe = r.headers.get('Content-Type') || '';
+                                    if (!r.ok || tipe.indexOf('wordprocessingml') === -1) { throw new Error('Server membalas ' + r.status + '. Dokumen Word gagal dibuat: cek template di storage/templates, ekstensi zip PHP, dan log server.'); }
+                                    var m = /filename="?([^";]+)"?/.exec(r.headers.get('Content-Disposition') || '');
+                                    var nama = m ? m[1] : NAMA + '.docx';
+                                    return r.blob().then(function (b) {
+                                        var u = URL.createObjectURL(b), a = document.createElement('a');
+                                        a.href = u; a.download = nama; document.body.appendChild(a); a.click(); a.remove();
+                                        setTimeout(function () { URL.revokeObjectURL(u); }, 4000);
+                                        info('Mengunduh ' + nama);
+                                    });
+                                }).catch(function (e) { info((e && e.message) || 'Word gagal diunduh.', true); }).then(function () { jalanWord = false; });
+                            }
+                            function sibuk(nyala, teks) {
+                                var b = dd && dd.querySelector('[data-bd-menu]'); if (!b) { return; }
+                                if (nyala) { if (!b.hasAttribute('data-asli')) { b.setAttribute('data-asli', b.innerHTML); } b.disabled = true; b.innerHTML = '<i class="bi bi-hourglass-split"></i>' + teks; }
+                                else if (b.hasAttribute('data-asli')) { b.innerHTML = b.getAttribute('data-asli'); b.removeAttribute('data-asli'); b.disabled = false; }
+                            }
+                            function buang(f, tunda) { setTimeout(function () { try { if (f && f.parentNode) { f.parentNode.removeChild(f); } } catch (x) {} }, tunda || 0); }
+                            /* 1) form BAST dimuat di bingkai tersembunyi sampai lembarnya tampil */
+                            function muatForm() {
+                                return new Promise(function (ok, gagal) {
+                                    var f = document.createElement('iframe'), n = 0;
+                                    f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1; f.title = 'BAST (disiapkan)';
+                                    f.style.cssText = 'position:fixed;left:-12000px;top:0;width:1100px;height:1400px;border:0;pointer-events:none;';
+                                    f.addEventListener('load', function () {
+                                        (function cek() {
+                                            try { var d = f.contentDocument; if (d && d.querySelector('#dpkPages .dbt-sheet')) { setTimeout(function () { ok(f); }, 350); return; } }
+                                            catch (x) { buang(f); gagal(x); return; }
+                                            if (++n > 80) { buang(f); gagal(new Error('Dokumen BAST belum selesai dimuat. Coba lagi sebentar lagi.')); return; }
+                                            setTimeout(cek, 150);
+                                        })();
+                                    });
+                                    f.src = fr.getAttribute('data-src');
+                                    document.body.appendChild(f);
+                                });
+                            }
+                            /* 2) lembar BAST + aturan gayanya diambil, lalu dipasang di bingkai bersih berukuran A4 */
+                            function ambilLembar(f) {
+                                var d = f.contentDocument, sh = d.querySelector('#dpkPages .dbt-sheet'), css = '';
+                                Array.prototype.forEach.call(d.styleSheets, function (ss) {
+                                    try { Array.prototype.forEach.call(ss.cssRules, function (r) { if (r.selectorText && r.selectorText.indexOf('.dbt-sheet') > -1 && r.selectorText.indexOf('.dpk-preview') < 0) { css += r.cssText + '\n'; } }); } catch (x) {}
+                                });
+                                return { html: sh.outerHTML, css: css };
+                            }
+                            function buatBingkaiA4(lembar, cetak) {
+                                return new Promise(function (ok, gagal) {
+                                    try {
+                                        var g = document.createElement('iframe');
+                                        g.setAttribute('aria-hidden', 'true'); g.tabIndex = -1; g.title = NAMA;
+                                        g.style.cssText = 'position:fixed;left:-12000px;top:0;width:794px;height:1123px;border:0;pointer-events:none;background:#fff;';
+                                        document.body.appendChild(g);
+                                        var d = g.contentWindow.document;
+                                        var K = KERTAS[kertas], atur = cetak ? (K[0] ? '@page{size:' + K[0] + ';margin:0}' : '@page{margin:0}') : '@page{size:A4;margin:0}';
+                                        var z = (cetak && kertas === 'letter') ? 0.94 : 1, tinggi = Math.floor(1123 * z) - 1;
+                                        d.open();
+                                        d.write('<!doctype html><html><head><meta charset="utf-8"><title>' + esc(NAMA) + '</title><style>' + atur + 'html,body{margin:0;padding:0;background:#fff;' + (cetak ? 'height:' + tinggi + 'px;overflow:hidden;' : '') + '}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}' + lembar.css + '.dbt-sheet{margin:0!important;box-shadow:none!important;break-after:avoid;zoom:' + z + '!important}</style></head><body>' + lembar.html + '</body></html>');
+                                        d.close();
+                                        var gambar = Array.prototype.slice.call(d.images || []);
+                                        Promise.all(gambar.map(function (im) { return (im.complete && im.naturalWidth) ? 1 : new Promise(function (r) { im.addEventListener('load', r); im.addEventListener('error', r); }); }))
+                                            .then(function () { return (d.fonts && d.fonts.ready) ? d.fonts.ready : 1; })
+                                            .then(function () { setTimeout(function () { ok(g); }, 200); }, function () { ok(g); });
+                                    } catch (x) { gagal(x); }
+                                });
+                            }
+                            function buatPdf(g) {
+                                var JsPdf = window.jspdf && window.jspdf.jsPDF, h2c = window.html2canvas;
+                                if (!JsPdf || !h2c) { return Promise.reject(new Error('Pembuat PDF belum termuat (butuh koneksi internet). Coba Cetak langsung lalu pilih Simpan sebagai PDF.')); }
+                                var el = g.contentDocument.querySelector('.dbt-sheet');
+                                return h2c(el, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false, width: 794, height: 1123, windowWidth: 794, windowHeight: 1123 }).then(function (cv) {
+                                    var pdf = new JsPdf({ unit: 'pt', format: 'a4', orientation: 'portrait', compress: true });
+                                    pdf.addImage(cv.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, 595.28, 841.89, undefined, 'FAST');
+                                    pdf.save(NAMA + '.pdf');
+                                    info('Mengunduh ' + NAMA + '.pdf');
+                                });
+                            }
+                            function cetakDi(g) {
+                                var w = g.contentWindow, beres = function () { buang(g, 300); };
+                                try { w.addEventListener('afterprint', beres); } catch (x) {}
+                                setTimeout(beres, 600000);
+                                w.focus(); w.print();
+                            }
+                            function aksi(f) {
+                                if (jalan) { info('Masih menyiapkan dokumen sebelumnya, tunggu sebentar.'); return; }
+                                if (!fr) { return; }
+                                jalan = true;
+                                var pdf = (f === 'pdf'), pegang = null, dicetak = false;
+                                sibuk(true, pdf ? 'Menyiapkan PDF...' : 'Menyiapkan...');
+                                muatForm().then(function (bf) {
+                                    var lembar; try { lembar = ambilLembar(bf); } finally { buang(bf); }
+                                    return buatBingkaiA4(lembar, !pdf);
+                                }).then(function (g) {
+                                    pegang = g;
+                                    if (pdf) { return buatPdf(g); }
+                                    dicetak = true; cetakDi(g);
+                                }).catch(function (e) {
+                                    info((e && e.message) || 'Dokumen BAST gagal disiapkan.', true);
+                                }).then(function () {
+                                    sibuk(false); jalan = false;
+                                    if (pegang && !dicetak) { buang(pegang); }
+                                });
+                            }
+                            document.addEventListener('click', function (e) {
+                                var m = e.target.closest && e.target.closest('[data-bd-menu]');
+                                if (m && dd && dd.contains(m)) { var buka = !dd.classList.contains('open'); tutup(); if (buka) { pilihArah(dd); } dd.classList.toggle('open', buka); m.setAttribute('aria-expanded', buka ? 'true' : 'false'); return; }
+                                var wd = e.target.closest && e.target.closest('[data-bd-word]');
+                                if (wd) { e.preventDefault(); tutup(); unduhWord(wd.getAttribute('href')); return; }
+                                var kb = e.target.closest && e.target.closest('#bdDd [data-kertas]');
+                                if (kb) { kertas = kb.getAttribute('data-kertas'); try { localStorage.setItem('siloptiBastKertas', kertas); } catch (x) {} tandaiKertas(); return; }
+                                var u = e.target.closest && e.target.closest('[data-bd-unduh]');
+                                if (u) { tutup(); aksi(u.getAttribute('data-bd-unduh')); return; }
+                                if (!(e.target.closest && e.target.closest('#bdDd'))) { tutup(); }
+                            });
+                            document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { tutup(); } });
+                            /* Miniatur halaman 1 asli (sama caranya dengan miniatur PKS): form BAST dimuat kecil, hanya lembar pertama yang ditampilkan. Gagal: kertas tiruan tetap tampil. */
+                            var th = document.getElementById('bdTh');
+                            function siapkan() {
+                                if (!th || !fr || fr.getAttribute('data-ok') === '1' || !fr.getAttribute('data-src')) { return; }
+                                fr.setAttribute('data-ok', '1');
+                                fr.addEventListener('load', function () {
+                                    var n = 0;
+                                    (function coba() {
+                                        try {
+                                            var d = fr.contentDocument;
+                                            var s = d && d.querySelector('#dpkPages .dbt-sheet');
+                                            if (s) {
+                                                if (!d.getElementById('bdThCss')) {
+                                                    /* semua isi halaman form disembunyikan, hanya lembar BAST pertama yang tampil di pojok kiri atas */
+                                                    var st = d.createElement('style'); st.id = 'bdThCss';
+                                                    st.textContent = 'html,body{overflow:hidden!important;background:#fff!important}body *{visibility:hidden!important}#dpkPvCol{display:block!important}' +
+                                                        '#dpkPages .dbt-sheet:first-of-type,#dpkPages .dbt-sheet:first-of-type *{visibility:visible!important}' +
+                                                        '#dpkPages .dbt-sheet:first-of-type{position:fixed!important;left:0!important;top:0!important;margin:0!important;zoom:1!important;box-shadow:none!important;z-index:2147483000!important}';
+                                                    d.head.appendChild(st);
+                                                    var pg = d.getElementById('dpkPages'); if (pg) { pg.style.setProperty('--dpk-zoom', '1'); pg.classList.remove('dpk-hl'); }
+                                                }
+                                                th.classList.add('ok');
+                                                return;
+                                            }
+                                        } catch (x) { return; }
+                                        if (++n < 40) { setTimeout(coba, 150); }
+                                    })();
+                                });
+                                fr.src = fr.getAttribute('data-src');
+                            }
+                            if (fr) {
+                                if ('IntersectionObserver' in window) {
+                                    var io = new IntersectionObserver(function (es) { es.forEach(function (en) { if (en.isIntersecting) { siapkan(); io.disconnect(); } }); });
+                                    io.observe(th);
+                                } else { siapkan(); }
+                            }
+                        })();
+                        </script>
+                        </true>
+                        <false>
                         <div class="p-3 bg-white rounded-3 border border-primary-subtle shadow-xs">
                             <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
                                 <div>
@@ -8045,6 +8329,9 @@ function pksAlurHtml(w) {
                                 </div>
                             </div>
                         </div>
+                        </false>
+                        </check>
+
                         </false>
                         </check>
                             </false>

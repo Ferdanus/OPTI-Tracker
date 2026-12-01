@@ -44,6 +44,19 @@
     .kt-mi:hover .ic { background: #1e293b; color: #fff; }
     .kt-mi b { display: block; font-size: .85rem; }
     .kt-mi small { color: #64748b; font-size: .75rem; }
+    .kt-menu.kt-menu-w { min-width: 290px; }
+    .kt-menu.mengukur { display: block !important; visibility: hidden; animation: none !important; }
+    .kt-dd.up .kt-menu { top: auto; bottom: calc(100% + 6px); transform-origin: bottom left; }
+    .kt-dd.up.open .kt-menu { animation-name: ktMenuUp; }
+    @keyframes ktMenuUp { from { opacity: 0; transform: translateY(4px) scale(.98); } to { opacity: 1; transform: none; } }
+    .kt-paper { padding: 8px 10px 10px; border-bottom: 1px solid #e2e8f0; margin-bottom: 4px; }
+    .kt-paper .lb { font-size: .72rem; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: .4px; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
+    .kt-seg { display: grid; grid-template-columns: repeat(5, auto); gap: 4px; background: #f1f5f9; border-radius: 9px; padding: 3px; }
+    .kt-seg button { border: 0; background: transparent; border-radius: 7px; padding: 6px 4px; font-size: .76rem; font-weight: 600; color: #475569; font-family: inherit; cursor: pointer; white-space: nowrap; transition: background .15s, color .15s, box-shadow .15s; }
+    .kt-seg button:hover { background: #e2e8f0; }
+    .kt-seg button.on { background: #0f172a; color: #fff; box-shadow: 0 2px 6px rgba(15,23,42,.25); }
+    .kt-paper .ket { font-size: .72rem; color: #64748b; margin-top: 6px; }
+    .kt-btn:disabled { opacity: .7; cursor: progress; pointer-events: none; }
     .kt-menu-link { display: inline-flex; align-items: center; gap: 6px; margin-top: 14px; font-size: .78rem; color: #64748b; text-decoration: none; }
     .kt-menu-link:hover { color: #0f172a; text-decoration: underline; }
     @media (max-width: 575.98px) { .kt-doc { grid-template-columns: 1fr; justify-items: start; } .kt-menu { left: auto; right: 0; transform-origin: top right; } }

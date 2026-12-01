@@ -802,7 +802,7 @@
     function pillsFor(p) {
         var h;
         if (p.lunas) { h = '<span class="status-pill status-pill-emerald"><i class="bi bi-check-circle-fill"></i> Lunas</span>'; }
-        else if (p.punya_kesanggupan) { h = '<span class="status-pill status-pill-slate"><i class="bi bi-file-earmark-check-fill"></i> Lunas (Surat Kesanggupan)</span>'; }
+        else if (p.punya_kesanggupan) { h = '<span class="status-pill status-pill-slate"><i class="bi bi-file-earmark-check-fill"></i> Belum lunas (ada Surat Kesanggupan)</span>'; }
         else { h = '<span class="status-pill status-pill-amber"><i class="bi bi-hourglass-split"></i> Belum lunas</span>'; }
         return '<div class="hm-pay">' + h + '</div>';
     }
@@ -1059,11 +1059,12 @@
             '<th class="text-center" style="width: 40px;">No</th><th style="width: 155px;">No. &amp; Tgl Order</th><th style="width: 185px;">Nomor PO</th>' +
             '<th style="min-width: 260px;">Judul Kegiatan &amp; Klien</th><th class="text-center" style="width: 110px;">Divisi OPTI</th>' +
             '<th class="text-end text-nowrap" style="width: 150px;">Estimasi Biaya</th>' + (alur ? '<th class="text-center" style="width: 150px;">Status Alur</th>' +
-            '<th style="min-width: 190px;">Keterangan</th>' : '') + '<th class="text-center" style="width: 140px;">Aksi</th></tr></thead><tbody>' +
+            '<th style="min-width: 190px;">Keterangan</th>' : '') + '<th class="text-center" style="width: 175px;">Aksi</th></tr></thead><tbody>' +
             rows.map(function (p, i) {
                 var ta = tabAsal(p, t);
                 var tombol = ta === 'perlu'
-                    ? '<button type="button" class="btn btn-sm btn-primary btn-lihat-geser py-1 px-2" style="--w:3.4em" data-open="' + p.id + '" title="Review PO (buka panel)" aria-label="Review"><i class="bi bi-eye"></i><span class="lihat-lbl">Review</span></button>'
+                    ? '<button type="button" class="btn btn-sm btn-primary btn-lihat-geser py-1 px-2" data-verif="' + p.id + '" title="Verifikasi PO langsung" aria-label="Verifikasi"><i class="bi bi-check2-circle"></i><span class="lihat-lbl">Verifikasi</span></button>' +
+                      '<button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2" data-open="' + p.id + '" title="Lihat PO (verifikasi juga bisa dari sini)" aria-label="Lihat PO"><i class="bi bi-eye"></i></button>'
                     : '<button type="button" class="btn btn-sm btn-primary btn-lihat-geser py-1 px-2" data-open="' + p.id + '" title="Lihat PO (hanya lihat)" aria-label="Lihat"><i class="bi bi-eye"></i><span class="lihat-lbl">Lihat</span></button>';
                 var detail = '';   // tombol Detail order dihapus dari Daftar PO (permintaan Kaa)
                 return '<tr class="' + (ta === 'perlu' && isUnread(p) ? 'po-unread' : '') + '" data-open="' + p.id + '">' +
@@ -1328,7 +1329,7 @@
         fitDoc();
         $('hmShBody').scrollTop = 0;
     }
-    var PESAN_BELUM_BISA = 'Belum bisa diverifikasi: order ini belum lunas dan belum ada surat kesanggupan bayar.';
+    var PESAN_BELUM_BISA = 'Belum bisa diverifikasi: order ini belum lunas dan belum ada Surat Kesanggupan Bayar. PO ditahan sampai salah satunya terpenuhi.';
     function renderDock(p) {
         var h;
         // catatan dari Humas saat memverifikasi PO (tampil di atas, supaya terbaca sebelum Tim Mitra memverifikasi)
@@ -1378,7 +1379,7 @@
     // Status pembayaran: terbayar penuh = "Lunas" (walau ada surat kesanggupan); belum terbayar penuh tapi ada surat kesanggupan = "Lunas (Surat Kesanggupan)"
     function statusBayar(j) {
         if (j.lunas) { return { teks: 'Lunas', kelas: 'ok', ikon: 'bi-check-circle-fill' }; }
-        if (j.kesanggupan && j.kesanggupan.ada) { return { teks: 'Lunas (Surat Kesanggupan)', kelas: 'skb', ikon: 'bi-file-earmark-check-fill' }; }
+        if (j.kesanggupan && j.kesanggupan.ada) { return { teks: 'Belum lunas (ada Surat Kesanggupan)', kelas: 'skb', ikon: 'bi-file-earmark-check-fill' }; }
         return { teks: 'Belum Lunas', kelas: 'warn', ikon: 'bi-hourglass-split' };
     }
     function pillBayar(j) { var s = statusBayar(j); return '<span class="hm-bd ' + s.kelas + '"><i class="bi ' + s.ikon + '"></i>' + esc(s.teks) + '</span>'; }
@@ -1447,9 +1448,30 @@
             '<button type="button" class="hm-btn sm" data-tab-baru="' + esc(t.url) + '"><i class="bi bi-box-arrow-up-right"></i>Buka Tab Baru</button></div>' : '<span class="hm-cat-kosong">Tanpa file</span>';
         return '<div class="hm-tm">' + info + aksi + '</div>';
     }
+    /* PKS bertanda tangan, Laporan Akhir dan BAST di tab Berkas (ditambahkan Kaa): diambil sekali per PO lewat endpoint untuk semua peran. Kartu PO dan Kontrak (PKS) sudah ada di atas. */
+    var akhirData = [], akhirId = 0;
+    function akhirPastikan(id) {
+        if (!id || akhirId === id) { return; }
+        akhirId = id; akhirData = [];
+        fetch(BASE + '/po-berkas-akhir/' + id, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (j) { if (akhirId !== id || !j || j.ok === false) { return; } akhirData = j.dokumen_akhir || []; if (shTab === 'berkas' && current === id) { $('hmPaneBerkas').innerHTML = berkasHtml(cariItem(current)); } })
+            .catch(function () {});
+    }
+    function akhirTgl(s) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || ''); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; }
+    function akhirKartus() {
+        akhirPastikan(current);
+        return akhirData.filter(function (dk) { return dk.kunci !== 'pks'; }).map(function (dk) {
+            var ada = !!(dk.ada && dk.url), tg = akhirTgl(dk.tanggal);
+            var meta = [['Nomor Dokumen', dk.nomor, 'mono'], ['Tanggal', tg, 'n'], ['Oleh', dk.pengirim, 'n'], ['Berkas Fisik', dk.file_name, 'fl', 1]].filter(function (x) { return x[1]; });
+            return dokKartu({ kunci: dk.kunci, ikon: dk.ikon || 'bi-file-earmark', warna: dk.warna, label: dk.label, sub: dk.sub, ada: dk.ada, badge: dk.badge, kosong: dk.kosong, url: dk.url, ket: dk.ket, meta: meta, bukaAwal: ada && dk.kunci !== 'bast',
+                aksi: ada ? ('<button type="button" class="hm-btn pri" data-fv="' + esc(dk.url) + '" data-judul="' + esc(dk.label) + '"><i class="bi bi-eye"></i>Lihat Pratinjau</button>' +
+                    '<a class="hm-btn" style="text-decoration:none" href="' + esc(dk.url_unduh || dk.url) + '" download data-no-loader="true"><i class="bi bi-download"></i>Unduh</a>') : '' });
+        }).join('');
+    }
     function berkasHtml(p) {
-        if (detailGalat) { return mapKartu(p) + '<div class="hm-loading err"><i class="bi bi-exclamation-triangle d-block mb-1" style="font-size:22px;"></i>' + esc(detailGalat) + '</div>'; }
-        if (!detail) { return mapKartu(p) + '<div class="hm-loading"><i class="bi bi-hourglass-split d-block mb-1" style="font-size:22px;"></i>Memuat berkas...</div>'; }
+        if (detailGalat) { return mapKartu(p) + akhirKartus() + '<div class="hm-loading err"><i class="bi bi-exclamation-triangle d-block mb-1" style="font-size:22px;"></i>' + esc(detailGalat) + '</div>'; }
+        if (!detail) { return mapKartu(p) + akhirKartus() + '<div class="hm-loading"><i class="bi bi-hourglass-split d-block mb-1" style="font-size:22px;"></i>Memuat berkas...</div>'; }
         var j = detail, sisa = Math.max(0, (parseFloat(j.nilai) || 0) - (parseFloat(j.total_terbayar) || 0));
         var h = '';
         if (!p.divalidasi) {
@@ -1468,6 +1490,7 @@
             extra: pillBayar(j),
             aksi: '',
             isi: tBukti });
+        h += akhirKartus();
         return h;
     }
     var fvSeq = 0;
@@ -1621,6 +1644,38 @@
         });
     }
 
+    /* Tombol Verifikasi di daftar (tab Perlu Tindakan): verifikasi langsung tanpa membuka panel.
+       Syaratnya sama dengan di panel (lunas atau ada Surat Kesanggupan Bayar, dicek lewat validasi-detail); tetap ada dialog konfirmasi karena PO terkunci setelah diverifikasi. */
+    var verifSibuk = {};
+    function verifikasiLangsung(id, btn) {
+        var p = cariItem(id); if (!p || verifSibuk[p.id]) { return; }
+        verifSibuk[p.id] = true;
+        var html0 = btn ? btn.innerHTML : '';
+        function lepas() { delete verifSibuk[p.id]; if (btn) { btn.disabled = false; btn.innerHTML = html0; } }
+        if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner-border spinner-border-sm" aria-hidden="true"></span><span class="lihat-lbl">Memeriksa...</span>'; }
+        api(BASE + '/po-kegiatan/' + p.id + '/validasi-detail').then(function (j) {
+            p.bisa_validasi = !!j.bisa_validasi; p.lunas = !!j.lunas; p.punya_kesanggupan = !!(j.kesanggupan && j.kesanggupan.ada);
+            if (!j.bisa_validasi) { toast(PESAN_BELUM_BISA, true); lepas(); return; }
+            if (btn) { btn.innerHTML = html0; btn.disabled = false; }
+            return konfirmasi().then(function (ya) {
+                if (!ya) { lepas(); return; }
+                if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner-border spinner-border-sm" aria-hidden="true"></span><span class="lihat-lbl">Memverifikasi...</span>'; }
+                return post(BASE + '/po-kegiatan/' + p.id + '/validasi', { catatan: (typeof p.catatan === 'string' ? p.catatan : '') }).then(function () {
+                    DATA_PERLU = DATA_PERLU.filter(function (x) { return x.id !== p.id; });
+                    var t = nowStr();
+                    p.divalidasi = true; p.mitra_valid_at = t; p.tgl_validasi = t; p.tanggal = t.slice(0, 10);
+                    p.bulan = +t.slice(5, 7); p.tahun = +t.slice(0, 4);
+                    if (!p.dibaca_at) { p.dibaca_at = t; }
+                    DATA_DISETUJUI.unshift(p);
+                    delete verifSibuk[p.id];
+                    isiOpsiFilter(); render(); renderChrome();
+                    toast('PO berhasil diverifikasi dan didisposisikan ke PPK BLU.');
+                    if (window.segarkanBadgeOrder) { window.segarkanBadgeOrder(); }
+                });
+            });
+        }).catch(function (e) { toast(e.message, true); lepas(); });
+    }
+
     /* ---------- Event ---------- */
     document.addEventListener('click', function (e) {
         var t = e.target;
@@ -1644,6 +1699,8 @@
         if (kartu) { pilihTab(kartu.getAttribute('data-kartu')); return; }
         var pg = t.closest('#hmFoot [data-hal]');
         if (pg) { var np = parseInt(pg.getAttribute('data-hal'), 10); if (np >= 1) { hal = np; render(); } return; }
+        var vf = t.closest('[data-verif]');
+        if (vf) { verifikasiLangsung(vf.getAttribute('data-verif'), vf); return; }
         var op = t.closest('[data-open]');
         if (op) { openSheet(op.getAttribute('data-open')); return; }
         if (t.closest('#hmCS.err')) { simpanCatatan(); return; }

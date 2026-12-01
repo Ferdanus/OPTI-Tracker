@@ -124,7 +124,8 @@ class BastController extends Controller {
         }
 
         // NIP Pihak Kedua: kalau ada di master penandatangan langsung diisi; kalau tidak ada, Ketua Tim mengisinya sendiri
-        $nipMaster = $this->nipDariMaster($v['keduaNama']);
+        $v['keduaNip'] = $this->angkaSaja($v['keduaNip']);
+        $nipMaster = $this->angkaSaja($this->nipDariMaster($v['keduaNama']));
         if ($status !== 'selesai' && trim((string) $v['keduaNip']) === '' && $nipMaster !== '') { $v['keduaNip'] = $nipMaster; }
         $nipDariMaster = ($nipMaster !== '' && trim((string) $v['keduaNip']) === $nipMaster);
 
@@ -377,6 +378,16 @@ class BastController extends Controller {
         // ---- isian: hanya yang boleh diubah peran ini yang diambil dari form ----
         $boleh = $this->bolehEdit($mode, $statusLama, $lama);
         $post = $this->bacaInput($f3);
+        if (array_key_exists('keduaNip', $post) && in_array('keduaNip', $boleh, true)) {   // NIP hanya boleh angka dan titik
+            $nipIn = trim((string) $post['keduaNip']);
+            if ($nipIn !== '' && preg_match('/[^0-9.\s]/', $nipIn)) {
+                $this->json(array('ok' => false, 'kosong' => array('keduaNip'), 'pesan' => 'NIP hanya boleh berisi angka dan titik.'), 422);
+            }
+            $post['keduaNip'] = $this->angkaSaja($nipIn);
+            if (strlen($post['keduaNip']) > 20) {
+                $this->json(array('ok' => false, 'kosong' => array('keduaNip'), 'pesan' => 'NIP maksimal 20 karakter.'), 422);
+            }
+        }
         if ($lama) {
             $v = $this->nilaiDariBast($lama);
             foreach ($boleh as $id) { if (array_key_exists($id, $post)) { $v[$id] = $post[$id]; } }
@@ -399,7 +410,7 @@ class BastController extends Controller {
             if ($kp['nama'] !== '') { $v['mengetahuiNama'] = $kp['nama']; $v['mengetahuiJabatan'] = $kp['jabatan']; }
         }
         if (trim((string) (isset($v['keduaNip']) ? $v['keduaNip'] : '')) === '' && $statusLama !== \OptiBast::ST_SELESAI) {   // NIP kosong: ambil dari master penandatangan kalau ada
-            $nm = $this->nipDariMaster(isset($v['keduaNama']) ? $v['keduaNama'] : '');
+            $nm = $this->angkaSaja($this->nipDariMaster(isset($v['keduaNama']) ? $v['keduaNama'] : ''));
             if ($nm !== '') { $v['keduaNip'] = $nm; }
         }
         if ($mode === 'katim' && $kirim) {   // tanggal BAST = hari Ketua Tim mengirim ke Humas
@@ -766,6 +777,9 @@ class BastController extends Controller {
         ksort($atas);
         return array_merge(array_values($atas), $sisa);
     }
+
+    /** NIP hanya berisi angka dan titik (spasi, huruf, dan tanda baca lain dibuang). */
+    protected function angkaSaja($n) { return preg_replace('/[^0-9.]/', '', (string) $n); }
 
     /** NIP dari master penandatangan (mst_penandatangan_lhu) menurut nama. Cocok persis lebih dulu, lalu mirip (nama minimal dua kata). Kosong kalau tidak ada. */
     protected function nipDariMaster($nama) {

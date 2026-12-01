@@ -906,7 +906,7 @@ class RabExcel {
             foreach ($bis as $bi) { foreach ($ks as $k) { if (!($bi === $bis[0] && $k === $ks[0])) { $tt[$bi][$k] = true; } } }
         }
         $jml = array_sum($bobot); $lebar = [];
-        foreach ($bobot as $k => $b) { $lebar[$k] = round($b * 100 / $jml, 2); }
+        foreach ($bobot as $k => $b) { $lebar[$k] = number_format($b * 100 / $jml, 2, '.', ''); }   // titik desimal dipaksa: di PHP 7 angka ikut locale (Accept-Language browser lewat F3), "12,5%" tidak valid di CSS dan lebar kolom diabaikan (kolom jadi sama lebar)
         // 3. HTML
         $tb = 'border:1px solid #444;padding:1px 3px;font-size:7.5pt;line-height:1.25;vertical-align:middle;';
         $o = '<table data-sh="' . htmlspecialchars((string) $sh['nama'], ENT_QUOTES, 'UTF-8') . '" style="border-collapse:collapse;width:100%;table-layout:fixed;margin:0;"><colgroup>';

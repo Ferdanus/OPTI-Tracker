@@ -1115,6 +1115,7 @@
             if (dk.kunci === 'surat_masuk') { m = [['Nomor Dokumen', dk.nomor, 'mono'], ['Instansi Pemohon', dk.pengirim, 'n'], ['Tanggal Dokumen', tg, 'n'], ['Berkas Fisik', dk.file_name, 'fl', 1], ['Perihal', dk.perihal, 'n', 1]]; }
             else if (dk.kunci === 'proposal') { m = [['Status Proposal', dk.status_proposal, 'n'], ['Berkas Fisik', dk.file_name, 'fl', 1], ['Perihal', dk.perihal, 'n', 1]]; }
             else if (dk.kunci === 'penawaran') { m = [['Nomor Dokumen', dk.nomor, 'mono'], ['Tanggal Dokumen', tg, 'n'], ['Nilai Tarif (PNBP)', dk.nominal > 0 ? 'Rp ' + rp(dk.nominal) : '', 'mono'], ['Status Respon Mitra', dk.status_respon, 'n'], ['Berkas Fisik', dk.file_name, 'fl', 1]]; }
+            else if (dk.kunci === 'pks' || dk.kunci === 'pks_ttd' || dk.kunci === 'laporan_akhir' || dk.kunci === 'bast') { m = [['Nomor Dokumen', dk.nomor, 'mono'], ['Tanggal', tg, 'n'], ['Oleh', dk.pengirim, 'n'], ['Berkas Fisik', dk.file_name, 'fl', 1]]; }
             else { m = [['Berkas Fisik', dk.file_name, 'fl', 1]]; }
             return m.filter(function (x) { return x[1]; });
         }
@@ -1246,6 +1247,14 @@
             h += dokKartu({ kunci: 'bukti', ikon: 'bi-receipt', warna: 'success', label: 'Bukti Pembayaran / Transfer', sub: 'Bukti transfer pembayaran PNBP per termin', ada: tm.length > 0,
                 badge: tm.length + ' Bukti Terlampir', kosong: 'Belum Ada Bukti', bukaAwal: true, extra: pillBayar(j), aksi: '',
                 isi: tm.length ? tm.map(dokTermin).join('') : '<div class="kd-tkosong">Belum ada bukti pembayaran yang diunggah untuk order ini.</div>' });
+            // PKS, PKS bertanda tangan, Laporan Akhir dan BAST (urut sesuai alur order)
+            (j.dokumen_akhir || []).forEach(function (dk) {
+                var ada = !!(dk.ada && dk.url);
+                if (ada) { n++; }
+                h += dokKartu({ kunci: dk.kunci, ikon: dk.ikon || 'bi-file-earmark', warna: dk.warna, label: dk.label, sub: dk.sub, ada: dk.ada, badge: dk.badge, kosong: dk.kosong, url: dk.url, subFv: dk.nomor || dk.file_name || '', ket: dk.ket, meta: dokMeta(dk),
+                    aksi: ada ? ('<button type="button" class="kd-btn pri" data-bk-lihat="' + esc(dk.url) + '" data-judul="' + esc(dk.label) + '" data-sub="' + esc(dk.nomor || dk.file_name || '') + '"><i class="bi bi-eye"></i>Lihat Pratinjau</button>' +
+                        '<a class="kd-btn" href="' + esc(dk.url_unduh || dk.url) + '" download><i class="bi bi-download"></i>Unduh</a>') : '' });
+            });
             $('dpkBerkasList').innerHTML = h;
             $('dpkNBerkas').textContent = n;
         }

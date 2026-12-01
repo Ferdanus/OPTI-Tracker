@@ -269,9 +269,9 @@
             return '<div class="dpk-file" style="animation-delay:' + jeda + 'ms"><span class="ic"><i class="bi ' + ikon + '"></i></span><div><b>' + esc(nama) + '</b><small>' + ket + '</small></div>' + aksi + '</div>';
         }
         var berkasSeq = 0, fvSeq = 0;
-        function aksiBerkas(url, judul, sub) {
+        function aksiBerkas(url, judul, sub, urlUnduh) {
             return '<div class="dpk-bk-aksi"><button type="button" class="dpk-btn pri" data-bk-lihat="' + esc(url) + '" data-judul="' + esc(judul) + '" data-sub="' + esc(sub || '') + '"><i class="bi bi-eye"></i>Lihat</button>' +
-                '<a class="dpk-btn" href="' + esc(url) + '" download title="Unduh"><i class="bi bi-download"></i>Unduh</a></div>';
+                '<a class="dpk-btn" href="' + esc(urlUnduh || url) + '" download title="Unduh"><i class="bi bi-download"></i>Unduh</a></div>';
         }
         function renderBerkas(j) {
             var h = '', n = 0, t = 0;
@@ -292,9 +292,36 @@
                 if (x.url) { n++; }
                 h += berkasItem('bi-receipt', nama, ket, x.url ? aksiBerkas(x.url, nama, 'Rp ' + rp(x.jumlah || 0)) : '<span class="dpk-bk-no">Tanpa file</span>', t++ * 50);
             });
+            var ak = j.dokumen_akhir || [];
+            if (ak.length) { h += '<div class="dpk-bk-sec">PO, PKS, laporan akhir dan BAST</div>'; }
+            ak.forEach(function (dk) {
+                var ket = esc(dk.sub || '');
+                if (dk.nomor) { ket += ' &middot; ' + esc(dk.nomor); }
+                if (dk.file_name) { ket += ' &middot; ' + esc(dk.file_name); }
+                var ada = !!(dk.ada && dk.url);
+                if (ada) { n++; }
+                h += berkasItem(dk.ikon || 'bi-file-earmark', dk.label, ket, ada ? aksiBerkas(dk.url, dk.label, dk.nomor || dk.file_name, dk.url_unduh) : '<span class="dpk-bk-no">' + esc(dk.kosong || 'Belum ada') + '</span>', t++ * 50);
+            });
             if (!h) { h = '<div class="dpk-bk-info"><i class="bi bi-folder2-open" style="font-size:26px"></i>Belum ada berkas pada PO ini.</div>'; }
             $('dpkBerkasList').innerHTML = h;
             $('dpkNBerkas').textContent = n;
+        }
+        /* Berkas order lewat endpoint sesuai peran (Ketua Tim, Humas, Tim Mitra), dicoba berurutan; PKS, PKS ttd, laporan akhir dan BAST dari endpoint untuk semua peran */
+        function ambilJson(u) {
+            return fetch(u, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+                .then(function (r) { if (!r.ok) { throw new Error('http ' + r.status); } return r.json(); })
+                .then(function (j) { if (!j || j.ok === false) { throw new Error('ditolak'); } return j; });
+        }
+        function muatBerkasGabung(id) {
+            var urls = [BASE + '/po-kegiatan/' + id + '/berkas', BASE + '/po-humas/' + id + '/berkas', BASE + '/po-kegiatan/' + id + '/validasi-detail'];
+            var utama = urls.reduce(function (pr, u) { return pr.catch(function () { return ambilJson(u); }); }, Promise.reject(new Error('mulai'))).catch(function () { return null; });
+            var akhir = ambilJson(BASE + '/po-berkas-akhir/' + id + '?po_ttd=1').catch(function () { return null; });
+            return Promise.all([utama, akhir]).then(function (r) {
+                if (!r[0] && !r[1]) { throw new Error('Berkas PO belum bisa dimuat.'); }
+                var j = r[0] || { ok: true, dokumen: [], termin: [] };
+                if (r[1]) { j.dokumen_akhir = r[1].dokumen_akhir; }
+                return j;
+            });
         }
         function gambarBerkas(p) {
             var no = ++berkasSeq;
@@ -304,12 +331,10 @@
                 return;
             }
             $('dpkBerkasList').innerHTML = '<div class="dpk-bk-load"><span class="dpk-spin"></span>Memuat berkas PO...</div>';
-            fetch(BASE + '/po-humas/' + p.id + '/berkas', { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
-                .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
-                .then(function (x) {
+            muatBerkasGabung(p.id)
+                .then(function (j) {
                     if (no !== berkasSeq) { return; }
-                    if (!x.ok || !x.j || x.j.ok === false) { throw new Error((x.j && x.j.pesan) || 'Berkas PO belum bisa dimuat.'); }
-                    renderBerkas(x.j);
+                    renderBerkas(j);
                 })
                 .catch(function (e) {
                     if (no !== berkasSeq) { return; }
@@ -335,7 +360,7 @@
         function terapkanIzin(cfg) {
             var u = cfg.unduh !== false, b = cfg.berkas !== false;
             document.querySelector('#dpkSl .dpk-sl-foot').style.display = u ? '' : 'none';
-            $('dpkSlTabs').style.display = b ? '' : 'none';
+            $('dpkSlTabs').style.display = '';   // tab Berkas untuk semua peran (isinya lewat endpoint sesuai peran)
         }
         /* cfg: { id (id PO), nomor_pks, mitra, layanan, sub, unduh, berkas } ; aksi: 'word' | 'pdf' | 'print' | 'menu' dijalankan setelah dokumen termuat */
         function bukaSlide(cfg, aksi) {
@@ -345,7 +370,7 @@
             terapkanIzin(cfg);
             $('dpkSlNo').textContent = cfg.nomor_pks || 'Perjanjian Kerja Sama (PKS)';
             $('dpkSlSub').textContent = cfg.sub || cfg.mitra || '';
-            if (cfg.berkas !== false) { gambarBerkas(cfg); }
+            gambarBerkas(cfg);
             tutupMenu();
             $('dpkSlLoad').classList.remove('off');
             $('dpkSlFrame').src = BASE + '/pks/' + cfg.id + '/form?embed=1&lihat=1';
@@ -414,11 +439,12 @@
         var kertas = 'letter';
         try { var kk = localStorage.getItem('siloptiPksKertas'); if (kk && KERTAS[kk]) { kertas = kk; } } catch (x) {}
         function terapkanKertas() {
-            Array.prototype.forEach.call($('dpkPaper').querySelectorAll('[data-kertas]'), function (b) { var on = b.getAttribute('data-kertas') === kertas; b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); });
-            $('dpkKertasKet').textContent = KERTAS[kertas][1];
+            /* pilihan kertas yang sama dipakai menu Unduh di slide (#dpkPaper) dan di kartu PKS (.kt-paper) */
+            Array.prototype.forEach.call(document.querySelectorAll('#dpkPaper [data-kertas], #ktDoc .kt-paper [data-kertas]'), function (b) { var on = b.getAttribute('data-kertas') === kertas; b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); });
+            Array.prototype.forEach.call(document.querySelectorAll('#dpkKertasKet, #ktDoc .kt-paper .ket'), function (k) { k.textContent = KERTAS[kertas][1]; });
         }
-        function pasangKertasKeIframe() {
-            var d = $('dpkSlFrame').contentDocument, st = d.getElementById('dpkKertasCss');
+        function pasangKertasKeIframe(dk) {
+            var d = dk || $('dpkSlFrame').contentDocument, st = d.getElementById('dpkKertasCss');
             if (!st) { st = d.createElement('style'); st.id = 'dpkKertasCss'; d.head.appendChild(st); }
             st.textContent = KERTAS[kertas][0] ? '@page { size: ' + KERTAS[kertas][0] + '; }' : '';
         }
@@ -445,42 +471,45 @@
                 })(coba);
             });
         }
-        function unduhPdfLangsung() {
+        /* Inti PDF: tiap halaman pratinjau (dokumen d = halaman PKS mode lihat) difoto lalu dirangkai. label(teks) menampilkan kemajuan. Dipakai slide dan unduhan langsung dari kartu. */
+        function buatPdfDari(d, k, label) {
             var JsPdf = window.jspdf && window.jspdf.jsPDF, h2c = window.html2canvas;
             if (!JsPdf || !h2c) { var e0 = new Error('Pembuat PDF belum termuat (butuh koneksi internet).'); e0.kode = 'tanpa_lib'; return Promise.reject(e0); }
-            setSlTab('pks');
-            return tungguIframe(60).then(function () { return new Promise(function (r) { setTimeout(r, 250); }); }).then(function () {
-                var fr = $('dpkSlFrame'), d = fr.contentDocument;
-                var hal = Array.prototype.slice.call(d.querySelectorAll('#dpkPages .dpk-sheet:not(.dpk-printflow):not(.dpk-measure)'));
-                if (!hal.length) { throw new Error('Halaman PKS belum tampil. Coba lagi sebentar lagi.'); }
-                var pdf = new JsPdf({ unit: 'pt', format: [612, 792], orientation: 'portrait', compress: true });
-                var k = cur;
-                var tunggu = (d.fonts && d.fonts.ready) ? d.fonts.ready : Promise.resolve();
-                return tunggu.then(function () {
-                    var rantai = Promise.resolve();
-                    hal.forEach(function (el, i) {
-                        rantai = rantai.then(function () {
-                            $('dpkDlLbl').textContent = 'Menyiapkan PDF ' + (i + 1) + '/' + hal.length + '...';
-                            return h2c(el, {
-                                scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false,
-                                onclone: function (doc) {
-                                    var pg = doc.getElementById('dpkPages');
-                                    if (pg) { pg.style.setProperty('--dpk-zoom', '1'); pg.classList.remove('dpk-hl'); }
-                                    Array.prototype.forEach.call(doc.querySelectorAll('#dpkPages .dpk-sheet'), function (s) { s.style.boxShadow = 'none'; s.style.margin = '0'; });
-                                    Array.prototype.forEach.call(doc.querySelectorAll('.flash'), function (x) { x.classList.remove('flash'); });
-                                }
-                            }).then(function (cv) {
-                                if (i > 0) { pdf.addPage([612, 792], 'portrait'); }
-                                pdf.addImage(cv.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, 612, 792, undefined, 'FAST');
-                            });
+            var hal = Array.prototype.slice.call(d.querySelectorAll('#dpkPages .dpk-sheet:not(.dpk-printflow):not(.dpk-measure)'));
+            if (!hal.length) { return Promise.reject(new Error('Halaman PKS belum tampil. Coba lagi sebentar lagi.')); }
+            var pdf = new JsPdf({ unit: 'pt', format: [612, 792], orientation: 'portrait', compress: true });
+            var tunggu = (d.fonts && d.fonts.ready) ? d.fonts.ready : Promise.resolve();
+            return tunggu.then(function () {
+                var rantai = Promise.resolve();
+                hal.forEach(function (el, i) {
+                    rantai = rantai.then(function () {
+                        label('Menyiapkan PDF ' + (i + 1) + '/' + hal.length + '...');
+                        return h2c(el, {
+                            scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false,
+                            onclone: function (doc) {
+                                var pg = doc.getElementById('dpkPages');
+                                if (pg) { pg.style.setProperty('--dpk-zoom', '1'); pg.classList.remove('dpk-hl'); }
+                                Array.prototype.forEach.call(doc.querySelectorAll('#dpkPages .dpk-sheet'), function (s) { s.style.boxShadow = 'none'; s.style.margin = '0'; });
+                                Array.prototype.forEach.call(doc.querySelectorAll('.flash'), function (x) { x.classList.remove('flash'); });
+                            }
+                        }).then(function (cv) {
+                            if (i > 0) { pdf.addPage([612, 792], 'portrait'); }
+                            pdf.addImage(cv.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, 612, 792, undefined, 'FAST');
                         });
                     });
-                    return rantai;
-                }).then(function () {
-                    var nama = namaPdf(k);
-                    pdf.save(nama);
-                    toast('Mengunduh ' + nama);
                 });
+                return rantai;
+            }).then(function () {
+                var nama = namaPdf(k);
+                pdf.save(nama);
+                toast('Mengunduh ' + nama);
+            });
+        }
+        function unduhPdfLangsung() {
+            if (!(window.jspdf && window.jspdf.jsPDF) || !window.html2canvas) { var e0 = new Error('Pembuat PDF belum termuat (butuh koneksi internet).'); e0.kode = 'tanpa_lib'; return Promise.reject(e0); }
+            setSlTab('pks');
+            return tungguIframe(60).then(function () { return new Promise(function (r) { setTimeout(r, 250); }); }).then(function () {
+                return buatPdfDari($('dpkSlFrame').contentDocument, cur, function (t) { $('dpkDlLbl').textContent = t; });
             });
         }
         function aksiUnduh(fmt) {
@@ -510,8 +539,81 @@
             return { id: k.getAttribute('data-po'), nomor_pks: k.getAttribute('data-nomor'), mitra: k.getAttribute('data-mitra'), layanan: k.getAttribute('data-layanan'), unduh: k.getAttribute('data-unduh') !== '0', berkas: k.getAttribute('data-berkas') !== '0',
                 sub: (k.getAttribute('data-mitra') || '') + (k.getAttribute('data-at') ? ' · Dibuat ' + k.getAttribute('data-at') : '') };
         }
+        function pilihArah(dd) {
+            /* menu turun ke bawah kalau ruangnya cukup; kalau tidak (dan di atas lebih lega) menu naik ke atas tombol */
+            var m = dd.querySelector('.kt-menu'), b = dd.querySelector('[data-kt-menu],[data-bd-menu]');
+            dd.classList.remove('up');
+            if (!m || !b) { return; }
+            m.classList.add('mengukur'); var h = m.offsetHeight; m.classList.remove('mengukur');
+            var r = b.getBoundingClientRect(), bawah = window.innerHeight, atas = 0, p = dd.parentElement;
+            while (p && p !== document.body && p !== document.documentElement) {
+                var cs = window.getComputedStyle(p);
+                if (/(auto|scroll|hidden)/.test(cs.overflowY)) { var pr = p.getBoundingClientRect(); bawah = Math.min(bawah, pr.bottom); atas = Math.max(atas, pr.top); }
+                p = p.parentElement;
+            }
+            var lapangBawah = bawah - r.bottom, lapangAtas = r.top - atas;
+            if (lapangBawah < h + 14 && lapangAtas > lapangBawah) { dd.classList.add('up'); }
+        }
         function tutupMenuKartu() {
             Array.prototype.forEach.call(document.querySelectorAll('.kt-dd.open'), function (m) { m.classList.remove('open'); var b = m.querySelector('[data-kt-menu]'); if (b) { b.setAttribute('aria-expanded', 'false'); } });
+        }
+        /* Unduh PDF / Cetak dari kartu: dokumen disiapkan di balik layar (bingkai di luar layar), slide TIDAK dibuka. */
+        var senyapJalan = false;
+        function kartuSibuk(nyala, teks) {
+            Array.prototype.forEach.call(document.querySelectorAll('#ktDoc [data-kt-menu]'), function (b) {
+                if (nyala) { if (!b.hasAttribute('data-asli')) { b.setAttribute('data-asli', b.innerHTML); } b.disabled = true; b.innerHTML = '<i class="bi bi-hourglass-split"></i>' + teks; }
+                else if (b.hasAttribute('data-asli')) { b.innerHTML = b.getAttribute('data-asli'); b.removeAttribute('data-asli'); b.disabled = false; }
+            });
+        }
+        function buangBingkai(f, tunda) { setTimeout(function () { try { if (f && f.parentNode) { f.parentNode.removeChild(f); } } catch (x) {} }, tunda || 0); }
+        function bingkaiSenyap(c) {
+            return new Promise(function (ok, gagal) {
+                var f = document.createElement('iframe'), n = 0;
+                f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1; f.title = 'Dokumen PKS (disiapkan)';
+                f.style.cssText = 'position:fixed;left:-12000px;top:0;width:1000px;height:1300px;border:0;pointer-events:none;';
+                f.addEventListener('load', function () {
+                    (function cek() {
+                        try {
+                            var d = f.contentDocument;
+                            if (d && d.querySelector('#dpkPages .dpk-sheet:not(.dpk-printflow):not(.dpk-measure)')) { setTimeout(function () { ok(f); }, 450); return; }
+                        } catch (x) { buangBingkai(f); gagal(x); return; }
+                        if (++n > 80) { buangBingkai(f); gagal(new Error('Dokumen belum selesai dimuat. Coba lagi sebentar lagi.')); return; }
+                        setTimeout(cek, 150);
+                    })();
+                });
+                f.src = BASE + '/pks/' + c.id + '/form?embed=1&lihat=1';
+                document.body.appendChild(f);
+            });
+        }
+        function cetakDiBingkai(f) {
+            pasangKertasKeIframe(f.contentDocument);
+            var w = f.contentWindow, beres = function () { buangBingkai(f, 300); };
+            try { w.addEventListener('afterprint', beres); } catch (x) {}
+            setTimeout(beres, 600000);
+            w.focus(); w.print();
+        }
+        function unduhSenyap(c, fmt) {
+            if (senyapJalan) { toast('Masih menyiapkan dokumen sebelumnya, tunggu sebentar.'); return; }
+            senyapJalan = true;
+            var pdf = fmt === 'pdf', bingkai = null, dicetak = false;
+            kartuSibuk(true, pdf ? 'Menyiapkan PDF...' : 'Menyiapkan...');
+            bingkaiSenyap(c).then(function (f) {
+                bingkai = f;
+                if (!pdf) { dicetak = true; cetakDiBingkai(f); return; }
+                return buatPdfDari(f.contentDocument, c, function (t) { kartuSibuk(true, t); });
+            }).catch(function (e) {
+                if (pdf && e && e.kode === 'tanpa_lib') { return unduhBerkas(c.id, 'pdf'); }   // pembuat PDF di browser tidak ada: coba PDF dari server
+                throw e;
+            }).catch(function (e) {
+                if (e && e.kode === 'tanpa_pdf' && bingkai) {
+                    toast('PDF otomatis belum aktif di server ini. Dialog cetak dibuka: pilih "Simpan sebagai PDF" di pilihan printer.');
+                    dicetak = true; cetakDiBingkai(bingkai); return;
+                }
+                toast((e && e.message) || 'Dokumen gagal disiapkan.', true);
+            }).then(function () {
+                kartuSibuk(false); senyapJalan = false;
+                if (bingkai && !dicetak) { buangBingkai(bingkai); }
+            });
         }
         function unduhDariKartu(fmt) {
             var c = cfgDariKartu();
@@ -521,7 +623,7 @@
                 unduhBerkas(c.id, 'word').catch(function (e) { toast(e.message, true); });
                 return;
             }
-            bukaSlide(c, fmt);   // PDF dan Cetak butuh tampilan PKS: slide dibuka lalu aksinya jalan sendiri
+            unduhSenyap(c, fmt === 'pdf' ? 'pdf' : 'print');   // PDF langsung terunduh; Cetak langsung membuka dialog printer (kertas sesuai pilihan di menu)
         }
         /* Miniatur halaman 1: form mode lihat dimuat kecil, hanya sheet pertama yang ditampilkan. Bila gagal, kertas tiruan tetap tampil. */
         function siapkanMiniatur() {
@@ -580,10 +682,12 @@
             if ((el = e.target.closest('[data-kt-menu]'))) {
                 var dd = el.closest('.kt-dd'), buka2 = !dd.classList.contains('open');
                 tutupMenuKartu();
+                if (buka2) { pilihArah(dd); }
                 dd.classList.toggle('open', buka2); el.setAttribute('aria-expanded', buka2 ? 'true' : 'false');
                 return;
             }
-            if ((el = e.target.closest('[data-kt-unduh]'))) { tutupMenuKartu(); var f = el.getAttribute('data-kt-unduh'); if (f === 'cetak') { bukaSlide(cfgDariKartu(), 'menu'); } else { unduhDariKartu(f); } }
+            if ((el = e.target.closest('#ktDoc .kt-paper [data-kertas]'))) { kertas = el.getAttribute('data-kertas'); try { localStorage.setItem('siloptiPksKertas', kertas); } catch (x) {} terapkanKertas(); return; }
+            if ((el = e.target.closest('[data-kt-unduh]'))) { tutupMenuKartu(); unduhDariKartu(el.getAttribute('data-kt-unduh')); }
         });
         document.addEventListener('keydown', function (e) {
             if (e.key !== 'Escape') { return; }

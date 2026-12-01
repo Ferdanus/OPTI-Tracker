@@ -112,7 +112,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <!-- Mammoth.js untuk render & preview dokumen Word (.docx) di Browser -->
     <script src="{{ @BASE }}/public/js/mammoth.browser.min.js"></script>
-    <script src="{{ @BASE }}/public/js/po-paginasi.js?v=3"></script>
+    <script src="{{ @BASE }}/public/js/po-paginasi.js?v=4"></script>
     <script src="{{ @BASE }}/public/js/po-balasan.js?v=1"></script>
     <script src="{{ @BASE }}/public/js/po-ajuan-perbaikan.js?v=3" data-base="{{ @BASE }}"></script>
     <script>
@@ -2222,7 +2222,7 @@
                     // Titik merah review (belum dibaca) dipindah ke menu Petunjuk Operasional (PO), karena review kini ada di halamannya
                     (function () {
                         try {
-                            var n = parseInt('{{ @is_ketua_tim ? 0 : (@jumlah_notif_daftar_po ?: 0) }}', 10) || 0;   // Ketua Tim: badge menu sudah = jumlah Perlu Tindakan (tidak ditambah lagi)
+                            var n = parseInt('{{ (@is_ketua_tim || @is_tim_kerja) ? 0 : (@jumlah_notif_daftar_po ?: 0) }}', 10) || 0;   // Ketua Tim dan Ketua Pelaksana: badge menu sudah = jumlah Perlu Tindakan, dan PO yang belum dibaca sudah termasuk di dalamnya (tidak ditambah lagi, kalau ditambah PO yang sama terhitung dua kali)
                             if (n <= 0) { return; }
                             var tujuan = null;
                             Array.prototype.forEach.call(document.querySelectorAll('.sidebar-link'), function (a) {

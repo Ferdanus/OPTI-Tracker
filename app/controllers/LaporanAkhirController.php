@@ -50,7 +50,7 @@ class LaporanAkhirController extends Controller
 
     /**
      * Muat order + PO + BAST dan cek syarat umum. Mengembalikan array(order, po, pesanError).
-     * Syarat: order ada, pengguna berhak, PO sudah bertanda tangan (PO Aktif penuh), belum ada BAST, order belum ditutup.
+     * Syarat: order ada, pengguna berhak, PO Aktif (disetujui PPK BLU; PO bertanda tangan opsional), belum ada BAST, order belum ditutup.
      */
     protected function konteks($id)
     {
@@ -63,8 +63,8 @@ class LaporanAkhirController extends Controller
         try { \PoSchema::pastikan($this->db); } catch (\Throwable $e) {}
         $r = $this->db->exec('SELECT * FROM po_kegiatan WHERE order_id = ?' . \PoSchema::bukanSertifikasi('') . ' ORDER BY id DESC LIMIT 1', array(1 => $id));
         $po = $r ? $r[0] : null;
-        if (!$po || empty($po['validasi_keuangan_at']) || empty($po['po_ttd_file'])) {
-            return array($order, $po, 'Laporan Akhir baru terbuka setelah PO bertanda tangan di-upload (PO Aktif penuh).');
+        if (!$po || empty($po['validasi_keuangan_at'])) {
+            return array($order, $po, 'Laporan Akhir baru terbuka setelah PO disetujui PPK BLU (PO Aktif).');
         }
         $bast = (new \OptiBast($this->db))->getByOrderId($id);
         if (!empty($bast) || ($order['status'] ?? '') === 'selesai') {

@@ -432,6 +432,26 @@ class PoValidasiMitraController extends Controller {
         else { $q['ket'] = 'Surat Penawaran Harga (SPH) belum diterbitkan oleh Tim Pemasaran.'; }
         $hasil[] = $q;
 
+        // 3b. Surat Penawaran Bertanda Tangan (sama dengan modal berkas di detail order: file TTD yang ditautkan pada Tahap 5 Deal)
+        $tt = $this->safeExec(
+            "SELECT id, nomor_surat, tanggal_surat, file_penawaran_ttd FROM tb_surat_penawaran
+             WHERE order_id = ? ORDER BY (COALESCE(file_penawaran_ttd, '') <> '') DESC, (status_respon_klien = 'deal') DESC, id DESC LIMIT 1",
+            [1 => $orderId]
+        );
+        $tt = !empty($tt) ? $tt[0] : [];
+        $qt = $baru('penawaran_ttd', 'Surat Penawaran Bertanda Tangan', 'bi-patch-check-fill', 'success', 'Arsip Surat Penawaran Resmi yang telah ditandatangani (Tahap 5 Deal)', 'Belum Ada');
+        if (!empty($tt['file_penawaran_ttd'])) {
+            $qt['ada'] = true;
+            $qt['url'] = $base . '/surat-penawaran/' . (int) $tt['id'] . '/dokumen-deal/penawaran_ttd/preview';
+            $qt['file_name'] = basename((string) $tt['file_penawaran_ttd']);
+            $qt['nomor'] = (string) (isset($tt['nomor_surat']) ? $tt['nomor_surat'] : '');
+            $qt['tanggal'] = (string) (isset($tt['tanggal_surat']) ? $tt['tanggal_surat'] : '');
+            $qt['ket'] = 'Surat Penawaran Bertanda Tangan telah ditautkan dari arsip surat keluar.';
+        } else {
+            $qt['ket'] = 'Surat Penawaran Bertanda Tangan belum ditautkan pada Tahap 5 Deal.';
+        }
+        $hasil[] = $qt;
+
         // 4. Surat Kesanggupan Bayar
         $skb = $this->safeExec(
             "SELECT surat_kesanggupan_bayar FROM tb_surat_penawaran WHERE order_id = ? AND surat_kesanggupan_bayar IS NOT NULL AND surat_kesanggupan_bayar <> '' ORDER BY (status_respon_klien = 'deal') DESC, id DESC LIMIT 1",
@@ -487,6 +507,7 @@ class PoValidasiMitraController extends Controller {
         );
         $kesanggupanTerverifikasi = (!empty($skbVerifRows) && (int) ($skbVerifRows[0]['c'] ?? 0) > 0)
             || ($kesanggupanAda && $totalTerbayar > 0);
+        $lunasOrder = ($nilai > 0 && $totalTerbayar >= $nilai) || strtolower(trim((string) ($order['status_keuangan'] ?? ''))) === 'lunas';   // sama dengan pengecekan di validasi()
 
         // Riwayat untuk tab Alur: catatan otomatis sistem pada thread PO (disetujui, minta revisi, buka kembali, dst.)
         $riwayat = [];
@@ -506,14 +527,14 @@ class PoValidasiMitraController extends Controller {
             'order' => ['nomor' => (string) $order['nomor_order'], 'judul' => (string) $order['judul_kegiatan']],
             'nilai' => $nilai,
             'total_terbayar' => $totalTerbayar,
-            'lunas' => $nilai > 0 && $totalTerbayar >= $nilai,
+            'lunas' => $lunasOrder,
             'kesanggupan' => [
                 'ada' => $kesanggupanAda,
                 'url' => $kesanggupanAda ? ($f3->get('BASE') . '/penawaran/surat-kesanggupan/' . (int) $order['id']) : null,
             ],
             'termin' => $termin,
             'dokumen' => $this->dokumenOrder((int) $order['id'], $kesanggupanAda ? ($f3->get('BASE') . '/penawaran/surat-kesanggupan/' . (int) $order['id']) : null),
-            'bisa_validasi' => ($nilai > 0 && $totalTerbayar >= $nilai) || $kesanggupanTerverifikasi,
+            'bisa_validasi' => $lunasOrder || $kesanggupanTerverifikasi,   // lunas, ATAU belum lunas tapi ada Surat Kesanggupan Bayar
         ]);
     }
 
@@ -570,8 +591,9 @@ class PoValidasiMitraController extends Controller {
         $lunas = ($nilai > 0 && $totalTerbayar >= $nilai) || $statusKeuOrd === 'lunas';
         $kesanggupanAda = $skbVerifCount > 0 || (!empty($sp['surat_kesanggupan_bayar']) && ($statusKeuOrd === 'lunas' || $totalTerbayar > 0));
 
+        // PO ditahan hanya kalau BELUM lunas DAN tidak ada Surat Kesanggupan Bayar
         if (!$lunas && !$kesanggupanAda) {
-            $this->keluarkanJson(['ok' => false, 'pesan' => 'Belum bisa diverifikasi: pembayaran/SKB order ini belum diverifikasi Keuangan.'], 422);
+            $this->keluarkanJson(['ok' => false, 'pesan' => 'Belum bisa diverifikasi: order ini belum lunas dan belum ada Surat Kesanggupan Bayar. PO ditahan sampai salah satunya terpenuhi.'], 422);
         }
 
         $catatan = trim((string) $f3->get('POST.catatan'));

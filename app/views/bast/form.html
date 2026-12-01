@@ -7,7 +7,7 @@
     Class berawalan "dpk-" (sama dengan form PKS), kertas pratinjau "dbt-sheet".
     Dibuka di dalam Detail Order (kartu Tahap 11) lewat ?embed=1 (seperti PO dan PKS): class html "dpk-dlm" menyembunyikan tombol Kembali dan judul ganda.
 -->
-<script>(function () { try { if (window.self !== window.top && /[?&]embed=1(&|$)/.test(window.location.search)) { document.documentElement.classList.add('dpk-dlm'); } } catch (e) {} })();</script>
+<script>(function () { try { if (/[?&]lihat=1(&|$)/.test(window.location.search)) { document.documentElement.classList.add('dpk-lihat'); } if (window.self !== window.top && /[?&]embed=1(&|$)/.test(window.location.search)) { document.documentElement.classList.add('dpk-dlm'); } } catch (e) {} })();</script>
 <style>
     .dpk-root {
         --dpk-primary: #1e293b; --dpk-primary-hover: #0f172a; --dpk-primary-light: #f1f5f9;
@@ -395,7 +395,7 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
         var CSRF = '{{ @csrf_token }}';
         var DATA = {{ @bast_json | raw }};
         var INLINE_HOST = window.BT_INLINE === true;   // dipasang langsung di Detail Order oleh halaman induk (tanpa iframe)
-        var DOK_SAJA = window.BT_DOKUMEN === true;     // slide "Lihat BAST" di Detail Order: hanya dokumen (form disembunyikan), pilihan tampilan pengguna tidak ikut berubah
+        var DOK_SAJA = window.BT_DOKUMEN === true || /[?&]lihat=1(&|$)/.test(window.location.search);   // ?lihat=1 : pratinjau di tab Berkas slide (hanya dokumen)     // slide "Lihat BAST" di Detail Order: hanya dokumen (form disembunyikan), pilihan tampilan pengguna tidak ikut berubah
         var DALAM_DETAIL = INLINE_HOST || document.documentElement.classList.contains('dpk-dlm');   // dibuka di kartu BAST Detail Order: selesai / kirim -> halaman induk dimuat ulang di Tahap 11
         function pergiHalaman(url) {
             var w = window;
@@ -452,7 +452,7 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
             { id: 'pksNomor', sec: 'dasar', label: 'Nomor PKS', src: 'db', req: true, ph2: '..........' },
             { id: 'pksTanggal', sec: 'dasar', label: 'Tanggal PKS', src: 'db', req: true, type: 'date', ph2: '..........' },
             { id: 'keduaNama', sec: 'kedua', label: 'Nama', src: 'master', req: true, ph2: '..........' },
-            { id: 'keduaNip', sec: 'kedua', label: 'NIP', src: 'manual', req: true, ph: 'Mis. 19800101 200501 1 001', ph2: '..........' },
+            { id: 'keduaNip', sec: 'kedua', label: 'NIP', src: 'manual', req: true, type: 'angka', ph: 'Mis. 198001012005011001 (angka, titik boleh, maks. 20)', ph2: '..........' },
             { id: 'keduaJabatan', sec: 'kedua', label: 'Jabatan', src: 'master', req: true, ph2: '..........' },
             { id: 'mengetahuiNama', sec: 'tahu', label: 'Nama', src: 'master', req: true, ph2: '..........' },
             { id: 'mengetahuiJabatan', sec: 'tahu', label: 'Jabatan', src: 'master', req: true, ph2: '..........' }
@@ -474,6 +474,8 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
         var PEJABAT = DATA.pejabat || [];
 
         var vals = salin(DATA.vals);
+        function angka(v) { return String(v == null ? '' : v).replace(/[^0-9.]/g, '').slice(0, 20); }   // NIP hanya angka dan titik, maksimal 20 karakter
+        vals.keduaNip = angka(vals.keduaNip);
         vals.nomorBast = DATA.nomorBast || vals.pksNomor || '';   // nomor BAST = nomor PKS
         var status = DATA.status;                    // 'baru' | 'draft' | 'selesai'
         // Form Ketua Tim (draft) dibagi dua tab: Perlu diisi (jabatan, dan NIP kalau tidak ada di master) dan Terisi otomatis (sisanya)
@@ -555,7 +557,7 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
                 kontrol = '<textarea class="form-control form-control-sm dpk-input' + (kunci ? ' ro' : '') + '" id="' + idn + '" data-fid="' + f.id + '" rows="' + (f.rows || 2) + '"' + (kunci ? ' readonly' : '') + '>' + esc(vals[f.id]) + '</textarea>';
             } else {
                 kontrol = '<input class="form-control form-control-sm dpk-input' + (kunci ? ' ro' : '') + '" type="' + (f.type === 'date' ? 'date' : 'text') + '" id="' + idn + '" data-fid="' + f.id + '"' +
-                    (f.type === 'urut' ? ' inputmode="numeric" maxlength="9"' : '') + ' value="' + esc(vals[f.id]) + '"' + (f.ph ? ' placeholder="' + esc(f.ph) + '"' : '') + (kunci ? ' readonly' : '') + '>';
+                    (f.type === 'urut' ? ' inputmode="numeric" maxlength="9"' : '') + (f.type === 'angka' ? ' inputmode="decimal" pattern="[0-9.]*" maxlength="20" autocomplete="off"' : '') + ' value="' + esc(vals[f.id]) + '"' + (f.ph ? ' placeholder="' + esc(f.ph) + '"' : '') + (kunci ? ' readonly' : '') + '>';
             }
             var lebar = (f.type === 'textarea' || f.id === 'perusahaan') ? 'col-12' : 'col-12 col-md-6';
             return '<div class="' + lebar + '"><div class="dpk-f" data-ff="' + f.id + '"><div class="dpk-fl"><label class="form-label" for="' + idn + '">' + esc(f.label) + (REQ_SET[f.id] ? wjHtml(f.id) : '') + '</label>' +
@@ -938,6 +940,7 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
         function onInput(e) {
             var el = e.target, fid = el.getAttribute('data-fid');
             if (!fid) { return; }
+            if (fid === 'keduaNip') { var an = angka(el.value); if (an !== el.value) { el.value = an; } }   // huruf, spasi, dan tanda baca lain langsung dibuang (titik boleh)
             vals[fid] = el.value;
             if (fid === 'pksNomor' && !DATA.nomorTerbit) { vals.nomorBast = el.value; tulis('nomorBast', el.value); }   // BAST manual tanpa PKS: nomor BAST ikut nomor PKS yang diketik
             dirty = true;
@@ -960,7 +963,7 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
             if (kunci === 'kedua') {
                 vals.keduaNama = p.nama; vals.keduaJabatan = p.jabatan;
                 tulis('keduaNama', p.nama); tulis('keduaJabatan', p.jabatan);
-                if (p.nip) { vals.keduaNip = p.nip; tulis('keduaNip', p.nip); }
+                if (p.nip) { vals.keduaNip = angka(p.nip); tulis('keduaNip', vals.keduaNip); }
             } else {
                 vals.mengetahuiNama = p.nama; vals.mengetahuiJabatan = p.jabatan;
                 tulis('mengetahuiNama', p.nama); tulis('mengetahuiJabatan', p.jabatan);
