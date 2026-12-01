@@ -440,7 +440,6 @@ $f3->route('GET /surat-penawaran/@id/edit', 'SuratPenawaranController->edit');
 $f3->route('POST /surat-penawaran/@id/update', 'SuratPenawaranController->update');
 $f3->route('POST /surat-penawaran/@id/hapus', 'SuratPenawaranController->hapus');
 $f3->route('POST /surat-penawaran/@id/delete', 'SuratPenawaranController->delete');
-$f3->route('GET /surat-penawaran/@id/delete', 'SuratPenawaranController->delete');
 $f3->route('GET /surat-penawaran/@id/pdf', 'SuratPenawaranController->cetakPdf');
 $f3->route('GET /surat-penawaran/@id/cetak', 'SuratPenawaranController->cetakPdf');
 $f3->route('GET|POST /surat-penawaran/@id/word', 'SuratPenawaranController->unduhWord');
@@ -614,6 +613,15 @@ $f3->route('POST /simulasi-sekretariat/@id/hapus', 'SuratMasukController->hapusS
 // ROUTE STATIC SERVE UPLOADS SURAT MASUK (FALLBACK)
 // ==========================================
 $f3->route('GET /uploads/surat_masuk/@filename', function($f3, $params) {
+    if (empty($_SESSION['user_id'])) {
+        $f3->error(403, 'Akses ditolak: Anda harus login untuk mengakses berkas surat masuk.');
+        return;
+    }
+    $ctrlGuard = new SuratMasukController();
+    if (!$ctrlGuard->hasPermission('surat_masuk:view') && !$ctrlGuard->hasPermission('order:view')) {
+        $f3->error(403, 'Akses ditolak: Anda tidak memiliki izin melihat berkas surat masuk.');
+        return;
+    }
     $file = 'uploads/surat_masuk/' . basename($params['filename']);
     if (file_exists($file)) {
         header('Content-Type: application/pdf');

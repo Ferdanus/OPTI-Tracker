@@ -20,7 +20,7 @@ class DashboardOptiController extends Controller {
             "SELECT COUNT(DISTINCT o.id) AS total 
              FROM order_layanan o 
              WHERE o.jenis_layanan_opti NOT IN ('selulosa', 'lingkungan') 
-               AND o.status != 'ditolak'",
+               AND COALESCE(o.status, '') NOT IN ('ditolak', 'batal', 'selesai')",
             []
         );
 
@@ -81,9 +81,15 @@ class DashboardOptiController extends Controller {
     protected function countAktif($divisi) {
         $sql = "SELECT COUNT(DISTINCT o.id) AS total
                 FROM order_layanan o
+                LEFT JOIN tb_surat_penawaran sp ON sp.id = (
+                    SELECT id FROM tb_surat_penawaran
+                    WHERE order_id = o.id
+                    ORDER BY (status != 'draft' AND status_respon_klien = 'deal') DESC, id DESC LIMIT 1
+                )
                 WHERE o.jenis_layanan_opti = ?
-                  AND o.status != 'ditolak'
-                  AND (o.status_tinjauan != 'tidak_layak' OR o.status_tinjauan IS NULL)";
+                  AND COALESCE(o.status, '') NOT IN ('ditolak', 'batal', 'selesai')
+                  AND (o.status_tinjauan != 'tidak_layak' OR o.status_tinjauan IS NULL)
+                  AND NOT (sp.id IS NOT NULL AND sp.status != 'draft' AND sp.status_respon_klien IN ('ditolak', 'batal'))";
         return $this->safeCount($sql, [1 => $divisi]);
     }
 
@@ -112,13 +118,23 @@ class DashboardOptiController extends Controller {
         return $this->safeCount($sql, [1 => $divisi]);
     }
 
-    /** Ditolak: Keputusan tinjauan tidak layak atau order berstatus ditolak (Sinkron dengan Tab Order Ditolak di /order) */
+    /** Ditolak: Keputusan tinjauan tidak layak, order berstatus ditolak/batal, atau penawaran ditolak/batal klien */
     protected function countDitolak($divisi) {
         $sql = "SELECT COUNT(DISTINCT o.id) AS total
                 FROM order_layanan o
                 LEFT JOIN opti_tinjauan_kelayakan t ON t.order_id = o.id
+                LEFT JOIN tb_surat_penawaran sp ON sp.id = (
+                    SELECT id FROM tb_surat_penawaran
+                    WHERE order_id = o.id
+                    ORDER BY (status != 'draft' AND status_respon_klien = 'deal') DESC, id DESC LIMIT 1
+                )
                 WHERE o.jenis_layanan_opti = ?
-                  AND ((t.is_draft = 0 AND t.keputusan = 'tidak_dapat_dilaksanakan') OR o.status = 'ditolak' OR o.status_tinjauan = 'tidak_layak')";
+                  AND (
+                      (t.is_draft = 0 AND t.keputusan = 'tidak_dapat_dilaksanakan')
+                      OR o.status IN ('ditolak', 'batal')
+                      OR o.status_tinjauan = 'tidak_layak'
+                      OR (sp.id IS NOT NULL AND sp.status != 'draft' AND sp.status_respon_klien IN ('ditolak', 'batal'))
+                  )";
         return $this->safeCount($sql, [1 => $divisi]);
     }
 
@@ -154,7 +170,9 @@ class DashboardOptiController extends Controller {
                 FROM opti_pembayaran pay
                 INNER JOIN order_layanan o ON o.id = pay.order_id
                 WHERE o.jenis_layanan_opti = ?
-                  AND pay.status_verifikasi = 'terverifikasi'";
+                  AND pay.status_verifikasi = 'terverifikasi'
+                  AND COALESCE(pay.is_kesanggupan_bayar, 0) = 0
+                  AND COALESCE(o.status, '') NOT IN ('batal', 'ditolak')";
         try {
             $rows = $this->db->exec($sql, [1 => $divisi]);
             return (float) ($rows[0]['total'] ?? 0);

@@ -8,6 +8,7 @@ class NotificationController extends Controller
      */
     public function getUnread($f3)
     {
+        $this->requireAuth();
         $userId  = (int)($this->getUserId() ?? 0);
         $role    = $this->getUserRole();
         $layanan = $this->getUserLayanan();
@@ -32,6 +33,7 @@ class NotificationController extends Controller
      */
     public function markRead($f3, $params)
     {
+        $this->requireAuth();
         $notifId = (int)($params['id'] ?? 0);
         $userId  = (int)($this->getUserId() ?? 0);
         if ($notifId > 0) {
@@ -49,6 +51,20 @@ class NotificationController extends Controller
      */
     public function processWaQueue($f3)
     {
+        $isCli = (PHP_SAPI === 'cli');
+        $remoteAddr = (string)($_SERVER['REMOTE_ADDR'] ?? '');
+        $isLocal = in_array($remoteAddr, ['127.0.0.1', '::1'], true);
+        $expectedToken = trim((string)($f3->get('cron_secret') ?? ''));
+        $givenToken = trim((string)($f3->get('GET.token') ?? ($_SERVER['HTTP_X_CRON_TOKEN'] ?? '')));
+        $hasValidToken = ($expectedToken !== '' && $givenToken !== '' && hash_equals($expectedToken, $givenToken));
+
+        if (!$isCli && !$isLocal && !$hasValidToken && !$this->isSuperadmin()) {
+            http_response_code(403);
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'Akses ditolak: endpoint cron WA hanya untuk localhost/CLI/Superadmin atau token cron valid.']);
+            exit;
+        }
+
         $result = WhatsAppService::processWaQueue($this->db, 10, 30);
         header('Content-Type: application/json');
         echo json_encode(['success' => true] + $result);
@@ -61,6 +77,7 @@ class NotificationController extends Controller
      */
     public function markAllRead($f3)
     {
+        $this->requireAuth();
         $userId  = (int)($this->getUserId() ?? 0);
         $role    = $this->getUserRole();
         $layanan = $this->getUserLayanan();

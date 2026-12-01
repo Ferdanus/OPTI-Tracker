@@ -3327,9 +3327,10 @@ function applyStandardDraft() {
     
     var isLingkungan = '{{ @order.jenis_layanan_opti }}' === 'lingkungan';
     if (isLingkungan) {
-        ta.value = "1. Pelaksanaan pekerjaan mengacu pada metode OECD 301D: Closed Bottle Test.\n" +
-            "2. Biaya pekerjaan tersebut adalah sebesar " + textRupiah + ",- (" + textTerbilang + ") untuk 1 sampel\n" +
-            "3. Waktu pelaksanaan selama " + durasiVal + " " + satuanLower + " dengan jadwal pelaksanaan seperti dalam lampiran.";
+        ta.value = "1. Pelaksanaan pekerjaan pengujian / layanan lingkungan mengacu pada metode dan parameter uji sebagaimana tercantum dalam rincian / lampiran penawaran.\n" +
+            "2. Biaya pekerjaan tersebut adalah sebesar " + textRupiah + ",- (" + textTerbilang + ").\n" +
+            "3. Waktu pelaksanaan selama " + durasiVal + " " + satuanLower + " dengan jadwal pelaksanaan sesuai ketentuan layanan.\n" +
+            "4. Sampel uji dan dokumen pendukung disediakan oleh pihak " + perName + " sesuai spesifikasi pengujian.";
     } else {
         ta.value = "1. Biaya layanan adalah sebesar " + textRupiah + " (" + textTerbilang + "), dengan ruang lingkup pekerjaan sebagai berikut:\n" +
             "   1) Persiapan peralatan, bahan, dan pengkondisian sampel uji.\n" +

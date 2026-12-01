@@ -136,7 +136,7 @@ class OrderController extends Controller {
                 } elseif ($pemegang === 'ppk') {
                     $giliran = in_array($userRole, array('ppk', 'ppk_blu', 'pejabat'), true);
                 } elseif ($pemegang === 'katim' || $pemegang === 'katim_ttd') {
-                    $giliran = $isKetuaTim;
+                    $giliran = $this->isKetuaTimForOrder($barisOrder);
                 } elseif ($pemegang === 'humas_kontrak' || $pemegang === 'humas_bast') {
                     $giliran = ($userRole === 'humas');
                 } elseif ($pemegang === 'pic') {
@@ -2478,9 +2478,12 @@ class OrderController extends Controller {
                 throw new \Exception("Order #{$orderId} tidak ditemukan.");
             }
 
+            $isStillDraftCust = in_array($order['status'] ?? '', ['permintaan_masuk', 'draft', 'draft_disimpan', ''], true);
             $isLocked = !empty($order['didisp_ketua_at'])
-                || !in_array(($order['status_tinjauan'] ?? ''), ['', 'belum', 'belum_ditinjau', 'menunggu'], true)
-                || $this->isOrderDealOrSelesai($order);
+                || !$isStillDraftCust
+                || !in_array(($order['status_tinjauan'] ?? ''), ['', 'belum', 'belum_ditinjau'], true)
+                || $this->isOrderDealOrSelesai($order)
+                || $this->isOrderTerminated($order);
             if ($isLocked && !$this->canEditSubmittedData(true, $orderId)) {
                 $this->setFlashError('Akses ditolak: Data order ini telah masuk tahap lanjutan / DEAL / Selesai dan terkunci. Hubungi Superadmin untuk membuka izin edit.');
                 $f3->reroute("/order/{$orderId}");
@@ -2597,10 +2600,10 @@ class OrderController extends Controller {
                 );
             }
 
-            // Sinkronkan ke tb_surat_penawaran jika sudah ada
+            // Sinkronkan ke tb_surat_penawaran HANYA pada draf SP terbaru (jangan menimpa SP terbit/DEAL/batal)
             try {
                 $spModel = new \DB\SQL\Mapper($this->db, 'tb_surat_penawaran');
-                $spModel->load(['order_id = ?', $orderId]);
+                $spModel->load(['order_id = ? AND status = ?', $orderId, 'draft'], ['order' => 'id DESC']);
                 if (!$spModel->dry()) {
                     if (!empty($namaPerusahaan)) $spModel->perusahaan = $namaPerusahaan;
                     if (!empty($pic))            $spModel->nama       = $pic;
@@ -2743,6 +2746,11 @@ class OrderController extends Controller {
 
         $existingTinjauan = $orderModel->getTinjauanKelayakan($id);
         $tinjauanAlreadyDone = !empty($existingTinjauan) && empty($existingTinjauan['is_draft']) && !empty($existingTinjauan['keputusan']);
+        // Order ditolak/batal diblokir; pengecualian hanya jika ditolak di Tahap 3 & Superadmin secara eksplisit membuka kunci (unlock)
+        $ditolakDiTahap3 = !empty($existingTinjauan) && ($existingTinjauan['keputusan'] ?? '') === 'tidak_dapat_dilaksanakan';
+        if ($this->blockIfOrderTerminated($order, $f3, $redirectBack, false, $ditolakDiTahap3)) {
+            return;
+        }
         $isLocked = $tinjauanAlreadyDone || $this->isOrderDealOrSelesai($order);
 
         if ($isLocked && !$this->canEditSubmittedData(true, $id)) {
@@ -3031,6 +3039,9 @@ class OrderController extends Controller {
             $f3->reroute("/order/{$id}");
             return;
         }
+        if ($this->blockIfOrderTerminated($order, $f3, "/order/{$id}")) {
+            return;
+        }
         if ($this->isOrderDealOrSelesai($order) && !$this->canEditSubmittedData(true, $id)) {
             $this->setFlashError("Akses Ditolak: Order sudah DEAL atau selesai dan terkunci. Hubungi Superadmin untuk membuka izin edit.");
             $f3->reroute("/order/{$id}");
@@ -3168,6 +3179,10 @@ class OrderController extends Controller {
             return;
         }
 
+        if ($this->blockIfOrderTerminated($order, $f3, "/order/{$id}")) {
+            return;
+        }
+
         // Prasyarat Wajib: Kaji Kelayakan Teknis (Tahap 3) harus sudah selesai dan disetujui (dapat dilaksanakan)
         $tinjauan = $orderModel->getTinjauanKelayakan($id);
         $tinjauanSelesai = (!empty($tinjauan) && empty($tinjauan['is_draft']) && ($tinjauan['keputusan'] ?? '') === 'dapat_dilaksanakan') || (($order['status_tinjauan'] ?? '') === 'layak');
@@ -3244,6 +3259,10 @@ class OrderController extends Controller {
         if (($order['jenis_layanan_opti'] ?? '') !== 'lingkungan') {
             $this->setFlashError("Akses Ditolak: Kalkulasi tarif dan parameter pengujian hanya berlaku untuk order OPTI Lingkungan.");
             $f3->reroute("/order/{$id}");
+            return;
+        }
+
+        if ($this->blockIfOrderTerminated($order, $f3, "/order/{$id}")) {
             return;
         }
 
@@ -3686,22 +3705,27 @@ class OrderController extends Controller {
                 throw new \Exception("Order #{$id} tidak ditemukan.");
             }
             $orderArr = $order->cast();
+            if ($this->blockIfOrderTerminated($orderArr, $f3, "/order/{$id}")) {
+                return;
+            }
+            $isStillDraftDisp = in_array($orderArr['status'] ?? '', ['', 'permintaan_masuk', 'draft', 'draft_disimpan'], true);
             $isDisposisiLocked = $this->isOrderDealOrSelesai($orderArr)
+                || !$isStillDraftDisp
                 || !empty($orderArr['didisp_ketua_at'])
-                || (($orderArr['status_tinjauan'] ?? 'belum') !== 'belum');
+                || !in_array(($orderArr['status_tinjauan'] ?? ''), ['', 'belum', 'belum_ditinjau'], true);
             if ($isDisposisiLocked && !$this->canEditSubmittedData(true, $id)) {
                 $this->setFlashError('Akses Ditolak: Order telah didisposisikan / DEAL / Selesai sehingga disposisi ulang dikunci dan memerlukan izin Superadmin.');
                 $f3->reroute("/order/{$id}");
                 return;
             }
 
-            // Update order with selected OPTI division, PIC Katim, and update status to 'baru'
+            // Update order sesuai SOP Tahap 2 -> Tahap 3 (Ketua Tim yang menunjuk PIC di Tahap 3, bukan Tim Mitra)
             $currentDeskripsi = $order->deskripsi ?? '';
             $newDeskripsi = !empty($catatan) ? (rtrim($currentDeskripsi) . "\n[Disposisi]: " . $catatan) : $currentDeskripsi;
 
             $orderModel->updateData($id, array(
                 'jenis_layanan_opti' => $jenisOpti,
-                'pic_proposal_id'    => $picId,
+                'status_tinjauan'    => 'menunggu',
                 'deskripsi'          => $newDeskripsi,
                 'status'             => 'baru'
             ));
@@ -4817,6 +4841,9 @@ class OrderController extends Controller {
             $f3->reroute("/order/{$id}");
             return;
         }
+        if ($this->blockIfOrderTerminated($order, $f3, "/order/{$id}")) {
+            return;
+        }
         if (($order['status'] ?? '') === 'selesai' && !$this->canEditSubmittedData(true, $id)) {
             $this->setFlashError('Akses Ditolak: Order telah selesai dan terkunci. Hubungi Superadmin untuk membuka izin edit.');
             $f3->reroute("/order/{$id}");
@@ -4837,33 +4864,27 @@ class OrderController extends Controller {
             return;
         }
 
-        // Cek izin edit jika mengganti pelaksana yang sudah ditunjuk sebelumnya
-        if (!empty($order['ketua_pelaksana_id']) && (int)$order['ketua_pelaksana_id'] !== $picId) {
-            $isSuperadmin = $this->isSuperadmin();
-            $isUnlocked = $orderModel->isOrderUnlocked($id);
-            if (!$isSuperadmin && !$isUnlocked) {
-                $this->setFlashError('Perubahan Ketua Pelaksana PO dikunci. Hubungi Superadmin untuk membuka izin edit order ini.');
-                $f3->reroute("/order/{$id}");
-                return;
-            }
-        }
-
-        try {
-            $cek = $this->db->exec('SELECT id, status FROM po_kegiatan WHERE order_id = ?' . \PoSchema::bukanSertifikasi('') . ' LIMIT 1', array(1 => $id));
-        } catch (\Exception $e) {
-            $cek = array();
-        }
-        if (!empty($cek) && (string) $cek[0]['status'] !== 'draft') {
-            $this->setFlashError('PO sudah dikirim, Ketua Pelaksana tidak bisa diganti lagi.');
+        $u = $this->db->exec('SELECT id_user, nama_user FROM tb_arsipuser WHERE id_user = ? LIMIT 1', array(1 => $picId));
+        if (empty($u)) {
+            $this->setFlashError('Personil Ketua Pelaksana yang dipilih tidak ditemukan di data pengguna.');
             $f3->reroute("/order/{$id}");
             return;
         }
+        $picNama = $u[0]['nama_user'];
 
-        $picNama = 'Ketua Pelaksana';
+        // Sinkron dengan KetuaTimController::simpanPelaksana():
+        // Ketua Tim boleh mengganti pelaksana selama PO belum dikirim; setelah PO dikirim hanya Superadmin/order unlocked.
         try {
-            $u = $this->db->exec('SELECT id_user, nama_user FROM tb_arsipuser WHERE id_user = ?', array(1 => $picId));
-            if (!empty($u)) { $picNama = $u[0]['nama_user']; }
-        } catch (\Exception $e) {}
+            $cek = $this->db->exec('SELECT id, status FROM po_kegiatan WHERE order_id = ?' . \PoSchema::bukanSertifikasi('') . ' ORDER BY id DESC LIMIT 1', array(1 => $id));
+        } catch (\Exception $e) {
+            $cek = array();
+        }
+        $poSudahKirim = (!empty($cek) && (string) $cek[0]['status'] !== 'draft');
+        if ($poSudahKirim && !$this->canEditSubmittedData(true, $id)) {
+            $this->setFlashError('PO sudah dikirim, perubahan Ketua Pelaksana dikunci. Hubungi Superadmin untuk membuka izin edit order ini.');
+            $f3->reroute("/order/{$id}");
+            return;
+        }
 
         try {
             $this->db->exec('UPDATE order_layanan SET ketua_pelaksana_id = ?, ketua_pelaksana_at = NOW() WHERE id = ?', array(1 => $picId, 2 => $id));
@@ -5293,10 +5314,10 @@ class OrderController extends Controller {
                 }
             }
 
-            // Sinkronisasi ke tb_surat_penawaran HANYA jika surat penawaran sudah pernah dibuat (Tahap 5)
+            // Sinkronisasi ke tb_surat_penawaran HANYA pada draf SP terbaru (jangan menimpa SP terbit/DEAL/batal)
             try {
                 $spModel = new \DB\SQL\Mapper($this->db, 'tb_surat_penawaran');
-                $spModel->load(['order_id = ?', $id]);
+                $spModel->load(['order_id = ? AND status = ?', $id, 'draft'], ['order' => 'id DESC']);
                 if (!$spModel->dry()) {
                     if (!empty($nama)) $spModel->nama = $nama;
                     if (!empty($perusahaan)) $spModel->perusahaan = $perusahaan;
@@ -5305,7 +5326,7 @@ class OrderController extends Controller {
                     $spModel->permintaan_melalui = $permintaanMelalui;
                     if (!empty($pegawaiId)) $spModel->pegawai_id = $pegawaiId;
                     if (!empty($jenisLayanan) && $jenisLayanan !== 'belum_ditentukan') {
-                        $spModel->jenis_layanan = $jenisLayanan;
+                        $spModel->jenis_layanan = ($jenisLayanan === 'lingkungan') ? 'opti_lingkungan' : 'opti_selulosa';
                     }
                     $spModel->updated_at = date('Y-m-d H:i:s');
                     $spModel->save();
@@ -5407,7 +5428,7 @@ class OrderController extends Controller {
                 $order->deskripsi = !empty($penjelasan) ? trim($penjelasan) : null;
                 $order->media_permohonan = $permintaanMelalui;
                 $order->save();
-                if ($sertakanKaji) {
+                if ($sertakanKaji && !$tinjauanDone) {
                     $tinjauanData = [
                         'sdm_tersedia'       => $sdmTersedia,
                         'sdm_catatan'        => trim($post['sdm_catatan'] ?? $catatanKelayakan),
@@ -5976,6 +5997,10 @@ class OrderController extends Controller {
             return;
         }
 
+        if ($this->blockIfOrderTerminated($order, $f3, "/order/{$id}")) {
+            return;
+        }
+
         if ($this->isTimMitra() && !$this->isSuperadmin()) {
             $this->setFlashError("Akses Ditolak: Tim Mitra tidak memiliki wewenang untuk mengubah atau menyimpan proposal teknis.");
             $f3->reroute("/order/{$id}");
@@ -6226,13 +6251,30 @@ class OrderController extends Controller {
                     ]
                 );
             } else {
+                $isApproveInsert = ($actionType === 'simpan_dan_approve');
+                $isAjukanInsert = ($actionType === 'ajukan');
                 $this->db->exec(
                     "INSERT INTO opti_proposal_riset (
                         order_id, pic_penyusun_id, spesialisasi, judul_proposal, 
                         ruang_lingkup, durasi_kegiatan, estimasi_total_biaya, file_proposal, status_proposal,
-                        diajukan_at, diajukan_oleh, updated_by
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, " . ($actionType === 'ajukan' ? "NOW(), ?, ?" : "NULL, NULL, ?") . ")",
-                    $actionType === 'ajukan' ? [
+                        diajukan_at, diajukan_oleh, disetujui_ketua_at, disetujui_ketua_oleh, updated_by
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, "
+                    . ($isAjukanInsert ? "NOW(), ?, " : "NULL, NULL, ")
+                    . ($isApproveInsert ? "NOW(), ?, " : "NULL, NULL, ")
+                    . "?)",
+                    $isAjukanInsert ? [
+                        1 => $id,
+                        2 => $order['pic_proposal_id'] ?: $userId,
+                        3 => $order['jenis_layanan_opti'],
+                        4 => $judulProposal,
+                        5 => $ruangLingkup,
+                        6 => $durasiKegiatan,
+                        7 => $estimasiBiaya,
+                        8 => $filePath,
+                        9 => $statusProposal,
+                        10 => $userId,
+                        11 => $userId
+                    ] : ($isApproveInsert ? [
                         1 => $id,
                         2 => $order['pic_proposal_id'] ?: $userId,
                         3 => $order['jenis_layanan_opti'],
@@ -6255,7 +6297,7 @@ class OrderController extends Controller {
                         8 => $filePath,
                         9 => $statusProposal,
                         10 => $userId
-                    ]
+                    ])
                 );
             }
 
@@ -6424,6 +6466,16 @@ class OrderController extends Controller {
 
         $isSelulosa = (($order['jenis_layanan_opti'] ?? '') === 'selulosa');
 
+        if ($this->blockIfOrderTerminated($order, $f3, $redirectUrl)) {
+            return;
+        }
+
+        if ($isSelulosa && empty($order['pic_proposal_id'])) {
+            $this->setFlashError("Gagal: PIC Peneliti belum ditentukan. Ketua Tim OPTI Selulosa wajib menunjuk PIC Proposal terlebih dahulu.");
+            $f3->reroute($redirectUrl);
+            return;
+        }
+
         // 1. Cek apakah proposal sudah diajukan/disetujui atau order DEAL/Selesai (Terkunci)
         $existing = $orderModel->getProposalRiset($id);
         $hasProposalFile = !empty($existing) && !empty($existing['file_proposal']);
@@ -6527,10 +6579,10 @@ class OrderController extends Controller {
         $fullDest = $baseDir . '/' . $dest;
 
         if (move_uploaded_file($file['tmp_name'], $fullDest)) {
-            $initialStatus = (!$isSelulosa) ? 'menunggu_approval' : 'draft';
+            $initialStatus = (!$isSelulosa) ? 'diajukan' : 'draft';
             if ($existing) {
                 $this->db->exec(
-                    "UPDATE opti_proposal_riset SET file_proposal = ?, status_proposal = IF(? = 'selulosa', status_proposal, 'menunggu_approval'), updated_at = NOW(), updated_by = ? WHERE order_id = ?",
+                    "UPDATE opti_proposal_riset SET file_proposal = ?, status_proposal = IF(? = 'selulosa', status_proposal, 'diajukan'), updated_at = NOW(), updated_by = ? WHERE order_id = ?",
                     array(1 => $dest, 2 => $order['jenis_layanan_opti'], 3 => $userId, 4 => $id)
                 );
             } else {
@@ -6540,9 +6592,9 @@ class OrderController extends Controller {
                 );
             }
             if ($isSelulosa) {
-                // Sinkronkan langsung ke lampiran surat penawaran (Halaman 3+)
+                // Sinkronkan hanya ke draf surat penawaran yang masih aktif (jangan timpa riwayat SP terbit/DEAL/batal)
                 $this->db->exec(
-                    "UPDATE tb_surat_penawaran SET file_lampiran_user = ?, updated_at = NOW() WHERE order_id = ?",
+                    "UPDATE tb_surat_penawaran SET file_lampiran_user = ?, updated_at = NOW() WHERE order_id = ? AND status = 'draft' AND COALESCE(status_respon_klien, '') NOT IN ('deal', 'batal')",
                     array(1 => $dest, 2 => $id)
                 );
             }
@@ -6577,6 +6629,10 @@ class OrderController extends Controller {
         if (($order['jenis_layanan_opti'] ?? '') === 'lingkungan') {
             $this->setFlashError("Akses Ditolak: Order OPTI Lingkungan diajukan melalui modul Tarif & Parameter Lingkungan, bukan Proposal Teknis Selulosa.");
             $f3->reroute("/order/{$id}/biaya-lingkungan");
+            return;
+        }
+
+        if ($this->blockIfOrderTerminated($order, $f3, "/order/{$id}")) {
             return;
         }
 
@@ -6729,6 +6785,10 @@ class OrderController extends Controller {
         if (($order['jenis_layanan_opti'] ?? '') === 'lingkungan') {
             $this->setFlashError("Akses Ditolak: Review tarif OPTI Lingkungan dilakukan melalui modul Review Tarif Lingkungan, bukan Review Proposal Selulosa.");
             $f3->reroute("/order/{$id}");
+            return;
+        }
+
+        if ($this->blockIfOrderTerminated($order, $f3, "/order/{$id}")) {
             return;
         }
 
@@ -6886,9 +6946,14 @@ class OrderController extends Controller {
         $id = (int)($params['id'] ?? 0);
         $post = $f3->get('POST');
 
-        $keputusan = $post['keputusan_klien'] ?? 'deal';
+        $keputusan = strtolower(trim((string)($post['keputusan_klien'] ?? '')));
+        if (!in_array($keputusan, ['terkirim', 'nego', 'deal', 'batal'], true)) {
+            $this->setFlashError('Status respon klien tidak valid.');
+            $f3->reroute("/order/{$id}");
+            return;
+        }
         $catatan = trim($post['catatan_klien'] ?? '');
-        $nominalBaru = isset($post['nominal_penawaran']) ? (float)$post['nominal_penawaran'] : 0.0;
+        $nominalBaru = isset($post['nominal_penawaran']) ? max(0.0, (float)$post['nominal_penawaran']) : 0.0;
         $spmBaru = trim($post['spm_layanan'] ?? '');
 
         try {
@@ -6896,6 +6961,9 @@ class OrderController extends Controller {
             $orderCheck = $orderModelCheck->getDetail($id);
             if (!$orderCheck) {
                 throw new \Exception("Order Layanan #{$id} tidak ditemukan.");
+            }
+            if ($this->blockIfOrderTerminated($orderCheck, $f3, "/order/{$id}")) {
+                return;
             }
             $spModel = new \SuratPenawaran($this->db);
             $sp = $spModel->getByOrderId($id);
@@ -6963,10 +7031,13 @@ class OrderController extends Controller {
             if (!$order) {
                 throw new \Exception("Order Layanan #{$id} tidak ditemukan.");
             }
+            if ($this->blockIfOrderTerminated($order, $f3, "/order/{$id}#pane-stage-7")) {
+                return;
+            }
 
             // 0. Prasyarat Tahap 5 & 6: Penawaran harus DEAL dan pembayaran Lunas (atau SKB terverifikasi)
             $syaratSpm = $this->syaratTunjukPelaksanaTerpenuhi($id);
-            if (empty($syaratSpm['ok'])) {
+            if (empty($syaratSpm['ok']) && !$this->canEditSubmittedData(true, $id)) {
                 $this->setFlashError('Aktivasi SPM belum dapat dilakukan: Surat Penawaran harus berstatus DEAL dan pembayaran wajib Lunas (atau Surat Kesanggupan Bayar terverifikasi Keuangan).');
                 $f3->reroute("/order/{$id}#pane-stage-7");
                 return;
@@ -7046,6 +7117,12 @@ class OrderController extends Controller {
             }
 
             if ($isDraft) {
+                // Jangan izinkan Simpan Draf menimpa data SPM yang sudah resmi diaktifkan
+                if ($isAlreadyActivated) {
+                    $this->setFlashError('SPM sudah diaktifkan secara resmi sehingga tidak dapat disimpan sebagai draf. Gunakan tombol simpan/aktifkan untuk memperbarui data SPM.');
+                    $f3->reroute("/order/{$id}#pane-stage-7");
+                    return;
+                }
                 // Pastikan kolom tanggal_spm_draft tersedia agar tanggal draf tersimpan tanpa mengaktifkan SPM resmi
                 try {
                     $cekColDraftSpm = $this->db->exec("SHOW COLUMNS FROM order_layanan LIKE 'tanggal_spm_draft'");
@@ -7108,10 +7185,11 @@ class OrderController extends Controller {
 
             // Audit Tahap 7: Titik awal pengerjaan dicatat & diselesaikan secara resmi
             $currentUserId = (int)$this->getUserId();
-            $namaPelakuOpti = $namaPetugas ?: 'Ketua Tim OPTI';
+            $roleAuditSpm = $isSuperadmin ? 'Superadmin' : ($isKetuaTimDivisi ? 'Ketua Tim OPTI' : 'PIC PO / Ketua Pelaksana');
+            $namaPelakuOpti = $namaPetugas ?: $roleAuditSpm;
             $waktuSelesaiSpm = date('Y-m-d H:i:s');
-            StageAudit::recordDibaca($this->db, $id, 7, $currentUserId, $namaPelakuOpti, 'Ketua Tim OPTI');
-            StageAudit::recordKirim($this->db, $id, 7, 'Aktivasi Titik Awal & Jadwal SPM', $currentUserId, $namaPelakuOpti, 'Ketua Tim OPTI', $waktuSelesaiSpm, "Aktivasi Titik Awal SPM ({$labelTrigger})");
+            StageAudit::recordDibaca($this->db, $id, 7, $currentUserId, $namaPelakuOpti, $roleAuditSpm);
+            StageAudit::recordKirim($this->db, $id, 7, 'Aktivasi Titik Awal & Jadwal SPM', $currentUserId, $namaPelakuOpti, $roleAuditSpm, $waktuSelesaiSpm, "Aktivasi Titik Awal SPM ({$labelTrigger})");
 
             $msg = "Aktivasi SPM via <strong>{$labelTrigger}</strong> berhasil dicatat! Batas waktu penyelesaian resmi: <strong>{$deadlineFormatted}</strong> ({$durasiNilai} {$durasiSatuan}";
             if ($jmlLibur > 0 && strpos(strtolower($durasiSatuan), 'kerja') !== false) {
@@ -7688,10 +7766,14 @@ class OrderController extends Controller {
                 $stBiayaEd === 'perlu_revisi' ||
                 ($stBiayaEd === 'draft' && !empty($proposal['direvisi_at']))
             );
+        $isKetuaTimDivisiEd = $this->isKetuaTimForOrder($order);
+        if ($this->blockIfOrderTerminated($order, $f3, "/order/{$id}", true)) {
+            return;
+        }
         $proposalDisetujui = in_array($proposal['status_proposal'] ?? '', ['disetujui', 'disetujui_ketua', 'disetujui_pimpinan'], true)
             || in_array($order['status_proposal_biaya'] ?? '', ['siap_penawaran', 'disetujui'], true);
         $isProposalDiajukan = (!$isRevisi && ($proposal['status_proposal'] ?? '') === 'diajukan');
-        if (($this->isOrderDealOrSelesai($order) || $proposalDisetujui || $isProposalDiajukan) && !$this->canEditSubmittedData(true, $id)) {
+        if (($this->isOrderDealOrSelesai($order) || $proposalDisetujui || ($isProposalDiajukan && !$isKetuaTimDivisiEd)) && !$this->canEditSubmittedData(true, $id)) {
             header('Content-Type: application/json');
             echo json_encode(['success' => false, 'message' => 'Akses ditolak: Proposal telah diajukan/disetujui atau order berstatus DEAL/Selesai dan terkunci. Hubungi Superadmin untuk membuka izin edit.']);
             exit;
@@ -7771,14 +7853,8 @@ class OrderController extends Controller {
                 [1 => $userId, 2 => $id]
             );
 
-            // Log aktivitas
-            try {
-                $this->db->exec(
-                    "INSERT INTO opti_activity_log (order_id, user_id, user_role, tipe_aktivitas, deskripsi, created_at) 
-                     VALUES (?, ?, ?, 'edit_proposal_word', 'Menyunting dokumen proposal Word secara real-time di sistem', NOW())",
-                    [1 => $id, 2 => $userId, 3 => $this->getUserRole()]
-                );
-            } catch (\Exception $eLog) {}
+            // Log aktivitas menggunakan helper standar agar skema kolom sesuai
+            $this->logActivity($id, 'proposal', 'edit_proposal_word', 'Menyunting dokumen proposal Word secara real-time di sistem');
 
             header('Content-Type: application/json');
             echo json_encode([

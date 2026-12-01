@@ -127,7 +127,7 @@ class Controller {
         ),
         'kepala_lab_lingkungan' => array(
             'surat_masuk:view',
-            'order:view',
+            'order:view', 'order:tinjau',
             'po:view',
             'alert:manage'
         ),
@@ -516,9 +516,10 @@ $this->f3->set('jumlah_notif_po_selulosa', $notifPo['selulosa']);
         // [BARU] Badge "Penunjukan Pelaksana" (Ka Tim OPTI & Superadmin) -- order yang udah
         // didisposisi + pembayaran sudah masuk (termin 1 / lunas) + sampel diterima, tapi Ketua Pelaksana belum ditunjuk.
         $notifPenunjukanPelaksana = 0;
-        if ($role === 'ketua_tim' || $role === 'superadmin') {
+        if ($role === 'ketua_tim' || $role === 'kepala_lab_lingkungan' || $role === 'superadmin') {
             try {
-                $whereDivPenunjukan = ($role === 'ketua_tim' && in_array($layanan, array('selulosa', 'lingkungan'))) ? "o.jenis_layanan_opti = '{$layanan}' AND" : "";
+                $divPenunjukan = ($role === 'kepala_lab_lingkungan') ? 'lingkungan' : $layanan;
+                $whereDivPenunjukan = ($role !== 'superadmin' && in_array($divPenunjukan, array('selulosa', 'lingkungan'), true)) ? "o.jenis_layanan_opti = '{$divPenunjukan}' AND" : "";
                 $sqlPenunjukan = "SELECT COUNT(*) as c FROM order_layanan o
                                   WHERE {$whereDivPenunjukan} o.disposisi_katim_at IS NOT NULL
                                     AND (o.status_keuangan = 'lunas'
@@ -1184,6 +1185,39 @@ $this->f3->set('jumlah_notif_po_selulosa', $notifPo['selulosa']);
     }
 
     /**
+     * Cek terpusat apakah order berada pada status terminal ditolak / batal.
+     * Digunakan seluruh controller agar order ditolak/batal tidak pernah bisa diproses ulang.
+     */
+    public function isOrderTerminated(array $order): bool {
+        $st = strtolower(trim((string)($order['status'] ?? '')));
+        return in_array($st, ['ditolak', 'batal'], true);
+    }
+
+    /**
+     * Guard terpusat untuk memblokir proses pada order berstatus ditolak / batal.
+     * Mengembalikan true jika terblokir (sudah merespons/reroute), false jika aman dilanjutkan.
+     */
+    protected function blockIfOrderTerminated(array $order, $f3, string $redirectUrl = '/order', bool $isJson = false, bool $allowSuperadminUnlock = false): bool {
+        if (!$this->isOrderTerminated($order)) {
+            return false;
+        }
+        $orderId = (int)($order['id'] ?? 0);
+        if ($allowSuperadminUnlock && $orderId > 0 && $this->canEditSubmittedData(true, $orderId)) {
+            return false;
+        }
+        $msg = 'Akses Ditolak: Order ini berstatus Ditolak / Batal sehingga tidak dapat diproses lagi.';
+        if ($isJson) {
+            http_response_code(422);
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(['ok' => false, 'success' => false, 'message' => $msg, 'pesan' => $msg]);
+            exit;
+        }
+        $this->setFlashError($msg);
+        $f3->reroute($redirectUrl);
+        return true;
+    }
+
+    /**
      * Guard wajib permission, redirect dengan flash error jika tidak memiliki izin
      */
     public function requirePermission(string $permission, string $redirectUrl = '/order'): void {
@@ -1335,8 +1369,11 @@ $this->f3->set('jumlah_notif_po_selulosa', $notifPo['selulosa']);
                 }
 
                 $_SESSION['flash_error'] = 'Token keamanan (CSRF) tidak valid atau sesi form telah kedaluwarsa. Silakan muat ulang halaman dan coba lagi.';
-                $referer = $_SERVER['HTTP_REFERER'] ?? '';
-                if ($referer !== '' && stripos($referer, $_SERVER['HTTP_HOST'] ?? '') !== false) {
+                $referer = (string)($_SERVER['HTTP_REFERER'] ?? '');
+                $refHost = strtolower((string)(parse_url($referer, PHP_URL_HOST) ?? ''));
+                $curHost = strtolower(preg_replace('/:\d+$/', '', (string)($_SERVER['HTTP_HOST'] ?? '')));
+                $refScheme = strtolower((string)(parse_url($referer, PHP_URL_SCHEME) ?? ''));
+                if ($referer !== '' && $refHost !== '' && $curHost !== '' && $refHost === $curHost && in_array($refScheme, ['http', 'https'], true)) {
                     header('Location: ' . $referer);
                 } else {
                     $f3->reroute('/dashboard');

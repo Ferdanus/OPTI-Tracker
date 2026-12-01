@@ -678,8 +678,8 @@ var INITIAL_ITEMS = [
     {
         sub_layanan: "{{ @it.sub_layanan }}",
         metode_uji_id: {{ @it.metode_uji_id ?: 'null' }},
-        nama_pengujian: "{{ addslashes(@it.nama_pengujian) }}",
-        standar_rujukan: "{{ addslashes(@it.standar_rujukan) }}",
+        nama_pengujian: {{ json_encode((string)@it.nama_pengujian, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT) | raw }},
+        standar_rujukan: {{ json_encode((string)@it.standar_rujukan, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT) | raw }},
         tarif_per_sampel: {{ (float)@it.tarif_per_sampel }},
         jumlah_sampel: {{ (int)@it.jumlah_sampel }},
         durasi_nilai: {{ (isset(@it.durasi_nilai) && @it.durasi_nilai !== null && @it.durasi_nilai !== '') ? (int)@it.durasi_nilai : (@it.metode_uji_id ? (int)(@it.master_durasi_nilai ?: 1) : "''") }},

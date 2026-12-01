@@ -88,12 +88,11 @@ class SuratPenawaran extends \DB\SQL\Mapper
                     u.nama_user AS pembuat_nama
              FROM tb_surat_penawaran sp
              LEFT JOIN order_layanan o ON sp.order_id = o.id
-             LEFT JOIN opti_proposal_riset pr ON sp.order_id = pr.order_id
              LEFT JOIN tb_customer c ON sp.customer_id = c.id_customer
              LEFT JOIN tb_arsipuser u ON sp.dibuat_oleh = u.id_user
              WHERE sp.order_id = ?
                AND ((sp.nomor_surat IS NOT NULL AND sp.nomor_surat != '') OR sp.nominal_penawaran > 0 OR sp.status_respon_klien != 'draft')
-             ORDER BY (sp.status_respon_klien = 'deal') DESC, sp.id DESC LIMIT 1",
+             ORDER BY (sp.status != 'draft' AND sp.status_respon_klien = 'deal') DESC, sp.id DESC LIMIT 1",
             array(1 => $orderId)
         );
         return !empty($res) ? $res[0] : null;
@@ -111,7 +110,6 @@ class SuratPenawaran extends \DB\SQL\Mapper
                     u.nama_user AS pembuat_nama
              FROM tb_surat_penawaran sp
              LEFT JOIN order_layanan o ON sp.order_id = o.id
-             LEFT JOIN opti_proposal_riset pr ON sp.order_id = pr.order_id
              LEFT JOIN tb_customer c ON sp.customer_id = c.id_customer
              LEFT JOIN tb_arsipuser u ON sp.dibuat_oleh = u.id_user
              WHERE sp.id = ?
@@ -133,7 +131,6 @@ class SuratPenawaran extends \DB\SQL\Mapper
                     u.nama_user AS pembuat_nama
              FROM tb_surat_penawaran sp
              LEFT JOIN order_layanan o ON sp.order_id = o.id
-             LEFT JOIN opti_proposal_riset pr ON sp.order_id = pr.order_id
              LEFT JOIN tb_customer c ON sp.customer_id = c.id_customer
              LEFT JOIN tb_arsipuser u ON sp.dibuat_oleh = u.id_user
              WHERE sp.order_id = ?
@@ -426,6 +423,11 @@ class SuratPenawaran extends \DB\SQL\Mapper
      */
     public function updateResponKlien(int $penawaranId, string $statusRespon, string $catatanNego = '', float $nominalBaru = 0.0, string $spmLayananBaru = ''): array
     {
+        $statusRespon = strtolower(trim($statusRespon));
+        if (!in_array($statusRespon, ['terkirim', 'nego', 'deal', 'batal'], true)) {
+            throw new \Exception("Status respon klien tidak valid.");
+        }
+
         $this->load(['id = ?', $penawaranId]);
         if ($this->dry()) {
             throw new \Exception("Surat Penawaran #{$penawaranId} tidak ditemukan.");
@@ -446,6 +448,14 @@ class SuratPenawaran extends \DB\SQL\Mapper
 
         $this->updated_at = date('Y-m-d H:i:s');
         $this->save();
+
+        // Saat satu SP dinyatakan DEAL, batalkan SP revisi lain pada order yang sama agar riwayat konsisten
+        if ($statusRespon === 'deal' && !empty($this->order_id)) {
+            $this->db->exec(
+                "UPDATE tb_surat_penawaran SET status_respon_klien = 'batal', updated_at = NOW() WHERE order_id = ? AND id != ? AND COALESCE(status_respon_klien, '') != 'batal'",
+                [1 => (int)$this->order_id, 2 => $penawaranId]
+            );
+        }
 
         // Sinkronisasi ke order jika terhubung
         if (!empty($this->order_id)) {
@@ -608,17 +618,19 @@ class SuratPenawaran extends \DB\SQL\Mapper
 
         foreach ($targets as $targetDb) {
             try {
-                if (!empty($noSurat)) {
-                    $targetDb->exec(
-                        "DELETE FROM `tb_surat_keluar` WHERE no_surat = ? AND surat_penawaran = 'Y' AND dipilih_sis_opti = 'Y'",
-                        [1 => $noSurat]
-                    );
-                }
-                if ($idArsip > 0) {
-                    $targetDb->exec(
-                        "DELETE FROM `tb_surat_keluar` WHERE id_arsip = ? AND surat_penawaran = 'Y' AND dipilih_sis_opti = 'Y'",
-                        [1 => $idArsip]
-                    );
+                // Hapus HANYA arsip surat keluar yang nomor suratnya cocok persis agar revisi SP lain pada id_arsip yang sama tidak ikut terhapus
+                if (!empty($noSurat) && strpos($noSurat, '...') === false) {
+                    if ($idArsip > 0) {
+                        $targetDb->exec(
+                            "DELETE FROM `tb_surat_keluar` WHERE no_surat = ? AND (id_arsip = ? OR id_arsip IS NULL OR id_arsip = 0) AND surat_penawaran = 'Y' AND dipilih_sis_opti = 'Y'",
+                            [1 => $noSurat, 2 => $idArsip]
+                        );
+                    } else {
+                        $targetDb->exec(
+                            "DELETE FROM `tb_surat_keluar` WHERE no_surat = ? AND surat_penawaran = 'Y' AND dipilih_sis_opti = 'Y'",
+                            [1 => $noSurat]
+                        );
+                    }
                 }
             } catch (\Exception $e) {}
         }

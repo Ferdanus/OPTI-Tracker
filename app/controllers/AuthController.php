@@ -60,6 +60,12 @@ class AuthController extends Controller {
      * Route: GET /login/switch/@id & POST /login/switch
      */
     public function quickLogin($f3, $params) {
+        if (!self::$bypassLogin && !$this->isSuperadmin()) {
+            $this->setFlashError('Akses Ditolak: Fitur ganti pengguna hanya tersedia pada mode demo atau oleh Superadmin.');
+            $f3->reroute('/login');
+            return;
+        }
+
         $id = (int)($params['id'] ?? ($f3->get('POST.user_id') ?? 0));
         if ($id <= 0) {
             $f3->reroute('/dashboard');
@@ -85,6 +91,11 @@ class AuthController extends Controller {
         $resolved = \ArsipUser::resolveUserRoleAndLayanan($userData);
         $roleOpti = $resolved['role'];
         $jenisLayananOpti = $resolved['jenis_layanan_opti'] ?? ($userData['jenis_layanan'] ?? 'semua');
+
+        // Regenerasi Session ID untuk mencegah session fixation
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            @session_regenerate_id(true);
+        }
 
         // Set sesi pengguna langsung
         $_SESSION['user_id']            = $userData['id_user'];
@@ -130,11 +141,6 @@ class AuthController extends Controller {
             }
             $f3->reroute('/dashboard');
             return;
-        }
-
-        $userId = (int)($f3->get('POST.user_id') ?? 0);
-        if ($userId > 0) {
-            return $this->quickLogin($f3, ['id' => $userId]);
         }
 
         $login    = trim($f3->get('POST.login') ?? ($f3->get('POST.username') ?? ''));
@@ -201,72 +207,10 @@ class AuthController extends Controller {
             return;
         }
 
+        // Wajib berasal dari sesi otp_pending hasil verifikasi password (tidak boleh rekonstruksi dari GET.user_id)
         $pending = $_SESSION['otp_pending'] ?? ($f3->get('SESSION.otp_pending') ?? null);
-        $userId = (int)($pending['user_id'] ?? ($f3->get('GET.user_id') ?? 0));
-
-        if (empty($pending) && $userId > 0) {
-            $userModel = new ArsipUser($this->db);
-            $profil = $userModel->getProfil($userId);
-            if ($profil) {
-                $noHp = $profil['no_hp'] ?? '';
-                $rawRole = !empty($profil['si_opti']) ? trim($profil['si_opti']) : ($profil['role_opti'] ?? '');
-                $roleOpti = 'user';
-                $jenisLayananOpti = 'semua';
-                if (strpos($rawRole, 'tim_kerja_selulosa') !== false || $rawRole === 'pic_selulosa') {
-                    $roleOpti = 'tim_kerja';
-                    $jenisLayananOpti = 'selulosa';
-                } elseif (strpos($rawRole, 'tim_kerja_lingkungan') !== false || $rawRole === 'pic_lingkungan') {
-                    $roleOpti = 'tim_kerja';
-                    $jenisLayananOpti = 'lingkungan';
-                } elseif (strpos($rawRole, 'ketua_tim_selulosa') !== false || $rawRole === 'katim_selulosa') {
-                    $roleOpti = 'ketua_tim';
-                    $jenisLayananOpti = 'selulosa';
-                } elseif (strpos($rawRole, 'ketua_tim_lingkungan') !== false || $rawRole === 'katim_lingkungan') {
-                    $roleOpti = 'ketua_tim';
-                    $jenisLayananOpti = 'lingkungan';
-                } elseif (strpos($rawRole, 'ketua_tim_mitra') !== false || $rawRole === 'katim_mitra') {
-                    $roleOpti = 'ketua_tim_mitra';
-                    $jenisLayananOpti = 'semua';
-                } elseif (strpos($rawRole, 'ketua_tim_keuangan') !== false || $rawRole === 'katim_keuangan') {
-                    $roleOpti = 'ketua_tim_keuangan';
-                    $jenisLayananOpti = 'semua';
-                } elseif ($rawRole === 'tim_mitra_industri' || $rawRole === 'admin_order' || $rawRole === 'tim_mitra') {
-                    $roleOpti = 'tim_mitra_industri';
-                    $jenisLayananOpti = 'semua';
-                } elseif ($rawRole === 'keuangan') {
-                    $roleOpti = 'keuangan';
-                    $jenisLayananOpti = 'semua';
-                } elseif ($rawRole === 'humas') {
-                    $roleOpti = 'humas';
-                    $jenisLayananOpti = 'semua';
-                } elseif ($rawRole === 'ppk') {
-                    $roleOpti = 'ppk';
-                    $jenisLayananOpti = 'semua';
-                } elseif (!empty($rawRole)) {
-                    $roleOpti = $rawRole;
-                    $jenisLayananOpti = $profil['jenis_layanan_opti'] ?? 'semua';
-                }
-                if (empty($rawRole) && !empty($profil['bidang']) && in_array(strtolower($profil['bidang']), ['all', 'admin'])) {
-                    $roleOpti = 'superadmin';
-                }
-                $activeOtp = WhatsAppService::getActiveOtp($this->db, $userId);
-                $pending = array(
-                    'user_id'          => $userId,
-                    'userData'         => $profil,
-                    'roleOpti'         => $roleOpti,
-                    'jenisLayananOpti' => $jenisLayananOpti,
-                    'otp_code'         => $activeOtp['otp_code'] ?? '',
-                    'no_hp'            => $noHp,
-                    'masked_phone'     => WhatsAppService::maskPhoneNumber($noHp),
-                    'expires_at'       => !empty($activeOtp['expired_at']) ? strtotime($activeOtp['expired_at']) : (time() + 86400),
-                    'attempts'         => 0
-                );
-                $_SESSION['otp_pending'] = $pending;
-                $f3->set('SESSION.otp_pending', $pending);
-            }
-        }
-
-        if (empty($pending)) {
+        if (empty($pending) || empty($pending['user_id'])) {
+            $this->setFlashError('Sesi verifikasi login telah berakhir. Silakan login kembali.');
             $f3->reroute('/login');
             return;
         }
@@ -288,61 +232,12 @@ class AuthController extends Controller {
             return;
         }
 
+        // Wajib menggunakan sesi otp_pending hasil verifikasi password (cegah bypass via POST.user_id)
         $pending = $_SESSION['otp_pending'] ?? ($f3->get('SESSION.otp_pending') ?? null);
-        $userId = (int)($f3->get('POST.user_id') ?? ($pending['user_id'] ?? 0));
+        $userId = (int)($pending['user_id'] ?? 0);
         $inputOtp = trim($f3->get('POST.otp_code') ?? ($f3->get('POST.otp') ?? ''));
 
-        if (empty($pending) && $userId > 0) {
-            $userModel = new ArsipUser($this->db);
-            $profil = $userModel->getProfil($userId);
-            if ($profil) {
-                $rawRole = !empty($profil['si_opti']) ? trim($profil['si_opti']) : ($profil['role_opti'] ?? '');
-                $roleOpti = 'user';
-                $jenisLayananOpti = 'semua';
-                if (strpos($rawRole, 'tim_kerja_selulosa') !== false || $rawRole === 'pic_selulosa') {
-                    $roleOpti = 'tim_kerja';
-                    $jenisLayananOpti = 'selulosa';
-                } elseif (strpos($rawRole, 'tim_kerja_lingkungan') !== false || $rawRole === 'pic_lingkungan') {
-                    $roleOpti = 'tim_kerja';
-                    $jenisLayananOpti = 'lingkungan';
-                } elseif (strpos($rawRole, 'ketua_tim_selulosa') !== false || $rawRole === 'katim_selulosa') {
-                    $roleOpti = 'ketua_tim';
-                    $jenisLayananOpti = 'selulosa';
-                } elseif (strpos($rawRole, 'ketua_tim_lingkungan') !== false || $rawRole === 'katim_lingkungan') {
-                    $roleOpti = 'ketua_tim';
-                    $jenisLayananOpti = 'lingkungan';
-                } elseif (strpos($rawRole, 'ketua_tim_mitra') !== false || $rawRole === 'katim_mitra') {
-                    $roleOpti = 'ketua_tim_mitra';
-                    $jenisLayananOpti = 'semua';
-                } elseif ($rawRole === 'tim_mitra_industri' || $rawRole === 'admin_order' || $rawRole === 'tim_mitra') {
-                    $roleOpti = 'tim_mitra_industri';
-                    $jenisLayananOpti = 'semua';
-                } elseif ($rawRole === 'keuangan') {
-                    $roleOpti = 'keuangan';
-                    $jenisLayananOpti = 'semua';
-                } elseif ($rawRole === 'humas') {
-                    $roleOpti = 'humas';
-                    $jenisLayananOpti = 'semua';
-                } elseif ($rawRole === 'ppk') {
-                    $roleOpti = 'ppk';
-                    $jenisLayananOpti = 'semua';
-                } elseif (!empty($rawRole)) {
-                    $roleOpti = $rawRole;
-                    $jenisLayananOpti = $profil['jenis_layanan_opti'] ?? 'semua';
-                }
-                if (empty($rawRole) && !empty($profil['bidang']) && in_array(strtolower($profil['bidang']), ['all', 'admin'])) {
-                    $roleOpti = 'superadmin';
-                }
-                $pending = [
-                    'user_id' => $userId,
-                    'userData' => $profil,
-                    'roleOpti' => $roleOpti,
-                    'jenisLayananOpti' => $jenisLayananOpti
-                ];
-            }
-        }
-
-        if (empty($pending)) {
+        if (empty($pending) || $userId <= 0) {
             $this->setFlashError('Sesi verifikasi login telah berakhir. Silakan login kembali.');
             $f3->reroute('/login');
             return;
@@ -351,18 +246,26 @@ class AuthController extends Controller {
         $verifyResult = WhatsAppService::verifyOtp($this->db, $userId, $inputOtp);
         if (!$verifyResult['valid']) {
             $this->setFlashError($verifyResult['message']);
-            $f3->reroute('/login/otp?user_id=' . $userId);
+            $f3->reroute('/login/otp');
             return;
         }
 
         $userData = $pending['userData'];
+        $resolved = \ArsipUser::resolveUserRoleAndLayanan($userData);
+        $roleOpti = $resolved['role'] ?? ($pending['roleOpti'] ?? 'user');
+        $jenisLayananOpti = $resolved['jenis_layanan_opti'] ?? ($pending['jenisLayananOpti'] ?? 'semua');
+
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            @session_regenerate_id(true);
+        }
+
         $_SESSION['user_id']            = $userData['id_user'];
         $_SESSION['login']              = $userData['login'];
         $_SESSION['username']           = $userData['login'];
         $_SESSION['nama_lengkap']       = $userData['nama_user'];
         $_SESSION['nama_user']          = $userData['nama_user'];
-        $_SESSION['role']               = $pending['roleOpti'];
-        $_SESSION['jenis_layanan_opti'] = $pending['jenisLayananOpti'];
+        $_SESSION['role']               = $roleOpti;
+        $_SESSION['jenis_layanan_opti'] = $jenisLayananOpti;
         $_SESSION['bidang']             = $userData['bidang'] ?? 'all';
         $_SESSION['foto_profil']        = $userData['foto_profil'] ?? null;
         $_SESSION['last_activity']      = time();
@@ -372,8 +275,8 @@ class AuthController extends Controller {
         $f3->set('SESSION.username', $userData['login']);
         $f3->set('SESSION.nama_lengkap', $userData['nama_user']);
         $f3->set('SESSION.nama_user', $userData['nama_user']);
-        $f3->set('SESSION.role', $pending['roleOpti']);
-        $f3->set('SESSION.jenis_layanan_opti', $pending['jenisLayananOpti']);
+        $f3->set('SESSION.role', $roleOpti);
+        $f3->set('SESSION.jenis_layanan_opti', $jenisLayananOpti);
         $f3->set('SESSION.bidang', $userData['bidang'] ?? 'all');
         $f3->set('SESSION.foto_profil', $userData['foto_profil'] ?? null);
 
@@ -381,7 +284,7 @@ class AuthController extends Controller {
         $f3->clear('SESSION.otp_pending');
 
         $this->setFlashSuccess("Selamat datang kembali, <strong>{$userData['nama_user']}</strong>! Login berhasil diverifikasi.");
-        $f3->reroute(in_array($pending['roleOpti'] ?? '', ['keuangan', 'ketua_tim_keuangan'], true) ? '/pembayaran' : '/dashboard');
+        $f3->reroute(in_array($roleOpti, ['keuangan', 'ketua_tim_keuangan'], true) ? '/pembayaran' : '/dashboard');
     }
 
     /**
@@ -394,10 +297,11 @@ class AuthController extends Controller {
             return;
         }
 
+        // Hanya izinkan resend OTP untuk user_id yang sedang berada di sesi otp_pending
         $pending = $_SESSION['otp_pending'] ?? ($f3->get('SESSION.otp_pending') ?? null);
-        $userId = (int)($f3->get('GET.user_id') ?? ($pending['user_id'] ?? 0));
+        $userId = (int)($pending['user_id'] ?? 0);
 
-        if ($userId <= 0) {
+        if (empty($pending) || $userId <= 0) {
             $this->setFlashError('Sesi verifikasi login telah berakhir. Silakan login kembali.');
             $f3->reroute('/login');
             return;
@@ -412,12 +316,12 @@ class AuthController extends Controller {
 
         if (!$otpResult['success']) {
             $this->setFlashError($otpResult['message'] ?? 'Gagal mengirim ulang OTP ke WhatsApp.');
-            $f3->reroute('/login/otp?user_id=' . $userId);
+            $f3->reroute('/login/otp');
             return;
         }
 
         $this->setFlashSuccess("Kode OTP baru telah berhasil dikirimkan ke WhatsApp ({$otpResult['masked_phone']}).");
-        $f3->reroute('/login/otp?user_id=' . $userId);
+        $f3->reroute('/login/otp');
     }
 
     /**
@@ -489,9 +393,16 @@ class AuthController extends Controller {
             $f3->set('SESSION.nama_lengkap', $namaUser);
             $f3->set('SESSION.nama_user', $namaUser);
 
-            $alertModel = new OptiUserAlertConfig($this->db);
-            foreach (OptiUserAlertConfig::$ALERT_TYPES as $alertKey => $label) {
-                $alertModel->saveUserAlert($idUser, $alertKey, true, 3);
+            // Hanya perbarui preferensi alert jika input alert memang dikirim dari form (jangan menimpa preferensi user dengan hardcode)
+            if (isset($post['alert_settings_submitted']) || isset($post['alert_enabled']) || isset($post['alert_days'])) {
+                $alertModel = new OptiUserAlertConfig($this->db);
+                $enabledMap = is_array($post['alert_enabled'] ?? null) ? $post['alert_enabled'] : [];
+                $daysMap    = is_array($post['alert_days'] ?? null) ? $post['alert_days'] : [];
+                foreach (OptiUserAlertConfig::$ALERT_TYPES as $alertKey => $label) {
+                    $isOn = !empty($enabledMap[$alertKey]);
+                    $days = isset($daysMap[$alertKey]) ? max(1, min(30, (int)$daysMap[$alertKey])) : 3;
+                    $alertModel->saveUserAlert($idUser, $alertKey, $isOn, $days);
+                }
             }
 
             $this->setFlashSuccess('Data profil berhasil diperbarui.');
