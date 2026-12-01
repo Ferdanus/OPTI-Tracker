@@ -1741,8 +1741,8 @@ class OrderController extends Controller {
         $f3->set('is_tinjauan_done', $isTinjauanDone);
 
         $f3->set('is_tinjauan_ditolak', $isTinjauanDitolak);
-        $canKoreksiPelayanan = ($this->isTimMitra() || $isSuperadmin) && ($canKoreksi || (!$isTinjauanDone && !$isOrderDealOrSelesai && !$isOrderSelesai));
-        $canEditPelayanan = ($this->isTimMitra() || $isSuperadmin) && ($canKoreksi || (!$isTinjauanDone && !$isOrderDealOrSelesai && !$isOrderSelesai));
+        $canKoreksiPelayanan = ($this->isTimMitra() || $isSuperadmin) && ($canKoreksi || (!$isFormPelayananDone && !$isTinjauanDone && !$isOrderDealOrSelesai && !$isOrderSelesai));
+        $canEditPelayanan = ($this->isTimMitra() || $isSuperadmin) && ($canKoreksi || (!$isFormPelayananDone && !$isTinjauanDone && !$isOrderDealOrSelesai && !$isOrderSelesai));
         $canEditTinjauan = ($isKetuaTimDivisi || $isSuperadmin) && ($canKoreksi || (!$isTinjauanDone && !$isOrderDealOrSelesai && !$isOrderSelesai));
         $f3->set('can_edit_pelayanan', $canEditPelayanan);
         $f3->set('can_edit_tinjauan', $canEditTinjauan);
@@ -1750,6 +1750,12 @@ class OrderController extends Controller {
         $f3->set('is_step4_done', $isStep4Done);
         $f3->set('proposal_has_file_cost', $proposalHasFileAndCost);
         $f3->set('is_proposal_approved', $isProposalApproved);
+
+        $isOrderStage5Blocked = in_array(strtolower((string)($order['status'] ?? '')), ['permintaan_masuk', 'draft', 'draft_disimpan', 'ditolak', 'batal', ''], true);
+        $isTahap4ApprovedStage5 = ($isSelulosa && $isProposalApproved)
+            || ($isLingkungan && in_array($order['status_proposal_biaya'] ?? '', ['siap_penawaran', 'disetujui'], true));
+        $canOpenStage5 = (!$isOrderStage5Blocked && $isTinjauanDone && $isTahap4ApprovedStage5) || !empty($penawaran);
+        $f3->set('can_open_stage5', $canOpenStage5);
 
         $perluPenunjukanPicSelulosa = ($isSelulosa && $isTinjauanDone && empty($order['pic_proposal_id']));
         $f3->set('perlu_penunjukan_pic_selulosa', $perluPenunjukanPicSelulosa);
@@ -3156,6 +3162,12 @@ class OrderController extends Controller {
             return;
         }
 
+        if (($order['jenis_layanan_opti'] ?? '') !== 'lingkungan') {
+            $this->setFlashError("Modul Tarif & Parameter Pengujian khusus untuk order OPTI Lingkungan.");
+            $f3->reroute(($order['jenis_layanan_opti'] ?? '') === 'selulosa' ? "/order/{$id}/proposal" : "/order/{$id}");
+            return;
+        }
+
         // Prasyarat Wajib: Kaji Kelayakan Teknis (Tahap 3) harus sudah selesai dan disetujui (dapat dilaksanakan)
         $tinjauan = $orderModel->getTinjauanKelayakan($id);
         $tinjauanSelesai = (!empty($tinjauan) && empty($tinjauan['is_draft']) && ($tinjauan['keputusan'] ?? '') === 'dapat_dilaksanakan') || (($order['status_tinjauan'] ?? '') === 'layak');
@@ -3226,6 +3238,12 @@ class OrderController extends Controller {
         if (!$order) {
             $this->setFlashError("Order Layanan #{$id} tidak ditemukan.");
             $f3->reroute('/order');
+            return;
+        }
+
+        if (($order['jenis_layanan_opti'] ?? '') !== 'lingkungan') {
+            $this->setFlashError("Akses Ditolak: Kalkulasi tarif dan parameter pengujian hanya berlaku untuk order OPTI Lingkungan.");
+            $f3->reroute("/order/{$id}");
             return;
         }
 
@@ -3359,8 +3377,8 @@ class OrderController extends Controller {
                 } catch (\Exception $eSp) {}
             }
 
-            // Simpan / Perbarui Penunjukan PIC Pengujian / Ketua Tim Pelaksana Lingkungan (Tahap 4)
-            if (isset($post['pic_proposal_id'])) {
+            // Simpan / Perbarui Penunjukan PIC Pengujian / Ketua Tim Pelaksana Lingkungan (Tahap 4) — hanya wewenang Ketua Tim / Superadmin
+            if ($canApproveLingkungan && isset($post['pic_proposal_id'])) {
                 $newPicId = !empty($post['pic_proposal_id']) ? (int)$post['pic_proposal_id'] : null;
                 $oldPicId = !empty($orderBefore['pic_proposal_id']) ? (int)$orderBefore['pic_proposal_id'] : null;
                 if ($newPicId !== $oldPicId) {
@@ -4936,8 +4954,22 @@ class OrderController extends Controller {
             return;
         }
 
+        $picCadanganExisting = !empty($post['pic_proposal_cadangan_id'])
+            ? (int)$post['pic_proposal_cadangan_id']
+            : (int)($order['pic_proposal_cadangan_id'] ?? 0);
+        if ($picCadanganExisting > 0 && $picCadanganExisting === $picId) {
+            $this->setFlashError("Gagal: PIC Utama dan PIC Cadangan tidak boleh personil yang sama.");
+            $f3->reroute("/order/{$id}");
+            return;
+        }
+
         $userPic = $this->db->exec("SELECT id_user, nama_user FROM tb_arsipuser WHERE id_user = ?", [1 => $picId]);
-        $picNama = !empty($userPic) ? $userPic[0]['nama_user'] : 'PIC Peneliti';
+        if (empty($userPic)) {
+            $this->setFlashError("Gagal: Personil PIC yang dipilih tidak ditemukan di data pengguna.");
+            $f3->reroute("/order/{$id}");
+            return;
+        }
+        $picNama = $userPic[0]['nama_user'];
 
         try {
             $this->db->exec(
@@ -5065,8 +5097,13 @@ class OrderController extends Controller {
         $tinjauan = $orderModel->getTinjauanKelayakan($id);
         $tinjauanDone = (!empty($order['status_tinjauan']) && in_array($order['status_tinjauan'], ['layak', 'tidak_layak'])) 
             || (!empty($tinjauan) && empty($tinjauan['is_draft']) && !empty($tinjauan['keputusan']));
+        $isStillDraftStatus = in_array($order['status'] ?? '', ['permintaan_masuk', 'draft', 'draft_disimpan', ''], true);
+        $alreadyDisposed = !$isStillDraftStatus && (
+            (($order['status'] ?? '') === 'baru' && ($order['status_tinjauan'] ?? '') === 'menunggu')
+            || (!empty($tinjauan) && empty($tinjauan['is_draft']))
+        );
         $hasMovedBeyond = in_array($order['status'] ?? '', ['siap_penawaran', 'penawaran', 'negosiasi', 'deal', 'menunggu_pembayaran', 'terbayar_sebagian', 'lunas', 'po_terbit', 'spm_aktif', 'selesai', 'ditolak']);
-        $isSubmitted = ($tinjauanDone || $hasMovedBeyond);
+        $isSubmitted = ($tinjauanDone || $alreadyDisposed || $hasMovedBeyond || $this->isOrderDealOrSelesai($order));
         $canEdit = ($this->hasPermission('order:form_pelayanan') || $this->isSuperadmin() || $this->isTimMitra()) && $this->canEditSubmittedData($isSubmitted, (int)$id);
 
         $f3->set('order', $order);
@@ -5276,74 +5313,89 @@ class OrderController extends Controller {
             } catch (\Exception $eSp) {}
 
             if ($actionBtn === 'kirim_katim') {
-                // STANDAR SOP (berlaku sama untuk Tim Mitra maupun Superadmin):
-                // Tahap 2 selalu mendisposisikan ke Tahap 3 (Ketua Tim OPTI) untuk Kaji Ulang Kelayakan & Penunjukan PIC.
-                // Jika 4 pilar & catatan kaji kelayakan disertakan di Tahap 2, simpan sebagai draf (is_draft = 1)
-                // agar catatan 4 pilar tetap muncul di Tahap 3 tanpa melompati Tahap 3 ke Tahap 4.
-                if ($sertakanKaji) {
-                    $tinjauanData = [
-                        'sdm_tersedia'       => $sdmTersedia,
-                        'sdm_catatan'        => trim($post['sdm_catatan'] ?? $catatanKelayakan),
-                        'peralatan_tersedia' => $peralatanTersedia,
-                        'peralatan_catatan'  => trim($post['peralatan_catatan'] ?? $catatanKelayakan),
-                        'bahan_tersedia'     => $bahanTersedia,
-                        'bahan_catatan'      => trim($post['bahan_catatan'] ?? $catatanKelayakan),
-                        'metode_tersedia'    => $metodeTersedia,
-                        'metode_catatan'     => trim($post['metode_catatan'] ?? $catatanKelayakan),
-                        'keputusan'          => $keputusan,
-                        'alasan_penolakan'   => $alasanPenolakan,
-                        'pic_proposal_id'    => null
-                    ];
-                    $orderModel->simpanTinjauanKelayakan($id, $tinjauanData, $userId, true);
-                    $order->load(['id = ?', $id]);
-                }
+                // Jika order sudah melewati Tahap 3/4/5 (mode koreksi Superadmin / unlocked),
+                // JANGAN mereset status order, kaji kelayakan final, proposal, maupun PIC yang sudah ditetapkan.
+                $sudahLewatTahap2 = ($tinjauanDone || $hasMovedBeyond || $this->isOrderDealOrSelesai($orderCast));
+                if ($sudahLewatTahap2) {
+                    $order->jenis_layanan_opti = $jenisLayanan;
+                    $order->deskripsi = !empty($penjelasan) ? trim($penjelasan) : null;
+                    $order->media_permohonan = $permintaanMelalui;
+                    $order->save();
 
-                $order->status = 'baru';
-                $order->jenis_layanan_opti = $jenisLayanan;
-                $order->status_tinjauan = 'menunggu';
-                $order->status_proposal_biaya = 'draft';
-                $order->pic_proposal_id = null; // Biarkan Ketua Tim yang menunjuk PIC
-                $order->deskripsi = !empty($penjelasan) ? trim($penjelasan) : null;
-                $order->media_permohonan = $permintaanMelalui;
-                $order->save();
+                    $this->logActivity($id, 'form_pelayanan', 'koreksi_form_pelayanan', 'Menyimpan koreksi data Formulir Pelayanan tanpa mereset progres tahap selanjutnya');
+                } else {
+                    // STANDAR SOP (berlaku sama untuk Tim Mitra maupun Superadmin):
+                    // Tahap 2 selalu mendisposisikan ke Tahap 3 (Ketua Tim OPTI) untuk Kaji Ulang Kelayakan & Penunjukan PIC.
+                    // Jika 4 pilar & catatan kaji kelayakan disertakan di Tahap 2, simpan sebagai draf (is_draft = 1)
+                    // agar catatan 4 pilar tetap muncul di Tahap 3 tanpa melompati Tahap 3 ke Tahap 4.
+                    if ($sertakanKaji) {
+                        $tinjauanData = [
+                            'sdm_tersedia'       => $sdmTersedia,
+                            'sdm_catatan'        => trim($post['sdm_catatan'] ?? $catatanKelayakan),
+                            'peralatan_tersedia' => $peralatanTersedia,
+                            'peralatan_catatan'  => trim($post['peralatan_catatan'] ?? $catatanKelayakan),
+                            'bahan_tersedia'     => $bahanTersedia,
+                            'bahan_catatan'      => trim($post['bahan_catatan'] ?? $catatanKelayakan),
+                            'metode_tersedia'    => $metodeTersedia,
+                            'metode_catatan'     => trim($post['metode_catatan'] ?? $catatanKelayakan),
+                            'keputusan'          => $keputusan,
+                            'alasan_penolakan'   => $alasanPenolakan,
+                            'pic_proposal_id'    => null
+                        ];
+                        $orderModel->simpanTinjauanKelayakan($id, $tinjauanData, $userId, true);
+                        $order->load(['id = ?', $id]);
+                    }
 
-                $this->logActivity($id, 'form_pelayanan', 'disposisi_layanan', 'Disposisi layanan ke Ka. Tim OPTI ' . ucfirst($jenisLayanan));
+                    $order->status = 'baru';
+                    $order->jenis_layanan_opti = $jenisLayanan;
+                    $order->status_tinjauan = 'menunggu';
+                    $order->status_proposal_biaya = 'draft';
+                    $order->pic_proposal_id = null; // Biarkan Ketua Tim yang menunjuk PIC
+                    $order->deskripsi = !empty($penjelasan) ? trim($penjelasan) : null;
+                    $order->media_permohonan = $permintaanMelalui;
+                    $order->save();
 
-                // Notifikasi ke Ketua Tim Layanan OPTI & Tim Mitra (Standar SOP: Kaji Kelayakan & PIC oleh Ketua Tim)
-                if (in_array($jenisLayanan, ['selulosa', 'lingkungan'])) {
-                    try {
-                        $orderLabel = \NotificationService::formatOrderLabel($order, $id);
-                        $actorName = $_SESSION['nama_lengkap'] ?? ($_SESSION['nama_user'] ?? 'Tim Mitra');
+                    $this->logActivity($id, 'form_pelayanan', 'disposisi_layanan', 'Disposisi layanan ke Ka. Tim OPTI ' . ucfirst($jenisLayanan));
 
-                        \NotificationService::send($this->db, [
-                            'order_id'       => $id,
-                            'target_role'    => 'ketua_tim',
-                            'target_layanan' => $jenisLayanan,
-                            'judul'          => 'Kaji Kelayakan Diperlukan',
-                            'pesan'          => "Order {$orderLabel}" . (!empty($perusahaan) ? " ({$perusahaan})" : "") . " siap dikaji kelayakan.",
+                    // Notifikasi ke Ketua Tim Layanan OPTI & Tim Mitra (Standar SOP: Kaji Kelayakan & PIC oleh Ketua Tim)
+                    if (in_array($jenisLayanan, ['selulosa', 'lingkungan'])) {
+                        try {
+                            $orderLabel = \NotificationService::formatOrderLabel($order, $id);
+                            $actorName = $_SESSION['nama_lengkap'] ?? ($_SESSION['nama_user'] ?? 'Tim Mitra');
+
+                            \NotificationService::send($this->db, [
+                                'order_id'       => $id,
+                                'target_role'    => 'ketua_tim',
+                                'target_layanan' => $jenisLayanan,
+                                'judul'          => 'Kaji Kelayakan Diperlukan',
+                                'pesan'          => "Order {$orderLabel}" . (!empty($perusahaan) ? " ({$perusahaan})" : "") . " siap dikaji kelayakan.",
                             'tipe'           => 'primary',
                             'icon'           => 'bi-clipboard2-check',
                             'link_url'       => "/order/{$id}",
                             'created_by'     => $userId,
                             'created_by_name'=> $actorName
                         ]);
-                    } catch (\Exception $eNotif) {}
+                        } catch (\Exception $eNotif) {}
+                    }
+
+                    // Audit Waktu & Pengirim Tahap 2 (First time only)
+                    StageAudit::recordKirim(
+                        $this->db,
+                        $id,
+                        2,
+                        'Formulir Permintaan Pelayanan Jasa (F.PJT-08-01/02)',
+                        $userId,
+                        $_SESSION['nama_lengkap'] ?? ($_SESSION['nama_user'] ?? 'Tim Mitra'),
+                        'Tim Mitra',
+                        null,
+                        'Diteruskan ke Ka. Tim ' . ucfirst($jenisLayanan)
+                    );
+
+                    $this->setFlashSuccess("Formulir Pelayanan Jasa berhasil dikirim ke <strong>Ketua Tim OPTI " . ucfirst($jenisLayanan) . "</strong> untuk Kaji Ulang Kelayakan Teknis &amp; Penunjukan PIC (Tahap 3).");
                 }
-
-                // Audit Waktu & Pengirim Tahap 2 (First time only)
-                StageAudit::recordKirim(
-                    $this->db,
-                    $id,
-                    2,
-                    'Formulir Permintaan Pelayanan Jasa (F.PJT-08-01/02)',
-                    $userId,
-                    $_SESSION['nama_lengkap'] ?? ($_SESSION['nama_user'] ?? 'Tim Mitra'),
-                    'Tim Mitra',
-                    null,
-                    'Diteruskan ke Ka. Tim ' . ucfirst($jenisLayanan)
-                );
-
-                $this->setFlashSuccess("Formulir Pelayanan Jasa berhasil dikirim ke <strong>Ketua Tim OPTI " . ucfirst($jenisLayanan) . "</strong> untuk Kaji Ulang Kelayakan Teknis &amp; Penunjukan PIC (Tahap 3).");
+                if ($sudahLewatTahap2) {
+                    $this->setFlashSuccess("Koreksi data Formulir Pelayanan berhasil disimpan tanpa mengubah progres tahap berikutnya.");
+                }
             } else {
                 if (in_array($order->status, ['permintaan_masuk', 'draft', 'draft_disimpan', ''], true) || empty($order->status)) {
                     $order->status = 'draft_disimpan';
@@ -5918,6 +5970,12 @@ class OrderController extends Controller {
             return;
         }
 
+        if (($order['jenis_layanan_opti'] ?? '') === 'lingkungan') {
+            $this->setFlashError("Akses Ditolak: Order OPTI Lingkungan diproses melalui modul Tarif & Parameter Lingkungan, bukan Proposal Teknis Selulosa.");
+            $f3->reroute("/order/{$id}/biaya-lingkungan");
+            return;
+        }
+
         if ($this->isTimMitra() && !$this->isSuperadmin()) {
             $this->setFlashError("Akses Ditolak: Tim Mitra tidak memiliki wewenang untuk mengubah atau menyimpan proposal teknis.");
             $f3->reroute("/order/{$id}");
@@ -6032,7 +6090,7 @@ class OrderController extends Controller {
 
         $rawBiaya = str_replace(['Rp', '.', ' '], '', $post['estimasi_total_biaya'] ?? '0');
         $rawBiaya = str_replace(',', '.', $rawBiaya);
-        $estimasiBiaya = (float)$rawBiaya;
+        $estimasiBiaya = max(0.0, (float)$rawBiaya);
 
         // 3. Handle File Upload dengan validasi ukuran maksimal (10 MB)
         $filePath = '';
@@ -6516,6 +6574,12 @@ class OrderController extends Controller {
         $redirect = $f3->get('POST.redirect');
         $redirectUrl = ($redirect === 'detail') ? "/order/{$id}" : "/order/{$id}/proposal";
 
+        if (($order['jenis_layanan_opti'] ?? '') === 'lingkungan') {
+            $this->setFlashError("Akses Ditolak: Order OPTI Lingkungan diajukan melalui modul Tarif & Parameter Lingkungan, bukan Proposal Teknis Selulosa.");
+            $f3->reroute("/order/{$id}/biaya-lingkungan");
+            return;
+        }
+
         // Tim Mitra & role lain tidak boleh mengajukan proposal (hanya PIC Peneliti / Ketua Tim divisi / Superadmin)
         if ($this->isTimMitra() && !$this->isSuperadmin()) {
             $this->setFlashError("Akses Ditolak: Pengajuan proposal ke Ketua Tim hanya dapat dilakukan oleh PIC Peneliti.");
@@ -6661,6 +6725,12 @@ class OrderController extends Controller {
 
         $redirect = $f3->get('POST.redirect');
         $redirectUrl = ($redirect === 'detail') ? "/order/{$id}" : "/order/{$id}/proposal";
+
+        if (($order['jenis_layanan_opti'] ?? '') === 'lingkungan') {
+            $this->setFlashError("Akses Ditolak: Review tarif OPTI Lingkungan dilakukan melalui modul Review Tarif Lingkungan, bukan Review Proposal Selulosa.");
+            $f3->reroute("/order/{$id}");
+            return;
+        }
 
         if (!$this->isKetuaTimForOrder($order)) {
             $this->setFlashError("Akses Ditolak: Hanya Ketua Tim OPTI divisi terkait atau Superadmin yang berwenang mereview proposal ini.");
@@ -6838,7 +6908,8 @@ class OrderController extends Controller {
                 return;
             }
 
-            if (!$sp || ($sp['status'] ?? 'draft') === 'draft' || trim((string)($sp['nomor_surat'] ?? '')) === '' || trim((string)($sp['nomor_surat'] ?? '')) === '...') {
+            $nomorSuratOrd = trim((string)($sp['nomor_surat'] ?? ''));
+            if (!$sp || ($sp['status'] ?? 'draft') === 'draft' || $nomorSuratOrd === '' || strpos($nomorSuratOrd, '...') !== false || strpos($nomorSuratOrd, '..') !== false) {
                 $this->setFlashError('Respon klien belum dapat dicatat: Surat Penawaran resmi dengan Nomor Surat yang sah belum diterbitkan / masih berupa draf.');
                 $f3->reroute("/order/{$id}");
                 return;

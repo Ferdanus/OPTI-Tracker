@@ -505,8 +505,6 @@ $f3->route('GET /po-kegiatan/daftar/data', 'PoReviewController->data');         
 $f3->route('GET /po-kegiatan/notif', 'PoReviewController->notifJson');
 $f3->route('GET /po-kegiatan/@id/review', 'PoReviewController->detail');        // rincian + catatan
 $f3->route('POST /po-kegiatan/@id/baca', 'PoReviewController->baca');          // tandai kiriman terbaca (dipanggil saat PO dibuka)
-$f3->route('GET /debug-alur/@id', 'PoReviewController->debugAlur');   // SEMENTARA: cek po_alur_log + trigger untuk rincian putaran revisi (superadmin saja); hapus setelah selesai
-$f3->route('GET /debug-riwayat/@id', 'PoReviewController->debugRiwayat');   // SEMENTARA: telusuri Riwayat Aktivitas yang tidak tercatat (superadmin saja); hapus setelah selesai
 
 $f3->route('POST /po-kegiatan/@id/dibuka', 'PoReviewController->baca');          // alias route lama
 $f3->route('POST /po-kegiatan/@id/catatan', 'PoReviewController->catatanTambah'); // Ketua Tim: tambah catatan (draf)
@@ -525,14 +523,7 @@ $f3->route('POST /po-kegiatan/@id/pjt-tinjau', 'PoReviewController->tinjauPjt');
 $f3->route('POST /po-kegiatan/@id/buka-kembali', 'PoReviewController->bukaKembali');
 $f3->route('GET /po-kegiatan/@id/po-ttd', 'PoReviewController->lihatPoTtd');   // tab PO TTD di slide Ketua Tim / Ketua Pelaksana
 $f3->route('GET /po-kegiatan/@id/po-ttd-mitra', 'PoValidasiMitraController->lihatPoTtd');   // tab PO TTD di slide Tim Mitra
-$f3->route('GET /po-ppk/@id/po-ttd', 'PoRevisiPpkController->lihatPoTtdPpk');
-// Ajuan perbaikan PO ke PPK BLU setelah PO disetujui (Ketua Tim atau Ketua Pelaksana mengajukan, PPK BLU memutuskan)
-$f3->route('GET /po-ajuan/status',          'PoAjuanPerbaikanController->status');    // ?ids=1,2,3 : tombol di Daftar PO dan Daftar Order
-$f3->route('POST /po-ajuan/@id/mulai',      'PoAjuanPerbaikanController->mulai');     // @id = id PO
-$f3->route('POST /po-ajuan/@id/kirim',      'PoAjuanPerbaikanController->kirim');     // @id = id PO
-$f3->route('POST /po-ajuan/@id/tarik',      'PoAjuanPerbaikanController->tarik');     // @id = id PO
-$f3->route('POST /po-ajuan/@id/tolak',      'PoAjuanPerbaikanController->tolak');     // @id = id PO (PPK BLU)
-$f3->route('GET /po-ajuan/@id/lampiran',    'PoAjuanPerbaikanController->lampiran');  // @id = id ajuan   // tab PO TTD di slide PPK BLU
+$f3->route('GET /po-ppk/@id/po-ttd', 'PoRevisiPpkController->lihatPoTtdPpk');   // tab PO TTD di slide PPK BLU
 $f3->route('GET /po-kegiatan/@id/rab-excel', 'PoReviewController->rabExcel');   // pratinjau / unduh Excel RAB asli (slide review)
 $f3->route('GET /po-kegiatan/@id/berkas', 'PoReviewController->berkas');         // tab Dokumen: surat kesanggupan bayar + bukti pembayaran
 $f3->route('GET /po-kegiatan/@id/berkas/kesanggupan', 'PoReviewController->berkasKesanggupan');

@@ -773,6 +773,25 @@ class SuratMasukRepository {
         $waktuSekarang = date('Y-m-d H:i:s');
         $alasan = trim($alasan);
 
+        // State guard: cegah penolakan surat jika order terkait sudah DEAL / masuk pembayaran / SPM / selesai
+        $linkedOrders = $this->dbMain->exec(
+            "SELECT id, status, status_penawaran, status_keuangan, tanggal_spm_mulai, tanggal_terima_sampel
+             FROM `order_layanan` WHERE `id_surat_masuk` = ?",
+            [1 => $suratId]
+        );
+        foreach ($linkedOrders as $row) {
+            $statusOrd = strtolower(trim((string)($row['status'] ?? '')));
+            if ($statusOrd === 'selesai') {
+                throw new \Exception("Surat ini terhubung dengan Order #{$row['id']} yang sudah berstatus selesai dan tidak dapat ditolak.");
+            }
+            if (($row['status_penawaran'] ?? '') === 'deal'
+                || in_array($row['status_keuangan'] ?? '', ['menunggu_pembayaran', 'terbayar_sebagian', 'lunas'], true)
+                || !empty($row['tanggal_spm_mulai'])
+                || !empty($row['tanggal_terima_sampel'])) {
+                throw new \Exception("Surat ini terhubung dengan Order #{$row['id']} yang sudah memasuki tahap penawaran DEAL / pembayaran / pelaksanaan dan tidak dapat ditolak langsung.");
+            }
+        }
+
         if ($this->isArsipSurat()) {
             if ($this->isConnected()) {
                 $this->dbSekretariat->exec(

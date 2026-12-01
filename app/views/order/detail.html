@@ -5009,10 +5009,10 @@
                         <check if="{{ @total_penawaran > 0 }}">
                             <span class="badge bg-secondary-subtle text-secondary border fw-normal">Total {{ @total_penawaran }}x Penawaran</span>
                         </check>
-                        <check if="{{ @order.status == 'permintaan_masuk' || (@order.jenis_layanan_opti == 'selulosa' && (!@tinjauan || @tinjauan.keputusan != 'dapat_dilaksanakan' || !@is_proposal_approved)) }}">
+                        <check if="{{ !@can_open_stage5 }}">
                             <span class="badge bg-light text-secondary border">Terkunci</span>
                         </check>
-                        <check if="{{ @order.status != 'permintaan_masuk' && (@order.jenis_layanan_opti != 'selulosa' || (@tinjauan && @tinjauan.keputusan == 'dapat_dilaksanakan' && @is_proposal_approved)) }}">
+                        <check if="{{ @can_open_stage5 }}">
                             <check if="{{ @penawaran }}">
                                 <check if="{{ @penawaran.status_respon_klien == 'deal' }}">
                                     <span class="badge bg-success">DEAL</span>
@@ -5036,22 +5036,28 @@
 
                 <div class="p-3">
                     <!-- Terkunci -->
-                    <check if="{{ @order.status == 'permintaan_masuk' || (@order.jenis_layanan_opti == 'selulosa' && (!@tinjauan || @tinjauan.keputusan != 'dapat_dilaksanakan' || !@is_proposal_approved)) }}">
+                    <check if="{{ !@can_open_stage5 }}">
                         <div class="py-3 text-center text-muted small">
-                            <check if="{{ @order.status == 'permintaan_masuk' }}">
-                                <i class="bi bi-lock-fill me-1"></i> Tahap ini terbuka setelah disposisi jenis layanan OPTI ditentukan.
+                            <check if="{{ @order.status == 'permintaan_masuk' || @order.status == 'draft_disimpan' || @order.jenis_layanan_opti == 'belum_ditentukan' }}">
+                                <i class="bi bi-lock-fill me-1"></i> Tahap ini terbuka setelah Formulir Pelayanan disubmit dan jenis layanan OPTI ditentukan.
                             </check>
-                            <check if="{{ @order.status != 'permintaan_masuk' && @order.jenis_layanan_opti == 'selulosa' && (!@tinjauan || @tinjauan.keputusan != 'dapat_dilaksanakan') }}">
-                                <i class="bi bi-lock-fill me-1"></i> Tahap ini terbuka setelah Kaji Ulang Kelayakan Teknis dinyatakan <strong>Dapat Dilaksanakan</strong> oleh Ketua Tim OPTI Selulosa.
+                            <check if="{{ @order.status == 'ditolak' || @order.status == 'batal' }}">
+                                <i class="bi bi-lock-fill me-1 text-danger"></i> Tahap ini terkunci karena order berstatus <strong>Ditolak / Batal</strong>.
                             </check>
-                            <check if="{{ @order.status != 'permintaan_masuk' && @order.jenis_layanan_opti == 'selulosa' && @tinjauan && @tinjauan.keputusan == 'dapat_dilaksanakan' && !@is_proposal_approved }}">
+                            <check if="{{ @order.status != 'permintaan_masuk' && @order.status != 'draft_disimpan' && @order.status != 'ditolak' && @order.status != 'batal' && @order.jenis_layanan_opti != 'belum_ditentukan' && !@is_tinjauan_done }}">
+                                <i class="bi bi-lock-fill me-1"></i> Tahap ini terbuka setelah Kaji Ulang Kelayakan Teknis dinyatakan <strong>Dapat Dilaksanakan</strong> oleh Ketua Tim OPTI.
+                            </check>
+                            <check if="{{ @order.status != 'permintaan_masuk' && @order.status != 'draft_disimpan' && @order.status != 'ditolak' && @order.status != 'batal' && @order.jenis_layanan_opti == 'selulosa' && @is_tinjauan_done && !@is_proposal_approved }}">
                                 <i class="bi bi-lock-fill me-1 text-warning"></i> Tahap ini terkunci. Dokumen proposal teknis OPTI Selulosa harus diisi, berkas diunggah, dan telah disetujui (ACC) oleh Ketua Tim OPTI Selulosa sebelum Surat Penawaran Resmi dapat diterbitkan.
+                            </check>
+                            <check if="{{ @order.status != 'permintaan_masuk' && @order.status != 'draft_disimpan' && @order.status != 'ditolak' && @order.status != 'batal' && @order.jenis_layanan_opti == 'lingkungan' && @is_tinjauan_done }}">
+                                <i class="bi bi-lock-fill me-1 text-warning"></i> Tahap ini terkunci. Kalkulasi Tarif &amp; Parameter OPTI Lingkungan harus disusun dan disetujui (ACC) oleh Ketua Tim OPTI Lingkungan sebelum Surat Penawaran Resmi dapat diterbitkan.
                             </check>
                         </div>
                     </check>
 
                     <!-- Terbuka -->
-                    <check if="{{ @order.status != 'permintaan_masuk' && (@order.jenis_layanan_opti != 'selulosa' || (@tinjauan && @tinjauan.keputusan == 'dapat_dilaksanakan' && @is_proposal_approved)) }}">
+                    <check if="{{ @can_open_stage5 }}">
                         
                         <!-- JIKA SUDAH ADA SURAT PENAWARAN -->
                         <check if="{{ @penawaran }}">
@@ -8307,7 +8313,7 @@ function tutup() { if (!dd) { return; } dd.classList.remove('open'); var b = dd.
                                             <i class="bi bi-file-earmark-pdf-fill me-1"></i> Unduh Berkas BAST
                                         </button>
                                     </check>
-                                    <check if="{{ @bast.status_bast != 'selesai' && (@is_tim_mitra || @is_admin_order || @is_superadmin) && (!@is_order_selesai || @can_koreksi) }}">
+                                    <check if="{{ @bast.status_bast != 'selesai' && @is_superadmin && (!@is_order_selesai || @can_koreksi) }}">
                                         <a href="{{ @BASE }}/order/{{ @order.id }}/bast/buat" class="btn btn-outline-secondary btn-sm fw-semibold shadow-xs d-inline-flex align-items-center gap-1">
                                             <i class="bi bi-pencil-square"></i> Edit / Selesaikan BAST
                                         </a>

@@ -270,7 +270,7 @@
         var a = dj(r.dikirim_at), buka = dj(r.dibuka_at), z = r.st === 'selesai' ? dj(r.selesai_at) : null;
         if (!a) { return h + '<div style="margin-top:3px;">' + sub('Disusun Ketua Tim') + '</div>'; }
         return h + '<div style="margin-top:3px;">' + sub('Dikirim ' + tt(a)) +
-            (buka ? sub('Dibuka Humas ' + tt(buka)) : (r.st === 'perlu' ? '<div class="text-warning-emphasis fw-bold" style="font-size:.69rem;line-height:1.25;">Belum dibuka Humas</div>' : '')) +
+            (buka ? sub('Dibuka Humas ' + tt(buka)) : ((r.st === 'perlu' || r.st === 'selesai') ? '<div class="text-warning-emphasis fw-bold" style="font-size:.69rem;line-height:1.25;">Belum dibuka Humas</div>' : '')) +
             (z ? sub('Selesai ' + tt(z)) : '') +
             sub(z ? 'Pengerjaan ' + lm(a, z) : 'Berjalan ' + lm(a, new Date()), true) + '</div>';
     }

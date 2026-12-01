@@ -475,13 +475,63 @@ $daftarPegawai = $arsipUser->find(
 
         if ($id > 0) {
             $sp->load(['id = ?', $id]);
-            if (!$sp->dry()) {
-                $existingOrderId = (int)($sp->order_id ?? 0);
-                if ($this->isPenawaranLocked($existingOrderId, $sp->cast())) {
-                    $this->setFlashError('Akses Ditolak: Surat penawaran sudah berstatus DEAL / Disposisi Keuangan / SPM / Selesai dan terkunci. Hubungi Superadmin untuk membuka izin edit.');
-                    $f3->reroute($existingOrderId > 0 ? "/order/{$existingOrderId}" : '/surat-penawaran');
-                    return;
-                }
+            if ($sp->dry()) {
+                $this->setFlashError('Surat penawaran tidak ditemukan.');
+                $f3->reroute('/surat-penawaran');
+                return;
+            }
+        }
+
+        // Prioritaskan order_id dari record SP yang ada agar input POST tidak dapat membajak order lain
+        $orderId = (!$sp->dry() && !empty($sp->order_id)) ? (int)$sp->order_id : (int)($f3->get('POST.order_id') ?? 0);
+        if ($orderId > 0) {
+            if ($this->isPenawaranLocked($orderId, !$sp->dry() ? $sp->cast() : null)) {
+                $this->setFlashError('Akses Ditolak: Surat penawaran sudah berstatus DEAL / Disposisi Keuangan / SPM / Selesai dan terkunci. Hubungi Superadmin untuk membuka izin edit.');
+                $f3->reroute("/order/{$orderId}");
+                return;
+            }
+
+            // Validasi prasyarat Tahap 3 (Kaji Kelayakan Layak) & Tahap 4 (Proposal / Tarif Disetujui)
+            $orderModelCheck = new \OrderLayanan($db);
+            $ordCheck = $orderModelCheck->getDetail($orderId);
+            if (!$ordCheck) {
+                $this->setFlashError("Order Layanan #{$orderId} tidak ditemukan.");
+                $f3->reroute('/surat-penawaran');
+                return;
+            }
+            if (in_array(strtolower((string)($ordCheck['status'] ?? '')), ['ditolak', 'batal'], true)) {
+                $this->setFlashError('Akses Ditolak: Order berstatus ditolak/batal dan tidak dapat dibuatkan surat penawaran.');
+                $f3->reroute("/order/{$orderId}");
+                return;
+            }
+            $tinjCheck = $orderModelCheck->getTinjauanKelayakan($orderId);
+            $isLayak = (($ordCheck['status_tinjauan'] ?? '') === 'layak')
+                || (!empty($tinjCheck) && empty($tinjCheck['is_draft']) && ($tinjCheck['keputusan'] ?? '') === 'dapat_dilaksanakan');
+            if (!$isLayak) {
+                $this->setFlashError('Akses Ditolak: Kaji Kelayakan Teknis (Tahap 3) harus dinyatakan Layak sebelum menerbitkan surat penawaran.');
+                $f3->reroute("/order/{$orderId}");
+                return;
+            }
+            $layananOrd = strtolower(trim((string)($ordCheck['jenis_layanan_opti'] ?? '')));
+            if ($layananOrd === 'selulosa') {
+                $propCheck = $orderModelCheck->getProposalRiset($orderId);
+                $isTahap4Ok = in_array($propCheck['status_proposal'] ?? '', ['disetujui', 'disetujui_ketua', 'disetujui_pimpinan'], true)
+                    || in_array($ordCheck['status_proposal_biaya'] ?? '', ['siap_penawaran', 'disetujui'], true);
+            } elseif ($layananOrd === 'lingkungan') {
+                $isTahap4Ok = in_array($ordCheck['status_proposal_biaya'] ?? '', ['siap_penawaran', 'disetujui'], true);
+            } else {
+                $isTahap4Ok = false;
+            }
+            if (!$isTahap4Ok) {
+                $this->setFlashError('Akses Ditolak: Tahap 4 (Proposal Teknis / Kalkulasi Tarif) harus disetujui Ketua Tim terlebih dahulu sebelum menerbitkan surat penawaran.');
+                $f3->reroute("/order/{$orderId}");
+                return;
+            }
+        } elseif (!$sp->dry()) {
+            if ($this->isPenawaranLocked(0, $sp->cast())) {
+                $this->setFlashError('Akses Ditolak: Surat penawaran sudah berstatus DEAL dan terkunci.');
+                $f3->reroute('/surat-penawaran');
+                return;
             }
         }
 
@@ -534,7 +584,6 @@ $daftarPegawai = $arsipUser->find(
             $f3->set('SESSION.flash_success', "Draf surat penawaran <strong>{$nomorSurat}</strong> berhasil disimpan.");
         }
 
-        $orderId = (int)($f3->get('POST.order_id') ?: ($sp->order_id ?? 0));
         if ($orderId > 0) {
             $sp->order_id = $orderId;
         }
@@ -566,15 +615,14 @@ $daftarPegawai = $arsipUser->find(
             $orderModel = new OrderLayanan($db);
             $order = $orderModel->getById($orderId);
             if ($order && !$order->dry()) {
-                $order->jenis_layanan_opti = $jenisLayanan;
-                if (!empty($sp->nama)) $order->pic = $sp->nama;
-                if (!empty($sp->alamat)) $order->alamat = $sp->alamat;
-                if (!empty($sp->perusahaan)) $order->nama_perusahaan = $sp->perusahaan;
-                if (!empty($sp->penjelasan)) $order->deskripsi = $sp->penjelasan;
-                if (!empty($sp->permintaan_melalui)) $order->media_permohonan = $sp->permintaan_melalui;
-                if ($action === 'kirim' && empty($order->status)) {
-                    $order->status = 'permintaan_masuk';
+                if (empty($order->jenis_layanan_opti) || $order->jenis_layanan_opti === 'belum_ditentukan') {
+                    $order->jenis_layanan_opti = $jenisLayanan;
                 }
+                if (empty($order->pic) && !empty($sp->nama)) $order->pic = $sp->nama;
+                if (empty($order->alamat) && !empty($sp->alamat)) $order->alamat = $sp->alamat;
+                if (empty($order->nama_perusahaan) && !empty($sp->perusahaan)) $order->nama_perusahaan = $sp->perusahaan;
+                if (empty($order->deskripsi) && !empty($sp->penjelasan)) $order->deskripsi = $sp->penjelasan;
+                if (empty($order->media_permohonan) && !empty($sp->permintaan_melalui)) $order->media_permohonan = $sp->permintaan_melalui;
                 $order->save();
             }
             $f3->reroute("/order/{$orderId}");
@@ -1459,7 +1507,7 @@ $daftarPegawai = $arsipUser->find(
             return;
         }
         $nomorSuratSp = trim((string)($sp['nomor_surat'] ?? ''));
-        if (($sp['status'] ?? 'draft') === 'draft' || $nomorSuratSp === '' || $nomorSuratSp === '...') {
+        if (($sp['status'] ?? 'draft') === 'draft' || $nomorSuratSp === '' || strpos($nomorSuratSp, '...') !== false || strpos($nomorSuratSp, '..') !== false) {
             $this->setFlashError('Respon klien belum dapat dicatat: Surat Penawaran masih berstatus Draf atau Nomor Surat resmi belum ditetapkan.');
             $f3->reroute("/order/{$orderId}");
             return;
@@ -1507,15 +1555,15 @@ $daftarPegawai = $arsipUser->find(
         $penawaranId = (int)($params['id'] ?? 0);
         $post = $f3->get('POST');
 
-        $statusRespon = $post['status_respon_klien'] ?? 'draft';
+        $statusRespon = strtolower(trim((string)($post['status_respon_klien'] ?? '')));
         $catatanNego  = trim($post['catatan_nego'] ?? '');
         $nominalRaw   = preg_replace('/[^0-9]/', '', (string)($post['nominal_penawaran'] ?? '0'));
         $nominalBaru  = (float)($nominalRaw ?: 0);
-        $orderId      = (int)($post['order_id'] ?? 0);
 
         $spModel = new SuratPenawaran($this->db);
         $spExisting = $spModel->getById($penawaranId);
-        $resolvedOrderId = $orderId > 0 ? $orderId : (int)($spExisting['order_id'] ?? 0);
+        // Selalu prioritaskan order_id dari DB record SP agar POST.order_id tidak bisa mem-bypass lock atau membajak order lain
+        $resolvedOrderId = !empty($spExisting['order_id']) ? (int)$spExisting['order_id'] : (int)($post['order_id'] ?? 0);
 
         if (!$this->canManagePenawaran()) {
             $this->setFlashError('Akses Ditolak: Hanya Tim Mitra Industri atau Superadmin yang berwenang memperbarui respon penawaran.');
@@ -1528,8 +1576,13 @@ $daftarPegawai = $arsipUser->find(
             $f3->reroute('/surat-penawaran');
             return;
         }
+        if (!in_array($statusRespon, ['terkirim', 'nego', 'deal', 'batal'], true)) {
+            $this->setFlashError('Status respon penawaran tidak valid.');
+            $f3->reroute($resolvedOrderId > 0 ? "/order/{$resolvedOrderId}" : '/surat-penawaran');
+            return;
+        }
         $nomorSuratResp = trim((string)($spExisting['nomor_surat'] ?? ''));
-        if (($spExisting['status'] ?? 'draft') === 'draft' || $nomorSuratResp === '' || $nomorSuratResp === '...') {
+        if (($spExisting['status'] ?? 'draft') === 'draft' || $nomorSuratResp === '' || strpos($nomorSuratResp, '...') !== false || strpos($nomorSuratResp, '..') !== false) {
             $this->setFlashError('Respon penawaran belum dapat dicatat: Surat Penawaran masih berupa Draf atau Nomor Surat resmi belum ditetapkan.');
             $f3->reroute($resolvedOrderId > 0 ? "/order/{$resolvedOrderId}" : '/surat-penawaran');
             return;
@@ -1544,14 +1597,14 @@ $daftarPegawai = $arsipUser->find(
             $hasil = $spModel->updateResponKlien($penawaranId, $statusRespon, $catatanNego, $nominalBaru);
 
             if ($statusRespon === 'deal') {
-                if ($orderId > 0) {
-                    \StageAudit::recordDisetujui($this->db, $orderId, 5, $this->getUserId() ?? 1, 'Pelanggan / Klien', 'Pelanggan', date('Y-m-d H:i:s'));
+                if ($resolvedOrderId > 0) {
+                    \StageAudit::recordDisetujui($this->db, $resolvedOrderId, 5, $this->getUserId() ?? 1, 'Pelanggan / Klien', 'Pelanggan', date('Y-m-d H:i:s'));
                     $orderModel = new \OrderLayanan($this->db);
-                    $order = $orderModel->getDetail($orderId);
+                    $order = $orderModel->getDetail($resolvedOrderId);
                     if ($order) {
                         $this->db->exec(
                             "UPDATE order_layanan SET status_penawaran = 'deal' WHERE id = ?",
-                            [1 => $orderId]
+                            [1 => $resolvedOrderId]
                         );
                     }
                 }
@@ -1562,7 +1615,7 @@ $daftarPegawai = $arsipUser->find(
                 $this->setFlashSuccess("Status respon klien berhasil diperbarui.");
             }
 
-            if ($orderId > 0) {
+            if ($resolvedOrderId > 0) {
                 $aksiLog = ($statusRespon === 'deal') ? 'deal_penawaran' : (($statusRespon === 'nego') ? 'nego_penawaran' : (($statusRespon === 'batal') ? 'batal_penawaran' : 'respon_penawaran'));
                 $nominalTampil = $nominalBaru > 0 ? $nominalBaru : ((float)($hasil['nominal'] ?? 0));
                 $descRespon = ($statusRespon === 'deal')
@@ -1570,14 +1623,14 @@ $daftarPegawai = $arsipUser->find(
                     : (($statusRespon === 'nego')
                         ? "Negosiasi Penawaran Klien" . ($nominalTampil > 0 ? " (Rp " . number_format($nominalTampil, 0, ',', '.') . ")" : "") . (!empty($catatanNego) ? " - Catatan: {$catatanNego}" : "")
                         : "Respon penawaran: " . strtoupper($statusRespon) . (!empty($catatanNego) ? " - Catatan: {$catatanNego}" : ""));
-                $this->logActivity($orderId, 'penawaran', $aksiLog, $descRespon);
-                $f3->reroute("/order/{$orderId}");
+                $this->logActivity($resolvedOrderId, 'penawaran', $aksiLog, $descRespon);
+                $f3->reroute("/order/{$resolvedOrderId}");
             } else {
                 $f3->reroute('/surat-penawaran');
             }
         } catch (\Exception $e) {
             $this->setFlashError('Gagal memperbarui respon penawaran: ' . $e->getMessage());
-            $f3->reroute($orderId > 0 ? "/order/{$orderId}" : '/surat-penawaran');
+            $f3->reroute($resolvedOrderId > 0 ? "/order/{$resolvedOrderId}" : '/surat-penawaran');
         }
     }
 
@@ -1587,7 +1640,20 @@ $daftarPegawai = $arsipUser->find(
      */
     public function disposisiKeuangan($f3, $params)
     {
-        $orderId = (int)($params['id'] ?? 0);
+        $paramId = (int)($params['id'] ?? 0);
+        $path = (string)$f3->get('PATH');
+        $spModel = new \SuratPenawaran($this->db);
+        $sp = null;
+        $orderId = 0;
+
+        // Bedakan route /surat-penawaran/@id/disposisi-keuangan (sp_id) vs /order/@id/penawaran/disposisi-keuangan (order_id)
+        if (strpos($path, '/surat-penawaran/') === 0) {
+            $sp = $spModel->getById($paramId);
+            $orderId = (int)($sp['order_id'] ?? 0);
+        } else {
+            $orderId = $paramId;
+        }
+
         if (!$this->canManagePenawaran()) {
             $this->setFlashError('Akses Ditolak: Hanya Tim Mitra Industri atau Superadmin yang berwenang mendisposisikan order ke Tim Keuangan.');
             $f3->reroute($orderId > 0 ? "/order/{$orderId}" : '/surat-penawaran');
@@ -1597,23 +1663,29 @@ $daftarPegawai = $arsipUser->find(
         $userNama = $_SESSION['nama_lengkap'] ?? ($_SESSION['nama_user'] ?? 'Tim Mitra');
 
         $orderModel = new \OrderLayanan($this->db);
-        $order = $orderModel->getDetail($orderId);
+        $order = $orderId > 0 ? $orderModel->getDetail($orderId) : null;
         if (!$order) {
             $this->setFlashError("Order Layanan #{$orderId} tidak ditemukan.");
             $f3->reroute('/order');
             return;
         }
 
-        $spModel = new \SuratPenawaran($this->db);
-        $sp = $spModel->getByOrderId($orderId);
+        if (!$sp) {
+            $sp = $spModel->getByOrderId($orderId);
+        }
         if (!$sp) {
             $this->setFlashError("Surat penawaran untuk order ini belum diterbitkan.");
             $f3->reroute("/order/{$orderId}");
             return;
         }
         $nomorSuratDisp = trim((string)($sp['nomor_surat'] ?? ''));
-        if (($sp['status'] ?? 'draft') === 'draft' || $nomorSuratDisp === '' || $nomorSuratDisp === '...') {
+        if (($sp['status'] ?? 'draft') === 'draft' || $nomorSuratDisp === '' || strpos($nomorSuratDisp, '...') !== false || strpos($nomorSuratDisp, '..') !== false) {
             $this->setFlashError("Gagal mendisposisikan ke Tim Keuangan: Surat Penawaran masih berupa draf atau Nomor Surat resmi belum diterbitkan.");
+            $f3->reroute("/order/{$orderId}");
+            return;
+        }
+        if (($sp['status_respon_klien'] ?? '') !== 'deal') {
+            $this->setFlashError("Gagal mendisposisikan ke Tim Keuangan: Status respon klien pada surat penawaran harus DEAL terlebih dahulu.");
             $f3->reroute("/order/{$orderId}");
             return;
         }
@@ -3390,8 +3462,16 @@ $daftarPegawai = $arsipUser->find(
             return;
         }
 
-        // Cek order dan status penguncian (disposisi keuangan / SPM / selesai)
-        $spRow = $this->db->exec('SELECT order_id FROM tb_surat_penawaran WHERE id = ?', [1 => $id]);
+        // Cek eksistensi SP, status DEAL, dan penguncian (disposisi keuangan / SPM / selesai)
+        $spRow = $this->db->exec('SELECT id, order_id, status, status_respon_klien FROM tb_surat_penawaran WHERE id = ?', [1 => $id]);
+        if (empty($spRow)) {
+            $gagal('Surat penawaran tidak ditemukan.');
+            return;
+        }
+        if (($spRow[0]['status'] ?? 'draft') === 'draft' || ($spRow[0]['status_respon_klien'] ?? '') !== 'deal') {
+            $gagal('Berkas persetujuan DEAL hanya dapat diunggah untuk surat penawaran yang sudah berstatus DEAL.');
+            return;
+        }
         $orderId = (int)($spRow[0]['order_id'] ?? 0);
         if ($orderId > 0 && $this->isPenawaranLocked($orderId, null, true)) {
             $gagal('Akses Ditolak: Order telah didisposisikan ke Keuangan / aktif SPM / Selesai. Penggantian berkas dokumen penawaran dikunci dan memerlukan izin Superadmin.');

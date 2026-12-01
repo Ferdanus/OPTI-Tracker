@@ -248,7 +248,7 @@ class PksMitraController extends Controller {
             \NotificationService::send($db, [
                 'order_id'        => $orderId,
                 'po_id'           => (int) (isset($po['po_id']) ? $po['po_id'] : (isset($po['id']) ? $po['id'] : 0)),
-                'target_role'     => 'tim_mitra',
+                'target_role'     => 'ketua_tim_mitra',
                 'target_layanan'  => 'semua',
                 'judul'           => 'Upload PKS Bertanda Tangan',
                 'pesan'           => $pesan,
@@ -258,8 +258,8 @@ class PksMitraController extends Controller {
                 'created_by'      => isset($_SESSION['user_id']) ? (int) $_SESSION['user_id'] : null,
                 'created_by_name' => $oleh,
             ]);
-            // push ke HP / browser (lonceng sudah ditangani NotificationService di atas)
-            \PoReviewController::kabari($db, self::idPeran($db, ['tim_mitra_industri', 'admin_order', 'tim_mitra', 'ketua_tim_mitra']), 'Upload PKS Bertanda Tangan', $pesan, '/pks-mitra', false);
+            // push ke HP / browser disamakan dengan penerima lonceng (Ketua Tim Mitra)
+            \PoReviewController::kabari($db, self::idPeran($db, ['ketua_tim_mitra']), 'Upload PKS Bertanda Tangan', $pesan, '/pks-mitra', false);
         } catch (\Throwable $e) {
             error_log('[PKS-MITRA] notifikasi PKS baru gagal: ' . $e->getMessage());
         }

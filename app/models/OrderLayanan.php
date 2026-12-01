@@ -2209,15 +2209,15 @@ class OrderLayanan extends \DB\SQL\Mapper {
             $namaUji    = trim($item['nama_pengujian'] ?? '');
             if (empty($namaUji)) continue;
 
-            $subLayanan = in_array($item['sub_layanan'] ?? '', array('uji_laboratorium', 'lpv', 'kajian_lab', 'konsultansi')) ? $item['sub_layanan'] : 'uji_laboratorium';
+            $subLayanan = in_array($item['sub_layanan'] ?? '', array('uji_laboratorium', 'lpv', 'kajian_lab', 'konsultansi', 'pendampingan'), true) ? $item['sub_layanan'] : 'uji_laboratorium';
             $metodeId   = !empty($item['metode_uji_id']) ? (int)$item['metode_uji_id'] : null;
             $standar    = trim($item['standar_rujukan'] ?? '');
-            $tarif      = (float)($item['tarif_per_sampel'] ?? 0.0);
+            $tarif      = max(0.0, (float)($item['tarif_per_sampel'] ?? 0.0));
             $jumlah     = max(1, (int)($item['jumlah_sampel'] ?? 1));
-            $totalItem  = $tarif * $jumlah;
             $durasiNilai= (isset($item['durasi_nilai']) && $item['durasi_nilai'] !== '' && $item['durasi_nilai'] !== null) ? (int)$item['durasi_nilai'] : null;
             $durasiSatuan = !empty($item['durasi_satuan']) ? trim($item['durasi_satuan']) : null;
             $durasiBulan= max(1, (int)($item['durasi_bulan'] ?? 1));
+            $totalItem  = ($subLayanan === 'pendampingan') ? ($tarif * $jumlah * $durasiBulan) : ($tarif * $jumlah);
             $isSub      = !empty($item['is_subkontrak']) ? 1 : 0;
             $labEks     = !empty($item['lab_eksternal_id']) ? (int)$item['lab_eksternal_id'] : null;
 
