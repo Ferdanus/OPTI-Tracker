@@ -366,10 +366,10 @@ class PoTtd
     /**
      * Isi ruang tanda tangan satu penanda tangan (PPK / Ketua Tim).
      *  - belum approve        : kosong
-     *  - mode layar           : gambar TTD (bila ada) + cap APPROVE miring di atasnya
+     *  - mode layar           : hanya cap APPROVE miring (tanpa gambar TTD)
      *  - mode cetak (PDF)     : hanya gambar TTD; tanpa gambar kosong (untuk tanda tangan basah)
      */
-    protected static function htmlRuangTtd($sudah, $uriGambar, $cetak, $gap)
+    protected static function htmlRuangTtd($sudah, $uriGambar, $cetak, $gap, $waktu = '')
     {
         if (!$sudah) { return '&nbsp;'; }
         $img = '';
@@ -377,17 +377,30 @@ class PoTtd
             $img = '<img src="' . $uriGambar . '" alt="" style="height:' . max(30, (int) $gap - 18) . 'px;max-width:100%">';
         }
         if ($cetak) { return $img !== '' ? $img : '&nbsp;'; }
-        if ($img === '') { return self::htmlCap(); }
-        // layar: cap APPROVE di belakang, gambar TTD menimpa di atasnya (goresan TTD tetap terbaca jelas)
-        return '<style>@media print{.ptd-cap-layar{display:none!important}}</style>'
-            . '<span style="position:relative;display:inline-block;line-height:0">'
-            . '<span class="ptd-cap-layar" style="position:absolute;left:50%;top:50%;z-index:1;line-height:1.2;-webkit-transform:translate(-50%,-50%);transform:translate(-50%,-50%);white-space:nowrap">' . self::htmlCap() . '</span>'
-            . '<span style="position:relative;z-index:2;display:inline-block">' . $img . '</span></span>';
+        // layar: hanya cap APPROVE. Gambar TTD tidak ditampilkan di layar; ia hanya ikut di PDF unduhan bila pengunduh memilihnya.
+        return self::htmlCap($waktu);
+    }
+
+    /** Waktu approve -> "3 DES 2026 · 09.41" (huruf kapital, untuk bagian bawah cap). Kosong / tidak terbaca = ''. */
+    protected static function teksWaktuCap($waktu)
+    {
+        $ts = strtotime((string) $waktu);
+        if (!$ts) { return ''; }
+        $bln = array('JAN', 'FEB', 'MAR', 'APR', 'MEI', 'JUN', 'JUL', 'AGU', 'SEP', 'OKT', 'NOV', 'DES');
+        return (int) date('j', $ts) . ' ' . $bln[(int) date('n', $ts) - 1] . ' ' . date('Y', $ts) . ' &middot; ' . date('H.i', $ts);
     }
 
     /** Tulisan APPROVE untuk ruang tanda tangan: hijau pudar, kecil, agak miring; tanpa opacity agar tampil di cetak dan PDF. */
-    protected static function htmlCap()
+    protected static function htmlCap($waktu = '')
     {
+        $w = self::teksWaktuCap($waktu);
+        // dengan waktu: cap dua bagian, APPROVE di atas dan tanggal + jam di bawah garis (satu kotak, ikut miring)
+        if ($w !== '') {
+            return '<span style="display:inline-block;border:2px solid #5b9a74;color:#5b9a74;font-family:Arial,Helvetica,sans-serif;line-height:1.2;-webkit-transform:rotate(-9deg);transform:rotate(-9deg)">'
+                . '<span style="display:block;font-weight:700;font-size:13px;letter-spacing:2px;padding:2px 9px 2px 11px">APPROVE</span>'
+                . '<span style="display:block;border-top:2px solid #5b9a74;font-weight:700;font-size:8px;letter-spacing:1px;padding:2px 6px;color:#4a8062;text-align:center;white-space:nowrap">' . $w . '</span>'
+                . '</span>';
+        }
         return '<span style="display:inline-block;border:2px solid #5b9a74;color:#5b9a74;font-family:Arial,Helvetica,sans-serif;font-weight:700;font-size:13px;letter-spacing:2px;padding:2px 9px;line-height:1.2;-webkit-transform:rotate(-9deg);transform:rotate(-9deg)">APPROVE</span>';
     }
 
@@ -396,8 +409,9 @@ class PoTtd
      * $bulanTahun = teks tanggal di atas tanda tangan, mis. "April 2026".
      * $o: ketuaBawaan (jabatan bila belum dipilih), gap (tinggi ruang tanda tangan, px),
      *     cap = ['ppk' => bool, 'ketua' => bool]: PPK / Ketua Tim sudah approve (Kepala Balai tidak diberi cap / TTD).
+     *     waktu = ['ppk' => 'Y-m-d H:i:s', 'ketua' => ...]: waktu approve, ditulis di bawah cap APPROVE (mode layar saja).
      *     ttd = ['ppk' => dataURI, 'ketua' => dataURI]: gambar tanda tangan pemilik akun yang approve (kosong bila belum upload).
-     *     mode = 'layar' (preview: TTD + cap APPROVE miring menimpa TTD, cap disembunyikan saat print browser) atau
+     *     mode = 'layar' (preview: hanya cap APPROVE miring) atau
      *            'cetak' (PDF / unduh: hanya TTD; tanpa TTD tidak ada apa-apa, ruangnya kosong untuk tanda tangan basah).
      */
     public static function htmlBlok(array $t, $bulanTahun, array $o = array())
@@ -410,9 +424,10 @@ class PoTtd
         $td = 'style="border:0;padding:0;vertical-align:top;text-align:center;font-weight:700;';
         $cap = (isset($o['cap']) && is_array($o['cap'])) ? $o['cap'] : array();
         $gambar = (isset($o['ttd']) && is_array($o['ttd'])) ? $o['ttd'] : array();
+        $waktu = (isset($o['waktu']) && is_array($o['waktu'])) ? $o['waktu'] : array();
         $cetak = (isset($o['mode']) && $o['mode'] === 'cetak');
-        $capPpk = self::htmlRuangTtd(!empty($cap['ppk']), isset($gambar['ppk']) ? (string) $gambar['ppk'] : '', $cetak, $gap);
-        $capKetua = self::htmlRuangTtd(!empty($cap['ketua']), isset($gambar['ketua']) ? (string) $gambar['ketua'] : '', $cetak, $gap);
+        $capPpk = self::htmlRuangTtd(!empty($cap['ppk']), isset($gambar['ppk']) ? (string) $gambar['ppk'] : '', $cetak, $gap, isset($waktu['ppk']) ? (string) $waktu['ppk'] : '');
+        $capKetua = self::htmlRuangTtd(!empty($cap['ketua']), isset($gambar['ketua']) ? (string) $gambar['ketua'] : '', $cetak, $gap, isset($waktu['ketua']) ? (string) $waktu['ketua'] : '');
         return '<div class="ptd-blok" style="margin-top:18px;font-weight:700;page-break-inside:avoid">'
             . '<div style="text-align:right;margin-bottom:14px;font-weight:400">' . $kota . ',&nbsp;&nbsp; ' . $tgl . '</div>'
             . '<table style="width:100%;border-collapse:collapse;table-layout:fixed;border:0"><tr>'

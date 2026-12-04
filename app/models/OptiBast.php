@@ -193,6 +193,7 @@ class OptiBast extends \DB\SQL\Mapper {
         'mengetahui_nama'          => "VARCHAR(150) NOT NULL DEFAULT ''",
         'mengetahui_jabatan'       => "VARCHAR(150) NOT NULL DEFAULT ''",
         'pks_nomor'                => "VARCHAR(120) NOT NULL DEFAULT ''",
+        'pks_nomor_p1'             => 'VARCHAR(120) NULL',      // nomor perjanjian versi klien yang diisi / diubah di BAST (NULL = ikut PKS)
         'pks_tanggal'              => 'DATE NULL',
         'dikirim_at'               => 'DATETIME NULL',          // Katim mengirim BAST ke Humas
         'dikirim_oleh'             => 'INT UNSIGNED NULL',
@@ -378,7 +379,7 @@ class OptiBast extends \DB\SQL\Mapper {
             self::pastikanSkema($db);
             $urut = ($status === self::ST_SELESAI) ? 'COALESCE(b.dikirim_at, b.updated_at) DESC, b.id DESC' : 'b.dikirim_at DESC, b.id DESC';
             return (array) $db->exec(
-                "SELECT b.id, b.order_id, b.nomor_bast, b.nomor_urut, b.tanggal_bast, b.status_bast, b.pihak_pertama_perusahaan, b.judul_pekerjaan, b.pks_nomor,
+                "SELECT b.id, b.order_id, b.nomor_bast, b.nomor_urut, b.tanggal_bast, b.status_bast, b.pihak_pertama_perusahaan, b.judul_pekerjaan, b.pks_nomor, b.file_dokumen_bast,
                         b.pihak_kedua_nama, b.dikirim_at, b.dibuka_humas_at, b.updated_at, o.nomor_order, o.jenis_layanan_opti, u.nama_user AS pengirim
                  FROM opti_bast b JOIN order_layanan o ON o.id = b.order_id LEFT JOIN tb_arsipuser u ON u.id_user = b.dikirim_oleh
                  WHERE b.status_bast = ? ORDER BY " . $urut,
@@ -388,6 +389,11 @@ class OptiBast extends \DB\SQL\Mapper {
             error_log('[BAST] daftarHumas: ' . $e->getMessage());
             return array();
         }
+    }
+
+    /** Simpan lokasi dokumen BAST bertanda tangan (diunggah dari daftar BAST Humas). updated_at sengaja dibiarkan: dipakai sebagai waktu BAST selesai. */
+    public function simpanBerkas($id, $path) {
+        $this->db->exec('UPDATE opti_bast SET file_dokumen_bast = ?, updated_at = updated_at WHERE id = ?', array(1 => $path, 2 => (int) $id));
     }
 
     /** Jumlah BAST yang sudah dikirim Katim tetapi belum dibuka Humas (badge menu Humas). Humas hanya menerima BAST: yang lama berstatus kirim dan yang baru langsung selesai dihitung sama. */
@@ -412,7 +418,7 @@ class OptiBast extends \DB\SQL\Mapper {
     public function simpanFormulir(array $d, $idLama = null) {
         $kolom = array('nomor_bast', 'nomor_urut', 'id_nomor_urut', 'tanggal_bast', 'pihak_pertama_nama', 'pihak_pertama_jabatan', 'pihak_pertama_perusahaan',
                        'pihak_pertama_alamat', 'pihak_kedua_nama', 'pihak_kedua_jabatan', 'pihak_kedua_nip', 'judul_pekerjaan', 'mengetahui_nama',
-                       'mengetahui_jabatan', 'pks_nomor', 'pks_tanggal', 'file_dokumen_bast', 'status_bast');
+                       'mengetahui_jabatan', 'pks_nomor', 'pks_nomor_p1', 'pks_tanggal', 'file_dokumen_bast', 'status_bast');
         $nilai = array();
         foreach ($kolom as $k) { $nilai[$k] = array_key_exists($k, $d) ? $d[$k] : null; }
         if ($idLama) {

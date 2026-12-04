@@ -121,6 +121,41 @@
     .dbh-t .dbh-act { flex-wrap: nowrap; }
     .dbh-b.pri { background: var(--dbh-primary); border-color: var(--dbh-primary); color: #fff; }
     .dbh-b.pri:hover { background: #1e293b; color: #fff; }
+    /* dokumen BAST bertanda tangan: tombol klip di Aksi, chip nama file di Keterangan, modal periksa */
+    .dbh-b.ic { position: relative; }
+    .dbh-dot { position: absolute; top: -4px; right: -4px; width: 10px; height: 10px; border-radius: 50%; background: #f59e0b; border: 2px solid #fff; }
+    .dbh-dot.ok { background: #22c55e; }
+    .dbh-chip.kosong { background: #f8fafc; border: 1px dashed #cbd5e1; color: #94a3b8; font-weight: 600; }
+    a.dbh-chip.ok { text-decoration: none; max-width: 250px; }
+    a.dbh-chip.ok span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    a.dbh-chip.ok:hover { background: #d1fae5; }
+    .ttd-bk { position: fixed; inset: 0; background: rgba(15,23,42,.5); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 2000; }
+    .ttd-md { background: #fff; border-radius: 16px; box-shadow: 0 24px 60px rgba(15,23,42,.35); width: 100%; max-width: 960px; max-height: calc(100vh - 32px); display: flex; flex-direction: column; overflow: hidden; }
+    .ttd-mh { padding: 14px 18px; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .ttd-mh h3 { margin: 0; font-size: 1rem; font-weight: 700; } .ttd-mh p { margin: 2px 0 0; color: #64748b; font-size: .78rem; }
+    .ttd-mh .ttd-x { background: none; border: 0; font-size: 1.5rem; line-height: 1; cursor: pointer; color: #64748b; padding: 0 4px; }
+    .ttd-mb { padding: 16px 18px; overflow: auto; flex: 1; }
+    .ttd-mf { padding: 12px 18px; border-top: 1px solid #e2e8f0; display: flex; gap: 8px; justify-content: flex-end; align-items: center; background: #f8fafc; flex-wrap: wrap; }
+    .ttd-mf .ttd-sp { flex: 1; font-size: .74rem; color: #64748b; min-width: 150px; }
+    .ttd-two { display: grid; grid-template-columns: 1.5fr 1fr; gap: 18px; }
+    @media (max-width: 760px) { .ttd-two { grid-template-columns: 1fr; } }
+    .ttd-pv { border: 1px solid #e2e8f0; border-radius: 10px; background: #e2e8f0; overflow: hidden; position: relative; }
+    .ttd-pv iframe { width: 100%; height: 440px; border: 0; display: block; position: relative; z-index: 1; background: transparent; }
+    .ttd-pv .ttd-fb { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: #64748b; font-size: .78rem; text-align: center; padding: 20px; }
+    .ttd-dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; font-size: .82rem; margin: 0 0 14px; }
+    .ttd-dl dt { color: #64748b; font-weight: 400; } .ttd-dl dd { margin: 0; font-weight: 600; word-break: break-word; }
+    .ttd-ok { border: 1px solid #bbf7d0; background: #f0fdf4; border-radius: 10px; padding: 10px 12px; font-size: .78rem; margin-bottom: 12px; }
+    .ttd-ok b { display: block; color: #166534; margin-bottom: 3px; }
+    .ttd-ok code { background: #e2e8f0; padding: 2px 7px; border-radius: 6px; font-size: .76rem; color: #0f172a; word-break: break-all; }
+    .ttd-wn { border: 1px solid #fde68a; background: #fffbeb; color: #92400e; border-radius: 10px; padding: 9px 12px; font-size: .78rem; margin-bottom: 12px; }
+    .ttd-er { border: 1px solid #fecaca; background: #fef2f2; color: #991b1b; border-radius: 10px; padding: 10px 12px; font-size: .82rem; margin-bottom: 12px; }
+    .ttd-prog { height: 5px; border-radius: 99px; background: #e2e8f0; overflow: hidden; width: 100%; } .ttd-prog i { display: block; height: 100%; width: 40%; background: #334155; animation: ttdJalan 1s ease-in-out infinite alternate; }
+    @keyframes ttdJalan { from { margin-left: 0; } to { margin-left: 60%; } }
+    .ttd-toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: #1e293b; color: #fff; padding: 9px 16px; border-radius: 10px; font-size: .82rem; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 2100; max-width: 90vw; }
+    .ttd-toast.on { opacity: 1; } .ttd-toast.gagal { background: #b91c1c; }
+    .ttd-md .dbh-b { border: 1px solid #cbd5e1; background: #fff; color: #1e293b; }
+    .ttd-md .dbh-b.pri { background: #334155; border-color: #334155; color: #fff; }
+    .ttd-md .dbh-b:disabled { opacity: .45; cursor: not-allowed; }
     .dbh-empty { padding: 42px 16px; text-align: center; color: var(--dbh-muted); }
     .dbh-empty i { font-size: 2rem; display: block; margin-bottom: 8px; opacity: .6; }
     .dbh-ft { padding: 10px 14px; font-size: .78rem; color: var(--dbh-muted); border-top: 1px solid var(--dbh-border); }
@@ -292,6 +327,12 @@
         return '<span class="dbh-chip alur ok"><i class="bi bi-check2-circle"></i> BAST Selesai</span>';
     }
     /* Keterangan: bentuk dan isinya sama dengan kolom Keterangan di Daftar Order (Pelaksana, status tebal, catatan + penanda baca) */
+    /* chip dokumen BAST bertanda tangan (menggantikan chip nomor BAST): nama file yang diunggah, diklik untuk membuka */
+    function ttdChip(r) {
+        return r.file_ttd
+            ? '<a class="dbh-chip ok" href="' + esc(r.file_ttd_url) + '" target="_blank" rel="noopener" title="Buka dokumen BAST yang sudah ditandatangani"><i class="bi bi-file-earmark-pdf"></i><span>' + esc(r.file_ttd) + '</span></a>'
+            : '<span class="dbh-chip kosong"><i class="bi bi-paperclip"></i> Belum ditandatangani</span>';
+    }
     function keterangan(r) {
         var h = '';
         if (r.ket_pelaksana || r.ket_aksi) {
@@ -306,7 +347,7 @@
         } else if (r.st === 'draft') {
             h = '<div class="dbh-sub">Belum dikirim Ketua Tim' + (r.katim ? ' (' + esc(r.katim) + ')' : '') + '</div>';
         }
-        if (r.st === 'selesai') { h += '<div style="margin-top:4px;"><span class="dbh-chip ok"><i class="bi bi-patch-check"></i> ' + esc(r.nomor_bast) + '</span> <span class="dbh-sub">' + esc(tgl(r.tanggal_bast)) + '</span></div>'; }
+        if (r.st === 'selesai' || r.file_ttd) { h += '<div style="margin-top:4px;">' + ttdChip(r) + ' <span class="dbh-sub">' + esc(tgl(r.tanggal_bast)) + '</span></div>'; }
         return h;
     }
     /* tombol utama di Aksi: saat disentuh muncul kotak kecil "Status BAST di Humas" (dikirim dan dibuka kapan) */
@@ -316,10 +357,11 @@
         /* tombol utama membuka slide BAST (tampilan seperti slide PO); tombol Selesaikan BAST ada di dock bawah slide */
         /* urutan tombol sama dengan halaman PKS: bisa diedit = Edit BAST di depan, ikon mata (Lihat BAST), lalu Detail; belum bisa diedit = Lihat BAST di depan, tempat kosong tak terlihat (supaya Detail tetap sejajar), lalu Detail */
         var mata = '<button type="button" class="dbh-b ic" data-lihat="' + r.id + '" title="Lihat BAST" aria-label="Lihat BAST"><i class="bi bi-eye"></i></button>';
+        var klip = r.boleh_unggah ? '<button type="button" class="dbh-b ic" data-ttd="' + r.id + '" title="' + (r.file_ttd ? 'Ganti dokumen ditandatangani' : 'Unggah dokumen ditandatangani') + '" aria-label="Unggah dokumen ditandatangani"><i class="bi bi-paperclip"></i><span class="dbh-dot' + (r.file_ttd ? ' ok' : '') + '"></span></button>' : '';
         if (r.boleh_edit) {
-            return tipAksi(r, '<a class="dbh-b pri" href="' + esc(r.url_isi) + '"><i class="bi bi-pencil-square"></i> Edit BAST</a>') + mata + detailBtn(r);
+            return tipAksi(r, '<a class="dbh-b pri" href="' + esc(r.url_isi) + '"><i class="bi bi-pencil-square"></i> Edit BAST</a>') + mata + klip + detailBtn(r);
         }
-        return tipAksi(r, '<button type="button" class="dbh-b pri" data-lihat="' + r.id + '"><i class="bi bi-eye"></i> Lihat BAST</button>') + '<span class="dbh-b ic" style="visibility:hidden;" aria-hidden="true"></span>' + detailBtn(r);
+        return tipAksi(r, '<button type="button" class="dbh-b pri" data-lihat="' + r.id + '"><i class="bi bi-eye"></i> Lihat BAST</button>') + (klip || '<span class="dbh-b ic" style="visibility:hidden;" aria-hidden="true"></span>') + detailBtn(r);
     }
     function cariBast(id) { var a = DATA.perlu.concat(DATA.draft, DATA.selesai); for (var i = 0; i < a.length; i++) { if (String(a[i].id) === String(id)) { return a[i]; } } return null; }
     /* konfigurasi tampilan slide: badge, info, alur, dan dock tombol aksi (kontrak/_slide_chrome.html) */
@@ -408,6 +450,7 @@
         if ((el = e.target.closest('[data-pm]'))) { S.mode = el.getAttribute('data-pm'); gambar(); return; }
         if (e.target.closest('#dbhReset')) { reset(); }
         if ((el = e.target.closest('[data-lihat]'))) { bukaSlide(el.getAttribute('data-lihat')); }
+        if ((el = e.target.closest('[data-ttd]'))) { pilihTtd(el.getAttribute('data-ttd')); }
     });
     document.addEventListener('click', function (e) { if (!e.target.closest('#dbhPerWrap')) { bukaPer(false); } });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('dbhPerPanel').hidden) { bukaPer(false); } });
@@ -416,6 +459,60 @@
     [['dbhBln', 'bln'], ['dbhThn', 'thn'], ['dbhDB', 'db'], ['dbhDT', 'dt'], ['dbhSB', 'sb'], ['dbhST', 'st']].forEach(function (x) {
         $(x[0]).addEventListener('change', function () { S[x[1]] = +this.value; gambar(); });
     });
+    /* ---------- unggah dokumen BAST bertanda tangan (PDF): pilih berkas, modal periksa, simpan ---------- */
+    var BASE = '{{ @BASE }}', CSRF = '{{ @csrf_token }}', TTD_MAKS = 10 * 1024 * 1024, ttdUrl = null;
+    function namaTtd(pt) {   /* sama dengan server: bast_PT_Nama_Perusahaan.pdf */
+        var m = String(pt || '').trim().match(/^(PT|CV)\.?\s+(.*)$/i), d = m ? m[1].toUpperCase() + ' ' : '';
+        var s = (d + (m ? m[2] : String(pt || '')).trim()).replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+        return 'bast_' + (s || 'dokumen').slice(0, 100) + '.pdf';
+    }
+    function ukuranTtd(b) { return b >= 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
+    function toastTtd(t, gagal) {
+        var e = $('dbhTtdToast'); if (!e) { e = document.createElement('div'); e.id = 'dbhTtdToast'; document.body.appendChild(e); }
+        e.className = 'ttd-toast on' + (gagal ? ' gagal' : ''); e.textContent = t;
+        clearTimeout(toastTtd.t); toastTtd.t = setTimeout(function () { e.classList.remove('on'); }, 2800);
+    }
+    function tutupTtd() { if (ttdUrl) { URL.revokeObjectURL(ttdUrl); ttdUrl = null; } var m = $('dbhTtdMod'); if (m && m.parentNode) { m.parentNode.removeChild(m); } }
+    function pilihTtd(id) {
+        var inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.pdf,application/pdf';
+        inp.onchange = function () { if (inp.files && inp.files[0]) { periksaTtd(id, inp.files[0]); } };
+        inp.click();
+    }
+    function periksaTtd(id, file) {
+        var r = cariBast(id); if (!r) { return; }
+        tutupTtd();
+        var pdf = /\.pdf$/i.test(file.name) || file.type === 'application/pdf';
+        var galat = !pdf ? 'Berkas harus berformat PDF. Yang kamu pilih: ' + file.name + '.' : (file.size > TTD_MAKS ? 'Ukuran berkas ' + ukuranTtd(file.size) + ' melebihi batas 10 MB.' : '');
+        ttdUrl = galat ? null : URL.createObjectURL(file);
+        var baru = namaTtd(r.perusahaan), noPks = r.pks_nomor || r.nomor_bast || '-';
+        var info = '<dl class="ttd-dl"><dt>Perusahaan</dt><dd>' + esc(r.perusahaan || '-') + '</dd><dt>Nomor PKS</dt><dd>' + esc(noPks) + '</dd><dt>Berkas dipilih</dt><dd>' + esc(file.name) + ' (' + ukuranTtd(file.size) + ')</dd></dl>';
+        var timpa = r.file_ttd ? '<div class="ttd-wn">Order ini sudah punya dokumen ditandatangani (<b>' + esc(r.file_ttd) + '</b>). Kalau disimpan, dokumen lama akan diganti.</div>' : '';
+        var simpanSbg = '<div class="ttd-ok"><b>Akan disimpan sebagai</b><code>' + esc(baru) + '</code></div>';
+        var kiri = galat ? '<div class="ttd-er">' + esc(galat) + '</div>' : '<div class="ttd-pv"><div class="ttd-fb"><b>Pratinjau PDF</b><span>' + esc(file.name) + '</span></div><iframe title="Pratinjau dokumen" src="' + ttdUrl + '#toolbar=0"></iframe></div>';
+        var el = document.createElement('div'); el.id = 'dbhTtdMod'; el.className = 'ttd-bk';
+        el.innerHTML = '<div class="ttd-md" role="dialog" aria-modal="true" aria-label="Periksa dokumen ditandatangani"><div class="ttd-mh"><div><h3>Periksa dokumen ditandatangani</h3><p>Cek dulu sebelum disimpan ke BAST ' + esc(noPks) + '</p></div><button type="button" class="ttd-x" data-t aria-label="Tutup">&times;</button></div>' +
+            '<div class="ttd-mb"><div class="ttd-two"><div>' + kiri + '</div><div>' + info + timpa + (galat ? '' : simpanSbg) + '</div></div></div>' +
+            '<div class="ttd-mf"><span class="ttd-sp" data-sp>Setelah disimpan, nama file mengikuti nama perusahaan.</span><button type="button" class="dbh-b" data-t>Batal</button><button type="button" class="dbh-b" data-ulang>Pilih ulang</button><button type="button" class="dbh-b pri" data-simpan' + (galat ? ' disabled' : '') + '>Simpan</button></div></div>';
+        document.body.appendChild(el);
+        el.addEventListener('click', function (e) {
+            if (e.target === el || e.target.closest('[data-t]')) { tutupTtd(); return; }
+            if (e.target.closest('[data-ulang]')) { tutupTtd(); pilihTtd(id); return; }
+            var sv = e.target.closest('[data-simpan]');
+            if (!sv || sv.disabled) { return; }
+            sv.disabled = true; sv.textContent = 'Menyimpan...';
+            var sp = el.querySelector('[data-sp]'); sp.innerHTML = '<div class="ttd-prog"><i></i></div>';
+            var fd = new FormData(); fd.append('csrf_token', CSRF); fd.append('file_bast', file);
+            fetch(BASE + '/order/' + r.order_id + '/bast/ttd', { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+                .then(function (res) { return res.json().catch(function () { return { ok: false, pesan: 'Respons server tidak terbaca (kode ' + res.status + ').' }; }); })
+                .then(function (j) {
+                    if (j && j.ok) { r.file_ttd = j.file; r.file_ttd_url = j.url; tutupTtd(); gambar(); toastTtd('Tersimpan sebagai ' + j.file); }
+                    else { sv.disabled = false; sv.textContent = 'Simpan'; sp.innerHTML = '<span style="color:#b91c1c;font-weight:600;">' + esc((j && j.pesan) || 'Gagal menyimpan dokumen.') + '</span>'; }
+                })
+                .catch(function () { sv.disabled = false; sv.textContent = 'Simpan'; sp.innerHTML = '<span style="color:#b91c1c;font-weight:600;">Gagal terhubung ke server. Coba lagi.</span>'; });
+        });
+    }
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('dbhTtdMod')) { tutupTtd(); } });
+
     /* popover "Status BAST di Humas": satu elemen bersama, posisi fixed supaya tidak terpotong kotak tabel */
     var tipEl = document.createElement('div'); tipEl.id = 'dbhTipPop'; tipEl.setAttribute('role', 'tooltip'); document.body.appendChild(tipEl);
     function tipBuka(t) {

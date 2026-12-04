@@ -214,7 +214,7 @@
             <h6 class="m-0 fw-bold text-dark d-flex align-items-center gap-2 font-display">
                 <span class="badge bg-primary-subtle text-primary rounded-pill px-2 py-0.5 small fw-bold">10</span>
                 <i class="bi bi-journal-check text-primary fs-5"></i> Laporan Akhir
-                <span class="badge bg-info-subtle text-info border border-info-subtle fw-semibold">Opsional</span>
+                <span class="badge bg-danger-subtle text-danger border border-danger-subtle fw-semibold">Wajib</span>
             </h6>
         </div>
         <span id="laStatus"></span>
@@ -342,11 +342,11 @@
                 acts += '<a class="kt-btn pri" data-a="lihat" target="_blank" rel="noopener" href="' + esc(S.url.lihat) + '"><i class="bi bi-eye"></i>Lihat laporan</a>' +
                         unduhMenu();
             } else if (S.boleh && !S.bast) {
-                acts += '<button type="button" class="kt-btn" data-a="pilih"><i class="bi bi-upload"></i>Unggah laporan (jika nanti ada)</button>';
+                acts += '<button type="button" class="kt-btn" data-a="pilih"><i class="bi bi-upload"></i>Unggah laporan</button>';
             }
             h = '<div class="la-body"><div class="kt-doc lad-doc">' + thumb +
                 '<div style="min-width:0;"><h5 class="kt-doc-st"><span class="ck"><i class="bi bi-check-lg"></i></span>Order selesai</h5>' +
-                '<p class="lad-sub">' + (S.ada ? 'Laporan akhir tersimpan.' : 'Diselesaikan tanpa laporan akhir (boleh, laporan ini opsional).') + '</p>' +
+                '<p class="lad-sub">' + (S.ada ? 'Laporan akhir tersimpan.' : 'Diselesaikan tanpa laporan akhir (order lama, sebelum laporan akhir diwajibkan).') + '</p>' +
                 '<div class="kt-grid">' +
                     '<div><small>Diselesaikan oleh</small><span>' + (S.selesai_oleh ? esc(S.selesai_oleh) : '-') + '</span></div>' +
                     '<div><small>Tanggal</small><span>' + (S.selesai_at ? esc(S.selesai_at) : '-') + '</span></div>' +
@@ -357,16 +357,16 @@
                 '</div></div></div>';
         } else if (!S.boleh) {
             st = '<span class="badge bg-light text-secondary border"><i class="bi bi-hourglass-split me-1"></i> Menunggu Ketua Pelaksana / Ketua Tim</span>';
-            h = '<div class="la-body"><div class="la-kunci" style="text-align:left"><i class="bi bi-hourglass-split me-1"></i>Pengujian berjalan. Ketua Pelaksana atau Ketua Tim dapat meng-upload laporan akhir (opsional) lalu menekan <strong>Selesai</strong>.</div>' +
+            h = '<div class="la-body"><div class="la-kunci" style="text-align:left"><i class="bi bi-hourglass-split me-1"></i>Pengujian berjalan. Ketua Pelaksana atau Ketua Tim dapat meng-upload laporan akhir (wajib) lalu menekan <strong>Selesai</strong>.</div>' +
                 (S.ada ? '<div class="mt-3">' + chip(false) + '</div>' : '') + '</div>';
         } else {
             st = '<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle"><i class="bi bi-hourglass-split me-1"></i> Menunggu penyelesaian</span>';
             var area = S.ada
                 ? chip(true)
-                : '<div class="la-drop" id="laDrop" data-a="pilih"><span class="la-arr">&#8593;</span><div><b>Upload Laporan Akhir (PDF)</b>Klik atau seret file ke sini, nanti diperiksa dulu sebelum diupload. Tidak wajib, boleh dikosongkan kalau laporannya rahasia.</div></div>';
+                : '<div class="la-drop" id="laDrop" data-a="pilih"><span class="la-arr">&#8593;</span><div><b>Upload Laporan Akhir (PDF)</b>Klik atau seret file ke sini, nanti diperiksa dulu sebelum diupload. Wajib diunggah sebelum order bisa diselesaikan.</div></div>';
             h = '<div class="la-body">' + (pesan ? '<div class="la-pesan">' + esc(pesan) + '</div>' : '') + area + '</div>' +
-                '<div class="la-foot"><span class="la-ht">' + (up === 1 ? 'Menunggu unggahan selesai&hellip;' : (S.ada ? 'Periksa file, lalu tekan Selesai.' : 'Belum ada laporan, order tetap bisa diselesaikan.')) + '</span><span class="la-sp"></span>' +
-                '<button type="button" class="btn btn-dark fw-semibold px-3" data-a="selesai"' + (up === 1 ? ' disabled' : '') + '>' + (S.ada ? 'Selesai' : 'Selesai tanpa laporan') + '</button></div>';
+                '<div class="la-foot"><span class="la-ht">' + (up === 1 ? 'Menunggu unggahan selesai&hellip;' : (S.ada ? 'Periksa file, lalu tekan Selesai.' : 'Upload laporan akhir dulu, baru order bisa diselesaikan.')) + '</span><span class="la-sp"></span>' +
+                '<button type="button" class="btn btn-dark fw-semibold px-3" data-a="selesai"' + ((up === 1 || !S.ada) ? ' disabled' : '') + (S.ada ? '' : ' title="Upload laporan akhir dulu"') + '>Selesai</button></div>';
         }
         elStatus.innerHTML = st;
         elBody.innerHTML = h;
@@ -802,7 +802,7 @@
         var k2 = a.getAttribute('data-a');
         if (k2 === 'lihat') { if (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1) { return; } e.preventDefault(); slBuka(); }
         else if (k2 === 'pilih' || k2 === 'ganti') { inp.click(); }
-        else if (k2 === 'selesai') { dialogSelesai(); }
+        else if (k2 === 'selesai') { if (S.ada) { dialogSelesai(); } }
         else if (k2 === 'hapus') { dialogHapus(); }
     });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { tutupMenuLa(); if (modal && !sedangKirim) { tutup(); } else if (!elFv.hidden) { tutupFv(); } else { slTutup(); } } });

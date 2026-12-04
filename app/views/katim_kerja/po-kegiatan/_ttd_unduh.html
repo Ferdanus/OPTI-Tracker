@@ -1,0 +1,222 @@
+<!-- Dialog pilihan tanda tangan saat mengunduh / mencetak PO OPTI.
+     Dua kartu: "Dengan tanda tangan" (gambar ttd penandatangan ikut tercetak) atau "Tanpa tanda tangan" (kolom dikosongkan untuk tanda tangan basah).
+     Di layar sistem PO hanya menampilkan cap APPROVE; gambar ttd hanya ikut di PDF unduhan bila dipilih.
+     Pemilik ttd (Ketua Tim / PPK BLU yang approve) yang belum punya gambar boleh mengunggah di dialog: dipakai sekali saja, atau disimpan di Profil.
+     Dipakai oleh: tombol Unduh slide PO (window.optiUnduhPo) dan tombol Unduh / Cetak modal pratinjau universal untuk /po-kegiatan/@id/cetak. -->
+<style>
+.ott-ov{position:fixed;inset:0;z-index:2100;background:rgba(15,23,42,.5);display:grid;place-items:center;padding:16px;font-family:inherit}
+.ott-dlg{background:#fff;color:#0f172a;border-radius:14px;width:min(520px,100%);max-height:calc(100vh - 32px);overflow:auto;box-shadow:0 24px 60px rgba(15,23,42,.35);font-size:14px;line-height:1.45}
+.ott-hd{padding:14px 18px;border-bottom:1px solid #e2e8f0;font-weight:700;font-size:15px}
+.ott-bd{padding:16px 18px;display:grid;gap:12px}
+.ott-ft{padding:12px 18px;border-top:1px solid #e2e8f0;display:flex;justify-content:flex-end;gap:8px}
+.ott-cards{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ott-pick{border:1px solid #e2e8f0;border-radius:12px;padding:12px;cursor:pointer;display:grid;gap:8px;align-content:start;background:#fff}
+.ott-pick.on{border-color:#1e293b;box-shadow:0 0 0 1px #1e293b}
+.ott-pick.off{opacity:.55;cursor:not-allowed}
+.ott-top{display:flex;gap:8px;align-items:center;font-weight:600;font-size:13px}
+.ott-top input{accent-color:#1e293b;width:16px;height:16px;margin:0}
+.ott-mini{min-height:54px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;border-radius:8px;background:#f1f5f9;padding:8px;font-size:12px;text-align:center;color:#475569}
+.ott-mini.blank{background:#fff;border:1px dotted #94a3b8}
+.ott-mini.doc{display:block;padding:0;background:none;min-height:0}
+.ott-doc{display:flex;gap:8px;justify-content:space-around;background:#fff;border:1px solid #cbd5e1;border-radius:6px;padding:8px 6px 6px;font-family:'Times New Roman',Times,serif;font-size:10px;color:#000;box-shadow:0 1px 4px rgba(15,23,42,.08)}
+.ott-col{flex:1;text-align:center;min-width:0}
+.ott-sg{height:36px;display:grid;place-items:center;font-family:system-ui,sans-serif;font-size:9px;color:#94a3b8}
+.ott-sg svg{height:32px}
+.ott-col i{display:block;height:1px;background:#000;margin:2px 6px 0}
+.ott-chip{display:inline-block;border:1px solid #1e293b;border-radius:99px;padding:1px 8px;font-size:11px;font-weight:600;color:#1e293b;background:#fff}
+.ott-chip.no{border-color:#94a3b8;color:#64748b}
+.ott-nz{border:1px dashed #1e293b;background:#f1f5f9;border-radius:10px;padding:12px;display:grid;gap:10px;font-size:12.5px}
+.ott-nz label{display:flex;gap:8px;align-items:flex-start;cursor:pointer}
+.ott-nz input[type=checkbox]{accent-color:#1e293b;width:16px;height:16px;margin-top:1px}
+.ott-ok{border:1px solid #1e293b;border-radius:10px;padding:10px 12px;font-size:12.5px}
+.ott-note{font-size:12px;color:#64748b}
+.ott-btn{font:inherit;font-size:13px;font-weight:600;padding:7px 14px;border-radius:8px;border:1px solid #1e293b;background:#fff;color:#1e293b;cursor:pointer}
+.ott-btn.solid{background:#1e293b;color:#fff}
+.ott-btn[disabled]{opacity:.4;cursor:not-allowed}
+.ott-btn.sm{padding:4px 10px;font-size:12px}
+.ott-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:2200;background:#1e293b;color:#fff;padding:9px 16px;border-radius:10px;font-size:13px;box-shadow:0 8px 24px rgba(15,23,42,.3);max-width:calc(100vw - 32px)}
+.ott-toast.err{background:#b42318}
+@media (max-width:520px){.ott-cards{grid-template-columns:1fr}}
+</style>
+<script>
+(function () {
+    if (window.optiUnduhPo) { return; }
+    var BASE = '{{ @BASE }}';
+    var POLA = /\/po-kegiatan\/(?:cetak\/(\d+)|(\d+)\/cetak)(?:[?#].*)?$/i;
+    var KUNCI = 'opti_po_ttd_dengan';
+    var sedang = false;
+
+    function simpanPilihan(v) { try { window.localStorage.setItem(KUNCI, v ? '1' : '0'); } catch (x) {} }
+    function bacaPilihan() { try { var v = window.localStorage.getItem(KUNCI); return v === null ? null : v === '1'; } catch (x) { return null; } }
+    function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+    function toast(pesan, galat) {
+        var lama = document.getElementById('ottToast'); if (lama) { lama.remove(); }
+        var t = document.createElement('div'); t.id = 'ottToast'; t.className = 'ott-toast' + (galat ? ' err' : ''); t.textContent = pesan;
+        document.body.appendChild(t);
+        setTimeout(function () { if (t.parentNode) { t.parentNode.removeChild(t); } }, galat ? 5000 : 2600);
+    }
+
+    function ambilInfo(poId) {
+        return fetch(BASE + '/po-kegiatan/' + poId + '/ttd-info', { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (j) { return (j && j.ok) ? j : null; })
+            .catch(function () { return null; });
+    }
+
+    /* Dialog dua kartu. Resolve { sertakan: bool, file: File|null, simpan: bool } atau null bila dibatalkan. */
+    function tanyaPilihan(info, aksi) {
+        return new Promise(function (selesai) {
+            var penanda = [];
+            if (info.ketua.approve) { penanda.push(['Ketua Tim', info.ketua.ada, !!info.ketua.diblokir]); }
+            if (info.ppk.approve) { penanda.push(['PPK BLU', info.ppk.ada, !!info.ppk.diblokir]); }
+            var adaGambar = penanda.some(function (p) { return p[1]; });
+            var adaBlokir = penanda.some(function (p) { return p[2]; });
+            var peran = info.peran_saya || '';
+            var bisaUnggah = peran !== '' && !info[peran].ada;
+            var simpan = bacaPilihan();
+            var S = { sertakan: adaGambar ? (simpan === null ? true : simpan) : false, file: null, simpan: false };
+            var ov = document.createElement('div'); ov.className = 'ott-ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
+            document.body.appendChild(ov);
+            var judul = aksi === 'cetak' ? 'Cetak PO' : 'Unduh PO';
+
+            function tutup(hasil) { document.removeEventListener('keydown', esc2, true); ov.remove(); selesai(hasil); }
+            function esc2(e) { if (e.key === 'Escape') { e.stopImmediatePropagation(); e.preventDefault(); tutup(null); } }
+            document.addEventListener('keydown', esc2, true);
+
+            function gambarDipakai() { return adaGambar || !!S.file; }
+
+            function gambar() {
+                var perlu = S.sertakan && bisaUnggah && !S.file;
+                var SIG = '<svg viewBox="0 0 220 100" fill="none" stroke="#111" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M18 88 L52 66 M30 88 L96 14 L66 82 L106 44 L98 64 M96 64 L110 60 L118 66 L142 58"/></svg>';
+                /* Miniatur blok tanda tangan di dokumen: dengan gambar ttd (kalau ada) atau kolom kosong untuk tanda tangan basah */
+                var mini = function (dengan) {
+                    return '<div class="ott-doc">' + penanda.map(function (p) {
+                        var ada = p[1] || (peran !== '' && p[0] === (peran === 'ketua' ? 'Ketua Tim' : 'PPK BLU') && !!S.file);
+                        return '<div class="ott-col"><span>' + esc(p[0]) + ',</span><div class="ott-sg">' + (dengan ? (ada ? SIG : (p[2] ? 'tidak diizinkan' : 'belum ada ttd')) : '') + '</div><i></i></div>';
+                    }).join('') + '</div>';
+                };
+                var dengan = '<label class="ott-pick' + (S.sertakan ? ' on' : '') + ((!adaGambar && !bisaUnggah) ? ' off' : '') + '"><div class="ott-top"><input type="radio" name="ottPil" value="1"' + (S.sertakan ? ' checked' : '') + ((!adaGambar && !bisaUnggah) ? ' disabled' : '') + '>Dengan tanda tangan</div>' +
+                    '<div class="ott-mini doc">' + mini(true) + '</div>' + ((!adaGambar && !bisaUnggah) ? '<div class="ott-note">' + (adaBlokir ? 'Pemilik tanda tangan tidak mengizinkan TTD-nya tampil di dokumen orang lain.' : 'Belum ada gambar tanda tangan pada PO ini.') + '</div>' : (adaBlokir ? '<div class="ott-note">Ada TTD yang tidak ditampilkan: pemiliknya tidak mengizinkan.</div>' : '')) + '</label>';
+                var tanpa = '<label class="ott-pick' + (!S.sertakan ? ' on' : '') + '"><div class="ott-top"><input type="radio" name="ottPil" value="0"' + (!S.sertakan ? ' checked' : '') + '>Tanpa tanda tangan</div>' +
+                    '<div class="ott-mini doc">' + mini(false) + '</div><div class="ott-note">Kolom dikosongkan, bisa ditandatangani manual.</div></label>';
+                var info2 = '';
+                if (perlu) {
+                    info2 = '<div class="ott-nz"><div>Tanda tangan kamu belum diunggah. Unggah untuk dipakai di ' + (aksi === 'cetak' ? 'cetakan' : 'unduhan') + ' ini, atau pilih <b>Tanpa tanda tangan</b> dan tanda tangani manual.</div>' +
+                        '<label><input type="checkbox" id="ottSimpan"' + (S.simpan ? ' checked' : '') + '><span>Simpan di Profil untuk berikutnya</span></label>' +
+                        '<div><button class="ott-btn sm solid" id="ottFile" type="button">Pilih file tanda tangan</button> <input type="file" id="ottInput" accept="image/png,image/jpeg,image/webp" style="display:none"></div></div>';
+                } else if (S.sertakan && S.file) {
+                    info2 = '<div class="ott-ok">' + (S.simpan ? 'Tanda tangan akan disimpan ke Profil.' : 'Dipakai untuk ' + (aksi === 'cetak' ? 'cetakan' : 'unduhan') + ' ini saja, tidak disimpan di sistem.') + ' (' + esc(S.file.name) + ')</div>';
+                }
+                ov.innerHTML = '<div class="ott-dlg"><div class="ott-hd">' + judul + '</div><div class="ott-bd"><div class="ott-cards">' + dengan + tanpa + '</div>' + info2 + '</div>' +
+                    '<div class="ott-ft"><button class="ott-btn" id="ottBatal" type="button">Batal</button><button class="ott-btn solid" id="ottGo" type="button"' + (perlu ? ' disabled' : '') + '>' + (aksi === 'cetak' ? 'Cetak' : 'Unduh') + '</button></div></div>';
+                ov.onmousedown = function (e) { if (e.target === ov) { tutup(null); } };
+                [].forEach.call(ov.querySelectorAll('input[name=ottPil]'), function (r) { r.onchange = function () { S.sertakan = r.value === '1'; gambar(); }; });
+                var cs = ov.querySelector('#ottSimpan'); if (cs) { cs.onchange = function () { S.simpan = this.checked; }; }
+                var bf = ov.querySelector('#ottFile'), inp = ov.querySelector('#ottInput');
+                if (bf && inp) {
+                    bf.onclick = function () { inp.click(); };
+                    inp.onchange = function () {
+                        var f = inp.files && inp.files[0]; if (!f) { return; }
+                        if (f.size > 8 * 1024 * 1024) { toast('Ukuran berkas terlalu besar (maksimal 8 MB).', true); return; }
+                        S.file = f; gambar();
+                    };
+                }
+                ov.querySelector('#ottBatal').onclick = function () { tutup(null); };
+                ov.querySelector('#ottGo').onclick = function () { simpanPilihan(S.sertakan); tutup({ sertakan: S.sertakan, file: S.sertakan ? S.file : null, simpan: !!(S.sertakan && S.file && S.simpan) }); };
+                var go = ov.querySelector('#ottGo'); if (go && !go.disabled) { go.focus(); }
+            }
+            gambar();
+        });
+    }
+
+    function namaDariHeader(r, bawaan) {
+        var m = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(r.headers.get('Content-Disposition') || '');
+        return m ? decodeURIComponent(m[1]) : bawaan;
+    }
+
+    function simpanKeProfil(file) {
+        var fd = new FormData(); fd.append('ttd', file);
+        return fetch(BASE + '/profil/ttd/unggah', { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+            .then(function (r) { return r.json().catch(function () { return { ok: false }; }); })
+            .then(function (j) { if (!j || !j.ok) { throw new Error((j && j.pesan) || 'Tanda tangan gagal disimpan ke Profil.'); } });
+    }
+
+    function minta(poId, p) {
+        var url = BASE + '/po-kegiatan/' + poId + '/unduh', opt = { credentials: 'same-origin' };
+        if (p && p.sertakan === false) { url += '?ttd=0'; }
+        else if (p && p.sertakan === true) {
+            if (p.file && !p.simpan) { var fd = new FormData(); fd.append('ttd', '1'); fd.append('ttd_sekali', p.file); opt.method = 'POST'; opt.body = fd; }
+            else { url += '?ttd=1'; }
+        }
+        return fetch(url, opt).then(function (r) {
+            if (!r.ok) { throw new Error('PDF PO gagal dibuat (kode ' + r.status + ').'); }
+            return r.blob().then(function (b) {
+                if (b.type && b.type.indexOf('pdf') === -1) { throw new Error('Server tidak mengembalikan PDF. Coba lagi.'); }
+                return { blob: b, nama: namaDariHeader(r, 'PO-' + poId + '.pdf') };
+            });
+        });
+    }
+
+    function simpanBlob(h) {
+        var u = URL.createObjectURL(h.blob), a = document.createElement('a');
+        a.href = u; a.download = h.nama; a.setAttribute('data-no-loader', 'true');
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(u); }, 5000);
+    }
+
+    function cetakBlob(h) {
+        var u = URL.createObjectURL(h.blob), fr = document.createElement('iframe');
+        fr.setAttribute('aria-hidden', 'true'); fr.style.cssText = 'position:fixed;left:-12000px;top:0;width:800px;height:1000px;border:0';
+        fr.onload = function () { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (x) { simpanBlob(h); } setTimeout(function () { fr.remove(); URL.revokeObjectURL(u); }, 60000); };
+        fr.src = u; document.body.appendChild(fr);
+    }
+
+    /* Titik masuk: window.optiUnduhPo(poId, { aksi: 'unduh' | 'cetak' }). PO yang belum di-approve tidak punya tanda tangan, jadi tidak ditanya. */
+    window.optiUnduhPo = function (poId, opsi) {
+        poId = parseInt(poId, 10);
+        if (!poId || sedang) { return Promise.resolve(); }
+        var aksi = (opsi && opsi.aksi === 'cetak') ? 'cetak' : 'unduh';
+        sedang = true;
+        return ambilInfo(poId).then(function (info) {
+            if (!info || !info.ada_approve) { return { sertakan: null }; }
+            return tanyaPilihan(info, aksi);
+        }).then(function (p) {
+            if (p === null) { return null; }
+            toast('Menyiapkan PDF...');
+            var awal = (p.sertakan && p.file && p.simpan) ? simpanKeProfil(p.file).then(function () { return { sertakan: true, file: null, simpan: false }; }) : Promise.resolve(p);
+            return awal.then(function (q) { return minta(poId, q); }).then(function (h) {
+                if (aksi === 'cetak') { cetakBlob(h); } else { simpanBlob(h); toast('Mengunduh ' + h.nama); }
+            });
+        }).catch(function (e) { toast((e && e.message) || 'Gagal menyiapkan PDF.', true); })
+          .then(function () { sedang = false; });
+    };
+
+    /* Modal pratinjau universal: PO OPTI (/po-kegiatan/@id/cetak) tidak boleh diunduh dari salinan pratinjau (hanya cap APPROVE), jadi Unduh / Cetak-nya dialihkan ke dialog. */
+    function idPoDariModal() {
+        var u = (typeof currentUniversalDocUrl !== 'undefined' && currentUniversalDocUrl) ? String(currentUniversalDocUrl) : '';
+        var m = POLA.exec(u);
+        return m ? (m[1] || m[2]) : null;
+    }
+    function pasangPembungkus() {
+        if (window.__ottDibungkus) { return; }
+        window.__ottDibungkus = true;
+        var unduhAsli = window.downloadCurrentUniversalDoc, cetakAsli = window.printCurrentUniversalDoc;
+        if (typeof unduhAsli === 'function') {
+            window.downloadCurrentUniversalDoc = function () {
+                var id = idPoDariModal();
+                if (id) { window.optiUnduhPo(id, { aksi: 'unduh' }); return; }
+                return unduhAsli.apply(this, arguments);
+            };
+        }
+        if (typeof cetakAsli === 'function') {
+            window.printCurrentUniversalDoc = function () {
+                var id = idPoDariModal();
+                if (id) { window.optiUnduhPo(id, { aksi: 'cetak' }); return; }
+                return cetakAsli.apply(this, arguments);
+            };
+        }
+    }
+    if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', pasangPembungkus); } else { pasangPembungkus(); }
+})();
+</script>

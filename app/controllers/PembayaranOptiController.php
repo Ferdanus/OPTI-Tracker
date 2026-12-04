@@ -39,6 +39,13 @@ class PembayaranOptiController extends Controller {
     protected function ensureSchema(): void {
         static $done = false;
         if ($done) return;
+        // Kolom tanggal pengesahan per transaksi (dipakai Edit Pembayaran di tab Sedang Berjalan & Selesai)
+        try {
+            $colSah = $this->db->exec("SHOW COLUMNS FROM opti_pembayaran LIKE 'tanggal_pengesahan'");
+            if (empty($colSah)) {
+                $this->db->exec("ALTER TABLE opti_pembayaran ADD COLUMN tanggal_pengesahan DATE NULL AFTER tanggal_bayar");
+            }
+        } catch (\Exception $e) {}
         try {
             $colsSp = $this->db->exec("SHOW COLUMNS FROM tb_surat_penawaran LIKE 'surat_kesanggupan_bayar'");
             if (empty($colsSp)) {
@@ -160,8 +167,62 @@ class PembayaranOptiController extends Controller {
             $t = strtotime($h['tanggal_bayar']);
             $h['tahun_bayar'] = $t ? (int) date('Y', $t) : null;
             $h['bulan_bayar'] = $t ? (int) date('n', $t) : null;
+            // Tanggal pengesahan kosong = otomatis sama dengan tanggal bayar
+            $h['tanggal_pengesahan_tampil'] = !empty($h['tanggal_pengesahan'])
+                ? substr((string) $h['tanggal_pengesahan'], 0, 10)
+                : substr((string) ($h['tanggal_bayar'] ?? ''), 0, 10);
         }
         unset($h);
+
+        // ---- Tab 5: Order Selesai = status order sudah selesai DAN pembayaran sudah lunas ----
+        // Order yang sudah diklaim selesai Ketua Tim tapi belum lunas belum dianggap selesai: tetap di Perlu Tindakan / Sedang Berjalan.
+        $sqlSelesai = "SELECT o.id, o.nomor_permintaan, o.nomor_order, o.judul_kegiatan, o.estimasi_biaya, o.created_at, o.tanggal_masuk,
+                              o.jenis_layanan_opti, o.status_keuangan,
+                              c.nmcustomer AS nama_perusahaan, c.pt_cv,
+                              sp.id AS sp_id, sp.surat_kesanggupan_bayar, sp.nominal_penawaran,
+                              COALESCE((SELECT SUM(p.jumlah) FROM opti_pembayaran p WHERE p.order_id = o.id AND p.status_verifikasi = 'terverifikasi'), 0) AS total_terbayar,
+                              COALESCE((SELECT COUNT(p.id) FROM opti_pembayaran p WHERE p.order_id = o.id AND (p.is_kesanggupan_bayar = 0 OR p.is_kesanggupan_bayar IS NULL)), 0) AS jumlah_termin,
+                              (SELECT MAX(p.tanggal_bayar) FROM opti_pembayaran p WHERE p.order_id = o.id AND p.status_verifikasi = 'terverifikasi') AS tanggal_bayar_terakhir
+                       FROM order_layanan o
+                       JOIN tb_customer c ON o.id_customer = c.id_customer
+                       LEFT JOIN tb_surat_penawaran sp ON sp.id = (
+                           SELECT id FROM tb_surat_penawaran
+                           WHERE order_id = o.id
+                           ORDER BY (status_respon_klien = 'deal') DESC, (surat_kesanggupan_bayar IS NOT NULL AND surat_kesanggupan_bayar != '') DESC, id DESC
+                           LIMIT 1
+                       )
+                       WHERE o.status = 'selesai'
+                         AND ((o.status_keuangan IS NOT NULL AND o.status_keuangan != '')
+                              OR o.id IN (SELECT DISTINCT order_id FROM opti_pembayaran))
+                       ORDER BY o.id DESC";
+        $daftarSelesai = [];
+        foreach ($this->safeQuery($sqlSelesai) as $o) {
+            $o['nama_perusahaan'] = \Customer::formatNamaPerusahaan($o['pt_cv'] ?? '', $o['nama_perusahaan'] ?? '');
+            $biayaAcuan = !empty($o['nominal_penawaran']) ? (float) $o['nominal_penawaran'] : (float) $o['estimasi_biaya'];
+            $terbayar   = (float) $o['total_terbayar'];
+            if (($biayaAcuan > 0 && $terbayar >= $biayaAcuan) || ($o['status_keuangan'] ?? '') === 'lunas') {
+                $o['status_bayar'] = 'lunas';
+            } elseif ($terbayar > 0 || (int) $o['jumlah_termin'] > 0) {
+                $o['status_bayar'] = 'berjalan';
+            } else {
+                $o['status_bayar'] = 'belum';
+            }
+            $o['biaya_acuan']  = $biayaAcuan;
+            $o['sisa_tagihan'] = $o['status_bayar'] === 'lunas' ? 0 : max(0, $biayaAcuan - $terbayar);
+            $o['persen_bayar'] = $biayaAcuan > 0 ? min(100, round(($terbayar / $biayaAcuan) * 100, 1)) : 0;
+            $t = !empty($o['tanggal_masuk']) ? strtotime($o['tanggal_masuk']) : (!empty($o['created_at']) ? strtotime($o['created_at']) : null);
+            $o['tahun_masuk'] = $t ? (int) date('Y', $t) : null;
+            $o['bulan_masuk'] = $t ? (int) date('n', $t) : null;
+            if ($o['status_bayar'] === 'lunas') {
+                $o['tanggal_lunas'] = !empty($o['tanggal_bayar_terakhir']) ? $o['tanggal_bayar_terakhir'] : (!empty($o['tanggal_masuk']) ? $o['tanggal_masuk'] : date('Y-m-d'));
+                $daftarSelesai[] = $o;
+            }
+        }
+        // Order yang sudah selesai dan lunas pindah ke tab Order Selesai, jadi tidak ditampilkan lagi di tab Lunas.
+        $idSelesai = array_flip(array_map(function ($x) { return (int) $x['id']; }, $daftarSelesai));
+        $daftarLunas = array_values(array_filter($daftarLunas, function ($x) use ($idSelesai) {
+            return !isset($idSelesai[(int) $x['id']]);
+        }));
 
         // [Ketua Tim] filter data sesuai divisinya jika diset (selulosa / lingkungan)
         if ($isKetuaTim && in_array($divisiKatim, ['selulosa', 'lingkungan'], true)) {
@@ -180,13 +241,17 @@ class PembayaranOptiController extends Controller {
             $daftarHistori = array_values(array_filter($daftarHistori, function ($h) use ($divisiKatim) {
                 return ($h['jenis_layanan_opti'] ?? '') === $divisiKatim;
             }));
+
+            $daftarSelesai = array_values(array_filter($daftarSelesai, function ($o) use ($divisiKatim) {
+                return ($o['jenis_layanan_opti'] ?? '') === $divisiKatim;
+            }));
         }
 
         // Info tambahan supaya tampilan baris sama dengan Daftar Order: saluran permohonan, berkas bukti permohonan, dan durasi hari kerja.
         // Diambil dari model order yang sama dengan Daftar Order; kalau gagal, daftar tetap tampil tanpa info tambahan.
         try {
             $idTampil = [];
-            foreach ([$daftarBaru, $daftarBerjalan, $daftarLunas] as $kelompok) {
+            foreach ([$daftarBaru, $daftarBerjalan, $daftarLunas, $daftarSelesai] as $kelompok) {
                 foreach ($kelompok as $x) { $idTampil[] = (int) $x['id']; }
             }
             foreach ($daftarHistori as $x) { $idTampil[] = (int) $x['order_id']; }
@@ -217,6 +282,7 @@ class PembayaranOptiController extends Controller {
             $daftarBaru     = $gabungInfo($daftarBaru);
             $daftarBerjalan = $gabungInfo($daftarBerjalan);
             $daftarLunas    = $gabungInfo($daftarLunas);
+            $daftarSelesai  = $gabungInfo($daftarSelesai);
             $daftarHistori  = $gabungInfo($daftarHistori, 'order_id');
         } catch (\Throwable $e) {
             // abaikan: tampilan cukup memakai data dasar
@@ -230,6 +296,7 @@ class PembayaranOptiController extends Controller {
         $f3->set('daftar_berjalan_json', json_encode($daftarBerjalan, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT));
         $f3->set('daftar_lunas_json', json_encode($daftarLunas, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT));
         $f3->set('daftar_histori_json', json_encode($daftarHistori, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT));
+        $f3->set('daftar_selesai_json', json_encode($daftarSelesai, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT));
         $f3->set('daftar_tahun', $daftarTahun);
         $f3->set('bulan_sekarang', (int) date('n'));
         $f3->set('tahun_sekarang', $tahunSekarang);
@@ -328,6 +395,7 @@ $order['sudah_ada_pembayaran'] = ((int)$order['jumlah_baris_total']) > 0;
      */
     public function simpan($f3) {
         $this->requirePermission('pembayaran:create', '/pembayaran');
+        $this->ensureSchema();
         if (!$this->isKeuangan() && !$this->isSuperadmin()) {
             $postTmp = $f3->get('POST');
             $oidTmp  = (int)($postTmp['order_id'] ?? 0);
@@ -384,8 +452,9 @@ if (!$this->isOrderDealOrSelesai($_ordCheck) || !in_array($_statusKeuCheck, ['me
     $f3->reroute($kembali);
     return;
 }
-if (($_statusOrdCheck === 'selesai' || $_statusKeuCheck === 'lunas') && !$this->canEditSubmittedData(true, $orderId)) {
-    $this->setFlashError('Pembayaran dikunci karena order sudah lunas atau selesai. Hubungi Superadmin untuk membuka izin edit.');
+// Kunci hanya berdasarkan status pembayaran (lunas). Order yang statusnya sudah selesai tapi pembayarannya belum lunas (mis. Surat Kesanggupan Bayar) tetap bisa dicatat pembayarannya.
+if ($_statusKeuCheck === 'lunas' && !$this->canEditSubmittedData(true, $orderId)) {
+    $this->setFlashError('Pembayaran dikunci karena order sudah lunas. Hubungi Superadmin untuk membuka izin edit.');
     $f3->reroute($kembali);
     return;
 }
@@ -450,6 +519,8 @@ $terminKe     = (int)($post['termin_ke'] ?? 1);
 $tanggalBayar = $post['tanggal_bayar'] ?? date('Y-m-d');
 $tglSahRaw    = trim((string)($post['tanggal_pengesahan'] ?? ''));
 $tanggalPengesahan = preg_match('/^\d{4}-\d{2}-\d{2}$/', $tglSahRaw) ? $tglSahRaw : '';   // opsional
+// Dikosongkan = tetap kosong: ditandai "belum diisi" dan tampil ikut tanggal bayar (diisi lewat Edit Pembayaran)
+$tanggalPengesahanSimpan = $tanggalPengesahan;
 $jumlah       = (float)($post['jumlah'] ?? 0);
 $metode       = trim($post['metode_pembayaran'] ?? 'transfer_bank');
 $noTransaksi  = trim($post['nomor_transaksi_ntpn'] ?? '');
@@ -513,9 +584,9 @@ if ($sisaSebelumBayar !== null && $jumlah > $sisaSebelumBayar) {
             $pembayaran->verifikator_id       = $this->getUserId() ?? null;
             $pembayaran->created_at           = date('Y-m-d H:i:s');
             $pembayaran->save();
-            if ($tanggalPengesahan !== '') {   // kolom tanggal_pengesahan hanya disentuh bila diisi
+            if ($tanggalPengesahanSimpan !== '') {
                 $idBaru = (int)$this->db->exec("SELECT LAST_INSERT_ID() AS id")[0]['id'];
-                $this->db->exec("UPDATE opti_pembayaran SET tanggal_pengesahan = ? WHERE id = ?", array(1 => $tanggalPengesahan, 2 => $idBaru));
+                $this->db->exec("UPDATE opti_pembayaran SET tanggal_pengesahan = ? WHERE id = ?", array(1 => $tanggalPengesahanSimpan, 2 => $idBaru));
             }
             unset($_SESSION['pembayaran_old']);   // tersimpan -- isian lama gak perlu dipakai lagi
 
@@ -896,6 +967,336 @@ $this->setFlashSuccess($pesanSukses);
             \KetuaTimController::notifikasiJikaSiapPenunjukan($this->db, $orderId, $userId);
         }
     }
+    /**
+     * Muat satu transaksi pembayaran (bukan Surat Kesanggupan Bayar) beserta order-nya, untuk halaman edit.
+     * @param int $id
+     * @return array|null ['bayar' => baris, 'order' => order + angka tagihan, 'kunci' => bool (lunas: hanya tanggal pengesahan yang bisa diubah), 'final' => 'lunas' atau kosong, 'lunas' => bool, 'termin_lain' => int[]]
+     */
+    protected function muatPembayaranEdit(int $id): ?array {
+        $rows = $this->safeQuery("SELECT * FROM opti_pembayaran WHERE id = ? LIMIT 1", [$id]);
+        if (empty($rows) || !empty($rows[0]['is_kesanggupan_bayar'])) {
+            return null;
+        }
+        $bayar = $rows[0];
+        $orderId = (int)$bayar['order_id'];
+
+        $rowsO = $this->safeQuery(
+            "SELECT o.id, o.nomor_permintaan, o.nomor_order, o.judul_kegiatan, o.estimasi_biaya, o.jenis_layanan_opti, o.status, o.status_keuangan,
+                    c.nmcustomer AS nama_perusahaan, c.pt_cv, sp.nominal_penawaran,
+                    COALESCE((SELECT SUM(jumlah) FROM opti_pembayaran WHERE order_id = o.id AND status_verifikasi = 'terverifikasi'), 0) AS terbayar
+             FROM order_layanan o
+             JOIN tb_customer c ON o.id_customer = c.id_customer
+             LEFT JOIN tb_surat_penawaran sp ON sp.id = (
+                 SELECT id FROM tb_surat_penawaran
+                 WHERE order_id = o.id
+                 ORDER BY (status_respon_klien = 'deal') DESC, id DESC
+                 LIMIT 1
+             )
+             WHERE o.id = ?
+             LIMIT 1",
+            [$orderId]
+        );
+        if (empty($rowsO)) {
+            return null;
+        }
+        $order = $rowsO[0];
+        $order['nama_perusahaan'] = \Customer::formatNamaPerusahaan($order['pt_cv'] ?? '', $order['nama_perusahaan'] ?? '');
+        $acuan = !empty($order['nominal_penawaran']) ? (float)$order['nominal_penawaran'] : (float)$order['estimasi_biaya'];
+        $order['biaya_acuan']  = $acuan;
+        $order['sisa_tagihan'] = max(0, $acuan - (float)$order['terbayar']);
+
+        // Kunci HANYA berdasarkan status pembayaran: kalau sudah lunas, cuma tanggal pengesahan yang bisa diubah (Superadmin / yang diberi izin tetap bisa, dengan konfirmasi).
+        // Status order (selesai, SPM, PO, sampel, dll) tidak ikut dihitung; selama pembayaran belum lunas, semua kolom bisa diubah.
+        $statusOrder = strtolower(trim((string)($order['status'] ?? '')));
+        $statusKeu   = strtolower(trim((string)($order['status_keuangan'] ?? '')));
+        $final = '';
+        if ($statusKeu === 'lunas') { $final = 'lunas'; }
+
+        $kunci = ($final !== '') && !$this->canEditSubmittedData(true, $orderId);
+
+        // Termin lain di order yang sama (untuk peringatan termin ganda)
+        $terminLain = [];
+        $rowsT = $this->safeQuery(
+            "SELECT termin_ke FROM opti_pembayaran WHERE order_id = ? AND id <> ? AND (is_kesanggupan_bayar IS NULL OR is_kesanggupan_bayar = 0)",
+            [$orderId, $id]
+        );
+        foreach ((array)$rowsT as $rt) { $terminLain[] = (int)$rt['termin_ke']; }
+
+        return ['bayar' => $bayar, 'order' => $order, 'kunci' => $kunci, 'final' => $final, 'lunas' => ($statusKeu === 'lunas'), 'termin_lain' => $terminLain];
+    }
+
+    /** Tab asal di halaman Pembayaran (supaya setelah simpan kembali ke tab yang sama). */
+    protected function tabKembali($nilai): string {
+        $nilai = (string)$nilai;
+        return in_array($nilai, ['berjalan', 'lunas', 'histori', 'selesai'], true) ? $nilai : '';
+    }
+
+    /** Tanggal format YYYY-MM-DD yang masuk akal. */
+    protected function tanggalValid($s): bool {
+        if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', (string)$s, $m)) {
+            return false;
+        }
+        return checkdate((int)$m[2], (int)$m[3], (int)$m[1]) && (int)$m[1] >= 2000 && (int)$m[1] <= 2100;
+    }
+
+    /**
+     * GET /pembayaran/@id/edit
+     * Halaman edit satu termin pembayaran, tampilannya sama dengan form "Catat Pembayaran".
+     * @param \Base $f3
+     * @param array $params
+     * @return void
+     */
+    public function edit($f3, $params) {
+        $this->requirePermission('pembayaran:edit', '/pembayaran');
+        $this->ensureSchema();
+        $id  = (int)($params['id'] ?? 0);
+        $tab = $this->tabKembali($f3->get('GET.tab'));
+
+        $data = $this->muatPembayaranEdit($id);
+        if (!$data) {
+            $this->setFlashError('Transaksi pembayaran tidak ditemukan atau tidak bisa diedit.');
+            $f3->reroute('/pembayaran' . ($tab !== '' ? '?tab=' . $tab : ''));
+            return;
+        }
+        $bayar = $data['bayar'];
+        $order = $data['order'];
+        if (in_array(strtolower(trim((string)($order['status'] ?? ''))), ['batal', 'ditolak'], true)) {
+            $this->setFlashError('Order berstatus batal/ditolak, pembayarannya tidak dapat diubah.');
+            $f3->reroute('/pembayaran' . ($tab !== '' ? '?tab=' . $tab : ''));
+            return;
+        }
+
+        $old = [
+            'termin_ke'          => (int)$bayar['termin_ke'],
+            'tanggal_bayar'      => substr((string)$bayar['tanggal_bayar'], 0, 10),
+            'tanggal_pengesahan' => !empty($bayar['tanggal_pengesahan']) ? substr((string)$bayar['tanggal_pengesahan'], 0, 10) : '',
+            'jumlah'             => (int)round((float)$bayar['jumlah']),
+            'keterangan'         => (string)($bayar['keterangan'] ?? ''),
+        ];
+        if (!empty($_SESSION['pembayaran_edit_old']) && is_array($_SESSION['pembayaran_edit_old'])) {
+            if ((int)($_SESSION['pembayaran_edit_old']['id'] ?? 0) === $id) {
+                $old = array_merge($old, array_intersect_key($_SESSION['pembayaran_edit_old'], $old));
+            }
+            unset($_SESSION['pembayaran_edit_old']);
+        }
+
+        // Batas nominal: sisa tagihan + nominal transaksi ini sendiri (kalau sudah terverifikasi, nominalnya sudah ikut terhitung)
+        $maks = (float)$order['sisa_tagihan'] + (($bayar['status_verifikasi'] ?? '') === 'terverifikasi' ? (float)$bayar['jumlah'] : 0);
+
+        $f3->set('bayar', $bayar);
+        $f3->set('order', $order);
+        $f3->set('old', $old);
+        $f3->set('kunci', $data['kunci']);
+        $f3->set('final_label', $data['final']);
+        $f3->set('order_lunas', $data['lunas']);
+        $f3->set('terverifikasi', ($bayar['status_verifikasi'] ?? '') === 'terverifikasi');
+        $f3->set('termin_lain', $data['termin_lain']);
+        $f3->set('maks_nominal', $maks);
+        $f3->set('tab', $tab);
+        $this->render('keuangan/pembayaran/edit.html', 'Edit Pembayaran', 'pembayaran');
+    }
+
+    /**
+     * POST /pembayaran/@id/update
+     * Simpan perubahan satu termin pembayaran. Order lunas (terkunci): hanya tanggal pengesahan yang diproses.
+     * @param \Base $f3
+     * @param array $params
+     * @return void
+     */
+    public function update($f3, $params) {
+        $this->requirePermission('pembayaran:edit', '/pembayaran');
+        $this->ensureSchema();
+        $id   = (int)($params['id'] ?? 0);
+        $post = $f3->get('POST');
+        $tab  = $this->tabKembali($post['tab'] ?? '');
+        $kembali = '/pembayaran' . ($tab !== '' ? '?tab=' . $tab : '');
+        $urlEdit = '/pembayaran/' . $id . '/edit' . ($tab !== '' ? '?tab=' . $tab : '');
+
+        // File lebih besar dari post_max_size: seluruh isi POST dibuang PHP
+        if (empty($post) && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
+            $this->setFlashError('Ukuran bukti bayar maksimal 5MB. File yang dipilih terlalu besar, silakan pilih file yang lebih kecil.');
+            $f3->reroute($urlEdit);
+            return;
+        }
+
+        $data = $this->muatPembayaranEdit($id);
+        if (!$data) {
+            $this->setFlashError('Transaksi pembayaran tidak ditemukan atau tidak bisa diedit.');
+            $f3->reroute($kembali);
+            return;
+        }
+        $bayar   = $data['bayar'];
+        $order   = $data['order'];
+        $orderId = (int)$bayar['order_id'];
+        if (in_array(strtolower(trim((string)($order['status'] ?? ''))), ['batal', 'ditolak'], true)) {
+            $this->setFlashError('Order berstatus batal/ditolak, pembayarannya tidak dapat diubah.');
+            $f3->reroute($kembali);
+            return;
+        }
+
+        $sahLama   = !empty($bayar['tanggal_pengesahan']) ? substr((string)$bayar['tanggal_pengesahan'], 0, 10) : '';
+        $tglSahRaw = trim((string)($post['tanggal_pengesahan'] ?? ''));
+        $bayarLama = substr((string)$bayar['tanggal_bayar'], 0, 10);
+
+        // Isian disimpan dulu: kalau ada validasi yang gagal, halaman edit dibuka lagi dengan isian yang sama
+        $_SESSION['pembayaran_edit_old'] = [
+            'id'                 => $id,
+            'termin_ke'          => (int)($post['termin_ke'] ?? $bayar['termin_ke']),
+            'tanggal_bayar'      => trim((string)($post['tanggal_bayar'] ?? $bayarLama)),
+            'tanggal_pengesahan' => $tglSahRaw,
+            'jumlah'             => (int)round((float)($post['jumlah'] ?? 0)),
+            'keterangan'         => trim((string)($post['keterangan'] ?? '')),
+        ];
+
+        if ($tglSahRaw !== '' && !$this->tanggalValid($tglSahRaw)) {
+            $this->setFlashError('Tanggal pengesahan tidak valid.');
+            $f3->reroute($urlEdit);
+            return;
+        }
+        $tglSah = ($tglSahRaw !== '') ? $tglSahRaw : null;
+
+        // ----- Order terkunci (pembayaran lunas): hanya tanggal pengesahan -----
+        if ($data['kunci']) {
+            if ($tglSahRaw !== $sahLama) {
+                $this->db->exec("UPDATE opti_pembayaran SET tanggal_pengesahan = ? WHERE id = ?", array(1 => $tglSah, 2 => $id));
+                $this->logActivity($orderId, 'pembayaran', 'ubah_tanggal_pengesahan',
+                    'Mengubah tanggal pengesahan pembayaran Termin #' . (int)$bayar['termin_ke'] . ($tglSah === null ? ': dikosongkan (belum diisi)' : ' menjadi ' . date('d/m/Y', strtotime($tglSah))));
+                $this->setFlashSuccess('Tanggal pengesahan tersimpan. Data pembayaran lainnya terkunci karena pembayaran sudah lunas.');
+            } else {
+                $this->setFlashInfo('Tidak ada perubahan yang disimpan.');
+            }
+            unset($_SESSION['pembayaran_edit_old']);
+            $f3->reroute($kembali);
+            return;
+        }
+
+        // ----- Edit penuh (order masih berjalan) -----
+        $terminKe     = (int)($post['termin_ke'] ?? 0);
+        $tanggalBayar = trim((string)($post['tanggal_bayar'] ?? ''));
+        $jumlah       = (float)($post['jumlah'] ?? 0);
+        $keterangan   = trim((string)($post['keterangan'] ?? ''));
+
+        if ($terminKe < 1 || $terminKe > 6) {
+            $this->setFlashError('Termin tidak valid.');
+            $f3->reroute($urlEdit);
+            return;
+        }
+        if (!$this->tanggalValid($tanggalBayar)) {
+            $this->setFlashError('Tanggal bayar tidak valid.');
+            $f3->reroute($urlEdit);
+            return;
+        }
+        if ($jumlah <= 0) {
+            $this->setFlashError('Masukkan nominal pembayaran valid.');
+            $f3->reroute($urlEdit);
+            return;
+        }
+        $maks = (float)$order['sisa_tagihan'] + (($bayar['status_verifikasi'] ?? '') === 'terverifikasi' ? (float)$bayar['jumlah'] : 0);
+        if ($jumlah > $maks + 0.5) {
+            $this->setFlashError(
+                'Nominal yang dimasukkan (Rp ' . number_format($jumlah, 0, ',', '.') . ') melebihi batas untuk transaksi ini sebesar Rp '
+                . number_format($maks, 0, ',', '.') . '. Mohon periksa kembali nominalnya.'
+            );
+            $f3->reroute($urlEdit);
+            return;
+        }
+
+        // Perubahan inti pada order yang pembayarannya sudah lunas wajib lewat konfirmasi di halaman edit
+        $perubahanInti = ((int)$bayar['termin_ke'] !== $terminKe) || ($bayarLama !== $tanggalBayar) || (abs((float)$bayar['jumlah'] - $jumlah) > 0.001);
+        if ($data['final'] !== '' && $perubahanInti && (string)($post['konfirmasi'] ?? '') !== '1') {
+            $this->setFlashError('Order ini sudah ' . $data['final'] . '. Perubahan termin, tanggal bayar, atau nominal perlu dikonfirmasi dulu.');
+            $f3->reroute($urlEdit);
+            return;
+        }
+
+        // Bukti bayar baru bersifat opsional: kalau tidak diunggah, file lama dipakai terus
+        $file = $f3->get('FILES.bukti_bayar');
+        $adaFile = $file && isset($file['error']) && !is_array($file['error']) && $file['error'] !== UPLOAD_ERR_NO_FILE;
+        $buktiBaru = null;
+        if ($adaFile) {
+            try {
+                $buktiBaru = $this->validateAndStoreBuktiBayar($file);
+            } catch (\Exception $e) {
+                $this->setFlashError($e->getMessage());
+                $f3->reroute($urlEdit);
+                return;
+            }
+        }
+
+        // Catat apa yang berubah (untuk log), sekaligus tahu ada perubahan atau tidak
+        $ubah = [];
+        $fmt = function ($n) { return 'Rp ' . number_format((float)$n, 0, ',', '.'); };
+        if ((int)$bayar['termin_ke'] !== $terminKe) { $ubah[] = 'termin ' . (int)$bayar['termin_ke'] . ' menjadi ' . $terminKe; }
+        if ($bayarLama !== $tanggalBayar) { $ubah[] = 'tanggal bayar ' . date('d/m/Y', strtotime($bayarLama)) . ' menjadi ' . date('d/m/Y', strtotime($tanggalBayar)); }
+        if ($tglSahRaw !== $sahLama) { $ubah[] = 'tanggal pengesahan ' . ($tglSah === null ? 'dikosongkan' : 'menjadi ' . date('d/m/Y', strtotime($tglSah))); }
+        if (abs((float)$bayar['jumlah'] - $jumlah) > 0.001) { $ubah[] = 'nominal ' . $fmt($bayar['jumlah']) . ' menjadi ' . $fmt($jumlah); }
+        if (trim((string)($bayar['keterangan'] ?? '')) !== $keterangan) { $ubah[] = 'keterangan'; }
+        if ($buktiBaru !== null) { $ubah[] = 'bukti bayar diganti'; }
+        if (empty($ubah)) {
+            unset($_SESSION['pembayaran_edit_old']);
+            $this->setFlashInfo('Tidak ada perubahan yang disimpan.');
+            $f3->reroute($kembali);
+            return;
+        }
+
+        try {
+            $set = ['termin_ke = ?', 'jumlah = ?', 'keterangan = ?'];
+            $val = [$terminKe, $jumlah, ($keterangan !== '' ? $keterangan : null)];
+            if ($bayarLama !== $tanggalBayar) { $set[] = 'tanggal_bayar = ?'; $val[] = $tanggalBayar; }
+            if ($tglSahRaw !== $sahLama) { $set[] = 'tanggal_pengesahan = ?'; $val[] = $tglSah; }
+            if ($buktiBaru !== null) { $set[] = 'bukti_bayar = ?'; $val[] = $buktiBaru; }
+            $val[] = $id;
+            $bind = [];
+            foreach ($val as $i => $v) { $bind[$i + 1] = $v; }
+            $this->db->exec("UPDATE opti_pembayaran SET " . implode(', ', $set) . " WHERE id = ?", $bind);
+
+            $statusSebelum  = strtolower(trim((string)($order['status_keuangan'] ?? '')));
+            $statusSesudah  = $this->recalcStatusKeuangan($orderId);
+            $this->logActivity($orderId, 'pembayaran', 'ubah_pembayaran', 'Mengubah pembayaran Termin #' . $terminKe . ': ' . implode('; ', $ubah) . ($data['final'] !== '' ? ' (order sudah ' . $data['final'] . ')' : ''));
+            unset($_SESSION['pembayaran_edit_old']);
+
+            if ($statusSesudah === 'lunas' && $statusSebelum !== 'lunas') {
+                $this->lanjutKeKetuaTimSetelahLunas($orderId);
+                $this->setFlashSuccess('Perubahan tersimpan. Order dinyatakan LUNAS & diteruskan ke Ketua Tim.');
+            } elseif ($statusSebelum === 'lunas' && $statusSesudah !== 'lunas') {
+                $this->setFlashWarning('Perubahan tersimpan. Order ini tidak lagi berstatus lunas karena sisa tagihan sekarang Rp ' . number_format((float)$this->getSisaTagihan($orderId), 0, ',', '.') . '.');
+            } else {
+                $this->setFlashSuccess('Perubahan pembayaran tersimpan.');
+            }
+            $f3->reroute($kembali);
+        } catch (\Exception $e) {
+            $this->setFlashError('Gagal menyimpan perubahan: ' . $e->getMessage());
+            $f3->reroute($urlEdit);
+        }
+    }
+
+    /** Order baru menjadi lunas lewat edit nominal: perlakuannya sama dengan pembayaran yang melunasi (notifikasi + disposisi Ketua Tim). */
+    protected function lanjutKeKetuaTimSetelahLunas(int $orderId): void {
+        try {
+            $rowsO = $this->safeQuery("SELECT o.nomor_order, o.nomor_permintaan, o.jenis_layanan_opti, c.nmcustomer AS nama_perusahaan FROM order_layanan o JOIN tb_customer c ON o.id_customer = c.id_customer WHERE o.id = ?", [$orderId]);
+            $oInfo = !empty($rowsO) ? $rowsO[0] : [];
+            $nomorOrderStr = \NotificationService::formatOrderLabel($oInfo, $orderId);
+            $namaPt = !empty($oInfo['nama_perusahaan']) ? $oInfo['nama_perusahaan'] : 'Klien';
+            $actor = $_SESSION['nama_lengkap'] ?? ($_SESSION['nama_user'] ?? 'Bagian Keuangan');
+            \NotificationService::send($this->db, [
+                'order_id'        => $orderId,
+                'target_role'     => 'ketua_tim',
+                'target_layanan'  => $oInfo['jenis_layanan_opti'] ?? 'semua',
+                'judul'           => 'Pembayaran Lunas',
+                'pesan'           => "Order {$nomorOrderStr} ({$namaPt}) sudah lunas. Silakan tunjuk Ketua Pelaksana lalu aktifkan SPM (Tahap 7).",
+                'tipe'            => 'success',
+                'icon'            => 'bi-cash-coin',
+                'link_url'        => "/order/{$orderId}",
+                'created_by'      => $this->getUserId() ?? null,
+                'created_by_name' => $actor
+            ]);
+        } catch (\Exception $e) {}
+        $this->disposisiKatimOtomatis($orderId, false);
+        if (class_exists('KetuaTimController')) {
+            \KetuaTimController::notifikasiJikaSiapPenunjukan($this->db, $orderId, $this->getUserId());
+        }
+    }
+
     /**
      * POST /pembayaran/@id/disposisi-katim
      * @param \Base $f3

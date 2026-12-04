@@ -474,7 +474,7 @@ class BerkasController extends Controller {
                 'nomor'      => $pks['nomor_pks'] ?: '-',
                 'tanggal'    => $pks['tanggal_perjanjian'] ?? null,
                 'ada'        => true,
-                'url'        => $this->f3->get('BASE') . '/pks/' . $poId . '/pdf'
+                'url'        => $this->f3->get('BASE') . '/pks/' . $poId . '/form?lihat=1'   // halaman Lihat PKS (semua peran); /pdf butuh LibreOffice dan tidak dikenali pratinjau PDF
             ];
         }
 
@@ -661,7 +661,7 @@ class BerkasController extends Controller {
                 $fileName = basename($bast['file_dokumen_bast']);
                 $url = $this->f3->get('BASE') . '/' . ltrim($bast['file_dokumen_bast'], '/\\');
             } else {
-                $url = $this->f3->get('BASE') . '/order/' . $orderId . '/bast/buat';
+                $url = $this->f3->get('BASE') . '/order/' . $orderId . '/bast/buat?lihat=1';   // tampilan BAST (hanya dokumen)
             }
         }
 

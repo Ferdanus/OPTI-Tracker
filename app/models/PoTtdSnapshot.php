@@ -107,6 +107,24 @@ class PoTtdSnapshot
     }
 
     /**
+     * Pemilik TTD (yang dulu approve tanpa TTD) kini punya TTD dan memilih menyertakannya di unduhan: isi salinan PO ini dengan TTD-nya.
+     * Tidak pernah melempar error.
+     */
+    public static function isiUlang($db, $poId, $peran, $userId, $stempel, $uri)
+    {
+        try {
+            if (!self::siapkan($db)) {
+                return false;
+            }
+            self::tulis($db, $poId, $peran, (int) $userId, (string) $stempel, 'approve', (string) $uri);
+            return true;
+        } catch (\Throwable $e) {
+            error_log('[PoTtdSnapshot] gagal mengisi ulang salinan TTD: ' . $e->getMessage());
+            return false;
+        }
+    }
+
+    /**
      * Dipanggil tepat setelah tombol Approve berhasil (Ketua Tim -> 'ketua', PPK BLU -> 'ppk'): bekukan gambar TTD akun yang approve.
      * Tidak pernah melempar error.
      */

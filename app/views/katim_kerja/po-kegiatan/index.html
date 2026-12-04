@@ -397,7 +397,7 @@
     <div class="card border-0 shadow-sm overflow-hidden mb-4">
         <div class="filter-tabs-wrapper">
             <div class="d-flex align-items-center gap-2 flex-wrap" id="poTabs">
-                <a data-no-loader="true" class="po-tab filter-tab-pill {{ @tab_aktif == 'semua' ? 'active' : '' }}" href="{{ @BASE }}/po-kegiatan?tab=semua&amp;divisi={{ @divisi }}&amp;bulan={{ @bulan_filter }}&amp;tahun={{ @tahun_filter }}&amp;q={{ @q_url }}{{ @semua_param }}"><i class="bi bi-list-ul"></i>Semua <span class="count-chip">{{ @tab_counts.semua ?: 0 }}</span></a>
+                <a data-no-loader="true" class="po-tab filter-tab-pill {{ @tab_aktif == 'berjalan' ? 'active' : '' }}" href="{{ @BASE }}/po-kegiatan?tab=berjalan&amp;divisi={{ @divisi }}&amp;bulan={{ @bulan_filter }}&amp;tahun={{ @tahun_filter }}&amp;q={{ @q_url }}{{ @semua_param }}"><i class="bi bi-hourglass-split"></i>Sedang Berjalan <span class="count-chip">{{ @tab_counts.berjalan ?: 0 }}</span></a>
                 <check if="{{ @tampil_tab_tindakan && @tindakan_di_awal }}">
 <check if="{{ @sub_katim }}">
                 <div class="po-dd">
@@ -448,7 +448,6 @@
                 <check if="{{ @tampil_tab_tindakan && !@tindakan_di_awal }}">
                 <a data-no-loader="true" class="po-tab filter-tab-pill {{ @tab_aktif == 'tindakan' ? 'active' : '' }}" href="{{ @BASE }}/po-kegiatan?tab=tindakan&amp;divisi={{ @divisi }}&amp;bulan={{ @bulan_filter }}&amp;tahun={{ @tahun_filter }}&amp;q={{ @q_url }}{{ @semua_param }}"><i class="bi bi-person-check"></i>Review Ketua Tim <i class="bi bi-lock-fill po-kunci" title="Tugas Anda: selalu tampil semua, tidak ikut filter periode"></i> <span class="count-chip chip-danger">{{ @tab_counts.tindakan ?: 0 }}</span></a>
                 </check>
-                <a data-no-loader="true" class="po-tab filter-tab-pill {{ @tab_aktif == 'berjalan' ? 'active' : '' }}" href="{{ @BASE }}/po-kegiatan?tab=berjalan&amp;divisi={{ @divisi }}&amp;bulan={{ @bulan_filter }}&amp;tahun={{ @tahun_filter }}&amp;q={{ @q_url }}{{ @semua_param }}"><i class="bi bi-hourglass-split"></i>Sedang Berjalan <span class="count-chip">{{ @tab_counts.berjalan ?: 0 }}</span></a>
                 <check if="{{ @tampil_filter_ajuan }}">
                 <true>
                 <div class="po-dd">
@@ -467,6 +466,7 @@
                 <check if="{{ @tampil_tab_selesai }}">
                 <a data-no-loader="true" class="po-tab filter-tab-pill {{ @tab_aktif == 'selesai' ? 'active' : '' }}" href="{{ @BASE }}/po-kegiatan?tab=selesai&amp;divisi={{ @divisi }}&amp;bulan={{ @bulan_filter }}&amp;tahun={{ @tahun_filter }}&amp;q={{ @q_url }}{{ @semua_param }}"><i class="bi bi-patch-check"></i>PO Selesai <span class="count-chip">{{ @tab_counts.selesai ?: 0 }}</span></a>
 </check>
+                <a data-no-loader="true" class="po-tab filter-tab-pill {{ @tab_aktif == 'semua' ? 'active' : '' }}" href="{{ @BASE }}/po-kegiatan?tab=semua&amp;divisi={{ @divisi }}&amp;bulan={{ @bulan_filter }}&amp;tahun={{ @tahun_filter }}&amp;q={{ @q_url }}{{ @semua_param }}"><i class="bi bi-list-ul"></i>Semua <span class="count-chip">{{ @tab_counts.semua ?: 0 }}</span></a>
             </div>
         </div>
 
@@ -489,7 +489,7 @@
                                     <check if="{{ !@sembunyi_alur }}"><th class="text-center" style="width: 190px;">Status Alur</th></check>
                                     <th style="min-width: 170px;">Keterangan</th>
                                 </check>
-                                <th class="text-end" style="width: 222px;">Aksi</th>
+                                <th class="text-center" style="width: 222px;">Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -778,9 +778,20 @@
                                                 <check if="{{ @p.aksi_mode == 'ro' }}">
                                                     <button type="button" class="btn btn-sm btn-primary btn-lihat-geser py-1 px-2" onclick="bukaPanelReviewPo({{ @p.po_id }}, 'lihat{{ @p.lihat_n }}ro', {{ @p.order_id }}, this)" title="Lihat PO (hanya lihat)"><i class="bi bi-eye"></i><span class="aksi-lbl">Lihat</span></button>
                                                 </check>
+                                                <check if="{{ !@p.hanya_lihat && (@p.aksi_mode == 'lihat' || @p.aksi_mode == 'ro') && (@tab_aktif == 'disetujui' || @tab_aktif == 'ttd' || @tab_aktif == 'semua') }}">
+                                                    <!-- Ajukan perbaikan PO: penanda kosong. po-ajuan-perbaikan.js menanyakan ke server (/po-ajuan/status) dan menyisipkan tombol hanya untuk PO aktif yang berhak diajukan pengguna ini -->
+                                                    <span data-ajuan-po="{{ @p.po_id }}" data-ajuan-dari="index" hidden></span>
+                                                </check>
                                                     <check if="{{ @p.aksi_mode != 'review' && @p.aksi_mode != 'lihat' && @p.aksi_mode != 'ro' && @p.po_status == 'draft' }}">
                                                     <!-- PO draft (mis. draf Ketua Tim PIC di Perlu Tindakan): slide kanan yang sama dengan tab Draft, bukan modal -->
+                                                    <!-- PO draft milik sendiri: tombol Edit langsung ke halaman Edit PO, tombol Lihat (panel) jadi ikon di sebelahnya -->
+                                                    <check if="{{ @bisa_tambah_po || @p.pic_sendiri }}">
+                                                    <a href="{{ @BASE }}/po-kegiatan/{{ @p.po_id }}/edit?dari=index" class="btn btn-sm btn-primary btn-lihat-geser py-1 px-2" style="--w:3.4em" title="Edit PO" aria-label="Edit PO"><i class="bi bi-pencil-square"></i><span class="aksi-lbl">Edit</span></a>
+                                                    <button type="button" class="btn btn-sm btn-outline-secondary btn-lihat-geser py-1 px-2" style="--w:3.6em" onclick="bukaPanelReviewPo({{ @p.po_id }}, 'drafte', {{ @p.order_id }}, this)" title="Lihat PO (buka panel)" aria-label="Lihat"><i class="bi bi-eye"></i><span class="aksi-lbl">Lihat</span></button>
+                                                    </check>
+                                                    <check if="{{ !@bisa_tambah_po && !@p.pic_sendiri }}">
                                                     <button type="button" class="btn btn-sm btn-primary btn-lihat-geser py-1 px-2" onclick="bukaPanelReviewPo({{ @p.po_id }}, '{{ (@bisa_tambah_po || @p.pic_sendiri) ? 'drafte' : 'draft' }}', {{ @p.order_id }}, this)" title="Lihat PO (buka panel)"><i class="bi bi-eye"></i><span class="aksi-lbl">Lihat</span></button>
+                                                    </check>
                                                 </check>
                                                     <check if="{{ @p.aksi_mode != 'review' && @p.aksi_mode != 'lihat' && @p.aksi_mode != 'ro' && @p.po_status != 'draft' }}">
                                                     <button type="button" class="btn btn-sm btn-primary btn-lihat-geser py-1 px-2" onclick="bukaPreviewPo({{ @p.po_id }}, '{{ @p.po_status }}')" title="Lihat dokumen PO"><i class="bi bi-eye"></i><span class="aksi-lbl">Lihat</span></button>
@@ -789,7 +800,13 @@
                                             <check if="{{ !@p.ringkas }}">
                                                 <check if="{{ @p.po_id }}">
                                                     <!-- PO draft: satu tombol "Lihat" (slide berisi dokumen, tombol Edit, PDF, dan Berkas) + ikon Detail order. Bentuknya sama dengan baris tab lain. -->
+                                                    <check if="{{ (@bisa_tambah_po || @p.pic_sendiri) && @p.po_status == 'draft' }}">
+                                                    <a href="{{ @BASE }}/po-kegiatan/{{ @p.po_id }}/edit?dari=index" class="btn btn-sm btn-primary btn-lihat-geser py-1 px-2" style="--w:3.4em" title="Edit PO" aria-label="Edit PO"><i class="bi bi-pencil-square"></i><span class="aksi-lbl">Edit</span></a>
+                                                    <button type="button" class="btn btn-sm btn-outline-secondary btn-lihat-geser py-1 px-2" style="--w:3.6em" onclick="bukaPanelReviewPo({{ @p.po_id }}, 'drafte', {{ @p.order_id }}, this)" title="Lihat PO (buka panel)" aria-label="Lihat"><i class="bi bi-eye"></i><span class="aksi-lbl">Lihat</span></button>
+                                                    </check>
+                                                    <check if="{{ !((@bisa_tambah_po || @p.pic_sendiri) && @p.po_status == 'draft') }}">
                                                     <button type="button" class="btn btn-sm btn-primary btn-lihat-geser py-1 px-2" onclick="bukaPanelReviewPo({{ @p.po_id }}, '{{ ((@bisa_tambah_po || @p.pic_sendiri) && (@p.po_status == 'draft' || @p.status_review == 'revisi')) ? 'drafte' : 'draft' }}', {{ @p.order_id }}, this)" title="Lihat PO (buka panel)"><i class="bi bi-eye"></i><span class="aksi-lbl">Lihat</span></button>
+                                                    </check>
                                                 </check>
                                             </check>
                                             </check>
@@ -831,8 +848,8 @@
     .po-aksi-room > .btn .lihat-lbl, .po-aksi-room > .btn .aksi-lbl { display: inline-block; margin-left: .35rem; white-space: nowrap; }
     .po-aksi-room > .btn:not(:first-child) .lihat-lbl, .po-aksi-room > .btn:not(:first-child) .aksi-lbl { display: none !important; }
     .po-aksi-room > .btn { flex: 0 0 auto; white-space: nowrap; }
-    /* Kolom Aksi selebar isinya (tidak menimpa kolom Estimasi Biaya), tombol rata kanan dalam satu baris. */
-    .po-aksi-room { width: auto; max-width: none; margin-left: auto; justify-content: flex-end; flex-wrap: nowrap; }
+    /* Kolom Aksi selebar isinya (tidak menimpa kolom Estimasi Biaya), tombol rata tengah dalam satu baris (judul kolom Aksi juga di tengah). */
+    .po-aksi-room { width: auto; max-width: none; margin-left: auto; margin-right: auto; justify-content: center; flex-wrap: nowrap; }
     .po-idx-table th:last-child, .po-idx-table td:last-child { white-space: nowrap; }
     /* Kolom No dan No. & Tgl Order terkunci saat tabel digeser ke samping (seperti freeze panes di Excel). Judul Kegiatan & Klien dan kolom lain ikut bergeser.
        Layar sempit (< 768px): tidak dikunci supaya tidak memakan layar. Bayangan tipis di tepi muncul begitu tabel mulai bergeser (kelas po-scrolled). */
@@ -2146,11 +2163,11 @@ function downloadPoPDF() {
 </script>
 
 <script>
-// Halaman dibuka tanpa memilih tab: kalau tab bawaannya kosong (tidak ada tugas), langsung buka tab Semua
+// Halaman dibuka tanpa memilih tab: kalau tab bawaannya kosong (tidak ada tugas), langsung buka tab Sedang Berjalan
 (function () {
     try {
         if (new URL(window.location.href).searchParams.has('tab')) { return; }
-        var aktif = document.querySelector('#poTabs a.po-tab.active'), semua = document.querySelector('#poTabs a.po-tab[href*="tab=semua&"]');
+        var aktif = document.querySelector('#poTabs a.po-tab.active'), semua = document.querySelector('#poTabs a.po-tab[href*="tab=berjalan&"]');
         var chip = aktif ? aktif.querySelector('.count-chip') : null;
         if (aktif && semua && aktif !== semua && chip && parseInt(chip.textContent, 10) === 0) { window.location.replace(semua.getAttribute('href')); }
     } catch (e) {}

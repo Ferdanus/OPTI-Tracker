@@ -142,6 +142,7 @@ $f3->route('GET /profil/ttd/status', 'TtdPenggunaController->status');
 $f3->route('GET /profil/ttd/gambar', 'TtdPenggunaController->gambar');
 $f3->route('POST /profil/ttd/unggah', 'TtdPenggunaController->unggah');
 $f3->route('POST /profil/ttd/hapus', 'TtdPenggunaController->hapus');
+$f3->route('POST /profil/ttd/izin', 'TtdPenggunaController->izin');
 // ===== TTD DIGITAL (selesai) =====
 // ===== LAPORAN AKHIR (ditambahkan Kaa, mulai): Tahap 10 di antara PKS dan BAST, opsional =====
 $f3->route('POST /order/@id/laporan-akhir/unggah', 'LaporanAkhirController->unggah');
@@ -288,17 +289,20 @@ $f3->route('POST /po-revisi-ppk/@id/kirim-katim',       'PoRevisiPpkController->
 // Katim atau Ketua Pelaksana yang sedang mengerjakan: centang catatan selesai / batal
 $f3->route('POST /po-revisi-ppk/@id/catatan',          'PoRevisiPpkController->catatanTambahKatim'); // Ketua Tim menambah catatan perbaikan (draf)
 $f3->route('POST /po-revisi-ppk/@id/catatan/@nid',      'PoRevisiPpkController->catatanAksi');
+$f3->route('POST /po-revisi-ppk/@id/catatan/@nid/balas/@bid', 'PoRevisiPpkController->balasanAksi');   // ubah / hapus balasan milik sendiri (aksi=ubah|hapus)
 $f3->route('POST /po-revisi-ppk/@id/catatan/@nid/balas', 'PoRevisiPpkController->catatanBalas');       // balas / jelaskan catatan (Ketua Tim, Ketua Pelaksana)
 
 // ---- PPK BLU: halaman "Validasi PPK BLU" ----
 $f3->route('GET /po-ppk',                               'PoRevisiPpkController->indexPpk');
 $f3->route('GET /po-ppk/data',                          'PoRevisiPpkController->dataPpk');
 $f3->route('GET /po-ppk/@id/detail',                    'PoRevisiPpkController->detailPpk');
+$f3->route('GET /po-revisi-ppk/@id/baseline',            'PoRevisiPpkController->baselineRevisi');   // pembanding sorotan perubahan di halaman Revisi PPK BLU (Ketua Tim / Ketua Pelaksana)
 $f3->route('GET /po-ppk/@id/baseline',                  'PoRevisiPpkController->baselinePpk');   // pembanding sorotan perubahan di slide PPK BLU
 $f3->route('GET /po-ppk/@id/berkas',                    'PoRevisiPpkController->berkasPpk');          // tab Berkas di slide PPK BLU
 $f3->route('GET /po-ppk/@id/berkas-bukti/@pid',         'PoRevisiPpkController->berkasBuktiPpk');     // file bukti pembayaran untuk PPK BLU
 $f3->route('POST /po-ppk/@id/catatan',                  'PoRevisiPpkController->catatanTambah');   // tambah catatan (draf)
 $f3->route('POST /po-ppk/@id/catatan/@nid',             'PoRevisiPpkController->catatanHapus');    // hapus draf (aksi=hapus)
+$f3->route('POST /po-ppk/@id/catatan/@nid/balas/@bid',   'PoRevisiPpkController->balasanAksiPpk');   // PPK BLU ubah / hapus balasan miliknya
 $f3->route('POST /po-ppk/@id/catatan/@nid/balas',       'PoRevisiPpkController->catatanBalasPpk'); // PPK BLU membalas catatan miliknya
 $f3->route('POST /po-ppk/@id/minta-revisi',             'PoRevisiPpkController->mintaRevisi');
 $f3->route('POST /po-ppk/@id/validasi',                 'PoRevisiPpkController->validasi');
@@ -331,6 +335,8 @@ $f3->route('GET /pembayaran', 'PembayaranOptiController->index');
 $f3->route('GET /pembayaran/tambah', 'PembayaranOptiController->tambah');
 $f3->route('POST /pembayaran/simpan', 'PembayaranOptiController->simpan');
 $f3->route('POST /pembayaran/@id/hapus', 'PembayaranOptiController->hapus');
+$f3->route('GET /pembayaran/@id/edit', 'PembayaranOptiController->edit');          // halaman edit satu termin pembayaran
+$f3->route('POST /pembayaran/@id/update', 'PembayaranOptiController->update');
 $f3->route('GET /pembayaran/bukti/@id', 'PembayaranOptiController->unduhBukti');
 $f3->route('GET /order/@id/invoice/buat', 'PembayaranController->invoiceForm');
 $f3->route('POST /order/@id/invoice/simpan', 'PembayaranController->invoiceSimpan');
@@ -347,6 +353,7 @@ $f3->route('POST /order/@id/bast/tutup', 'BastController->tutupOrder');
 $f3->route('POST /order/@id/bast/draft', 'BastController->simpanBast');
 $f3->route('POST /order/@id/bast/selesai', 'BastController->selesaiBast');
 $f3->route('POST /order/@id/bast/kirim', 'BastController->kirimBast');
+$f3->route('POST /order/@id/bast/ttd', 'BastController->unggahTtd');   // unggah dokumen BAST bertanda tangan (daftar BAST Humas)
 $f3->route('GET /humas/bast', 'BastController->halamanHumas');
 $f3->route('GET /order/@id/bast/cek-nomor', 'BastController->cekNomor');
 $f3->route('GET /order/@id/bast/unduh', 'BastController->unduh');
@@ -498,7 +505,8 @@ $f3->route('GET /po-kegiatan/@id/preview', 'PoKegiatanController->previewFragmen
 $f3->route('POST /po-kegiatan/preview-live', 'PoKegiatanController->previewLive');
 $f3->route('GET /po-kegiatan/jadwal-kolom', 'PoKegiatanController->jadwalKolom');
 $f3->route('GET /po-kegiatan/@id/cetak', 'PoKegiatanController->cetak');
-$f3->route('GET /po-kegiatan/@id/unduh', 'PoKegiatanController->unduh');   // unduh PDF PO (watermark DRAFT sampai disetujui PPK BLU)
+$f3->route('GET /po-kegiatan/@id/ttd-info', 'PoKegiatanController->ttdInfo');   // ringkasan TTD untuk dialog unduh PO (dengan / tanpa tanda tangan)
+$f3->route('GET|POST /po-kegiatan/@id/unduh', 'PoKegiatanController->unduh');   // unduh PDF PO (watermark DRAFT sampai disetujui PPK BLU)
 $f3->route('POST /po-kegiatan/cetak-live', 'PoKegiatanController->cetakLive');
 $f3->route('GET /po-kegiatan/daftar', 'PoReviewController->index');
 $f3->route('GET /po-kegiatan/daftar/data', 'PoReviewController->data');          // penyegaran daftar otomatis

@@ -70,7 +70,17 @@ class PoValidasiMitraController extends Controller {
             $errSetuju
         );
 
+        // Sedang Berjalan (awal): PO yang SUDAH dikirim PIC tetapi belum giliran Tim Mitra (masih di Ketua Tim / revisi / Humas). Hanya untuk dilihat.
+        // PO draf yang belum pernah dikirim tidak ikut (status bukan 'terkirim').
+        $errAwal = null;
+        $daftarAwal = $this->ambilDaftar(
+            "p.status = 'terkirim' AND NOT (p.status_review = 'disetujui' AND " . $this->kolomHumas('p') . " IS NOT NULL)" . \PoSchema::bukanSertifikasi('p'),
+            "p.created_at DESC",
+            $errAwal
+        );
+
         $f3->set('daftar_po_json', json_encode($daftar, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP));
+        $f3->set('daftar_awal_json', json_encode($daftarAwal, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP));
         $f3->set('daftar_disetujui_json', json_encode($daftarDisetujui, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP));
         $f3->set('bulan_ini', (int) date('n'));
         $f3->set('tahun_ini', (int) date('Y'));
@@ -98,6 +108,7 @@ class PoValidasiMitraController extends Controller {
                         " . $this->kolom('p', 'catatan_humas') . " AS catatan_humas,
                         " . $this->kolom('p', 'mitra_dibaca_at') . " AS mitra_dibaca_at,
                         " . $this->kolomProposal() . " AS tgl_proposal,
+                        " . $this->kolom('p', 'status_review') . " AS status_review,
                         " . $this->kolom('p', 'ppk_status') . " AS ppk_status,
                         " . $this->kolom('p', 'ppk_dibaca_at') . " AS ppk_dibaca_at,
                         " . $this->kolom('p', 'validasi_keuangan_at') . " AS validasi_keuangan_at,
@@ -204,6 +215,17 @@ class PoValidasiMitraController extends Controller {
         $tglValidasi = self::tanggalJam((string) ($r['tervalidasi_mitra_at'] ?? ''));
         $ts = $tglValidasi !== '' ? strtotime($tglValidasi) : false;
         $divalidasi = ((string) $r['status']) !== 'terkirim' && $tglValidasi !== '';
+        // PO awal = sudah dikirim PIC tetapi belum giliran Tim Mitra (belum disetujui Ketua Tim, atau belum diverifikasi Humas). Hanya dilihat.
+        $sr = strtolower(trim((string) ($r['status_review'] ?? '')));
+        $awal = ((string) $r['status']) === 'terkirim' && !($sr === 'disetujui' && $verif !== '');
+        $awalKey = ''; $awalTeks = ''; $awalOleh = '';
+        if ($awal) {
+            if ($sr === 'perlu_revisi')      { $awalKey = 'revisi_po'; $awalTeks = 'Revisi PO dikerjakan';          $awalOleh = 'Ketua Pelaksana'; }
+            elseif ($sr === 'direvisi')      { $awalKey = 'katim';     $awalTeks = 'Review hasil revisi PO';        $awalOleh = 'Ketua Tim'; }
+            elseif ($sr === 'disetujui')     { $awalKey = 'humas';     $awalTeks = 'Verifikasi Humas';              $awalOleh = 'Humas'; }
+            else                              { $awalKey = 'katim';     $awalTeks = 'Review Ketua Tim';              $awalOleh = 'Ketua Tim'; }
+        }
+        $tglKirim = self::tanggalJam((string) ($r['kirim_at'] ?? ''));
         return [
             'id'                 => (int) $r['id'],
             'order_id'           => (int) ($r['order_id'] ?? 0),
@@ -216,12 +238,16 @@ class PoValidasiMitraController extends Controller {
             'terbayar'           => $terbayar,
             'lunas'              => $lunas,
             'punya_kesanggupan'  => $punyaKesanggupan,
-            'bisa_validasi'      => $lunas || $punyaKesanggupan,
+            'bisa_validasi'      => !$awal && ($lunas || $punyaKesanggupan),
             'tanggal_bayar'      => $r['tanggal_bayar_terakhir'],
             // waktu PO masuk ke Tim Mitra = saat Humas memverifikasi (cadangan: waktu terakhir PO diubah)
-            'dikirim'            => $verif !== '' ? $verif : self::tanggalJam((string) ($r['updated_at'] ?: $r['created_at'])),
+            'dikirim'            => $verif !== '' ? $verif : (($awal && $tglKirim !== '') ? $tglKirim : self::tanggalJam((string) ($r['updated_at'] ?: $r['created_at']))),
+            'awal'               => $awal,
+            'awal_key'           => $awalKey,
+            'awal_teks'          => $awalTeks,
+            'awal_oleh'          => $awalOleh,
             // dibaca hanya dihitung kalau terjadi SETELAH PO masuk ke Tim Mitra
-            'dibaca_at'          => $this->bacaSetelahMasuk($r),
+            'dibaca_at'          => $awal ? '' : $this->bacaSetelahMasuk($r),
             'divalidasi'         => $divalidasi,
             'tgl_validasi'       => $tglValidasi,
             'tanggal'            => $tglValidasi !== '' ? substr($tglValidasi, 0, 10) : null,
@@ -470,7 +496,8 @@ class PoValidasiMitraController extends Controller {
     /** GET /po-kegiatan/@id/validasi-detail */
     public function detailJson($f3, $params) {
         list($po, $order) = $this->akses((int) $params['id']);
-        $this->wajibVerifikasiHumas($po);
+        // Dilihat saja boleh sebelum PO diverifikasi Humas (PO "Sedang Berjalan" yang baru dikirim PIC); verifikasi/catatan/validasi tetap wajib lewat Humas.
+        $belumGiliran = (string) $po['status'] === 'terkirim' && !$this->sudahVerifikasiHumas($po);
 
         $sp = $this->safeExec(
             "SELECT surat_kesanggupan_bayar, nominal_penawaran FROM tb_surat_penawaran
@@ -523,6 +550,7 @@ class PoValidasiMitraController extends Controller {
                 'nomor' => (string) $po['nomor_po'],
                 'catatan' => (string) ($po['catatan_tim_mitra'] ?? ''),
                 'sudah_disetujui' => $po['status'] !== 'terkirim',
+                'belum_giliran' => $belumGiliran,
             ],
             'order' => ['nomor' => (string) $order['nomor_order'], 'judul' => (string) $order['judul_kegiatan']],
             'nilai' => $nilai,
@@ -534,7 +562,7 @@ class PoValidasiMitraController extends Controller {
             ],
             'termin' => $termin,
             'dokumen' => $this->dokumenOrder((int) $order['id'], $kesanggupanAda ? ($f3->get('BASE') . '/penawaran/surat-kesanggupan/' . (int) $order['id']) : null),
-            'bisa_validasi' => $lunasOrder || $kesanggupanTerverifikasi,   // lunas, ATAU belum lunas tapi ada Surat Kesanggupan Bayar
+            'bisa_validasi' => !$belumGiliran && ($lunasOrder || $kesanggupanTerverifikasi),   // lunas, ATAU belum lunas tapi ada Surat Kesanggupan Bayar
         ]);
     }
 
@@ -738,10 +766,15 @@ class PoValidasiMitraController extends Controller {
      */
     protected function wajibVerifikasiHumas(array $po) {
         if ((string) $po['status'] !== 'terkirim') { return; }
-        $r = $this->safeExec("SELECT verifikasi_humas_at FROM po_kegiatan WHERE id = ? LIMIT 1", [1 => (int) $po['id']]);
-        if (empty($r) || empty($r[0]['verifikasi_humas_at'])) {
+        if (!$this->sudahVerifikasiHumas($po)) {
             $this->keluarkanJson(['ok' => false, 'pesan' => 'PO ini belum diverifikasi Humas, jadi belum bisa diproses Tim Mitra.'], 422);
         }
+    }
+
+    /** true bila PO sudah diverifikasi Humas (verifikasi_humas_at terisi). */
+    protected function sudahVerifikasiHumas(array $po) {
+        $r = $this->safeExec("SELECT verifikasi_humas_at FROM po_kegiatan WHERE id = ? LIMIT 1", [1 => (int) $po['id']]);
+        return !empty($r) && !empty($r[0]['verifikasi_humas_at']);
     }
 
     /** Daftar kolom po_kegiatan (satu kali SHOW COLUMNS per request). */

@@ -20,6 +20,46 @@ class TtdPenggunaController extends Controller
     const LEBAR_SIMPAN = 600;    // px, hasil akhir diperkecil (juga membatasi kualitas bila disalin orang lain)
     const TINGGI_SIMPAN = 260;
 
+    /** Role yang boleh membuat TTD digital (Ketua Tim, PPK, Keuangan). Role Kepala 'segera hadir'; role lain dinonaktifkan. */
+    public static $PERAN_AKTIF = array('ketua_tim', 'ppk', 'keuangan', 'ketua_tim_keuangan');
+    public static $PERAN_SEGERA = array('pejabat', 'kepala', 'kepala_balai');
+
+    /** 'aktif' | 'segera' | 'nonaktif' untuk role tertentu. */
+    public static function statusPeran($role)
+    {
+        $role = (string) $role;
+        if (in_array($role, self::$PERAN_AKTIF, true)) { return 'aktif'; }
+        if (in_array($role, self::$PERAN_SEGERA, true)) { return 'segera'; }
+        return 'nonaktif';
+    }
+
+    /** Tulisan jabatan di ilustrasi dokumen mini (profil): [baris 1, baris 2]. */
+    public static function labelPeran($role)
+    {
+        if ($role === 'ketua_tim') { return array('Pelaksana Kegiatan,', 'Ketua Tim'); }
+        if ($role === 'ppk') { return array('Menyetujui,', 'PPK BLU'); }
+        if ($role === 'keuangan' || $role === 'ketua_tim_keuangan') { return array('Menyetujui,', 'Keuangan'); }
+        return array('Menyetujui,', 'Penandatangan');
+    }
+
+    /**
+     * Izin pemilik: apakah TTD-nya boleh dimunculkan di dokumen yang dicetak / diunduh ORANG LAIN. Bawaan: diizinkan.
+     * Disimpan sebagai berkas penanda storage/ttd/<id>.tidak (ada = tidak diizinkan), jadi tanpa migrasi database.
+     */
+    public static function izinTampil($idUser)
+    {
+        $idUser = (int) $idUser;
+        if ($idUser <= 0) { return true; }
+        return !is_file(self::dir() . '/' . $idUser . '.tidak');
+    }
+
+    protected function wajibPeranAktif()
+    {
+        if (self::statusPeran($this->getUserRole()) !== 'aktif') {
+            $this->json(['ok' => false, 'pesan' => 'TTD digital belum tersedia untuk role kamu.'], 403);
+        }
+    }
+
     /** Folder penyimpanan (di luar folder publik). */
     public static function dir()
     {
@@ -57,7 +97,34 @@ class TtdPenggunaController extends Controller
         $this->requireAuth();
         $p = self::path((int) $this->getUserId());
         $ada = is_file($p);
-        $this->json(['ok' => true, 'ada' => $ada, 'versi' => $ada ? (int) filemtime($p) : 0]);
+        $role = $this->getUserRole();
+        $lab = self::labelPeran($role);
+        $this->json([
+            'ok' => true, 'ada' => $ada, 'versi' => $ada ? (int) filemtime($p) : 0,
+            'peran' => self::statusPeran($role), 'izin' => self::izinTampil((int) $this->getUserId()),
+            'jab1' => $lab[0], 'jab2' => $lab[1],
+        ]);
+    }
+
+    /** POST /profil/ttd/izin (izin=1|0): izinkan / larang TTD milik sendiri tampil di dokumen orang lain. */
+    public function izin($f3)
+    {
+        $this->requireAuth();
+        $this->wajibPeranAktif();
+        $uid = (int) $this->getUserId();
+        if ($uid <= 0) { $this->json(['ok' => false, 'pesan' => 'Sesi login tidak valid.'], 401); }
+        $boleh = ((string) $f3->get('POST.izin') !== '0');
+        $dir = self::dir();
+        if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) {
+            $this->json(['ok' => false, 'pesan' => 'Folder penyimpanan TTD tidak bisa dibuat (cek izin folder storage).'], 500);
+        }
+        $mk = $dir . '/' . $uid . '.tidak';
+        if ($boleh) {
+            if (is_file($mk) && !@unlink($mk)) { $this->json(['ok' => false, 'pesan' => 'Gagal menyimpan pengaturan.'], 500); }
+        } else {
+            if (@file_put_contents($mk, '1', LOCK_EX) === false) { $this->json(['ok' => false, 'pesan' => 'Gagal menyimpan pengaturan.'], 500); }
+        }
+        $this->json(['ok' => true, 'izin' => $boleh]);
     }
 
     public function gambar($f3)
@@ -77,6 +144,7 @@ class TtdPenggunaController extends Controller
     public function unggah($f3)
     {
         $this->requireAuth();
+        $this->wajibPeranAktif();
         $uid = (int) $this->getUserId();
         if ($uid <= 0) { $this->json(['ok' => false, 'pesan' => 'Sesi login tidak valid.'], 401); }
         if (!function_exists('imagecreatefromstring')) {
@@ -118,6 +186,7 @@ class TtdPenggunaController extends Controller
     public function hapus($f3)
     {
         $this->requireAuth();
+        $this->wajibPeranAktif();
         $p = self::path((int) $this->getUserId());
         if (is_file($p)) { @unlink($p); }
         $this->json(['ok' => true]);

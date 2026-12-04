@@ -50,6 +50,7 @@ class PksDocx {
             }
 
             $xml = self::terapkanKondisi($xml, $data);
+            $xml = self::hapusKeteranganKosong($xml, $data);
             $xml = self::ulangParagraf($xml, '{{ruang_lingkup_item}}', isset($data['ruang_lingkup']) ? (array) $data['ruang_lingkup'] : []);
             $xml = self::pasangLogo($zip, $xml, $logoPath);
             foreach (['judul', 'alamat_perusahaan', 'alamat_notif', 'kepala_alamat'] as $kunciRich) {
@@ -79,6 +80,17 @@ class PksDocx {
 
         @unlink($tmp);
         return $isi;
+    }
+
+    /** Teks keterangan yang menempel di belakang {{kunci}} (mis. "(Nomor Pihak Pertama)") dibuang kalau nilai kunci itu kosong; "NOMOR :" di depannya tetap. */
+    protected static function hapusKeteranganKosong($xml, array $data) {
+        $daftar = (isset($data['_hapus_ket_jika_kosong']) && is_array($data['_hapus_ket_jika_kosong'])) ? $data['_hapus_ket_jika_kosong'] : [];
+        foreach ($daftar as $k => $ket) {
+            if (trim((string) (isset($data[$k]) ? $data[$k] : '')) === '') {
+                $xml = str_replace('{{' . $k . '}}' . $ket, '{{' . $k . '}}', $xml);
+            }
+        }
+        return $xml;
     }
 
     /** Paragraf berpenanda {{?kunci}}: hapus paragraf kalau nilainya kosong, kalau ada buang penandanya saja. */
