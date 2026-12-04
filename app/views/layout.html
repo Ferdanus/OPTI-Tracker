@@ -113,7 +113,7 @@
     <!-- Mammoth.js untuk render & preview dokumen Word (.docx) di Browser -->
     <script src="{{ @BASE }}/public/js/mammoth.browser.min.js"></script>
     <script src="{{ @BASE }}/public/js/po-paginasi.js?v=4"></script>
-    <script src="{{ @BASE }}/public/js/po-balasan.js?v=1"></script>
+    <script src="{{ @BASE }}/public/js/po-balasan.js?v=2"></script>
     <script src="{{ @BASE }}/public/js/po-ajuan-perbaikan.js?v=3" data-base="{{ @BASE }}"></script>
     <script>
         if (typeof mammoth === 'undefined') {
@@ -2033,7 +2033,7 @@
                 </li>
 
                 <!-- 1. ALUR PELAYANAN / KEMITRAAN -->
-                <li class="sidebar-section-label">Alur Pelayanan</li>
+                <check if="{{ !@is_ppk }}"><li class="sidebar-section-label">Alur Pelayanan</li></check>
                 
                 <!-- Surat Masuk (Admin Order, Tim Mitra, Sekretaris, Superadmin) -->
                 <check if="{{ @is_superadmin || @is_admin_order || @is_sekretaris }}">
@@ -2115,6 +2115,7 @@
 
                 <!-- Superadmin cukup satu menu "Daftar PO" (Pelaksanaan Teknis, mencakup semua tahap dan layanan); menu per tahap ini untuk role masing-masing -->
                 <check if="{{ @is_tim_mitra }}">
+                    <li class="sidebar-section-label">Pelaksanaan Teknis</li>
                     <li>
                         <a class="sidebar-link {{ @active_menu == 'po_validasi_mitra' ? 'active' : '' }}" href="{{ @BASE }}/po-kegiatan/validasi-mitra" title="Daftar PO Tim Mitra">
                             <i class="bi bi-clipboard-check"></i> <span>Daftar PO</span>
@@ -4675,6 +4676,10 @@
 
             if (table.closest('.modal:not(.modal-xl)') || table.closest('.dpo-paper') || table.id === 'poTable' || table.closest('.no-pagination')) return;
 
+            // Tabel isi editor PO & pratinjau/kertas PO: bagian dokumen, bukan daftar data (tanpa pembagi halaman)
+
+            if (table.classList.contains('po-inline-table') || table.closest('.po-editor-content') || table.closest('.po-doc-sheet') || table.closest('.po-doc-scope') || table.closest('.po-live-sheet-scaler')) return;
+
             // Hindari tabel formulir internal/rincian perhitungan biaya & metadata surat
 
             if (table.classList.contains('table-borderless') || table.classList.contains('table-kalkulasi') || table.classList.contains('rab-table') || table.classList.contains('po-table') || table.classList.contains('mk-table') || table.classList.contains('doc-meta') || table.classList.contains('doc-table-meta') || table.classList.contains('doc-table-box') || table.classList.contains('smp-tb') || table.classList.contains('trip-ln') || table.classList.contains('info') || table.classList.contains('k')) return;
@@ -5693,5 +5698,7 @@
             });
         })();
     </script>
+    <!-- Dialog pilihan tanda tangan saat unduh / cetak PO OPTI (dua kartu: dengan / tanpa ttd) -->
+    <include href="katim_kerja/po-kegiatan/_ttd_unduh.html" />
 </body>
 </html>

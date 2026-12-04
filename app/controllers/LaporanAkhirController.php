@@ -4,12 +4,12 @@
  * LAPORAN AKHIR (tahap baru, ditambahkan Kaa)
  * ====================================================================
  * Tahap 10 di Detail Order, di antara Kontrak PKS (Tahap 9) dan BAST (sekarang Tahap 11).
- * Sifatnya OPSIONAL (laporan bisa bersifat rahasia): Ketua Pelaksana / Ketua Tim bisa meng-upload PDF laporan akhir, lalu menekan "Selesai".
- * Boleh juga langsung "Selesai" tanpa file. BAST baru terbuka kalau PKS sudah dibuat DAN tahap ini sudah Selesai.
+ * Sifatnya WAJIB: Ketua Pelaksana / Ketua Tim harus meng-upload PDF laporan akhir lebih dulu, baru bisa menekan "Selesai".
+ * Tanpa file, "Selesai" ditolak (order lama yang sudah Selesai tanpa file tidak berubah). BAST baru terbuka kalau PKS sudah dibuat DAN tahap ini sudah Selesai.
  *
  *   POST /order/@id/laporan-akhir/unggah   upload satu file PDF (maks. 30 MB); field 'file_laporan'
  *   POST /order/@id/laporan-akhir/hapus    hapus file laporan (hanya sebelum Selesai)
- *   POST /order/@id/laporan-akhir/selesai  tandai tahap Selesai (dengan atau tanpa file)
+ *   POST /order/@id/laporan-akhir/selesai  tandai tahap Selesai (wajib sudah ada file laporan)
  *   GET  /order/@id/laporan-akhir          lihat PDF (?unduh=1 untuk mengunduh)
  *
  * Data disimpan di kolom order_layanan.laporan_akhir_* (dibuat otomatis oleh OrderLayanan::ensureColumns).
@@ -161,12 +161,16 @@ class LaporanAkhirController extends Controller
         if (!empty($order['laporan_akhir_selesai_at'])) {
             return $this->balas($f3, true, 'Laporan Akhir sudah diselesaikan sebelumnya.', $back);
         }
+        // Laporan akhir WAJIB: tanpa file PDF yang tersimpan, order tidak bisa diselesaikan
+        $fileLa = (string) ($order['laporan_akhir_file'] ?? '');
+        if ($fileLa === '' || basename($fileLa) !== $fileLa || !is_file($this->dir() . $fileLa)) {
+            return $this->balas($f3, false, 'Laporan akhir wajib diunggah (PDF) sebelum order bisa diselesaikan.', $back);
+        }
         $oleh = $this->namaPengguna();
         $this->db->exec('UPDATE order_layanan SET laporan_akhir_selesai_at = NOW(), laporan_akhir_selesai_oleh = ? WHERE id = ?', array(1 => $oleh, 2 => $id));
-        $adaFile = !empty($order['laporan_akhir_file']);
         // BAST otomatis: kalau PKS sudah dibuat, draf BAST langsung dibuat dari PKS (Ketua Tim diberi tahu). Kalau PKS belum, dibuat saat PKS selesai.
         try { \OptiBast::siapkanDraf($this->db, $id, (int) $this->getUserId(), $oleh); } catch (\Throwable $e) {}
-        $this->logActivity($id, 'laporan_akhir', 'selesai_laporan_akhir', 'Order diselesaikan (Laporan Akhir) ' . ($adaFile ? 'dengan laporan akhir terlampir' : 'tanpa laporan akhir'));
+        $this->logActivity($id, 'laporan_akhir', 'selesai_laporan_akhir', 'Order diselesaikan (Laporan Akhir) dengan laporan akhir terlampir');
         $pks = !empty($po['kontrak_dibuat_at']);
         $pesan = $pks ? 'Order diselesaikan. BAST sudah disiapkan otomatis untuk Ketua Tim.' : 'Order diselesaikan. BAST disiapkan otomatis setelah PKS dibuat.';
         return $this->balas($f3, true, $pesan, $back, array('pks' => $pks));

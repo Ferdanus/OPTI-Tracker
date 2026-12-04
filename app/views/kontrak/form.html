@@ -110,6 +110,8 @@
     .pp-root .pp-rte.dpk-rte.ro .pp-rte-body { background: #f8fafc; color: #475569; cursor: default; }
     .pp-root .pp-rte.dpk-rte.ro .pp-rte-bar { opacity: .5; pointer-events: none; }
     .pp-root .pp-rte.dpk-rte .pp-rte-bar button.on { background: #0f172a; color: #fff; border-color: #0f172a; }
+    .dpk-fr { display: inline-flex; align-items: center; gap: 10px; }
+    .dpk-fl .dpk-un { padding: 0 2px; }
     .dpk-un { border: 0; background: none; color: #1e293b; font-size: .74rem; font-weight: 600; padding: .55rem 2px; white-space: nowrap; text-decoration: underline; cursor: pointer; }
     .dpk-un.rst { color: #475569; }
     .dpk-chg { font-size: .65rem; font-weight: 600; color: #475569; }
@@ -245,9 +247,18 @@
     </style>
 <script>(function () { try { if (/[?&]lihat=1(&|$)/.test(window.location.search)) { document.documentElement.classList.add('dpk-lihat'); } if (window.self !== window.top && /[?&]embed=1(&|$)/.test(window.location.search) && !/[?&]lihat=1(&|$)/.test(window.location.search)) { document.documentElement.classList.add('dpk-dlm'); } } catch (e) {} })();</script>
 <style>
-/* ---------- Penanda isian wajib: titik merah (kosong) / centang hijau (terisi), hitungan per kartu, panel progres ---------- */
-.dpk-wj { display: inline-flex; align-items: center; justify-content: center; font-size: .72rem; font-weight: 800; line-height: 1; color: #dc2626; margin-left: 3px; transition: color .2s; }
-.dpk-wj.ok { color: #047857; }
+/* ---------- Penanda isian: bintang merah (wajib) / tulisan "Opsional" (opsional); saat terisi jadi lingkaran navy yang tergambar + centang ---------- */
+.dpk-wj { display: inline-flex; align-items: center; justify-content: center; line-height: 1; margin-left: 6px; vertical-align: middle; text-transform: none; letter-spacing: 0; }
+.dpk-star { color: #dc2626; font-weight: 900; font-size: 1.05rem; line-height: 1; }
+.dpk-opt { font-size: .72rem; font-weight: 600; color: #94a3b8; }
+.dpk-rg { width: 22px; height: 22px; flex: none; }
+.dpk-rg circle { fill: none; stroke: #1e293b; stroke-width: 2; stroke-dasharray: 57; stroke-dashoffset: 0; transform: rotate(-90deg); transform-origin: 50% 50%; }
+.dpk-rg path { fill: none; stroke: #1e293b; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 14; stroke-dashoffset: 0; }
+.dpk-wj.anim .dpk-rg circle { stroke-dashoffset: 57; animation: dpkRg57 .5s ease forwards; }
+.dpk-wj.anim .dpk-rg path { stroke-dashoffset: 14; animation: dpkRg14 .3s .4s ease forwards; }
+@keyframes dpkRg57 { to { stroke-dashoffset: 0; } }
+@keyframes dpkRg14 { to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .dpk-wj.anim .dpk-rg circle, .dpk-wj.anim .dpk-rg path { animation: none; stroke-dashoffset: 0; } }
 .dpk-sec { margin-left: auto; font-size: .72rem; font-weight: 700; padding: 3px 10px; border-radius: 99px; border: 1px solid #e2e8f0; background: #f8fafc; color: #64748b; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .dpk-sec[hidden] { display: none; }
 .dpk-sec.part { background: #fffbeb; border-color: #fde68a; color: #92400e; }
@@ -552,6 +563,7 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
         
         /* ---------- Definisi isian ---------- */
         var SECTIONS = [
+            { id: 'logo', judul: 'Logo perusahaan' },   // paling atas, sama seperti halaman sampul dokumen: logo dulu
             { id: 'nomor', judul: 'Nomor dan tanggal' },
             { id: 'pihak1', judul: 'Pihak Pertama (klien)' },
             { id: 'tugas', judul: 'Tugas pekerjaan', sub: 'Pasal 1' },
@@ -563,29 +575,29 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
             { id: 'tetap', judul: 'Data BBSPJIS (tetap)', lipat: true }
         ];
         var FIELDS = [
-            { id: 'nomorUrut', sec: 'nomor', label: 'Nomor urut PKS', src: 'manual', type: 'urut', req: true, ph: 'mis. 12', hint: 'Isi angkanya saja. Bulan dan tahun nomor ikut tanggal perjanjian. Urut mulai lagi dari 1 tiap tahun, jadi satu angka hanya boleh dipakai sekali dalam setahun.', ph2: '.....' },
-            { id: 'nomorPihakPertama', sec: 'nomor', label: 'Nomor perjanjian versi klien', src: 'manual', ph: 'Opsional', ph2: '.........................' },
+            { id: 'nomorUrut', sec: 'nomor', label: 'Nomor urut PKS', src: 'manual', type: 'urut', req: true, ph: 'Masukkan nomor urut PKS, mis. 12', hint: 'Isi angkanya saja. Bulan dan tahun nomor ikut tanggal perjanjian. Urut mulai lagi dari 1 tiap tahun, jadi satu angka hanya boleh dipakai sekali dalam setahun.', ph2: '.....' },
+            { id: 'nomorPihakPertama', sec: 'nomor', label: 'Nomor perjanjian versi klien', src: 'manual', ph: 'Masukkan nomor PKS', ph2: '' },
             { id: 'tanggal', sec: 'nomor', label: 'Tanggal perjanjian', src: 'auto', type: 'autodate', req: false, derived: 'tanggal', ph2: '..............' },
             { id: 'perusahaan', sec: 'pihak1', label: 'Nama perusahaan', src: 'db', req: true, ph2: 'PT .........................' },
-            { id: 'alamatPerusahaan', sec: 'pihak1', label: 'Alamat perusahaan', src: 'db', type: 'textarea', rich: true, ph: 'Tulis alamat perusahaan', rows: 2, req: true, ph2: '.................................................' },
-            { id: 'ttdNama', sec: 'pihak1', label: 'Nama penandatangan', src: 'manual', ph: 'Opsional, bisa diisi klien saat tanda tangan', hint: 'Boleh dikosongkan. Kalau kosong, dokumen menampilkan garis titik-titik dan klien menulisnya sendiri.', ph2: '..........................' },
-            { id: 'ttdJabatan', sec: 'pihak1', label: 'Jabatan penandatangan', src: 'manual', ph: 'Opsional, mis. Direktur Utama', ph2: '..........................' },
-            { id: 'logoKlien', sec: 'pihak1', label: 'Logo perusahaan', src: 'manual', type: 'logo' },
-            { id: 'judul', sec: 'tugas', label: 'Judul pekerjaan', src: 'db', type: 'textarea', rich: true, ph: 'Tulis judul pekerjaan', rows: 2, req: true, ph2: '.........................................' },
+            { id: 'alamatPerusahaan', sec: 'pihak1', label: 'Alamat perusahaan', src: 'db', type: 'textarea', rich: true, ph: 'Masukkan alamat perusahaan', rows: 2, req: true, ph2: '.................................................' },
+            { id: 'ttdNama', sec: 'pihak1', label: 'Nama penandatangan', src: 'manual', ph: 'Masukkan nama penandatangan', hint: 'Boleh dikosongkan. Kalau kosong, bagian ini dibiarkan kosong di dokumen dan klien menulisnya sendiri.', ph2: '' },
+            { id: 'ttdJabatan', sec: 'pihak1', label: 'Jabatan penandatangan', src: 'manual', ph: 'Masukkan jabatan, mis. Direktur Utama', ph2: '' },
+            { id: 'logoKlien', sec: 'logo', label: 'Logo perusahaan', src: 'manual', type: 'logo' },
+            { id: 'judul', sec: 'tugas', label: 'Judul pekerjaan', src: 'db', type: 'textarea', rich: true, ph: 'Masukkan judul pekerjaan', rows: 2, req: true, ph2: '.........................................' },
             { id: 'ruangLingkup', sec: 'lingkup', label: 'Ruang lingkup (satu poin per baris)', src: 'db', type: 'textarea', rich: true, nomor: true, ph: 'Satu poin per baris, tekan Enter untuk poin baru', rows: 5, req: true, ph2: '.....................................................' },
             { id: 'mulai', sec: 'waktu', label: 'Tanggal mulai', src: 'db', type: 'date', req: true, ph2: '..........' },
             { id: 'selesai', sec: 'waktu', label: 'Tanggal selesai', src: 'db', type: 'date', req: true, derived: 'durasi', ph2: '..........' },
             { id: 'biaya', sec: 'biayaS', label: 'Nilai kontrak (Rp)', src: 'db', type: 'money', req: true, hint: 'Nominal penawaran yang disepakati (deal), atau total penerimaan RAB.', derived: 'terbilang', ph2: 'Rp 00.000.000,00 (terbilang)' },
             { id: 'sampel', sec: 'kewajiban', label: 'Klien menyiapkan sampel', src: 'manual', type: 'check', hint: 'Memunculkan Pasal 6 ayat (1) huruf b.' },
             { id: 'upNama', sec: 'notif', label: 'UP (nama kontak)', src: 'db', req: true, ph2: '.............................' },
-            { id: 'upJabatan', sec: 'notif', label: 'Jabatan kontak', src: 'manual', ph: 'Opsional', ph2: '.............................' },
-            { id: 'alamatNotif', sec: 'notif', label: 'Alamat', src: 'db', type: 'textarea', rich: true, ph: 'Tulis alamat pemberitahuan', rows: 2, req: true, hint: 'Default sama dengan alamat perusahaan.', ph2: '............................................' },
-            { id: 'telepon', sec: 'notif', label: 'Telepon', src: 'db', type: 'angka', ph: 'Angka saja, boleh dikosongkan', ph2: '............................................' },
-            { id: 'whatsapp', sec: 'notif', label: 'Whats App', src: 'manual', type: 'angka', ph: 'Angka saja, boleh dikosongkan', ph2: '............................................' },
-            { id: 'email', sec: 'notif', label: 'Email', src: 'db', ph: 'Opsional', ph2: '............................................' },
+            { id: 'upJabatan', sec: 'notif', label: 'Jabatan kontak', src: 'manual', ph: 'Masukkan jabatan kontak', ph2: '.............................' },
+            { id: 'alamatNotif', sec: 'notif', label: 'Alamat', src: 'db', type: 'textarea', rich: true, ph: 'Masukkan alamat pemberitahuan', rows: 2, req: true, hint: 'Default sama dengan alamat perusahaan.', ph2: '............................................' },
+            { id: 'telepon', sec: 'notif', label: 'Telepon', src: 'db', type: 'angka', ph: 'Masukkan nomor telepon, angka saja', ph2: '............................................' },
+            { id: 'whatsapp', sec: 'notif', label: 'Whats App', src: 'manual', type: 'angka', ph: 'Masukkan nomor WhatsApp, angka saja', ph2: '............................................' },
+            { id: 'email', sec: 'notif', label: 'Email', src: 'db', ph: 'Masukkan email', ph2: '............................................' },
             { id: 'kepalaNama', sec: 'tetap', label: 'Nama Kepala (Pihak Kedua)', src: 'master', req: true, ph2: '..........................' },
             { id: 'kepalaJabatan', sec: 'tetap', label: 'Jabatan', src: 'master', req: true, ph2: '..........................' },
-            { id: 'kepalaAlamat', sec: 'tetap', label: 'Alamat BBSPJIS', src: 'tetap', req: true, type: 'textarea', rich: true, ph: 'Tulis alamat BBSPJIS', rows: 2 },
+            { id: 'kepalaAlamat', sec: 'tetap', label: 'Alamat BBSPJIS', src: 'tetap', req: true, type: 'textarea', rich: true, ph: 'Masukkan alamat BBSPJIS', rows: 2 },
             { id: 'kedUpNama', sec: 'tetap', label: 'UP Pihak Kedua', src: 'tetap', req: true },
             { id: 'kedUpJabatan', sec: 'tetap', label: 'Jabatan UP', src: 'tetap' },
             { id: 'kedTelepon', sec: 'tetap', label: 'Telepon', src: 'tetap', req: true },
@@ -680,8 +692,8 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
                 '<div class="dpk-linkhint" id="dpkLinkHint"' + (tampil ? '' : ' hidden') + '>Pakai alamat gambarnya langsung (klik kanan logo di website, lalu Salin alamat gambar). PNG, JPG, atau WEBP, maksimal 2 MB.</div>';
         }
     
-        var IKON = { nomor: 'bi-hash', pihak1: 'bi-building', tugas: 'bi-briefcase', lingkup: 'bi-list-check', waktu: 'bi-calendar-range', biayaS: 'bi-cash-coin', kewajiban: 'bi-journal-check', notif: 'bi-envelope-paper', tetap: 'bi-bank' };
-        var PENUH = { perusahaan: 1 };
+        var IKON = { logo: 'bi-image', nomor: 'bi-hash', pihak1: 'bi-building', tugas: 'bi-briefcase', lingkup: 'bi-list-check', waktu: 'bi-calendar-range', biayaS: 'bi-cash-coin', kewajiban: 'bi-journal-check', notif: 'bi-envelope-paper', tetap: 'bi-bank' };
+        var PENUH = { perusahaan: 1, nomorPihakPertama: 1, nomorUrut: 1, tanggal: 1, ttdNama: 1, ttdJabatan: 1 };   // bagian Nomor dan tanggal: satu kolom penuh, urutannya mengikuti dokumen
 
         function pilihUpHtml() {
             var opsi = '<option value="">- Pilih anggota Tim Humas -</option>', ada = false;
@@ -714,17 +726,17 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
                 kontrol = '<div class="dpk-fin"><div class="pp-rte dpk-rte' + (locked ? ' ro' : '') + '" id="dpk_rte_' + f.id + '">' + (f.nomor ? RT_BAR_LIST : RT_BAR) +
                     '<div class="pp-rte-body' + (f.nomor ? ' dpk-num' : '') + '" id="' + idn + '" data-fid="' + f.id + '" data-rich="1" contenteditable="' + (locked ? 'false' : 'true') + '" spellcheck="true" role="textbox" aria-multiline="true" aria-label="' + esc(f.label) +
                     '" data-placeholder="' + esc(f.ph || '') + '" style="min-height:' + ((f.rows || 2) > 2 ? 130 : 76) + 'px">' + rtEditor(vals[f.id]) + '</div></div>' +
-                    (ubah ? '<button type="button" class="dpk-un" data-un="' + f.id + '">Ubah</button>' : '') + '</div>';
+                    '</div>';
             } else if (f.type === 'textarea') {
-                kontrol = '<div class="dpk-fin"><textarea class="form-control form-control-sm dpk-input' + (locked ? ' ro' : '') + '" id="' + idn + '" data-fid="' + f.id + '" rows="' + (f.rows || 2) + '"' + (locked ? ' readonly' : '') + '>' + esc(vals[f.id]) + '</textarea>' + (ubah ? '<button type="button" class="dpk-un" data-un="' + f.id + '">Ubah</button>' : '') + '</div>';
+                kontrol = '<div class="dpk-fin"><textarea class="form-control form-control-sm dpk-input' + (locked ? ' ro' : '') + '" id="' + idn + '" data-fid="' + f.id + '" rows="' + (f.rows || 2) + '"' + (locked ? ' readonly' : '') + '>' + esc(vals[f.id]) + '</textarea></div>';
             } else {
                 var tipe = f.type === 'date' ? 'date' : 'text';
-                kontrol = '<div class="dpk-fin"><input class="form-control form-control-sm dpk-input' + (locked ? ' ro' : '') + '" type="' + tipe + '" id="' + idn + '" data-fid="' + f.id + '"' + (f.type === 'money' || f.type === 'urut' || f.type === 'angka' ? ' inputmode="numeric"' : '') + (f.type === 'urut' ? ' maxlength="9"' : f.type === 'angka' ? ' maxlength="20"' : '') + ' value="' + esc(fmtVal(f, vals[f.id])) + '"' + (f.ph ? ' placeholder="' + esc(f.ph) + '"' : '') + (locked ? ' readonly' : '') + ' autocomplete="off">' + (ubah ? '<button type="button" class="dpk-un" data-un="' + f.id + '">Ubah</button>' : '') + '</div>';
+                kontrol = '<div class="dpk-fin"><input class="form-control form-control-sm dpk-input' + (locked ? ' ro' : '') + '" type="' + tipe + '" id="' + idn + '" data-fid="' + f.id + '"' + (f.type === 'money' || f.type === 'urut' || f.type === 'angka' ? ' inputmode="numeric"' : '') + (f.type === 'urut' ? ' maxlength="9"' : f.type === 'angka' ? ' maxlength="20"' : '') + ' value="' + esc(fmtVal(f, vals[f.id])) + '"' + (f.ph ? ' placeholder="' + esc(f.ph) + '"' : '') + (locked ? ' readonly' : '') + ' autocomplete="off"></div>';
             }
-            var label = '<label class="form-label"' + (f.type === 'logo' ? '' : ' for="' + idn + '"') + '>' + esc(f.label) + (f.req ? wjHtml(f.id) : '') + '</label>';
+            var label = '<label class="form-label"' + (f.type === 'logo' ? '' : ' for="' + idn + '"') + '>' + esc(f.label) + (f.req ? wjHtml(f.id) : ((f.type === 'autodate' || f.type === 'check' || f.type === 'logo') ? '' : opsiHtml(f.id))) + '</label>';
             var lebar = (f.type === 'textarea' || f.type === 'logo' || f.type === 'check' || PENUH[f.id]) ? 'col-12' : 'col-12 col-md-6';
             return '<div class="' + lebar + '"><div class="dpk-f" data-ff="' + f.id + '"><div class="dpk-fl">' + label +
-                '<span class="dpk-src ' + f.src + '"><i class="bi ' + s[0] + '"></i>' + s[1] + '<span class="dpk-chg" id="dpkChg_' + f.id + '" hidden> diubah</span></span></div>' +
+                '<span class="dpk-fr">' + (f.src === 'manual' ? '' : '<span class="dpk-src ' + f.src + '"><i class="bi ' + s[0] + '"></i>' + s[1] + '<span class="dpk-chg" id="dpkChg_' + f.id + '" hidden> diubah</span></span>') + (ubah && f.type !== 'logo' && f.type !== 'autodate' && f.type !== 'check' ? '<button type="button" class="dpk-un" data-un="' + f.id + '">Ubah</button>' : '') + '</span></div>' +
                 kontrol + (f.id === 'nomorUrut' ? '<div class="dpk-cek" id="dpkCekUrut" hidden></div>' : '') + (f.hint ? '<div class="dpk-hint">' + esc(f.hint) + '</div>' : '') + '</div></div>' +
                 (f.derived ? '<div class="col-12"><div class="dpk-derived" id="dpkDer_' + f.id + '"></div></div>' : '');
         }
@@ -768,7 +780,8 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
                 '<div class="col-sm-6"><label class="form-label">Status PO</label><div class="pp-ro">Disetujui</div></div>' +
                 '</div></div></section>';
             SECTIONS.forEach(function (s) {
-                var isi = (s.id === 'nomor' ? nomorAutoHtml() : '') + (s.id === 'tetap' ? pilihKepalaHtml() : '') + FIELDS.filter(function (f) { return f.sec === s.id; }).map(fieldHtml).join('');
+                // Nomor dan tanggal: urutan sama dengan dua baris NOMOR di dokumen. 1) nomor versi klien (Pihak Pertama), 2) nomor urut PKS + hasil nomor PKS tepat di bawahnya, 3) tanggal
+                var isi = (s.id === 'nomor' ? fieldHtml(F.nomorPihakPertama) + fieldHtml(F.nomorUrut) + nomorAutoHtml() + fieldHtml(F.tanggal) : '') + (s.id === 'tetap' ? pilihKepalaHtml() : '') + (s.id === 'nomor' ? '' : FIELDS.filter(function (f) { return f.sec === s.id; }).map(fieldHtml).join(''));
                 if (s.id === 'tetap') {
                     h += '<div class="dpk-baku"><i class="bi bi-lock"></i><span>Pasal 5, 7 sampai 9, dan 11 memakai teks baku sehingga tidak perlu diisi. Semuanya tetap tampil di pratinjau.</span></div>';
                     h += '<details class="pp-card" data-sec="tetap"><summary>' + kepalaKartu({ id: s.id, judul: s.judul, sub: '' }) + '<i class="bi bi-chevron-down dpk-chev"></i></summary><div class="pp-body"><div class="row g-2">' + isi + '</div></div></details>';
@@ -858,7 +871,7 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
         function updDerived() {
             updNomor();
             var ti = infoTanggal(vals.tanggal);
-            if ($('dpkDer_tanggal')) { $('dpkDer_tanggal').innerHTML = ti ? 'Nomor PKS: <b>' + esc(nomorDari(vals)) + '</b><br>Hari: <b>' + ti.hari + '</b>, tanggal <b>' + esc(ti.tglKata) + '</b>, tahun <b>' + esc(ti.tahunKata) + '</b>' : 'Isi tanggal yang valid.'; }
+            if ($('dpkDer_tanggal')) { $('dpkDer_tanggal').innerHTML = ti ? 'Hari: <b>' + ti.hari + '</b>, tanggal <b>' + esc(ti.tglKata) + '</b>, tahun <b>' + esc(ti.tahunKata) + '</b>' : 'Isi tanggal yang valid.'; }
             var n = hariAntara(vals.mulai, vals.selesai);
             if ($('dpkDer_durasi')) { $('dpkDer_durasi').innerHTML = n ? 'Jangka waktu: <b>' + n + ' (' + esc(terbilang(n)) + ') hari</b>' : 'Tanggal selesai harus sama atau setelah tanggal mulai.'; }
             if ($('dpkDer_terbilang')) { $('dpkDer_terbilang').innerHTML = vals.biaya > 0 ? 'Terbilang: <b>' + esc(terbilang(vals.biaya)) + ' rupiah</b>' : 'Isi nilai kontrak.'; }
@@ -868,7 +881,7 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
         /* ---------- Pratinjau ---------- */
         function V(fid, html) {
             var src = SRC[fid] || 'manual';
-            if (html === '' || html == null) { return '<span class="dpk-v empty ' + src + '" data-f="' + fid + '">' + esc(F[fid] && F[fid].ph2 ? F[fid].ph2 : '..........') + '</span>'; }
+            if (html === '' || html == null) { return '<span class="dpk-v empty ' + src + '" data-f="' + fid + '">' + esc(F[fid] && typeof F[fid].ph2 === 'string' ? F[fid].ph2 : '..........') + '</span>'; }
             return '<span class="dpk-v ' + src + '" data-f="' + fid + '">' + html + '</span>';
         }
         function T(fid) { return (F[fid] && F[fid].rich) ? rtInline(vals[fid]) : br(vals[fid]); }
@@ -970,7 +983,7 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
                 '<p class="c">ANTARA</p><p class="c"><b>' + perusahaan + '</b></p><p class="c">DENGAN</p>' +
                 '<p class="c"><b>BALAI BESAR STANDARDISASI DAN PELAYANAN<br>JASA INDUSTRI SELULOSA</b></p>' +
                 '<p class="c">TENTANG</p><p class="c"><b>' + judul + '</b></p>' +
-                '<div class="dpk-nomor">NOMOR : ' + V('nomorPihakPertama', T('nomorPihakPertama')) + (T('nomorPihakPertama') === '' ? ' &nbsp;(Nomor Pihak Pertama)' : '') + '<br>NOMOR : ' + nomor + '</div>' +
+                '<div class="dpk-nomor">NOMOR : ' + V('nomorPihakPertama', T('nomorPihakPertama')) + '<br>NOMOR : ' + nomor + '</div>' +
                 '<p>' + tanggalKalimat + '</p>' +
                 '<table class="k">' + kv('1.', 'Nama', V('ttdNama', T('ttdNama'))) + kv('', 'Jabatan', V('ttdJabatan', T('ttdJabatan'))) + kv('', 'Alamat', V('alamatPerusahaan', T('alamatPerusahaan'))) + '</table>' +
                 '<p class="dpk-para">dalam hal ini bertindak untuk dan atas nama ' + perusahaan + ', untuk selanjutnya disebut PIHAK PERTAMA</p>' +
@@ -1061,17 +1074,33 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
     
         
         /* ---------- Kelengkapan ---------- */
-        function wjHtml(k) { return ' <span class="dpk-wj" data-wj="' + k + '" title="Wajib diisi">&#9679;</span>'; }
+        var WJ_BINTANG = '<span class="dpk-star">*</span>', WJ_OPSI = '<span class="dpk-opt">Opsional</span>';
+        var WJ_CINCIN = '<svg class="dpk-rg" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="9"/><path d="M6.5 11.5l3 3 6-6.5"/></svg>';
+        function wjHtml(k) { return ' <span class="dpk-wj" data-wj="' + k + '" title="Wajib diisi">' + WJ_BINTANG + '</span>'; }
+        function opsiHtml(k) { return ' <span class="dpk-wj" data-op="' + k + '" title="Opsional">' + WJ_OPSI + '</span>'; }
+        /* Ganti isi penanda: terisi -> cincin + centang (beranimasi hanya saat berubah dari kosong), kosong -> bintang / "Opsional" */
+        function wjIsi(e, ok, kosongHtml) {
+            var lama = e.getAttribute('data-st'), baru = ok ? '1' : '0';
+            if (lama === baru) { return; }
+            e.setAttribute('data-st', baru);
+            e.classList.remove('anim');
+            e.innerHTML = ok ? WJ_CINCIN : kosongHtml;
+            if (ok && lama !== null) { void e.offsetWidth; e.classList.add('anim'); }
+        }
         function kosongKunci(k) { return k === 'kepala' ? (kosongDi(vals, F.kepalaNama) || kosongDi(vals, F.kepalaJabatan)) : kosongDi(vals, F[k]); }
         /* Titik merah = kosong, centang hijau = sudah; hitungan per kartu; panel progres di atas form */
         function updWajib() {
             var ks = daftarKosongDi(vals), n = REQ.length - ks.length;
             document.querySelectorAll('[data-wj]').forEach(function (e) {
                 var ok = !kosongKunci(e.getAttribute('data-wj'));
-                e.className = 'dpk-wj' + (ok ? ' ok' : '');
-                e.innerHTML = ok ? '&#10003;' : '&#9679;';
+                wjIsi(e, ok, WJ_BINTANG);
                 e.title = ok ? 'Sudah diisi' : 'Wajib diisi';
                 if (ok) { var ff = e.closest('.dpk-f'); if (ff) { ff.classList.remove('dpk-err'); } }
+            });
+            document.querySelectorAll('[data-op]').forEach(function (e) {
+                var ok = !kosongKunci(e.getAttribute('data-op'));
+                wjIsi(e, ok, WJ_OPSI);
+                e.title = ok ? 'Sudah diisi' : 'Opsional';
             });
             SECTIONS.forEach(function (s) {
                 var b = document.querySelector('[data-sec-badge="' + s.id + '"]'); if (!b) { return; }

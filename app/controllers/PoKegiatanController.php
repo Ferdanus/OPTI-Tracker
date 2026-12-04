@@ -157,6 +157,12 @@ protected function parsePerPointLines($text) {
     // Satu item = satu poin berpenanda (a. / 1. / - / •). Baris tanpa penanda yang menyusul sebuah poin
     // dianggap lanjutan poin itu (digabung dengan baris baru, isinya tidak diubah) supaya tampil rapi
     // dengan indentasi menggantung. Baris tanpa penanda sebelum poin pertama tetap berdiri sendiri.
+    // HTML dari editor (daftar, paragraf, tabel) diperlakukan sebagai satu blok utuh. Baris baru di antara tag hanya
+    // hasil tempelan; kalau dipisah per baris, <li> kehilangan induk <ol>/<ul> sehingga nomor/bulletnya hilang.
+    if (preg_match('/<(ol|ul|li|p|div|table|br)[\s>\/]/i', (string) $text)) {
+        $blok = trim(preg_replace('/\s*\n\s*/', ' ', (string) $text));
+        return $blok === '' ? [] : [['marker' => '', 'teks' => $blok]];
+    }
     $lines = [];
     $akhir = -1; // indeks poin berpenanda terakhir (-1 = belum ada)
     foreach (explode("\n", (string) $text) as $line) {
@@ -392,7 +398,8 @@ protected function bind(PoKegiatan $po, $f3, $isUpdate, $isLivePreview = false) 
             }
             if ($this->isTimKerja() && !$this->isSuperadmin()) {
                 $ketupelIdLock = (int) ($ordLock['ketua_pelaksana_id'] ?? 0);
-                if ($ketupelIdLock > 0 && (int) $this->getUserId() !== $ketupelIdLock) {
+                $cadLock = ($po->exists('pic_cadangan_id') && $po->exists('ppk_status') && (string) $po->ppk_status === 'ketupel_kerja') ? (int) $po->pic_cadangan_id : 0;   // PIC Cadangan yang memegang revisi boleh menyimpan
+                if ($ketupelIdLock > 0 && (int) $this->getUserId() !== $ketupelIdLock && !($cadLock > 0 && $cadLock === (int) $this->getUserId())) {
                     throw new \Exception('Akses Ditolak: Anda bukan Ketua Pelaksana yang ditugaskan untuk menyusun PO Kegiatan order ini.');
                 }
             }
@@ -865,6 +872,7 @@ public function index($f3) {
     $exBacaMitra = $kolomOpsi('mitra_dibaca_at');
     $exDispHumas = $kolomOpsi('disposisi_humas_at');
     $exPpkStatusAt = $kolomOpsi('ppk_status_at');
+    $exPicCad = $kolomOpsi('pic_cadangan_id');
     $exRondePpk = $kolomOpsi('ronde_ppk');
     $exDikirimAt = $kolomOpsi('dikirim_at');
     // PO bertanda tangan + kontrak (untuk posisi akhir: PO belum di TTD / PO sudah di TTD / PKS telah dibuat)
@@ -938,8 +946,12 @@ $kondisiTindakAktif = $untukPjt ? $kondisiPjt : $kondisiKatim;
     // Yang tidak ditunjuk tidak punya PO masuk / draft / revisi, tetapi tetap bisa melihat PO yang sedang berjalan dan PO aktif (tab Sedang Berjalan & PO Aktif tidak dibatasi).
     if ($role === 'tim_kerja') {
         $idSaya = (int) $this->getUserId();
+        // Tab Revisi: selain order yang ia PIC-i, juga PO yang revisinya DIPEGANG dirinya sebagai PIC Cadangan (ditunjuk Ketua Tim yang jadi PIC order)
+        $pemilikRevisi = isset($kolomPo['pic_cadangan_id'])
+            ? "(o.ketua_pelaksana_id = " . $idSaya . " OR (p.pic_cadangan_id = " . $idSaya . " AND COALESCE(p.ppk_status, '') = 'ketupel_kerja'))"
+            : "o.ketua_pelaksana_id = " . $idSaya;
         foreach (['masuk', 'draft', 'revisi'] as $kPribadi) {
-            $kondisiTabPerTab[$kPribadi] = "(" . $kondisiTabPerTab[$kPribadi] . ") AND o.ketua_pelaksana_id = " . $idSaya;
+            $kondisiTabPerTab[$kPribadi] = "(" . $kondisiTabPerTab[$kPribadi] . ") AND " . ($kPribadi === 'revisi' ? $pemilikRevisi : "o.ketua_pelaksana_id = " . $idSaya);
         }
     }
 
@@ -1134,7 +1146,7 @@ $kondisiTindakAktif = $untukPjt ? $kondisiPjt : $kondisiKatim;
                    o.id AS order_id, o.nomor_order, {$sqlJudul} AS judul_kegiatan, o.jenis_layanan_opti, o.status_tinjauan,
                    o.ketua_pelaksana_id, o.ketua_pelaksana_at, o.id_surat_masuk, o.status_keuangan,
                    (CASE WHEN {$kondOrdSelesai} THEN 1 ELSE 0 END) AS order_selesai,
-                   p.status_review, {$exPpkStatus} AS ppk_status, {$exAjuanId} AS ajuan_id, {$exVerifHumas} AS verif_humas_at,
+                   p.status_review, {$exPpkStatus} AS ppk_status, {$exPicCad} AS pic_cadangan_id, {$exAjuanId} AS ajuan_id, {$exVerifHumas} AS verif_humas_at,
                    {$exPoTtd} AS po_ttd_file, {$exPoTtdAt} AS po_ttd_at, {$exKontrakAt} AS kontrak_dibuat_at, {$exKontrakNo} AS kontrak_nomor,
                    {$exBacaReview} AS baca_review, {$exBacaMinta} AS baca_minta, {$exBacaRevisi} AS baca_revisi, {$exBacaPpk} AS baca_ppk, {$exBacaHumas} AS baca_humas, {$exBacaMitra} AS baca_mitra, {$exDispHumas} AS disp_humas_at, {$exPpkStatusAt} AS ppk_status_at_x, {$exRondePpk} AS ronde_ppk_x, {$exDikirimAt} AS po_dikirim_at,
                    p.tervalidasi_mitra_at AS verif_mitra_at, p.validasi_keuangan_at AS validasi_ppk_at, u_pic.nama_user AS nama_pembuat,
@@ -1332,9 +1344,11 @@ $daftarPo = $this->safeQuery($sql, $params);
         $pos['lihat_n'] = in_array($tab, ['tindakan', 'tinjau', 'ajuan', 'revisi', 'perlu'], true) ? '2' : '1';
         // Tab Semua: slide dengan catatan revisi dipakai untuk PO yang sedang direvisi / menunggu review (isi tab Perlu Tindakan & Revisi)
         if ($tab === 'semua' && (!empty($pos['po_revisi']) || ($stPo === 'terkirim' && !in_array((string) ($pPos['status_review'] ?? ''), ['disetujui', 'perlu_revisi'], true)))) { $pos['lihat_n'] = '2'; }
+        // PIC Cadangan: memegang revisi PPK BLU PO ini (ppk_status ketupel_kerja) menggantikan PIC order
+        $milikPicCadangan = (int) ($pPos['pic_cadangan_id'] ?? 0) > 0 && (int) $pPos['pic_cadangan_id'] === (int) $this->getUserId() && (string) ($pPos['ppk_status'] ?? '') === 'ketupel_kerja';
         $bisaLihatPanel = !empty($pPos['po_id']) && in_array($stPo, ['terkirim', 'disetujui_mitra', 'disetujui'], true)
             && ($stPo === 'terkirim' || (string) ($pPos['status_review'] ?? '') === 'disetujui')
-            && ($isSuperadmin || $role === 'ketua_tim' || $untukPjt || ($role === 'tim_kerja' && (int) ($pPos['ketua_pelaksana_id'] ?? 0) === (int) $this->getUserId()));
+            && ($isSuperadmin || $role === 'ketua_tim' || $untukPjt || ($role === 'tim_kerja' && ((int) ($pPos['ketua_pelaksana_id'] ?? 0) === (int) $this->getUserId() || $milikPicCadangan)));
         if ($pos['panel_jenis'] !== '' && !in_array($tab, ['berjalan', 'ttd', 'disetujui', 'selesai'], true)) { $pos['aksi_mode'] = 'review'; }
         elseif ($bisaLihatPanel) { $pos['aksi_mode'] = 'lihat'; }
         // PO yang sudah terkirim / disetujui tetapi bukan milik pengguna ini (pelaksana lain di divisi yang sama): slide baca-saja ('ro'), bukan pratinjau modal
@@ -1344,7 +1358,7 @@ $daftarPo = $this->safeQuery($sql, $params);
         // Pemegang PO yang memang harus mengerjakan (tombol "Buka": perbaikan dari Ketua Tim, atau revisi PPK BLU yang dikerjakan): tombol langsung membuka halaman Edit PO, tanpa slide dulu.
         // Hanya bila PO ini miliknya (Ketua Tim / Superadmin, atau Ketua Pelaksana yang ditunjuk); halaman edit tetap memeriksa izin sendiri.
         if ($pos['aksi_mode'] === 'review' && $pos['panel_jenis'] !== '' && $pos['panel_label'] === 'Buka' && !empty($pPos['po_id'])
-            && ($isSuperadmin || $role === 'ketua_tim' || ($role === 'tim_kerja' && (int) ($pPos['ketua_pelaksana_id'] ?? 0) === (int) $this->getUserId()))) {
+            && ($isSuperadmin || $role === 'ketua_tim' || ($role === 'tim_kerja' && ((int) ($pPos['ketua_pelaksana_id'] ?? 0) === (int) $this->getUserId() || $milikPicCadangan)))) {
             $pos['url_edit'] = '/po-kegiatan/' . (int) $pPos['po_id'] . '/edit?dari=' . ($pos['panel_jenis'] === 'revisi' ? 'ppk' : 'index');
         }
         // Divisi lain (non-superadmin) = hanya lihat: tanpa tombol review / buat PO / edit / PDF / berkas, hanya ikon mata
@@ -1466,6 +1480,14 @@ $daftarPo = $this->safeQuery($sql, $params);
         $tabCounts['perlu'] += (int) $sert['counts']['revisi'];
         $tabGlobal['perlu'] += (int) $sert['counts_semua']['revisi'];
         $totalPoSemua += (int) $sert['total_semua'];
+    }
+
+    // Dibuka tanpa memilih tab dan tab bawaannya (Perlu Tindakan) kosong: langsung ke Sedang Berjalan dari server (bukan lewat script di browser, supaya tidak kedip ke Perlu Tindakan dulu)
+    if (trim((string) $f3->get('GET.tab')) === '' && in_array($tab, ['tindakan', 'perlu'], true) && (int) ($tabCounts[$tab] ?? 0) === 0 && (string) $f3->get('VERB') === 'GET') {
+        $paramBawaan = (array) $f3->get('GET');
+        $paramBawaan['tab'] = 'berjalan';
+        $f3->reroute('/po-kegiatan?' . http_build_query($paramBawaan));
+        return;
     }
 
     $tahunSekarang = (int) date('Y');
@@ -1880,9 +1902,10 @@ $f3->set('jadwal_auto_json', json_encode($jadwalAuto, JSON_UNESCAPED_UNICODE | J
         if ($konteksRevisi === 'ppk' && $po->exists('ppk_status') && (string) $po->ppk_status === 'ketupel_kerja') {
             try {
                 $uidBaca = (int) $this->getUserId();
+                $adaCadBaca = $po->exists('pic_cadangan_id');
                 $diubahBaca = $this->db->exec(
                     "UPDATE po_kegiatan p JOIN order_layanan o ON o.id = p.order_id SET p.ppk_dibaca_at = NOW()
-                      WHERE p.id = ? AND p.ppk_status = 'ketupel_kerja' AND p.ppk_dibaca_at IS NULL AND p.validasi_keuangan_at IS NULL AND o.ketua_pelaksana_id = ?",
+                      WHERE p.id = ? AND p.ppk_status = 'ketupel_kerja' AND p.ppk_dibaca_at IS NULL AND p.validasi_keuangan_at IS NULL AND " . ($adaCadBaca ? "COALESCE(p.pic_cadangan_id, o.ketua_pelaksana_id)" : "o.ketua_pelaksana_id") . " = ?",
                     [1 => (int) $po->id, 2 => $uidBaca]
                 );
                 if ((int) $diubahBaca > 0 && class_exists('PoReviewController')) {
@@ -2607,6 +2630,9 @@ $f3->set('jadwal_auto_json', json_encode($jadwalAuto, JSON_UNESCAPED_UNICODE | J
             $hasil['ketua'] = false;
         }
         $hasil['ppk'] = $hasil['ketua'] && $this->poSudahFinal($poId);
+        // waktu approve (ditulis di bawah cap APPROVE pada pratinjau): Ketua Tim = disetujui_at, PPK BLU = validasi_keuangan_at
+        $hasil['waktu_ketua'] = $hasil['ketua'] ? (string) ($baris['disetujui_at'] ?? '') : '';
+        $hasil['waktu_ppk'] = $hasil['ppk'] ? (string) ($baris['validasi_keuangan_at'] ?? '') : '';
         // [TTD DIGITAL] gambar TTD milik akun yang menekan Approve (disetujui_by = Ketua Tim, validasi_keuangan_by = PPK BLU). Belum upload = kosong.
         // Gambar TTD dibekukan per PO saat approve (PoTtdSnapshot), jadi dokumen lama tidak ikut berubah bila pemilik akun mengganti / menghapus TTD atau berhenti menjabat.
         if (class_exists('PoTtdSnapshot')) {
@@ -2616,11 +2642,105 @@ $f3->set('jadwal_auto_json', json_encode($jadwalAuto, JSON_UNESCAPED_UNICODE | J
             if ($hasil['ketua'] && !empty($baris['disetujui_by'])) { $hasil['ttd_ketua'] = \TtdPenggunaController::dataUri((int) $baris['disetujui_by']); }
             if ($hasil['ppk'] && !empty($baris['validasi_keuangan_by'])) { $hasil['ttd_ppk'] = \TtdPenggunaController::dataUri((int) $baris['validasi_keuangan_by']); }
         }
+        // [IZIN TTD] pemilik TTD yang mematikan "diizinkan dimunculkan di sistem": TTD-nya tidak ikut di dokumen orang lain. Pemilik sendiri tetap bisa memakainya.
+        $hasil['blokir_ketua'] = false;
+        $hasil['blokir_ppk'] = false;
+        if (class_exists('TtdPenggunaController')) {
+            $uidSaya = (int) $this->getUserId();
+            foreach (['ketua' => 'disetujui_by', 'ppk' => 'validasi_keuangan_by'] as $peranIzin => $kolIzin) {
+                $pemilik = (int) ($baris[$kolIzin] ?? 0);
+                if ((string) $hasil['ttd_' . $peranIzin] !== '' && $pemilik > 0 && $pemilik !== $uidSaya && !\TtdPenggunaController::izinTampil($pemilik)) {
+                    $hasil['ttd_' . $peranIzin] = '';
+                    $hasil['blokir_' . $peranIzin] = true;
+                }
+            }
+        }
+        if ($this->modeDokumen === 'cetak') { $this->terapkanPilihanTtd($hasil, $baris, (int) $poId); }
         return $hasil;
     }
 
-    /** [TTD DIGITAL] 'layar' = pratinjau (TTD + cap APPROVE); 'cetak' = PDF / unduh (hanya TTD). Diisi 'cetak' oleh kirimPdfPo. */
+    /** [TTD DIGITAL] 'layar' = pratinjau (hanya cap APPROVE); 'cetak' = PDF / unduh (hanya TTD, bila dipilih). Diisi 'cetak' oleh kirimPdfPo. */
     protected $modeDokumen = 'layar';
+
+    /** [TTD UNDUH] pilihan pengunduh di dialog: null = bawaan (ikut TTD yang ada), true = dengan TTD, false = tanpa TTD (kolom dikosongkan untuk tanda tangan basah). */
+    protected $ttdPilihan = null;
+
+    /** [TTD UNDUH] TTD sekali pakai (data URI PNG) milik pengunduh bila dia penandatangan PO ini. Hanya hidup selama satu permintaan, tidak disimpan. */
+    protected $ttdSekaliUri = '';
+
+    /** [TTD UNDUH] Baca pilihan ttd=1 / ttd=0 (GET atau POST) dan berkas ttd_sekali (opsional, hanya bila ttd=1). */
+    protected function bacaPilihanTtd() {
+        $p = null;
+        if (isset($_POST['ttd'])) { $p = (string) $_POST['ttd']; } elseif (isset($_GET['ttd'])) { $p = (string) $_GET['ttd']; }
+        $this->ttdPilihan = ($p === '0') ? false : (($p === '1') ? true : null);
+        $this->ttdSekaliUri = '';
+        if ($this->ttdPilihan !== true || empty($_FILES['ttd_sekali']) || !class_exists('TtdPenggunaController') || !function_exists('imagecreatefromstring')) { return; }
+        $f = $_FILES['ttd_sekali'];
+        if (!is_uploaded_file($f['tmp_name']) || (int) $f['error'] !== UPLOAD_ERR_OK || (int) $f['size'] > \TtdPenggunaController::MAKS_BYTE) { return; }
+        $raw = @file_get_contents($f['tmp_name']);
+        if ($raw === false || $raw === '') { return; }
+        $warna = ((string) (isset($_POST['warna']) ? $_POST['warna'] : '') === 'hitam') ? [17, 24, 39] : [30, 58, 138];
+        $hasil = \TtdPenggunaController::proses((string) $raw, 215, $warna);
+        if (is_string($hasil) && $hasil !== '') { $this->ttdSekaliUri = 'data:image/png;base64,' . base64_encode($hasil); }
+    }
+
+    /**
+     * [TTD UNDUH] Terapkan pilihan dialog ke gambar TTD (hanya mode 'cetak').
+     *  tanpa (false)  : semua gambar dikosongkan, ruangnya tinggal untuk tanda tangan basah.
+     *  dengan (true)  : gambar salinan PO dipakai; bila salinan kosong dan pengunduh adalah penandatangannya, dipakai TTD sekali pakai
+     *                   (tidak disimpan) atau TTD akunnya (salinan PO ini ikut diisi).
+     */
+    protected function terapkanPilihanTtd(array &$hasil, array $baris, $poId) {
+        if ($this->ttdPilihan === false) { $hasil['ttd_ketua'] = ''; $hasil['ttd_ppk'] = ''; return; }
+        if ($this->ttdPilihan !== true) { return; }
+        $uid = (int) $this->getUserId();
+        if ($uid <= 0) { return; }
+        $peta = ['ketua' => ['disetujui_by', 'disetujui_at', 'ttd_ketua'], 'ppk' => ['validasi_keuangan_by', 'validasi_keuangan_at', 'ttd_ppk']];
+        foreach ($peta as $peran => $k) {
+            if (empty($hasil[$peran]) || (string) $hasil[$k[2]] !== '') { continue; }
+            if ((int) (isset($baris[$k[0]]) ? $baris[$k[0]] : 0) !== $uid) { continue; }
+            $uri = $this->ttdSekaliUri;
+            $dariAkun = false;
+            if ($uri === '' && class_exists('TtdPenggunaController')) { $uri = (string) \TtdPenggunaController::dataUri($uid); $dariAkun = ($uri !== ''); }
+            if ($uri === '') { continue; }
+            $hasil[$k[2]] = $uri;
+            if ($dariAkun && class_exists('PoTtdSnapshot')) { \PoTtdSnapshot::isiUlang($this->db, $poId, $peran, $uid, (string) (isset($baris[$k[1]]) ? $baris[$k[1]] : ''), $uri); }
+        }
+    }
+
+    /** GET /po-kegiatan/@id/ttd-info -- ringkasan TTD pada PO ini untuk dialog unduh (hanya ada / tidak ada, tanpa gambar). */
+    public function ttdInfo($f3, $params) {
+        $this->requireAuth();
+        $poId = (int) (isset($params['id']) ? $params['id'] : 0);
+        $hasil = ['ok' => false];
+        try {
+            $this->modeDokumen = 'layar';
+            $cap = $this->capPersetujuan($poId);
+            $r = $this->db->exec('SELECT disetujui_by, validasi_keuangan_by FROM po_kegiatan WHERE id = ? LIMIT 1', [1 => $poId]);
+            if (!empty($r)) {
+                $uid = (int) $this->getUserId();
+                $akun = ($uid > 0 && class_exists('TtdPenggunaController')) ? ((string) \TtdPenggunaController::dataUri($uid) !== '') : false;
+                $peran = '';
+                if (!empty($cap['ketua']) && (int) $r[0]['disetujui_by'] === $uid) { $peran = 'ketua'; }
+                elseif (!empty($cap['ppk']) && (int) $r[0]['validasi_keuangan_by'] === $uid) { $peran = 'ppk'; }
+                $hasil = [
+                    'ok' => true,
+                    'ada_approve' => !empty($cap['ketua']) || !empty($cap['ppk']),
+                    'ketua' => ['approve' => !empty($cap['ketua']), 'ada' => ((string) $cap['ttd_ketua'] !== '') || ($peran === 'ketua' && $akun), 'diblokir' => !empty($cap['blokir_ketua'])],
+                    'ppk' => ['approve' => !empty($cap['ppk']), 'ada' => ((string) $cap['ttd_ppk'] !== '') || ($peran === 'ppk' && $akun), 'diblokir' => !empty($cap['blokir_ppk'])],
+                    'peran_saya' => $peran,
+                    'punya_ttd_akun' => $akun,
+                ];
+            }
+        } catch (\Throwable $e) {
+            $hasil = ['ok' => false];
+        }
+        while (ob_get_level() > 0) { ob_end_clean(); }
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
+        echo json_encode($hasil, JSON_UNESCAPED_UNICODE);
+        exit;
+    }
 
     protected function poSudahFinal($poId) {
         try {
@@ -2667,7 +2787,9 @@ $f3->set('jadwal_auto_json', json_encode($jadwalAuto, JSON_UNESCAPED_UNICODE | J
     }
 
     protected function kirimPdfPo($f3, $poId, $unduh) {
-        $this->modeDokumen = 'cetak';   // [TTD DIGITAL] PDF: hanya TTD, tanpa cap APPROVE
+        $this->bacaPilihanTtd();
+        // [TTD UNDUH] unduhan atau pilihan eksplisit = mode cetak (gambar TTD bila dipilih, tanpa cap APPROVE); pratinjau tanpa pilihan = tampilan layar (cap APPROVE saja)
+        $this->modeDokumen = ($unduh || $this->ttdPilihan !== null) ? 'cetak' : 'layar';
         $po = new PoKegiatan($this->db);
         $po->load(['id = ?', (int) $poId]);
 
@@ -2843,6 +2965,7 @@ protected function siapkanDataPo($po, $orderData) {
         'cap' => !empty($poData['id']) ? $cap : [],
         // [TTD DIGITAL] gambar TTD milik akun yang approve; layar = TTD + cap APPROVE, cetak/PDF = hanya TTD
         'ttd' => !empty($poData['id']) ? ['ppk' => $cap['ttd_ppk'], 'ketua' => $cap['ttd_ketua']] : [],
+        'waktu' => !empty($poData['id']) ? ['ppk' => (string) ($cap['waktu_ppk'] ?? ''), 'ketua' => (string) ($cap['waktu_ketua'] ?? '')] : [],
         'mode' => $this->modeDokumen,
     ]);
 
@@ -2868,6 +2991,7 @@ protected function siapkanDataPo($po, $orderData) {
             $urlX = $idX > 0 ? $baseX . '/po-kegiatan/' . $idX . '/rab-excel' : $baseX . '/po-rab-excel/' . $smx['token'];
             $poData['rab_excel'] = [
                 'nama'      => (string) ($smx['nama'] ?? 'RAB.xlsx'),
+                'token'     => (string) ($smx['token'] ?? ''),   // penanda berkas: dipakai sorotan perubahan (berkas diganti = tidak disorot)
                 'waktu'     => $this->formatTanggalBerkas($smx['waktu'] ?? ''),
                 'url'       => $urlX,
                 'url_unduh' => $urlX . '?unduh=1',

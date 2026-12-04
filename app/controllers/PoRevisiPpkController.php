@@ -184,19 +184,19 @@ class PoRevisiPpkController extends Controller {
 
     /** GET /po-ppk/@id/berkas -- tab Berkas pada slide PPK BLU (isi sama dengan tab Berkas Tim Mitra dan Humas) */
     public function berkasPpk($f3, $params) {
-        $po = $this->aksesPpk((int) $params['id']);
+        $po = $this->aksesPpkLihat((int) $params['id']);
         $this->keluarkanJson($this->bangunBerkasPpk($po));
     }
 
     /** GET /po-ppk/@id/po-ttd[?unduh=1] -- PO bertanda tangan untuk tab PO TTD di slide PPK BLU */
     public function lihatPoTtdPpk($f3, $params) {
-        $po = $this->aksesPpk((int) $params['id']);
+        $po = $this->aksesPpkLihat((int) $params['id']);
         \PoSchema::kirimPoTtd($f3, $this->db, (int) $po['id']);
     }
 
     /** GET /po-ppk/@id/berkas-bukti/@pid[?unduh=1] -- file bukti pembayaran satu termin (harus milik order PO ini) */
     public function berkasBuktiPpk($f3, $params) {
-        $po = $this->aksesPpk((int) $params['id']);
+        $po = $this->aksesPpkLihat((int) $params['id']);
         $r = $this->safeExec(
             "SELECT bukti_bayar, termin_ke FROM opti_pembayaran
              WHERE id = ? AND order_id = ? AND (is_kesanggupan_bayar = 0 OR is_kesanggupan_bayar IS NULL) LIMIT 1",
@@ -214,13 +214,25 @@ class PoRevisiPpkController extends Controller {
 
     /** GET /po-ppk/@id/baseline -- salinan dokumen PO saat PPK BLU terakhir bertindak ('' bila belum ada) */
     public function baselinePpk($f3, $params) {
-        $po = $this->aksesPpk((int) $params['id']);
+        $po = $this->aksesPpkLihat((int) $params['id']);
         $html = '';
         try {
             $r = $this->db->exec("SELECT isi FROM po_baseline WHERE po_id = ? AND sisi = 'ppk' LIMIT 1", [1 => (int) $po['id']]);
             if (!empty($r)) { $html = (string) $r[0]['isi']; }
         } catch (\Throwable $e) { $html = ''; }
         // Ajuan perbaikan yang dimulai sebelum pembanding disimpan otomatis: susun pembanding dari potret isi PO saat ajuan dibuat
+        if ($html === '' && !empty($po['ajuan_id'])) { $html = $this->baselineDariAjuan($po); }
+        $this->keluarkanJson(['ok' => true, 'html' => $html]);
+    }
+
+    /** GET /po-revisi-ppk/@id/baseline -- pembanding sorotan perubahan untuk Ketua Tim / Ketua Pelaksana: isi PO saat PPK BLU terakhir bertindak ('' bila belum ada) */
+    public function baselineRevisi($f3, $params) {
+        list($po, $sisi) = $this->aksesRevisi((int) $params['id']);
+        $html = '';
+        try {
+            $r = $this->db->exec("SELECT isi FROM po_baseline WHERE po_id = ? AND sisi = 'ppk' LIMIT 1", [1 => (int) $po['id']]);
+            if (!empty($r)) { $html = (string) $r[0]['isi']; }
+        } catch (\Throwable $e) { $html = ''; }
         if ($html === '' && !empty($po['ajuan_id'])) { $html = $this->baselineDariAjuan($po); }
         $this->keluarkanJson(['ok' => true, 'html' => $html]);
     }
@@ -259,8 +271,8 @@ class PoRevisiPpkController extends Controller {
 
     /** GET /po-ppk/@id/detail */
     public function detailPpk($f3, $params) {
-        $po = $this->aksesPpk((int) $params['id']);
-        if (!$this->isSuperadmin()) { $this->tandaiDibaca($po, 'ppk'); }
+        $po = $this->aksesPpkLihat((int) $params['id']);
+        if (!$this->isSuperadmin() && !self::poAwal($po)) { $this->tandaiDibaca($po, 'ppk'); }   // PO awal hanya dilihat: bukan "dibuka PPK BLU" pada tahap verifikasi
         $this->keluarkanJson($this->paketDetail((int) $po['id'], 'ppk'));
     }
 
@@ -556,6 +568,28 @@ class PoRevisiPpkController extends Controller {
         $aksi = trim((string) $f3->get('POST.aksi'));
 
         $state = $this->stateDari($po);
+        if ($aksi === 'ubah') {
+            // Ketua Tim mengubah isi draf catatan perbaikannya sendiri (saat review hasil revisi)
+            if ($sisi !== 'katim' || $state !== 'katim_review' || !$this->adaKolomAsal()) {
+                $this->keluarkanJson(['ok' => false, 'pesan' => 'Catatan tidak bisa diubah pada status ini.'], 403);
+            }
+            $teks = trim((string) $f3->get('POST.teks'));
+            if ($teks === '') { $this->keluarkanJson(['ok' => false, 'pesan' => 'Catatan tidak boleh kosong.'], 422); }
+            if (mb_strlen($teks, 'UTF-8') > self::CATATAN_MAKS) {
+                $this->keluarkanJson(['ok' => false, 'pesan' => 'Catatan terlalu panjang (maksimal ' . self::CATATAN_MAKS . ' karakter).'], 422);
+            }
+            try {
+                $ada = $this->db->exec(
+                    "SELECT id FROM po_revisi_catatan WHERE id = ? AND po_id = ? AND tahap = 'ppk' AND asal = 'katim' AND state = 'draf'",
+                    [1 => $nid, 2 => (int) $po['id']]
+                );
+                if (empty($ada)) { $this->keluarkanJson(['ok' => false, 'pesan' => 'Hanya catatan draf Anda yang bisa diubah.'], 422); }
+                $this->db->exec("UPDATE po_revisi_catatan SET teks = ? WHERE id = ? AND po_id = ? AND state = 'draf'", [1 => $teks, 2 => $nid, 3 => (int) $po['id']]);
+            } catch (\Exception $e) {
+                $this->keluarkanJson(['ok' => false, 'pesan' => 'Gagal mengubah catatan.'], 500);
+            }
+            $this->keluarkanJson($this->paketDetail((int) $po['id'], $sisi));
+        }
         if ($aksi === 'hapus') {
             // Ketua Tim menghapus draf catatan perbaikannya sendiri (saat review hasil revisi)
             if ($sisi !== 'katim' || $state !== 'katim_review' || !$this->adaKolomAsal()) {
@@ -689,6 +723,68 @@ class PoRevisiPpkController extends Controller {
         $this->keluarkanJson(['ok' => true, 'catatan_id' => $nid, 'balasan' => isset($bal[$nid]) ? $bal[$nid] : []]);
     }
 
+    /** POST /po-revisi-ppk/@id/catatan/@nid/balas/@bid -- Ketua Tim / Ketua Pelaksana mengubah atau menghapus balasan miliknya (field: aksi = ubah | hapus, teks). */
+    public function balasanAksi($f3, $params) {
+        list($po, $sisi) = $this->aksesRevisi((int) $params['id']);
+        $this->ubahHapusBalasan($f3, $po, $sisi, (int) $params['nid'], (int) $params['bid']);
+    }
+
+    /** POST /po-ppk/@id/catatan/@nid/balas/@bid -- PPK BLU mengubah atau menghapus balasan miliknya. */
+    public function balasanAksiPpk($f3, $params) {
+        $po = $this->aksesPpk((int) $params['id']);
+        $this->ubahHapusBalasan($f3, $po, 'ppk', (int) $params['nid'], (int) $params['bid']);
+    }
+
+    /**
+     * Ubah / hapus satu balasan. Hanya pemilik balasan, dan hanya selama syarat membalas masih berlaku (PO dalam proses revisi, catatan masih terbuka, putaran berjalan).
+     * Kalau semua balasan sebuah catatan dihapus, catatan itu otomatis tampil merah lagi (belum ditanggapi).
+     */
+    protected function ubahHapusBalasan($f3, array $po, $sisi, $nid, $bid) {
+        $aksi = trim((string) $f3->get('POST.aksi'));
+        if ($aksi !== 'ubah' && $aksi !== 'hapus') { $this->keluarkanJson(['ok' => false, 'pesan' => 'Aksi tidak dikenal.'], 422); }
+        $state = $this->stateDari($po);
+        if (!in_array($state, ['ppk_minta', 'katim_kerja', 'ketupel_kerja', 'katim_review'], true)) {
+            $this->keluarkanJson(['ok' => false, 'pesan' => 'Balasan hanya bisa diubah selama PO dalam proses revisi.'], 403);
+        }
+        if (!$this->siapkanTabelBalasan()) { $this->keluarkanJson(['ok' => false, 'pesan' => 'Tabel balasan belum bisa dibuat. Hubungi admin.'], 500); }
+        $uid = (int) $this->getUserId();
+        try {
+            $cat = $this->db->exec(
+                "SELECT id, state, ronde, " . ($this->adaKolomAsal() ? "asal" : "'ppk' AS asal") . " FROM po_revisi_catatan WHERE id = ? AND po_id = ? AND tahap = 'ppk' LIMIT 1",
+                [1 => $nid, 2 => (int) $po['id']]
+            );
+            $bal = $this->db->exec(
+                "SELECT id, dibuat_oleh FROM po_catatan_balasan WHERE id = ? AND catatan_id = ? AND po_id = ? LIMIT 1",
+                [1 => $bid, 2 => $nid, 3 => (int) $po['id']]
+            );
+        } catch (\Exception $e) {
+            $this->keluarkanJson(['ok' => false, 'pesan' => 'Gagal membaca balasan.'], 500);
+        }
+        if (empty($cat) || empty($bal)) { $this->keluarkanJson(['ok' => false, 'pesan' => 'Balasan tidak ditemukan. Muat ulang halaman.'], 404); }
+        if ((int) $bal[0]['dibuat_oleh'] !== $uid) { $this->keluarkanJson(['ok' => false, 'pesan' => 'Hanya penulis balasan yang bisa mengubah atau menghapusnya.'], 403); }
+        // Catatan yang sudah dibalas otomatis ditandai selesai di form Ketua Tim / Ketua Pelaksana, jadi di sisi mereka balasannya tetap boleh diubah / dihapus
+        $stCat = (string) $cat[0]['state'];
+        if (!($stCat === 'terbuka' || ($stCat === 'selesai' && $sisi !== 'ppk')) || (int) $cat[0]['ronde'] !== (int) $po['ronde_ppk']) {
+            $this->keluarkanJson(['ok' => false, 'pesan' => 'Balasan ini sudah tidak bisa diubah (catatan sudah ditutup atau bukan putaran berjalan).'], 422);
+        }
+        try {
+            if ($aksi === 'ubah') {
+                $teks = trim((string) $f3->get('POST.teks'));
+                if ($teks === '') { $this->keluarkanJson(['ok' => false, 'pesan' => 'Balasan tidak boleh kosong.'], 422); }
+                if (mb_strlen($teks, 'UTF-8') > self::CATATAN_MAKS) {
+                    $this->keluarkanJson(['ok' => false, 'pesan' => 'Balasan terlalu panjang (maksimal ' . self::CATATAN_MAKS . ' karakter).'], 422);
+                }
+                $this->db->exec("UPDATE po_catatan_balasan SET teks = ? WHERE id = ? AND dibuat_oleh = ?", [1 => $teks, 2 => $bid, 3 => $uid]);
+            } else {
+                $this->db->exec("DELETE FROM po_catatan_balasan WHERE id = ? AND dibuat_oleh = ?", [1 => $bid, 2 => $uid]);
+            }
+        } catch (\Exception $e) {
+            $this->keluarkanJson(['ok' => false, 'pesan' => 'Gagal menyimpan perubahan balasan.'], 500);
+        }
+        $semua = $this->balasanDari([$nid]);
+        $this->keluarkanJson(['ok' => true, 'catatan_id' => $nid, 'balasan' => isset($semua[$nid]) ? $semua[$nid] : []]);
+    }
+
     /** Tabel balasan catatan; dibuat otomatis sekali kalau belum ada. */
     protected function siapkanTabelBalasan() {
         static $ok = null;
@@ -732,7 +828,7 @@ class PoRevisiPpkController extends Controller {
             $s = isset($peran[$r['sisi']]) ? $r['sisi'] : 'katim';
             $idu = (int) $r['dibuat_oleh'];
             $hasil[(int) $r['catatan_id']][] = ['id' => (int) $r['id'], 'sisi' => $s, 'oleh' => isset($peta[$idu]) ? $peta[$idu] : $peran[$s], 'peran' => $peran[$s],
-                                                'teks' => (string) $r['teks'], 'waktu' => (string) $r['created_at']];
+                                                'teks' => (string) $r['teks'], 'waktu' => (string) $r['created_at'], 'milik' => $idu === (int) $this->getUserId()];
         }
         return $hasil;
     }
@@ -856,7 +952,27 @@ class PoRevisiPpkController extends Controller {
     public function catatanHapus($f3, $params) {
         $po = $this->aksesPpk((int) $params['id']);
         $nid = (int) $params['nid'];
-        if (trim((string) $f3->get('POST.aksi')) !== 'hapus') {
+        $aksiCat = trim((string) $f3->get('POST.aksi'));
+        if ($aksiCat === 'ubah') {   // ubah isi catatan draf milik PPK BLU (sebelum dikirim)
+            $this->wajibState($po, ['ppk_cek'], 'Catatan hanya bisa diubah saat PO berada di PPK BLU.');
+            $teks = trim((string) $f3->get('POST.teks'));
+            if ($teks === '') { $this->keluarkanJson(['ok' => false, 'pesan' => 'Catatan tidak boleh kosong.'], 422); }
+            if (mb_strlen($teks, 'UTF-8') > self::CATATAN_MAKS) {
+                $this->keluarkanJson(['ok' => false, 'pesan' => 'Catatan terlalu panjang (maksimal ' . self::CATATAN_MAKS . ' karakter).'], 422);
+            }
+            try {
+                $ada = $this->db->exec(
+                    "SELECT id FROM po_revisi_catatan WHERE id = ? AND po_id = ? AND tahap = 'ppk' AND state = 'draf'" . $this->sqlAsalPpk(),
+                    [1 => $nid, 2 => (int) $po['id']]
+                );
+                if (empty($ada)) { $this->keluarkanJson(['ok' => false, 'pesan' => 'Hanya catatan draf yang bisa diubah.'], 422); }
+                $this->db->exec("UPDATE po_revisi_catatan SET teks = ? WHERE id = ? AND po_id = ? AND state = 'draf'", [1 => $teks, 2 => $nid, 3 => (int) $po['id']]);
+            } catch (\Exception $e) {
+                $this->keluarkanJson(['ok' => false, 'pesan' => 'Gagal mengubah catatan.'], 500);
+            }
+            $this->keluarkanJson($this->paketDetail((int) $po['id'], 'ppk'));
+        }
+        if ($aksiCat !== 'hapus') {
             $this->keluarkanJson(['ok' => false, 'pesan' => 'Aksi tidak dikenal.'], 422);
         }
         try {
@@ -1309,13 +1425,40 @@ class PoRevisiPpkController extends Controller {
         return $this->muatPo($poId);
     }
 
-    protected function muatPo($poId) {
+    /** Seperti aksesPpk(), tetapi hanya untuk endpoint BACA-SAJA: PO yang baru dikirim PIC (belum giliran PPK BLU) boleh dibuka. Aksi tetap lewat aksesPpk(). */
+    protected function aksesPpkLihat($poId) {
+        $this->requireAuth();
+        if (!$this->izinPpk()) { $this->keluarkanJson(['ok' => false, 'pesan' => 'Anda tidak punya akses ke halaman ini.'], 403); }
+        return $this->muatPo($poId, true);
+    }
+
+    /**
+     * Posisi PO yang SUDAH dikirim PIC tetapi belum giliran PPK BLU. Null bila PO sudah sampai ke PPK BLU (atau belum pernah dikirim).
+     * key: katim | revisi_po | humas | mitra
+     */
+    protected static function infoAwal($status, $statusReview, $humasAt, $mitraAt) {
+        if ($status !== 'terkirim') { return null; }
+        $sr = strtolower(trim($statusReview));
+        if ($sr === 'disetujui' && $humasAt !== '' && $mitraAt !== '') { return null; }
+        if ($sr === 'perlu_revisi') { return ['key' => 'revisi_po', 'teks' => 'Revisi PO dikerjakan', 'oleh' => 'Ketua Pelaksana']; }
+        if ($sr === 'direvisi')     { return ['key' => 'katim', 'teks' => 'Review hasil revisi PO', 'oleh' => 'Ketua Tim']; }
+        if ($sr === 'disetujui')    { return $humasAt === '' ? ['key' => 'humas', 'teks' => 'Verifikasi Humas', 'oleh' => 'Humas'] : ['key' => 'mitra', 'teks' => 'Verifikasi Tim Mitra', 'oleh' => 'Tim Mitra']; }
+        return ['key' => 'katim', 'teks' => 'Review Ketua Tim', 'oleh' => 'Ketua Tim'];
+    }
+
+    /** true bila PO (baris ambilPo) sudah dikirim PIC tetapi belum giliran PPK BLU. */
+    protected static function poAwal(array $po) {
+        return self::infoAwal((string) ($po['status'] ?? ''), (string) ($po['status_review'] ?? ''), (string) ($po['verifikasi_humas_at'] ?? ''), (string) ($po['tervalidasi_mitra_at'] ?? '')) !== null;
+    }
+
+    protected function muatPo($poId, $lihat = false) {
         try {
             $po = ($poId > 0) ? $this->ambilPo($poId) : null;
         } catch (\Exception $e) {
             $this->keluarkanJson(['ok' => false, 'pesan' => 'Gagal membaca data PO. Sudah menjalankan migration_po_revisi_ppk.sql? Detail: ' . $e->getMessage()], 500);
         }
         if (!$po) { $this->keluarkanJson(['ok' => false, 'pesan' => 'PO tidak ditemukan.'], 404); }
+        if ($lihat && self::poAwal($po)) { return $po; }   // hanya dilihat: PO yang baru dikirim PIC boleh dibuka PPK BLU sebelum giliran verifikasinya
         if (!in_array($po['status'], ['disetujui_mitra', 'disetujui'], true)
             || $po['status_review'] !== 'disetujui'
             || empty($po['verifikasi_humas_at'])
@@ -1548,7 +1691,7 @@ class PoRevisiPpkController extends Controller {
         $fPpk = $asalAda ? " AND x.asal <> 'katim'" : '';
         $kt = "x.po_id = p.id AND x.tahap = 'ppk' AND x.asal = 'katim' AND x.ronde = p.ronde_ppk AND x.state <> 'draf'";
         $ktMax = "x.putaran = (SELECT MAX(y.putaran) FROM po_revisi_catatan y WHERE y.po_id = p.id AND y.tahap = 'ppk' AND y.asal = 'katim' AND y.ronde = p.ronde_ppk AND y.state <> 'draf')";
-        $sql = "SELECT p.id, p.nomor_po, p.ppk_status, p.ronde_ppk, p.ppk_dibaca_at, p.ppk_minta_at, p.ppk_status_at, p.ppk_alasan, p.validasi_keuangan_at, p.ajuan_id,
+        $sql = "SELECT p.id, p.nomor_po, p.status AS po_status, p.status_review AS status_review_po, p.ppk_status, p.ronde_ppk, p.ppk_dibaca_at, p.ppk_minta_at, p.ppk_status_at, p.ppk_alasan, p.validasi_keuangan_at, p.ajuan_id,
                        p.created_at AS dibuat_at, COALESCE(p.dikirim_at, p.updated_at, p.created_at) AS dikirim_at, p.disetujui_at,
                        " . $ex('po_ttd_at') . " AS po_ttd_at, " . $ex('kontrak_dibuat_at') . " AS kontrak_dibuat_at, " . $ex('kontrak_nomor') . " AS kontrak_nomor,
                        " . $ex('po_ttd_nama') . " AS po_ttd_nama, " . $ex('po_ttd_oleh_nama') . " AS po_ttd_oleh_nama, " . $ex('kontrak_dibuat_oleh_nama') . " AS kontrak_dibuat_oleh_nama,
@@ -1576,13 +1719,24 @@ class PoRevisiPpkController extends Controller {
                 FROM po_kegiatan p
                 JOIN order_layanan o ON o.id = p.order_id
                 JOIN tb_customer c ON c.id_customer = o.id_customer
-                WHERE p.status IN ('terkirim', 'disetujui_mitra', 'disetujui') AND p.status_review = 'disetujui'";
+                WHERE @@SYARAT@@";
         $params = [];
         $idx = 1;
+        $wBase = "p.status IN ('terkirim', 'disetujui_mitra', 'disetujui') AND p.status_review = 'disetujui'";
+
+        if ($mode === 'ppk') {
+            $syarat = self::kolomSyarat($this->db);
+            foreach ($syarat as $k) { $wBase .= " AND p." . $k . " IS NOT NULL"; }
+            // Sedang Berjalan (awal): PO yang SUDAH dikirim PIC tetapi belum sampai ke PPK BLU (masih di Ketua Tim / revisi / Humas / Tim Mitra). Hanya untuk dilihat.
+            $lolos = "p.status_review = 'disetujui'";
+            foreach ($syarat as $k) { $lolos .= " AND p." . $k . " IS NOT NULL"; }
+            $wBase = "(" . $wBase . ") OR (p.status = 'terkirim' AND NOT (" . $lolos . "))";
+        }
+        $sql = str_replace('@@SYARAT@@', "(" . $wBase . ")", $sql);
         if ($poId > 0) { $sql .= " AND p.id = ?"; $params[$idx++] = (int) $poId; }
 
         if ($mode === 'ppk') {
-            foreach (self::kolomSyarat($this->db) as $k) { $sql .= " AND p." . $k . " IS NOT NULL"; }
+            // (syarat sudah ditangani di atas)
         } else {
             $sql .= " AND (p.ppk_status IS NOT NULL OR p.ajuan_id IS NOT NULL OR (p.ronde_ppk > 0 AND p.validasi_keuangan_at IS NULL))";
             if ($mode === 'katim') {
@@ -1623,7 +1777,9 @@ class PoRevisiPpkController extends Controller {
             $idp = (int) $r['ketua_pelaksana_id'];
             $div = (string) $r['jenis_layanan_opti'];
             $idk = isset($katim[$div]) ? (int) $katim[$div] : 0;
-            $stt = $this->stateDari($r);
+            // PO awal = sudah dikirim PIC tetapi belum giliran PPK BLU; hanya dilihat
+            $awalInfo = ($mode === 'ppk') ? self::infoAwal((string) $r['po_status'], (string) $r['status_review_po'], (string) ($r['humas_ver_at'] ?? ''), (string) ($r['mitra_valid_at'] ?? '')) : null;
+            $stt = $awalInfo ? 'awal' : $this->stateDari($r);
             // siklus perbaikan: 'katim' = sedang mengerjakan catatan perbaikan dari Ketua Tim, selain itu catatan PPK BLU
             $putK = (int) $r['putaran_katim'];
             $siklusKatim = $putK > 0 && in_array($stt, ['ketupel_kerja', 'katim_review'], true);
@@ -1640,8 +1796,11 @@ class PoRevisiPpkController extends Controller {
                 'cadangan_id' => !empty($r['pic_cadangan_id']) ? (int) $r['pic_cadangan_id'] : 0,
                 'cadangan'    => (!empty($r['pic_cadangan_id']) && isset($peta[(int) $r['pic_cadangan_id']])) ? $peta[(int) $r['pic_cadangan_id']] : '',
                 'katim'       => isset($peta[$idk]) ? $peta[$idk] : 'Ketua Tim',
-                'state'       => $this->stateDari($r),
-                'penerima'    => self::penerimaDari($this->stateDari($r)),
+                'state'       => $stt,
+                'penerima'    => $awalInfo ? null : self::penerimaDari($this->stateDari($r)),
+                'awal_key'    => $awalInfo ? $awalInfo['key'] : '',
+                'awal_teks'   => $awalInfo ? $awalInfo['teks'] : '',
+                'awal_oleh'   => $awalInfo ? $awalInfo['oleh'] : '',
                 'dibaca_at'   => $r['ppk_dibaca_at'],
                 'ronde'       => (int) $r['ronde_ppk'],
                 'alasan'      => (string) $r['ppk_alasan'],
@@ -1823,7 +1982,7 @@ class PoRevisiPpkController extends Controller {
 
     /** Bahan panel PPK BLU (mode baca-saja) yang ditanam di halaman: rincian + catatan, dokumen PO, dan berkas order. Null kalau dokumen PO gagal dibuat. */
     protected function bahanBukaPpk($id) {
-        $po = $this->aksesPpk($id);
+        $po = $this->aksesPpkLihat($id);
         $detail = $this->paketDetail((int) $po['id'], 'ppk');
         $html = $this->htmlPratinjau((int) $po['id']);
         if ($html === null) { return null; }

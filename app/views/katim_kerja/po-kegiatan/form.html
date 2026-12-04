@@ -171,6 +171,7 @@
 
 /* WYSIWYG Editor Toolbar & Content */
 .po-editor-wrap {
+    position: relative;
     background: #ffffff;
     border: 1px solid var(--po-border);
     border-radius: 10px;
@@ -237,7 +238,7 @@
 .po-editor-content {
     min-height: 100px;
     padding: 0.85rem 1rem;
-    font-size: 0.875rem;
+    font-size: 12pt;   /* ukuran bawaan isian PO 12 pt (sama dengan pratinjau dan PDF) */
     line-height: 1.65;
     color: #1e293b;
     outline: none;
@@ -282,6 +283,33 @@
 .po-editor-content ol.list-alpha-upper > li {
     list-style-type: upper-alpha !important;
 }
+/* Penomoran romawi (i. ii. iii. dan I. II. III.): pakai kelas supaya tampil sama di editor, pratinjau, dan PDF */
+.po-editor-content ol.list-roman,
+.po-editor-content ol.list-roman > li {
+    list-style-type: lower-roman !important;
+}
+.po-editor-content ol.list-roman-upper,
+.po-editor-content ol.list-roman-upper > li {
+    list-style-type: upper-roman !important;
+}
+/* Tombol penomoran satu pintu (galeri format seperti Word) */
+.num-wrap { position: relative; display: inline-flex; align-items: center; }
+.num-wrap .num-main { padding: 0 0.2rem 0 0.4rem; border-radius: 6px 0 0 6px; }
+.num-wrap .num-drop { min-width: 16px; padding: 0 0.25rem 0 0.1rem; border-radius: 0 6px 6px 0; }
+.num-wrap .num-drop i { font-size: 0.62rem; transition: transform 0.2s; }
+.num-wrap.open .num-drop i { transform: rotate(180deg); }
+.num-menu { position: fixed; z-index: 2100; width: 292px; display: none; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px; box-shadow: 0 12px 30px rgba(15, 23, 42, 0.16); }
+.num-menu.open { display: block; animation: fsMenuIn .14s ease both; }
+.num-menu .num-judul { font-size: 0.68rem; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: .04em; margin: 0 2px 8px; }
+.num-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.num-opt { border: 1px solid #e2e8f0; border-radius: 8px; background: #fff; padding: 8px; height: 68px; display: flex; flex-direction: column; justify-content: center; gap: 5px; cursor: pointer; }
+.num-opt:hover { border-color: #94a3b8; background: #f8fafc; }
+.num-opt.on { border: 2px solid #1e293b; padding: 7px; }
+.num-opt.num-none { align-items: center; font-size: 0.8rem; font-weight: 600; color: #334155; }
+.num-opt .tr { display: flex; align-items: center; gap: 4px; font-size: 0.66rem; line-height: 1; color: #1e293b; }
+.num-opt .tr .n { min-width: 22px; white-space: nowrap; text-align: left; }
+.num-opt .tr .ln { flex: 1; height: 2px; background: #cbd5e1; border-radius: 1px; }
+.num-menu .num-tip { margin: 8px 2px 0; font-size: 0.7rem; color: #94a3b8; }
 /* Menu ukuran huruf di toolbar editor (posisi fixed supaya tidak terpotong editor) */
 .fs-wrap { position: relative; display: inline-flex; }
 .btn-editor.fs-btn { min-width: 64px; justify-content: space-between; gap: 4px; padding: 0 0.45rem; }
@@ -335,6 +363,20 @@
     padding: 0 0.35rem !important;
     gap: 2px;
 }
+.btn-table-action[data-cmd="delTable"] { margin-left: 0; }
+/* Pengatur tabel: bar kecil melayang tepat di atas tabel yang sedang dipakai */
+.tbl-float { position: absolute; z-index: 6; display: none; align-items: center; flex-wrap: wrap; gap: 1px; max-width: calc(100% - 12px); background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; box-shadow: 0 6px 20px rgba(15, 23, 42, 0.14); padding: 3px 4px; user-select: none; }
+.tbl-float.show { display: flex; }
+.tbl-float .tbl-sep { width: 1px; height: 16px; background: #e2e8f0; margin: 0 4px; }
+.po-editor-wrap.minta-hapus .tbl-float .tbl-sep { display: none; }
+/* Konfirmasi hapus tabel: tombol aksi tabel diganti pertanyaan Ya/Batal */
+.po-editor-wrap.minta-hapus .btn-table-action { display: none !important; }
+.tbl-konfirm { display: none; align-items: center; gap: 6px; margin-left: 6px; font-size: 0.75rem; font-weight: 600; color: #dc2626; white-space: nowrap; }
+.po-editor-wrap.minta-hapus .tbl-konfirm { display: inline-flex; }
+.tbl-konfirm button { border: 1px solid #cbd5e1; background: #fff; color: #1e293b; border-radius: 6px; padding: 1px 9px; font-size: 0.75rem; font-weight: 600; cursor: pointer; line-height: 1.5; }
+.tbl-konfirm button:hover { background: #f1f5f9; }
+.tbl-konfirm button.tk-ya { background: #dc2626; border-color: #dc2626; color: #fff; }
+.tbl-konfirm button.tk-ya:hover { background: #b91c1c; }
 
 /* Tables in PO Form */
 .po-table-wrap {
@@ -1314,7 +1356,7 @@ table.rabxl-doctbl tr[data-r] { cursor: pointer; } table.rabxl-doctbl tr[data-r]
 
 <check if="{{ @revisi_konteks }}">
     <style>
-        .rv-bar { position: sticky; top: 8px; z-index: 30; background: #fffbeb; border: 1px solid #fcd34d; border-radius: 12px; padding: 10px 14px; margin-bottom: 16px; box-shadow: 0 4px 14px rgba(15,23,42,.08); }
+        .rv-bar { position: static; background: #fffbeb; border: 1px solid #fcd34d; border-radius: 12px; padding: 10px 14px; margin-bottom: 16px; box-shadow: 0 4px 14px rgba(15,23,42,.08); }
         .rv-bar-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
         .rv-bar-top b { font-size: .86rem; color: #92400e; }
         .rv-bar-hit { font-size: .8rem; color: #78350f; }
@@ -1350,18 +1392,53 @@ table.rabxl-doctbl tr[data-r] { cursor: pointer; } table.rabxl-doctbl tr[data-r]
         .rv-kirim button { border: 0; background: #334155; color: #fff; font-weight: 700; font-size: .85rem; border-radius: 99px; padding: 8px 18px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
         .rv-kirim button:hover { background: #1e293b; }
         .rv-kirim button:disabled { opacity: .6; cursor: wait; }
+        /* Catatan revisi: tab di tepi kanan + panel geser (tidak ada lagi bar yang menempel dan menumpuk dengan catatan di kartu) */
+        .rv-fab { position: fixed; right: 0; top: 42%; z-index: 1090; display: inline-flex; align-items: center; gap: 8px; border: 0; background: #1e293b; color: #fff; font-weight: 700; font-size: .82rem; padding: 10px 12px 10px 14px; border-radius: 12px 0 0 12px; cursor: pointer; box-shadow: -4px 6px 18px rgba(15,23,42,.28); }
+        .rv-fab:hover { background: #0f172a; }
+        .rv-fab[hidden] { display: none; }
+        .rv-fab-n { min-width: 22px; text-align: center; font-size: .72rem; font-weight: 800; border-radius: 99px; padding: 1px 7px; background: #dc2626; color: #fff; }
+        .rv-fab-n.ok { background: #fff; color: #1e293b; }
+        .rv-scrim { position: fixed; inset: 0; z-index: 1890; background: rgba(15,23,42,.35); opacity: 0; visibility: hidden; transition: opacity .2s, visibility 0s .2s; }
+        .rv-scrim.open { opacity: 1; visibility: visible; transition: opacity .2s; }
+        .rv-drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 1900; width: min(400px, 94vw); background: #fff; border-left: 1px solid #e2e8f0; box-shadow: -14px 0 36px rgba(15,23,42,.18); display: flex; flex-direction: column; transform: translateX(105%); visibility: hidden; transition: transform .22s, visibility 0s .22s; }
+        .rv-drawer.open { transform: none; visibility: visible; transition: transform .22s; }
+        .rv-drawer header { display: flex; align-items: flex-start; gap: 10px; padding: 14px 16px 10px; }
+        .rv-drawer header > div { flex: 1; min-width: 0; }
+        .rv-drawer header b { display: block; font-size: .95rem; color: #1e293b; }
+        .rv-drawer header small { color: #64748b; font-size: .78rem; }
+        .rv-drawer header button { border: 1px solid #e2e8f0; background: #fff; color: #1e293b; border-radius: 8px; font-weight: 600; font-size: .8rem; padding: 4px 11px; cursor: pointer; }
+        .rv-drawer header button:hover { background: #f1f5f9; }
+        .rv-drawer .rv-prog { margin: 0 16px 6px; background: #e2e8f0; }
+        .rv-drawer .rv-list { display: block; max-height: none; flex: 1; overflow: auto; margin: 0; padding: 4px 16px 18px; }
+        .rv-gh { font-size: .68rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #64748b; margin: 14px 0 4px; }
+        .rv-drawer .rv-item { border-top: 0; border: 1px solid #e2e8f0; border-left: 5px solid #dc2626; border-radius: 8px; padding: 8px 10px; margin-bottom: 6px; background: #fff; }
+        .rv-drawer .rv-item.done { border-left-color: #1e293b; }
+        .rv-drawer .rv-item .rv-bag { display: none; }
+        .rv-drawer .rv-item input[type=checkbox] { margin-top: 3px; flex: 0 0 auto; }
+        .rv-drawer .rv-tx { flex: 1; min-width: 0; padding: 0 2px; border-radius: 6px; }
+        .rv-drawer .rv-tx.go { cursor: pointer; }
+        .rv-drawer .rv-tx.go:hover { background: #f1f5f9; }
+        .rv-drawer .rv-item.lama .rv-tx { cursor: default; }
+        .rv-drawer .rv-item:has(.pb-th) { border-left-color: #1e293b; }   /* sudah dibalas: hitam, balik merah kalau balasannya habis */
+        .rv-drawer .pb-wrap { box-sizing: border-box; }
     </style>
     <div class="rv-bar" id="rvBar" role="region" aria-label="Catatan revisi" hidden>
         <div class="rv-bar-top">
             <i class="bi bi-clipboard2-check text-warning"></i>
             <b id="rvJudul">Catatan revisi</b>
             <span class="rv-bar-hit" id="rvHit"></span>
-            <button type="button" class="rv-bar-tog" id="rvTog" aria-expanded="false">Lihat semua</button>
+            <button type="button" class="rv-bar-tog" id="rvTog" aria-expanded="false">Buka daftar</button>
         </div>
         <div class="rv-prog"><i id="rvProg"></i></div>
-        <ul class="rv-list" id="rvList"></ul>
         <div class="rv-err" id="rvErr" hidden></div>
     </div>
+    <button type="button" class="rv-fab" id="rvFab" aria-haspopup="dialog" aria-controls="rvDrawer" hidden><i class="bi bi-clipboard2-check"></i><span>Catatan</span><span class="rv-fab-n" id="rvFabN">0</span></button>
+    <div class="rv-scrim" id="rvScrim"></div>
+    <aside class="rv-drawer" id="rvDrawer" role="dialog" aria-modal="true" aria-labelledby="rvDrJudul">
+        <header><div><b id="rvDrJudul">Catatan revisi</b><small id="rvDrHit"></small></div><button type="button" id="rvDrTutup">Tutup</button></header>
+        <div class="rv-prog"><i id="rvProg2"></i></div>
+        <ul class="rv-list" id="rvList"></ul>
+    </aside>
     </check>
 
 <div class="row g-4 po-split-layout" id="poSplitWrapper">
@@ -1596,18 +1673,7 @@ table.rabxl-doctbl tr[data-r] { cursor: pointer; } table.rabxl-doctbl tr[data-r]
             <div class="po-editor-wrap">
                 <div class="po-editor-toolbar d-flex align-items-center justify-content-between flex-wrap">
                     <div class="d-flex align-items-center flex-wrap gap-1">
-                        <button type="button" class="btn-editor" data-cmd="bold" title="Tebal (Ctrl+B)"><i class="bi bi-type-bold"></i></button>
-                        <button type="button" class="btn-editor" data-cmd="italic" title="Miring (Ctrl+I)"><i class="bi bi-type-italic"></i></button>
-                        <button type="button" class="btn-editor" data-cmd="underline" title="Garis Bawah (Ctrl+U)"><i class="bi bi-type-underline"></i></button>
-                        <span class="editor-divider"></span>
-                        <button type="button" class="btn-editor" data-cmd="justifyLeft" title="Rata Kiri"><i class="bi bi-text-left"></i></button>
-                        <button type="button" class="btn-editor" data-cmd="justifyCenter" title="Rata Tengah"><i class="bi bi-text-center"></i></button>
-                        <button type="button" class="btn-editor" data-cmd="justifyRight" title="Rata Kanan"><i class="bi bi-text-right"></i></button>
-                        <button type="button" class="btn-editor" data-cmd="justifyFull" title="Rata Kiri-Kanan (Justify)"><i class="bi bi-justify"></i></button>
-                        <span class="editor-divider"></span>
-                        <button type="button" class="btn-editor" data-cmd="insertOrderedList" title="Penomoran Angka (1. 2. 3.)"><i class="bi bi-list-ol"></i></button>
-                        <button type="button" class="btn-editor" data-cmd="insertAlphaList" title="Penomoran Huruf (a. b. c.)"><span class="fw-bold" style="font-size:0.75rem;">a.</span></button>
-                        <button type="button" class="btn-editor" data-cmd="insertAlphaUpperList" title="Penomoran Huruf BESAR (A. B. C.)"><span class="fw-bold" style="font-size:0.75rem;">A.</span></button>
+                        <div class="num-wrap"><button type="button" class="btn-editor num-main" data-cmd="numMain" title="Penomoran (pakai format terakhir)"><i class="bi bi-list-ol"></i></button><button type="button" class="btn-editor num-drop" data-cmd="numToggle" title="Pilih format penomoran"><i class="bi bi-chevron-down"></i></button><div class="num-menu"></div></div>
                         <button type="button" class="btn-editor" data-cmd="insertUnorderedList" title="Daftar Bullet (•)"><i class="bi bi-list-ul"></i></button>
                         <button type="button" class="btn-editor" data-cmd="indent" title="Jorok baris pertama paragraf (Tab)"><i class="bi bi-text-indent-left"></i></button>
                         <button type="button" class="btn-editor" data-cmd="outdent" title="Hapus jorokan (Shift+Tab)"><i class="bi bi-text-indent-right"></i></button>
@@ -1621,14 +1687,7 @@ table.rabxl-doctbl tr[data-r] { cursor: pointer; } table.rabxl-doctbl tr[data-r]
                         <button type="button" class="btn-editor btn-table-action text-secondary" data-cmd="tableStyle" title="Gaya Garis / Border Tabel" style="display:none;"><i class="bi bi-border-all" style="font-size: 0.75rem;"></i> Border</button>
                         <button type="button" class="btn-editor btn-table-action text-danger" data-cmd="delTable" title="Hapus Tabel" style="display:none;"><i class="bi bi-trash"></i> Tabel</button>
                         <span class="editor-divider"></span>
-                        <button type="button" class="btn-editor" data-cmd="uppercase" title="Ubah Huruf BESAR">AA</button>
-                        <button type="button" class="btn-editor" data-cmd="lowercase" title="Ubah huruf kecil">aa</button>
-                        <button type="button" class="btn-editor" data-cmd="capitalize" title="Kapitalkan Awal Kata">Aa</button>
-                        <span class="editor-divider"></span>
-                        <div class="fs-wrap"><button type="button" class="btn-editor fs-btn" data-cmd="fsToggle" title="Ukuran huruf"><span class="fs-val">11 pt</span><i class="bi bi-chevron-down"></i></button><div class="fs-menu"></div></div>
-                    </div>
-                    <div class="d-flex align-items-center gap-1">
-                        <button type="button" class="btn-editor text-danger" data-cmd="removeFormat" title="Bersihkan Format"><i class="bi bi-eraser"></i></button>
+                        <div class="fs-wrap"><button type="button" class="btn-editor fs-btn" data-cmd="fsToggle" title="Ukuran huruf"><span class="fs-val">12 pt</span><i class="bi bi-chevron-down"></i></button><div class="fs-menu"></div></div>
                     </div>
                 </div>
                 <div class="po-editor-content" contenteditable="true" data-placeholder="Tuliskan tujuan dari order layanan operasional ini..."></div>
@@ -1666,18 +1725,7 @@ table.rabxl-doctbl tr[data-r] { cursor: pointer; } table.rabxl-doctbl tr[data-r]
                 <div class="po-editor-wrap">
                     <div class="po-editor-toolbar d-flex align-items-center justify-content-between flex-wrap">
                         <div class="d-flex align-items-center flex-wrap gap-1">
-                            <button type="button" class="btn-editor" data-cmd="bold" title="Tebal (Ctrl+B)"><i class="bi bi-type-bold"></i></button>
-                            <button type="button" class="btn-editor" data-cmd="italic" title="Miring (Ctrl+I)"><i class="bi bi-type-italic"></i></button>
-                            <button type="button" class="btn-editor" data-cmd="underline" title="Garis Bawah (Ctrl+U)"><i class="bi bi-type-underline"></i></button>
-                            <span class="editor-divider"></span>
-                            <button type="button" class="btn-editor" data-cmd="justifyLeft" title="Rata Kiri"><i class="bi bi-text-left"></i></button>
-                            <button type="button" class="btn-editor" data-cmd="justifyCenter" title="Rata Tengah"><i class="bi bi-text-center"></i></button>
-                            <button type="button" class="btn-editor" data-cmd="justifyRight" title="Rata Kanan"><i class="bi bi-text-right"></i></button>
-                            <button type="button" class="btn-editor" data-cmd="justifyFull" title="Rata Kiri-Kanan (Justify)"><i class="bi bi-justify"></i></button>
-                            <span class="editor-divider"></span>
-                            <button type="button" class="btn-editor" data-cmd="insertOrderedList" title="Penomoran Angka (1. 2. 3.)"><i class="bi bi-list-ol"></i></button>
-                            <button type="button" class="btn-editor" data-cmd="insertAlphaList" title="Penomoran Huruf (a. b. c.)"><span class="fw-bold" style="font-size:0.75rem;">a.</span></button>
-                            <button type="button" class="btn-editor" data-cmd="insertAlphaUpperList" title="Penomoran Huruf BESAR (A. B. C.)"><span class="fw-bold" style="font-size:0.75rem;">A.</span></button>
+                            <div class="num-wrap"><button type="button" class="btn-editor num-main" data-cmd="numMain" title="Penomoran (pakai format terakhir)"><i class="bi bi-list-ol"></i></button><button type="button" class="btn-editor num-drop" data-cmd="numToggle" title="Pilih format penomoran"><i class="bi bi-chevron-down"></i></button><div class="num-menu"></div></div>
                             <button type="button" class="btn-editor" data-cmd="insertUnorderedList" title="Daftar Bullet (•)"><i class="bi bi-list-ul"></i></button>
                             <button type="button" class="btn-editor" data-cmd="indent" title="Jorok baris pertama paragraf (Tab)"><i class="bi bi-text-indent-left"></i></button>
                             <button type="button" class="btn-editor" data-cmd="outdent" title="Hapus jorokan (Shift+Tab)"><i class="bi bi-text-indent-right"></i></button>
@@ -1691,14 +1739,7 @@ table.rabxl-doctbl tr[data-r] { cursor: pointer; } table.rabxl-doctbl tr[data-r]
                             <button type="button" class="btn-editor btn-table-action text-secondary" data-cmd="tableStyle" title="Gaya Garis / Border Tabel" style="display:none;"><i class="bi bi-border-all" style="font-size: 0.75rem;"></i> Border</button>
                             <button type="button" class="btn-editor btn-table-action text-danger" data-cmd="delTable" title="Hapus Tabel" style="display:none;"><i class="bi bi-trash"></i> Tabel</button>
                             <span class="editor-divider"></span>
-                            <button type="button" class="btn-editor" data-cmd="uppercase" title="Ubah Huruf BESAR">AA</button>
-                            <button type="button" class="btn-editor" data-cmd="lowercase" title="Ubah huruf kecil">aa</button>
-                            <button type="button" class="btn-editor" data-cmd="capitalize" title="Kapitalkan Awal Kata">Aa</button>
-                            <span class="editor-divider"></span>
-                            <div class="fs-wrap"><button type="button" class="btn-editor fs-btn" data-cmd="fsToggle" title="Ukuran huruf"><span class="fs-val">11 pt</span><i class="bi bi-chevron-down"></i></button><div class="fs-menu"></div></div>
-                        </div>
-                        <div class="d-flex align-items-center gap-1">
-                            <button type="button" class="btn-editor text-danger" data-cmd="removeFormat" title="Bersihkan Format"><i class="bi bi-eraser"></i></button>
+                            <div class="fs-wrap"><button type="button" class="btn-editor fs-btn" data-cmd="fsToggle" title="Ukuran huruf"><span class="fs-val">12 pt</span><i class="bi bi-chevron-down"></i></button><div class="fs-menu"></div></div>
                         </div>
                     </div>
                     <div class="po-editor-content" contenteditable="true" data-placeholder="Contoh: Ruang lingkup kerjasama meliputi Audit Survailen SNI 6519:2016 produk Kertas Dasar..."></div>
@@ -1743,18 +1784,7 @@ table.rabxl-doctbl tr[data-r] { cursor: pointer; } table.rabxl-doctbl tr[data-r]
                 <div class="po-editor-wrap">
                     <div class="po-editor-toolbar d-flex align-items-center justify-content-between flex-wrap">
                         <div class="d-flex align-items-center flex-wrap gap-1">
-                            <button type="button" class="btn-editor" data-cmd="bold" title="Tebal (Ctrl+B)"><i class="bi bi-type-bold"></i></button>
-                            <button type="button" class="btn-editor" data-cmd="italic" title="Miring (Ctrl+I)"><i class="bi bi-type-italic"></i></button>
-                            <button type="button" class="btn-editor" data-cmd="underline" title="Garis Bawah (Ctrl+U)"><i class="bi bi-type-underline"></i></button>
-                            <span class="editor-divider"></span>
-                            <button type="button" class="btn-editor" data-cmd="justifyLeft" title="Rata Kiri"><i class="bi bi-text-left"></i></button>
-                            <button type="button" class="btn-editor" data-cmd="justifyCenter" title="Rata Tengah"><i class="bi bi-text-center"></i></button>
-                            <button type="button" class="btn-editor" data-cmd="justifyRight" title="Rata Kanan"><i class="bi bi-text-right"></i></button>
-                            <button type="button" class="btn-editor" data-cmd="justifyFull" title="Rata Kiri-Kanan (Justify)"><i class="bi bi-justify"></i></button>
-                            <span class="editor-divider"></span>
-                            <button type="button" class="btn-editor" data-cmd="insertOrderedList" title="Penomoran Angka (1. 2. 3.)"><i class="bi bi-list-ol"></i></button>
-                            <button type="button" class="btn-editor" data-cmd="insertAlphaList" title="Penomoran Huruf (a. b. c.)"><span class="fw-bold" style="font-size:0.75rem;">a.</span></button>
-                            <button type="button" class="btn-editor" data-cmd="insertAlphaUpperList" title="Penomoran Huruf BESAR (A. B. C.)"><span class="fw-bold" style="font-size:0.75rem;">A.</span></button>
+                            <div class="num-wrap"><button type="button" class="btn-editor num-main" data-cmd="numMain" title="Penomoran (pakai format terakhir)"><i class="bi bi-list-ol"></i></button><button type="button" class="btn-editor num-drop" data-cmd="numToggle" title="Pilih format penomoran"><i class="bi bi-chevron-down"></i></button><div class="num-menu"></div></div>
                             <button type="button" class="btn-editor" data-cmd="insertUnorderedList" title="Daftar Bullet (•)"><i class="bi bi-list-ul"></i></button>
                             <button type="button" class="btn-editor" data-cmd="indent" title="Jorok baris pertama paragraf (Tab)"><i class="bi bi-text-indent-left"></i></button>
                             <button type="button" class="btn-editor" data-cmd="outdent" title="Hapus jorokan (Shift+Tab)"><i class="bi bi-text-indent-right"></i></button>
@@ -1768,14 +1798,7 @@ table.rabxl-doctbl tr[data-r] { cursor: pointer; } table.rabxl-doctbl tr[data-r]
                             <button type="button" class="btn-editor btn-table-action text-secondary" data-cmd="tableStyle" title="Gaya Garis / Border Tabel" style="display:none;"><i class="bi bi-border-all" style="font-size: 0.75rem;"></i> Border</button>
                             <button type="button" class="btn-editor btn-table-action text-danger" data-cmd="delTable" title="Hapus Tabel" style="display:none;"><i class="bi bi-trash"></i> Tabel</button>
                             <span class="editor-divider"></span>
-                            <button type="button" class="btn-editor" data-cmd="uppercase" title="Ubah Huruf BESAR">AA</button>
-                            <button type="button" class="btn-editor" data-cmd="lowercase" title="Ubah huruf kecil">aa</button>
-                            <button type="button" class="btn-editor" data-cmd="capitalize" title="Kapitalkan Awal Kata">Aa</button>
-                            <span class="editor-divider"></span>
-                            <div class="fs-wrap"><button type="button" class="btn-editor fs-btn" data-cmd="fsToggle" title="Ukuran huruf"><span class="fs-val">11 pt</span><i class="bi bi-chevron-down"></i></button><div class="fs-menu"></div></div>
-                        </div>
-                        <div class="d-flex align-items-center gap-1">
-                            <button type="button" class="btn-editor text-danger" data-cmd="removeFormat" title="Bersihkan Format"><i class="bi bi-eraser"></i></button>
+                            <div class="fs-wrap"><button type="button" class="btn-editor fs-btn" data-cmd="fsToggle" title="Ukuran huruf"><span class="fs-val">12 pt</span><i class="bi bi-chevron-down"></i></button><div class="fs-menu"></div></div>
                         </div>
                     </div>
                     <div class="po-editor-content" contenteditable="true" data-placeholder="Contoh:&#10;- Neraca analitik&#10;- Termometer digital&#10;- Aquades"></div>
@@ -1798,18 +1821,7 @@ table.rabxl-doctbl tr[data-r] { cursor: pointer; } table.rabxl-doctbl tr[data-r]
                 <div class="po-editor-wrap">
                     <div class="po-editor-toolbar d-flex align-items-center justify-content-between flex-wrap">
                         <div class="d-flex align-items-center flex-wrap gap-1">
-                            <button type="button" class="btn-editor" data-cmd="bold" title="Tebal (Ctrl+B)"><i class="bi bi-type-bold"></i></button>
-                            <button type="button" class="btn-editor" data-cmd="italic" title="Miring (Ctrl+I)"><i class="bi bi-type-italic"></i></button>
-                            <button type="button" class="btn-editor" data-cmd="underline" title="Garis Bawah (Ctrl+U)"><i class="bi bi-type-underline"></i></button>
-                            <span class="editor-divider"></span>
-                            <button type="button" class="btn-editor" data-cmd="justifyLeft" title="Rata Kiri"><i class="bi bi-text-left"></i></button>
-                            <button type="button" class="btn-editor" data-cmd="justifyCenter" title="Rata Tengah"><i class="bi bi-text-center"></i></button>
-                            <button type="button" class="btn-editor" data-cmd="justifyRight" title="Rata Kanan"><i class="bi bi-text-right"></i></button>
-                            <button type="button" class="btn-editor" data-cmd="justifyFull" title="Rata Kiri-Kanan (Justify)"><i class="bi bi-justify"></i></button>
-                            <span class="editor-divider"></span>
-                            <button type="button" class="btn-editor" data-cmd="insertOrderedList" title="Penomoran Angka (1. 2. 3.)"><i class="bi bi-list-ol"></i></button>
-                            <button type="button" class="btn-editor" data-cmd="insertAlphaList" title="Penomoran Huruf (a. b. c.)"><span class="fw-bold" style="font-size:0.75rem;">a.</span></button>
-                            <button type="button" class="btn-editor" data-cmd="insertAlphaUpperList" title="Penomoran Huruf BESAR (A. B. C.)"><span class="fw-bold" style="font-size:0.75rem;">A.</span></button>
+                            <div class="num-wrap"><button type="button" class="btn-editor num-main" data-cmd="numMain" title="Penomoran (pakai format terakhir)"><i class="bi bi-list-ol"></i></button><button type="button" class="btn-editor num-drop" data-cmd="numToggle" title="Pilih format penomoran"><i class="bi bi-chevron-down"></i></button><div class="num-menu"></div></div>
                             <button type="button" class="btn-editor" data-cmd="insertUnorderedList" title="Daftar Bullet (•)"><i class="bi bi-list-ul"></i></button>
                             <button type="button" class="btn-editor" data-cmd="indent" title="Jorok baris pertama paragraf (Tab)"><i class="bi bi-text-indent-left"></i></button>
                             <button type="button" class="btn-editor" data-cmd="outdent" title="Hapus jorokan (Shift+Tab)"><i class="bi bi-text-indent-right"></i></button>
@@ -1823,14 +1835,7 @@ table.rabxl-doctbl tr[data-r] { cursor: pointer; } table.rabxl-doctbl tr[data-r]
                             <button type="button" class="btn-editor btn-table-action text-secondary" data-cmd="tableStyle" title="Gaya Garis / Border Tabel" style="display:none;"><i class="bi bi-border-all" style="font-size: 0.75rem;"></i> Border</button>
                             <button type="button" class="btn-editor btn-table-action text-danger" data-cmd="delTable" title="Hapus Tabel" style="display:none;"><i class="bi bi-trash"></i> Tabel</button>
                             <span class="editor-divider"></span>
-                            <button type="button" class="btn-editor" data-cmd="uppercase" title="Ubah Huruf BESAR">AA</button>
-                            <button type="button" class="btn-editor" data-cmd="lowercase" title="Ubah huruf kecil">aa</button>
-                            <button type="button" class="btn-editor" data-cmd="capitalize" title="Kapitalkan Awal Kata">Aa</button>
-                            <span class="editor-divider"></span>
-                            <div class="fs-wrap"><button type="button" class="btn-editor fs-btn" data-cmd="fsToggle" title="Ukuran huruf"><span class="fs-val">11 pt</span><i class="bi bi-chevron-down"></i></button><div class="fs-menu"></div></div>
-                        </div>
-                        <div class="d-flex align-items-center gap-1">
-                            <button type="button" class="btn-editor text-danger" data-cmd="removeFormat" title="Bersihkan Format"><i class="bi bi-eraser"></i></button>
+                            <div class="fs-wrap"><button type="button" class="btn-editor fs-btn" data-cmd="fsToggle" title="Ukuran huruf"><span class="fs-val">12 pt</span><i class="bi bi-chevron-down"></i></button><div class="fs-menu"></div></div>
                         </div>
                     </div>
                     <div class="po-editor-content" contenteditable="true" data-placeholder="Contoh:&#10;1. Preparasi sampel&#10;2. Pengujian menggunakan SNI 06-6989.11-2019"></div>
@@ -1858,18 +1863,7 @@ table.rabxl-doctbl tr[data-r] { cursor: pointer; } table.rabxl-doctbl tr[data-r]
                     <div class="po-editor-wrap">
                         <div class="po-editor-toolbar d-flex align-items-center justify-content-between flex-wrap">
                             <div class="d-flex align-items-center flex-wrap gap-1">
-                                <button type="button" class="btn-editor" data-cmd="bold" title="Tebal (Ctrl+B)"><i class="bi bi-type-bold"></i></button>
-                                <button type="button" class="btn-editor" data-cmd="italic" title="Miring (Ctrl+I)"><i class="bi bi-type-italic"></i></button>
-                                <button type="button" class="btn-editor" data-cmd="underline" title="Garis Bawah (Ctrl+U)"><i class="bi bi-type-underline"></i></button>
-                                <span class="editor-divider"></span>
-                                <button type="button" class="btn-editor" data-cmd="justifyLeft" title="Rata Kiri"><i class="bi bi-text-left"></i></button>
-                                <button type="button" class="btn-editor" data-cmd="justifyCenter" title="Rata Tengah"><i class="bi bi-text-center"></i></button>
-                                <button type="button" class="btn-editor" data-cmd="justifyRight" title="Rata Kanan"><i class="bi bi-text-right"></i></button>
-                                <button type="button" class="btn-editor" data-cmd="justifyFull" title="Rata Kiri-Kanan (Justify)"><i class="bi bi-justify"></i></button>
-                                <span class="editor-divider"></span>
-                                <button type="button" class="btn-editor" data-cmd="insertOrderedList" title="Penomoran Angka (1. 2. 3.)"><i class="bi bi-list-ol"></i></button>
-                                <button type="button" class="btn-editor" data-cmd="insertAlphaList" title="Penomoran Huruf (a. b. c.)"><span class="fw-bold" style="font-size:0.75rem;">a.</span></button>
-                                <button type="button" class="btn-editor" data-cmd="insertAlphaUpperList" title="Penomoran Huruf BESAR (A. B. C.)"><span class="fw-bold" style="font-size:0.75rem;">A.</span></button>
+                                <div class="num-wrap"><button type="button" class="btn-editor num-main" data-cmd="numMain" title="Penomoran (pakai format terakhir)"><i class="bi bi-list-ol"></i></button><button type="button" class="btn-editor num-drop" data-cmd="numToggle" title="Pilih format penomoran"><i class="bi bi-chevron-down"></i></button><div class="num-menu"></div></div>
                                 <button type="button" class="btn-editor" data-cmd="insertUnorderedList" title="Daftar Bullet (•)"><i class="bi bi-list-ul"></i></button>
                                 <button type="button" class="btn-editor" data-cmd="indent" title="Jorok baris pertama paragraf (Tab)"><i class="bi bi-text-indent-left"></i></button>
                                 <button type="button" class="btn-editor" data-cmd="outdent" title="Hapus jorokan (Shift+Tab)"><i class="bi bi-text-indent-right"></i></button>
@@ -1883,14 +1877,7 @@ table.rabxl-doctbl tr[data-r] { cursor: pointer; } table.rabxl-doctbl tr[data-r]
                                 <button type="button" class="btn-editor btn-table-action text-secondary" data-cmd="tableStyle" title="Gaya Garis / Border Tabel" style="display:none;"><i class="bi bi-border-all" style="font-size: 0.75rem;"></i> Border</button>
                                 <button type="button" class="btn-editor btn-table-action text-danger" data-cmd="delTable" title="Hapus Tabel" style="display:none;"><i class="bi bi-trash"></i> Tabel</button>
                                 <span class="editor-divider"></span>
-                                <button type="button" class="btn-editor" data-cmd="uppercase" title="Ubah Huruf BESAR">AA</button>
-                                <button type="button" class="btn-editor" data-cmd="lowercase" title="Ubah huruf kecil">aa</button>
-                                <button type="button" class="btn-editor" data-cmd="capitalize" title="Kapitalkan Awal Kata">Aa</button>
-                                <span class="editor-divider"></span>
-                                <div class="fs-wrap"><button type="button" class="btn-editor fs-btn" data-cmd="fsToggle" title="Ukuran huruf"><span class="fs-val">11 pt</span><i class="bi bi-chevron-down"></i></button><div class="fs-menu"></div></div>
-                            </div>
-                            <div class="d-flex align-items-center gap-1">
-                                <button type="button" class="btn-editor text-danger" data-cmd="removeFormat" title="Bersihkan Format"><i class="bi bi-eraser"></i></button>
+                                <div class="fs-wrap"><button type="button" class="btn-editor fs-btn" data-cmd="fsToggle" title="Ukuran huruf"><span class="fs-val">12 pt</span><i class="bi bi-chevron-down"></i></button><div class="fs-menu"></div></div>
                             </div>
                         </div>
                         <div class="po-editor-content" contenteditable="true" data-placeholder="Contoh:&#10;- Crusher, Masher, Gimmick&#10;- Flat Screen"></div>
@@ -1925,18 +1912,7 @@ table.rabxl-doctbl tr[data-r] { cursor: pointer; } table.rabxl-doctbl tr[data-r]
                     <div class="po-editor-wrap">
                         <div class="po-editor-toolbar d-flex align-items-center justify-content-between flex-wrap">
                             <div class="d-flex align-items-center flex-wrap gap-1">
-                                <button type="button" class="btn-editor" data-cmd="bold" title="Tebal (Ctrl+B)"><i class="bi bi-type-bold"></i></button>
-                                <button type="button" class="btn-editor" data-cmd="italic" title="Miring (Ctrl+I)"><i class="bi bi-type-italic"></i></button>
-                                <button type="button" class="btn-editor" data-cmd="underline" title="Garis Bawah (Ctrl+U)"><i class="bi bi-type-underline"></i></button>
-                                <span class="editor-divider"></span>
-                                <button type="button" class="btn-editor" data-cmd="justifyLeft" title="Rata Kiri"><i class="bi bi-text-left"></i></button>
-                                <button type="button" class="btn-editor" data-cmd="justifyCenter" title="Rata Tengah"><i class="bi bi-text-center"></i></button>
-                                <button type="button" class="btn-editor" data-cmd="justifyRight" title="Rata Kanan"><i class="bi bi-text-right"></i></button>
-                                <button type="button" class="btn-editor" data-cmd="justifyFull" title="Rata Kiri-Kanan (Justify)"><i class="bi bi-justify"></i></button>
-                                <span class="editor-divider"></span>
-                                <button type="button" class="btn-editor" data-cmd="insertOrderedList" title="Penomoran Angka (1. 2. 3.)"><i class="bi bi-list-ol"></i></button>
-                                <button type="button" class="btn-editor" data-cmd="insertAlphaList" title="Penomoran Huruf (a. b. c.)"><span class="fw-bold" style="font-size:0.75rem;">a.</span></button>
-                                <button type="button" class="btn-editor" data-cmd="insertAlphaUpperList" title="Penomoran Huruf BESAR (A. B. C.)"><span class="fw-bold" style="font-size:0.75rem;">A.</span></button>
+                                <div class="num-wrap"><button type="button" class="btn-editor num-main" data-cmd="numMain" title="Penomoran (pakai format terakhir)"><i class="bi bi-list-ol"></i></button><button type="button" class="btn-editor num-drop" data-cmd="numToggle" title="Pilih format penomoran"><i class="bi bi-chevron-down"></i></button><div class="num-menu"></div></div>
                                 <button type="button" class="btn-editor" data-cmd="insertUnorderedList" title="Daftar Bullet (•)"><i class="bi bi-list-ul"></i></button>
                                 <button type="button" class="btn-editor" data-cmd="indent" title="Jorok baris pertama paragraf (Tab)"><i class="bi bi-text-indent-left"></i></button>
                                 <button type="button" class="btn-editor" data-cmd="outdent" title="Hapus jorokan (Shift+Tab)"><i class="bi bi-text-indent-right"></i></button>
@@ -1950,14 +1926,7 @@ table.rabxl-doctbl tr[data-r] { cursor: pointer; } table.rabxl-doctbl tr[data-r]
                                 <button type="button" class="btn-editor btn-table-action text-secondary" data-cmd="tableStyle" title="Gaya Garis / Border Tabel" style="display:none;"><i class="bi bi-border-all" style="font-size: 0.75rem;"></i> Border</button>
                                 <button type="button" class="btn-editor btn-table-action text-danger" data-cmd="delTable" title="Hapus Tabel" style="display:none;"><i class="bi bi-trash"></i> Tabel</button>
                                 <span class="editor-divider"></span>
-                                <button type="button" class="btn-editor" data-cmd="uppercase" title="Ubah Huruf BESAR">AA</button>
-                                <button type="button" class="btn-editor" data-cmd="lowercase" title="Ubah huruf kecil">aa</button>
-                                <button type="button" class="btn-editor" data-cmd="capitalize" title="Kapitalkan Awal Kata">Aa</button>
-                                <span class="editor-divider"></span>
-                                <div class="fs-wrap"><button type="button" class="btn-editor fs-btn" data-cmd="fsToggle" title="Ukuran huruf"><span class="fs-val">11 pt</span><i class="bi bi-chevron-down"></i></button><div class="fs-menu"></div></div>
-                            </div>
-                            <div class="d-flex align-items-center gap-1">
-                                <button type="button" class="btn-editor text-danger" data-cmd="removeFormat" title="Bersihkan Format"><i class="bi bi-eraser"></i></button>
+                                <div class="fs-wrap"><button type="button" class="btn-editor fs-btn" data-cmd="fsToggle" title="Ukuran huruf"><span class="fs-val">12 pt</span><i class="bi bi-chevron-down"></i></button><div class="fs-menu"></div></div>
                             </div>
                         </div>
                         <div class="po-editor-content" contenteditable="true" data-placeholder="Contoh:&#10;1. Preparasi sampel serpih kayu&#10;2. Pemasakan pulp dengan proses Kraft..."></div>
@@ -2212,18 +2181,7 @@ table.rabxl-doctbl tr[data-r] { cursor: pointer; } table.rabxl-doctbl tr[data-r]
                 <div class="po-editor-wrap">
                     <div class="po-editor-toolbar d-flex align-items-center justify-content-between flex-wrap">
                         <div class="d-flex align-items-center flex-wrap gap-1">
-                            <button type="button" class="btn-editor" data-cmd="bold" title="Tebal (Ctrl+B)"><i class="bi bi-type-bold"></i></button>
-                            <button type="button" class="btn-editor" data-cmd="italic" title="Miring (Ctrl+I)"><i class="bi bi-type-italic"></i></button>
-                            <button type="button" class="btn-editor" data-cmd="underline" title="Garis Bawah (Ctrl+U)"><i class="bi bi-type-underline"></i></button>
-                            <span class="editor-divider"></span>
-                            <button type="button" class="btn-editor" data-cmd="justifyLeft" title="Rata Kiri"><i class="bi bi-text-left"></i></button>
-                            <button type="button" class="btn-editor" data-cmd="justifyCenter" title="Rata Tengah"><i class="bi bi-text-center"></i></button>
-                            <button type="button" class="btn-editor" data-cmd="justifyRight" title="Rata Kanan"><i class="bi bi-text-right"></i></button>
-                            <button type="button" class="btn-editor" data-cmd="justifyFull" title="Rata Kiri-Kanan (Justify)"><i class="bi bi-justify"></i></button>
-                            <span class="editor-divider"></span>
-                            <button type="button" class="btn-editor" data-cmd="insertOrderedList" title="Penomoran Angka (1. 2. 3.)"><i class="bi bi-list-ol"></i></button>
-                            <button type="button" class="btn-editor" data-cmd="insertAlphaList" title="Penomoran Huruf (a. b. c.)"><span class="fw-bold" style="font-size:0.75rem;">a.</span></button>
-                            <button type="button" class="btn-editor" data-cmd="insertAlphaUpperList" title="Penomoran Huruf BESAR (A. B. C.)"><span class="fw-bold" style="font-size:0.75rem;">A.</span></button>
+                            <div class="num-wrap"><button type="button" class="btn-editor num-main" data-cmd="numMain" title="Penomoran (pakai format terakhir)"><i class="bi bi-list-ol"></i></button><button type="button" class="btn-editor num-drop" data-cmd="numToggle" title="Pilih format penomoran"><i class="bi bi-chevron-down"></i></button><div class="num-menu"></div></div>
                             <button type="button" class="btn-editor" data-cmd="insertUnorderedList" title="Daftar Bullet (•)"><i class="bi bi-list-ul"></i></button>
                             <button type="button" class="btn-editor" data-cmd="indent" title="Jorok baris pertama paragraf (Tab)"><i class="bi bi-text-indent-left"></i></button>
                             <button type="button" class="btn-editor" data-cmd="outdent" title="Hapus jorokan (Shift+Tab)"><i class="bi bi-text-indent-right"></i></button>
@@ -2237,14 +2195,7 @@ table.rabxl-doctbl tr[data-r] { cursor: pointer; } table.rabxl-doctbl tr[data-r]
                             <button type="button" class="btn-editor btn-table-action text-secondary" data-cmd="tableStyle" title="Gaya Garis / Border Tabel" style="display:none;"><i class="bi bi-border-all" style="font-size: 0.75rem;"></i> Border</button>
                             <button type="button" class="btn-editor btn-table-action text-danger" data-cmd="delTable" title="Hapus Tabel" style="display:none;"><i class="bi bi-trash"></i> Tabel</button>
                             <span class="editor-divider"></span>
-                            <button type="button" class="btn-editor" data-cmd="uppercase" title="Ubah Huruf BESAR">AA</button>
-                            <button type="button" class="btn-editor" data-cmd="lowercase" title="Ubah huruf kecil">aa</button>
-                            <button type="button" class="btn-editor" data-cmd="capitalize" title="Kapitalkan Awal Kata">Aa</button>
-                            <span class="editor-divider"></span>
-                            <div class="fs-wrap"><button type="button" class="btn-editor fs-btn" data-cmd="fsToggle" title="Ukuran huruf"><span class="fs-val">11 pt</span><i class="bi bi-chevron-down"></i></button><div class="fs-menu"></div></div>
-                        </div>
-                        <div class="d-flex align-items-center gap-1">
-                            <button type="button" class="btn-editor text-danger" data-cmd="removeFormat" title="Bersihkan Format"><i class="bi bi-eraser"></i></button>
+                            <div class="fs-wrap"><button type="button" class="btn-editor fs-btn" data-cmd="fsToggle" title="Ukuran huruf"><span class="fs-val">12 pt</span><i class="bi bi-chevron-down"></i></button><div class="fs-menu"></div></div>
                         </div>
                     </div>
                     <div class="po-editor-content" contenteditable="true" data-placeholder="Contoh: *Estimasi waktu pelaksanaan bisa lebih lama apabila terjadi kondisi di luar kendali..."></div>
@@ -2783,7 +2734,7 @@ function findActiveOl(editorEl) {
 function makeOlAlpha(ol) {
     if (!ol) return;
     ol.setAttribute('type', 'a');
-    ol.classList.remove('list-alpha-upper');
+    ol.classList.remove('list-alpha-upper', 'list-roman', 'list-roman-upper');
     ol.classList.add('list-alpha');
     ol.style.setProperty('list-style-type', 'lower-alpha', 'important');
 }
@@ -2792,9 +2743,18 @@ function makeOlAlpha(ol) {
 function makeOlAlphaUpper(ol) {
     if (!ol) return;
     ol.setAttribute('type', 'A');
-    ol.classList.remove('list-alpha');
+    ol.classList.remove('list-alpha', 'list-roman', 'list-roman-upper');
     ol.classList.add('list-alpha-upper');
     ol.style.setProperty('list-style-type', 'upper-alpha', 'important');
+}
+
+// Penomoran romawi: i. ii. iii. (kecil) atau I. II. III. (besar)
+function makeOlRoman(ol, upper) {
+    if (!ol) return;
+    ol.setAttribute('type', upper ? 'I' : 'i');
+    ol.classList.remove('list-alpha', 'list-alpha-upper', 'list-roman', 'list-roman-upper');
+    ol.classList.add(upper ? 'list-roman-upper' : 'list-roman');
+    ol.style.setProperty('list-style-type', upper ? 'upper-roman' : 'lower-roman', 'important');
 }
 
 function makeOlDecimal(ol) {
@@ -2802,13 +2762,14 @@ function makeOlDecimal(ol) {
     ol.removeAttribute('type');
     ol.classList.remove('list-alpha');
     ol.classList.remove('list-alpha-upper');
+    ol.classList.remove('list-roman', 'list-roman-upper');
     ol.style.removeProperty('list-style-type');
 }
 
 function normalizeLists(editorEl) {
     if (!editorEl) return;
     editorEl.querySelectorAll('ol').forEach(function (ol) {
-        if (ol.classList.contains('list-alpha-upper')) { return; }   // A. B. C. dipilih pengguna: jangan diubah otomatis
+        if (ol.classList.contains('list-alpha-upper') || ol.classList.contains('list-roman') || ol.classList.contains('list-roman-upper')) { return; }   // A. B. C. / i. ii. / I. II. dipilih pengguna: jangan diubah otomatis
         var isNested = false;
         var p = ol.parentNode;
         while (p && p !== editorEl) {
@@ -3688,12 +3649,12 @@ function updateEditorToolbar(wrap) {
     var isNum = curList && curList.nodeName === 'OL' && !isAlpha && !isAlphaUp;
     var isUl = curList && curList.nodeName === 'UL';
 
-    var btnNum = wrap.querySelector('.btn-editor[data-cmd="insertOrderedList"]');
+    var btnNum = wrap.querySelector('.btn-editor[data-cmd="numMain"]');
     var btnAlpha = wrap.querySelector('.btn-editor[data-cmd="insertAlphaList"]');
     var btnAlphaUp = wrap.querySelector('.btn-editor[data-cmd="insertAlphaUpperList"]');
     var btnUl = wrap.querySelector('.btn-editor[data-cmd="insertUnorderedList"]');
 
-    if (btnNum) btnNum.classList.toggle('is-active', !!isNum);
+    if (btnNum) btnNum.classList.toggle('is-active', !!(isNum || isAlpha || isAlphaUp));
     if (btnAlpha) btnAlpha.classList.toggle('is-active', !!isAlpha);
     if (btnAlphaUp) btnAlphaUp.classList.toggle('is-active', isAlphaUp);
     tampilUkuranHuruf(wrap, editorEl);
@@ -3757,12 +3718,15 @@ function updateEditorToolbar(wrap) {
     wrap.querySelectorAll('.btn-table-action').forEach(function (btn) {
         btn.style.display = inTable ? 'inline-flex' : 'none';
     });
+    wrap._barShow = !!activeCell;
+    if (!activeCell) tutupHapusTabel(wrap);
+    if (wrap._posBar) wrap._posBar();
 }
 
 /* ===== Ukuran huruf (pt) di editor PO =====
-   Ukuran bawaan dokumen PO 11 pt. Pilihan dibungkus <span style="font-size: N pt"> supaya ikut tampil di pratinjau dan PDF PO. */
+   Ukuran bawaan dokumen PO 12 pt. Pilihan dibungkus <span style="font-size: N pt"> supaya ikut tampil di pratinjau dan PDF PO. */
 var PO_UKURAN_HURUF = [8, 9, 10, 11, 12, 14, 16, 18, 20];
-var PO_UKURAN_BAWAAN = 11;
+var PO_UKURAN_BAWAAN = 12;
 
 function tutupPilihUkuran() {
     document.querySelectorAll('.fs-menu.open').forEach(function (m) { m.classList.remove('open'); });
@@ -3834,6 +3798,22 @@ function terapkanUkuranHuruf(editorEl, pt) {
         });
         return;
     }
+    // Blok teks di dalam satu paragraf / butir: dipasang lewat SATU langkah insertHTML supaya Ctrl+Z dan Ctrl+Y bekerja benar
+    // (cara lama mengganti elemen <font> secara manual, perubahan itu tidak tercatat di riwayat undo browser sehingga teks jadi dobel dan ukurannya salah)
+    var rngU = sel.getRangeAt(0);
+    var tmpU = document.createElement('div');
+    tmpU.appendChild(rngU.cloneContents());
+    if (!tmpU.querySelector('p,div,li,ul,ol,table,tr,td,th,h1,h2,h3,h4,h5,h6,blockquote,br')) {
+        var panjangU = sel.toString().length;
+        tmpU.querySelectorAll('[style*="font-size"]').forEach(function (x) {
+            x.style.removeProperty('font-size');
+            if (!x.getAttribute('style')) { x.removeAttribute('style'); }
+        });
+        document.execCommand('insertHTML', false, '<span style="font-size: ' + pt + 'pt;">' + tmpU.innerHTML + '</span>');
+        pilihUlangMundur(editorEl, panjangU);   // teks yang baru diubah tetap terblok
+        return;
+    }
+    // Blok yang melewati beberapa paragraf / butir: tetap pakai cara lama
     document.execCommand('fontSize', false, '7');
     editorEl.querySelectorAll('font[size="7"]').forEach(function (f) {
         var sp = document.createElement('span');
@@ -3842,6 +3822,36 @@ function terapkanUkuranHuruf(editorEl, pt) {
         f.parentNode.replaceChild(sp, f);
     });
     editorEl.querySelectorAll('span[style*="font-size"] span[style*="font-size"]').forEach(function (x) { x.style.removeProperty('font-size'); });
+}
+
+// Pilih ulang n karakter teks tepat sebelum kursor (setelah insertHTML kursor ada di ujung teks yang baru dimasukkan)
+function pilihUlangMundur(editorEl, n) {
+    var sel = window.getSelection();
+    if (!sel || !sel.rangeCount || n <= 0) return;
+    var r0 = document.createRange();
+    r0.setStart(editorEl, 0);
+    r0.setEnd(sel.anchorNode, sel.anchorOffset);
+    var walker = document.createTreeWalker(editorEl, NodeFilter.SHOW_TEXT, null);
+    var daftar = [], t;
+    while ((t = walker.nextNode())) {
+        if (!r0.intersectsNode(t)) continue;
+        daftar.push({ node: t, len: (t === r0.endContainer) ? r0.endOffset : t.length });
+    }
+    if (!daftar.length) return;
+    var sisa = n, mulai = null, mOff = 0;
+    for (var i = daftar.length - 1; i >= 0 && sisa > 0; i--) {
+        var ambil = Math.min(daftar[i].len, sisa);
+        sisa -= ambil;
+        mulai = daftar[i].node;
+        mOff = daftar[i].len - ambil;
+    }
+    if (!mulai) return;
+    var akhir = daftar[daftar.length - 1];
+    var rg = document.createRange();
+    rg.setStart(mulai, mOff);
+    rg.setEnd(akhir.node, akhir.len);
+    sel.removeAllRanges();
+    sel.addRange(rg);
 }
 
 function tampilUkuranHuruf(wrap, editorEl) {
@@ -3853,6 +3863,190 @@ function tampilUkuranHuruf(wrap, editorEl) {
     if (n.nodeType === 3) n = n.parentNode;
     var px = parseFloat(window.getComputedStyle(n).fontSize);
     if (px) v.textContent = Math.round(px * 3 / 4) + ' pt';
+}
+
+/* ===== Penomoran satu pintu (galeri format) =====
+   Format: 1. / a. / A. / i. / I. Disimpan sebagai atribut type + kelas (list-alpha, list-alpha-upper, list-roman, list-roman-upper) supaya sama di pratinjau dan PDF. */
+var PO_NOMOR_PILIHAN = [
+    { f: '1', r: ['1.', '2.', '3.'] },
+    { f: 'a', r: ['a.', 'b.', 'c.'] },
+    { f: 'A', r: ['A.', 'B.', 'C.'] },
+    { f: 'i', r: ['i.', 'ii.', 'iii.'] },
+    { f: 'I', r: ['I.', 'II.', 'III.'] }
+];
+
+function formatNomorOl(ol) {
+    if (!ol || ol.nodeName !== 'OL') return null;
+    if (ol.classList.contains('list-alpha-upper')) return 'A';
+    if (ol.classList.contains('list-roman-upper')) return 'I';
+    if (ol.classList.contains('list-roman')) return 'i';
+    if (ol.classList.contains('list-alpha') || ol.getAttribute('type') === 'a' || ol.style.listStyleType === 'lower-alpha') return 'a';
+    return '1';
+}
+
+function tutupPilihNomor() {
+    document.querySelectorAll('.num-menu.open').forEach(function (m) { m.classList.remove('open'); });
+    document.querySelectorAll('.num-wrap.open').forEach(function (w) { w.classList.remove('open'); });
+}
+
+function bukaPilihNomor(wrap, editorEl) {
+    var nw = wrap.querySelector('.num-wrap');
+    if (!nw) return;
+    var menu = nw.querySelector('.num-menu');
+    var buka = !menu.classList.contains('open');
+    tutupPilihUkuran();
+    tutupPilihNomor();
+    if (!buka) return;
+    var r = nw.getBoundingClientRect();
+    menu.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 304)) + 'px';
+    menu.style.top = (r.bottom + 4) + 'px';
+    var sel = window.getSelection();
+    var anc = sel && sel.anchorNode;
+    var lst = (anc && editorEl.contains(anc)) ? getClosestList(anc, editorEl) : findActiveOl(editorEl);
+    var cur = formatNomorOl(lst && lst.nodeName === 'OL' ? lst : null);
+    menu.querySelectorAll('.num-opt').forEach(function (o) { o.classList.toggle('on', cur !== null && o.getAttribute('data-nf') === cur); });
+    menu.classList.add('open');
+    nw.classList.add('open');
+}
+
+function terapkanNomor(wrap, editorEl, ta, fmt) {
+    editorEl.focus();
+    var sel = window.getSelection();
+    var anchor = sel && sel.anchorNode;
+    var curList = (anchor && editorEl.contains(anchor)) ? getClosestList(anchor, editorEl) : findActiveOl(editorEl);
+    if (!fmt) {
+        // Tanpa penomoran: matikan daftar bernomor yang sedang aktif
+        if (curList && curList.nodeName === 'OL') { document.execCommand('insertOrderedList', false, null); }
+    } else {
+        var ol = (curList && curList.nodeName === 'OL') ? curList : null;
+        if (!ol) {
+            document.execCommand('insertOrderedList', false, null);
+            ol = findActiveOl(editorEl);
+        }
+        if (ol) {
+            if (fmt === 'a') { makeOlAlpha(ol); }
+            else if (fmt === 'A') { makeOlAlphaUpper(ol); }
+            else if (fmt === 'i') { makeOlRoman(ol, false); }
+            else if (fmt === 'I') { makeOlRoman(ol, true); }
+            else { makeOlDecimal(ol); }
+        }
+        wrap._numTerakhir = fmt;
+    }
+    normalizeLists(editorEl);
+    syncEditorToTextarea(editorEl, ta);
+    updateEditorToolbar(wrap);
+}
+
+function siapkanPilihNomor(wrap, editorEl, ta) {
+    var nw = wrap.querySelector('.num-wrap');
+    if (!nw) return;
+    var menu = nw.querySelector('.num-menu');
+    if (!menu.children.length) {
+        menu.innerHTML = '<div class="num-judul">Format penomoran</div><div class="num-grid">' +
+            '<button type="button" class="num-opt num-none" data-nf="">Tanpa</button>' +
+            PO_NOMOR_PILIHAN.map(function (p) {
+                return '<button type="button" class="num-opt" data-nf="' + p.f + '">' + p.r.map(function (n) { return '<span class="tr"><span class="n">' + n + '</span><span class="ln"></span></span>'; }).join('') + '</button>';
+            }).join('') + '</div><div class="num-tip">Tab = sub-butir, Shift+Tab = naik satu tingkat</div>';
+    }
+    menu.addEventListener('mousedown', function (e) { e.preventDefault(); });   // seleksi teks di editor tetap terjaga
+    menu.addEventListener('click', function (e) {
+        var o = e.target.closest('.num-opt');
+        if (!o) return;
+        e.preventDefault();
+        terapkanNomor(wrap, editorEl, ta, o.getAttribute('data-nf'));
+        tutupPilihNomor();
+    });
+}
+
+/* Lebar kolom setelah tambah / hapus kolom: kolom baru diberi lebar wajar (bukan sisa sempit) dan lebar kolom lain diambil sebanding; total tetap 100% */
+function ratakanLebarKolom(table, kolomBaru) {
+    var baris = table.querySelector('tr');
+    if (!baris) return;
+    var sel = baris.children, n = sel.length, tw = table.getBoundingClientRect().width;
+    if (!n || !tw) return;
+    var w = [], i, total = 0;
+    for (i = 0; i < n; i++) { w.push(sel[i].getBoundingClientRect().width); }
+    if (kolomBaru >= 0 && kolomBaru < n) {
+        var target = Math.min(tw * 0.3, Math.max(tw * 0.14, 90));
+        var ambil = target - w[kolomBaru];
+        if (ambil > 0) {
+            var donor = [], jml = 0;
+            for (i = 0; i < n; i++) { if (i !== kolomBaru && w[i] > 100) { donor.push(i); jml += w[i]; } }
+            if (!donor.length) { for (i = 0; i < n; i++) { if (i !== kolomBaru) { donor.push(i); jml += w[i]; } } }
+            donor.forEach(function (d) { w[d] -= ambil * w[d] / jml; });
+            w[kolomBaru] = target;
+        }
+    }
+    for (i = 0; i < n; i++) { total += w[i]; }
+    for (i = 0; i < n; i++) { sel[i].style.width = (w[i] / total * 100).toFixed(2) + '%'; }
+}
+
+/* Pengatur tabel (+/- baris & kolom, lebar, border, hapus) dipindah dari toolbar ke bar kecil yang menempel di atas tabel */
+function siapkanBarTabel(wrap, editorEl) {
+    if (wrap._tblBar) return;
+    var btns = wrap.querySelectorAll('.po-editor-toolbar .btn-table-action');
+    if (!btns.length) return;
+    var bar = document.createElement('div');
+    bar.className = 'tbl-float';
+    bar.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    Array.prototype.forEach.call(btns, function (b) {
+        var cmd = b.getAttribute('data-cmd');
+        if (cmd === 'adjustColWidth' || cmd === 'delTable') {
+            var sp = document.createElement('span'); sp.className = 'tbl-sep'; bar.appendChild(sp);
+        }
+        if (cmd === 'adjustColWidth') b.innerHTML = '<i class="bi bi-arrows-expand" style="transform: rotate(45deg); font-size: 0.72rem;"></i>&nbsp;Lebar kolom';
+        if (cmd === 'delTable') b.innerHTML = '<i class="bi bi-trash"></i>&nbsp;Hapus tabel';
+        bar.appendChild(b);
+    });
+    wrap.appendChild(bar);
+    wrap._tblBar = bar;
+    wrap._posBar = function () {
+        var tb = editorEl._lastActiveTable;
+        if (!wrap._barShow || !tb || !editorEl.contains(tb)) { bar.classList.remove('show'); return; }
+        bar.classList.add('show');
+        var wr = wrap.getBoundingClientRect(), tr = tb.getBoundingClientRect(), cr = editorEl.getBoundingClientRect();
+        var bh = bar.offsetHeight, bw = bar.offsetWidth;
+        var top = tr.top - wr.top - bh - 6;
+        if (top < cr.top - wr.top + 2) top = tr.bottom - wr.top + 6;   // tidak muat di atas tabel: taruh di bawahnya
+        if (top + bh > wr.height - 2) top = Math.max(2, wr.height - bh - 2);
+        var left = Math.max(6, Math.min(tr.left - wr.left, wr.width - bw - 6));
+        bar.style.top = Math.round(top) + 'px';
+        bar.style.left = Math.round(left) + 'px';
+    };
+    window.addEventListener('resize', function () { if (wrap._posBar) wrap._posBar(); });
+}
+
+/* Hapus tabel: tanya dulu (Ya, hapus / Batal) di bar tabel, supaya tidak terhapus tidak sengaja */
+function tutupHapusTabel(wrap) {
+    if (wrap) { wrap.classList.remove('minta-hapus'); if (wrap._posBar) wrap._posBar(); }
+}
+
+function mintaHapusTabel(wrap, editorEl, ta) {
+    var tb = wrap.querySelector('.btn-table-action[data-cmd="delTable"]');
+    if (!tb) return;
+    var kf = wrap.querySelector('.tbl-konfirm');
+    if (!kf) {
+        kf = document.createElement('span');
+        kf.className = 'tbl-konfirm';
+        kf.innerHTML = '<span>Hapus seluruh tabel ini?</span><button type="button" class="tk-ya">Ya, hapus</button><button type="button" class="tk-batal">Batal</button>';
+        kf.addEventListener('mousedown', function (e) { e.preventDefault(); });
+        kf.querySelector('.tk-batal').addEventListener('click', function () { tutupHapusTabel(wrap); });
+        kf.querySelector('.tk-ya').addEventListener('click', function () {
+            var cell = getActiveTableCell(editorEl) || editorEl._lastActiveCell;
+            var table = (cell ? cell.closest('table') : null) || editorEl._lastActiveTable || editorEl.querySelector('table');
+            if (table && editorEl.contains(table)) {
+                table.remove();
+            }
+            editorEl._lastActiveCell = null;
+            editorEl._lastActiveTable = null;
+            tutupHapusTabel(wrap);
+            syncEditorToTextarea(editorEl, ta);
+            updateEditorToolbar(wrap);
+        });
+        tb.parentNode.insertBefore(kf, tb.nextSibling);
+    }
+    wrap.classList.add('minta-hapus');
+    if (wrap._posBar) wrap._posBar();
 }
 
 function executeEditorCommand(wrap, editorEl, ta, cmd) {
@@ -3936,6 +4130,31 @@ function executeEditorCommand(wrap, editorEl, ta, cmd) {
         } else {
             document.execCommand('insertOrderedList', false, null);
             makeOlAlphaUpper(findActiveOl(editorEl));
+        }
+    } else if (cmd === 'numToggle') {
+        bukaPilihNomor(wrap, editorEl);
+        return;
+    } else if (cmd === 'numMain') {
+        var selNm = window.getSelection();
+        var ancNm = selNm && selNm.anchorNode;
+        var listNm = (ancNm && editorEl.contains(ancNm)) ? getClosestList(ancNm, editorEl) : findActiveOl(editorEl);
+        if (listNm && listNm.nodeName === 'OL') {
+            // sudah di dalam daftar bernomor: tombol ini mematikannya (sub-butir: naik satu tingkat), sama seperti di Word
+            var nestedNm = false;
+            var pNm = listNm.parentNode;
+            while (pNm && pNm !== editorEl) {
+                if (pNm.nodeName === 'LI' || pNm.nodeName === 'OL') { nestedNm = true; break; }
+                pNm = pNm.parentNode;
+            }
+            if (nestedNm) {
+                document.execCommand('outdent', false, null);
+                normalizeLists(editorEl);
+            } else {
+                document.execCommand('insertOrderedList', false, null);
+            }
+        } else {
+            terapkanNomor(wrap, editorEl, ta, wrap._numTerakhir || '1');
+            return;
         }
     } else if (cmd === 'fsToggle') {
         togglePilihUkuran(wrap);
@@ -4181,6 +4400,8 @@ function executeEditorCommand(wrap, editorEl, ta, cmd) {
                     row.appendChild(newCell);
                 }
             });
+            var barisPertama = table.querySelector('tr');
+            ratakanLebarKolom(table, (colIdx >= 0 && barisPertama && colIdx < barisPertama.children.length - 1) ? colIdx + 1 : (barisPertama ? barisPertama.children.length - 1 : -1));
         }
     } else if (cmd === 'delCol') {
         var cell = getActiveTableCell(editorEl) || editorEl._lastActiveCell;
@@ -4197,6 +4418,7 @@ function executeEditorCommand(wrap, editorEl, ta, cmd) {
                             row.children[colIdx].remove();
                         }
                     });
+                    ratakanLebarKolom(table, -1);
                 }
             }
         }
@@ -4213,11 +4435,7 @@ function executeEditorCommand(wrap, editorEl, ta, cmd) {
             adjustTableBorderStyleModal(editorEl, ta, table, wrap);
         }
     } else if (cmd === 'delTable') {
-        var cell = getActiveTableCell(editorEl) || editorEl._lastActiveCell;
-        var table = (cell ? cell.closest('table') : null) || editorEl._lastActiveTable || editorEl.querySelector('table');
-        if (table) {
-            table.remove();
-        }
+        mintaHapusTabel(wrap, editorEl, ta);
     } else if (cmd === 'uppercase') {
         transformSelectionText(editorEl, function (s) { return s.toUpperCase(); });
     } else if (cmd === 'lowercase') {
@@ -4309,9 +4527,12 @@ function initTableResizing(editorEl, ta, wrap) {
     });
 }
 
-document.addEventListener('click', function (e) { if (!e.target.closest('.fs-wrap') && !e.target.closest('.fs-menu')) { tutupPilihUkuran(); } });
-window.addEventListener('scroll', tutupPilihUkuran, true);
-window.addEventListener('resize', tutupPilihUkuran);
+document.addEventListener('click', function (e) {
+    if (!e.target.closest('.fs-wrap') && !e.target.closest('.fs-menu')) { tutupPilihUkuran(); }
+    if (!e.target.closest('.num-wrap') && !e.target.closest('.num-menu')) { tutupPilihNomor(); }
+});
+window.addEventListener('scroll', function (e) { if (!(e.target && e.target.closest && e.target.closest('.num-menu'))) { tutupPilihUkuran(); tutupPilihNomor(); } }, true);
+window.addEventListener('resize', function () { tutupPilihUkuran(); tutupPilihNomor(); });
 
 function initAllPoEditors() {
     document.querySelectorAll('.po-editor-wrap').forEach(initPoEditor);
@@ -4339,6 +4560,9 @@ function initPoEditor(wrap) {
         };
 
         siapkanPilihUkuran(wrap, editorEl, ta);
+        siapkanPilihNomor(wrap, editorEl, ta);
+
+        siapkanBarTabel(wrap, editorEl);
 
         // Toolbar buttons
         wrap.querySelectorAll('.btn-editor').forEach(function (btn) {
@@ -6606,7 +6830,7 @@ function rabXlPilihMode(m) {
     rabXl.mode = m; rabXl.galat = '';
     if (m === 'manual') {
         // lepas dari Excel: isi kategori di bawah tetap ada dan bisa dilanjutkan manual
-        rabXl.tahap = 'kosong'; rabXl.hasil = null; rabXl.token = ''; rabXl.nama = ''; rabXl.dipakai = []; rabXl.koreksi = []; rabXl.masalah = [];
+        rabXl.lama = null; rabXl.tahap = 'kosong'; rabXl.hasil = null; rabXl.token = ''; rabXl.nama = ''; rabXl.dipakai = []; rabXl.koreksi = []; rabXl.masalah = [];
         rabXl.payload = null; rabXl.wb = null; rabXl.xg = null; rabXl.laci = null; rabXl.berubah = false; rabXl.kembali = false; rabXl.manual = false; rabXl.tab = 'ring'; clearTimeout(rabXl.timer); rabXl.edit = false; rabXl.snap = null;
     }
     rabXlSetHidden(); rabXlGambar(); hitungRabLive();
@@ -6625,6 +6849,10 @@ function rabXlUnggah(file) {
         .then(function (t) {
             var j; try { j = JSON.parse(t); } catch (e) { throw new Error('Server tidak membalas dengan benar. Muat ulang halaman lalu coba lagi.'); }
             if (!j.ok) { throw new Error(j.pesan || 'File gagal dibaca.'); }
+            // RAB sudah terisi dari Excel lain: simpan dulu keadaannya supaya kalau tinjauan file baru ini ditutup / dibatalkan, tampilan dan RAB kembali ke Excel yang lama
+            if (rabXl.tahap === 'terapkan' && rabXl.token && !rabXl.lama) {
+                rabXl.lama = { token: rabXl.token, nama: rabXl.nama, ukuran: rabXl.ukuran, waktu: rabXl.waktu, hasil: rabXl.hasil, pilih: rabXl.pilih, dipakai: rabXl.dipakai, koreksi: rabXl.koreksi, masalah: rabXl.masalah, sheetsPakai: rabXl.sheetsPakai, manual: rabXl.manual, tab: rabXl.tab };
+            }
             rabXl.busy = false; rabXl.tahap = 'dibaca'; rabXl.token = j.token; rabXl.nama = j.nama || file.name; rabXl.ukuran = j.ukuran || file.size; rabXl.hasil = j.hasil;
             rabXlMuatGrid(j.grid);
             rabXl.kembali = false; rabXl.drawer = true; rabXl.langkah = 1;
@@ -6675,6 +6903,7 @@ function rabXlSorotPratinjau() {
 function rabXlTerapkan() {
     if (!rabXl.hasil) return;
     rabXlIsiKategori();
+    rabXl.lama = null;
     rabXl.tahap = 'terapkan'; rabXl.waktu = rabXlSekarang(); rabXl.manual = false; rabXl.tab = 'ring'; rabXl.drawer = false; rabXl.edit = false; rabXl.snap = null;
     rabXlSetHidden(); hitungRabLive(); rabXlGambar();
     var pn = document.getElementById('rabXlPanel'); if (pn && pn.scrollIntoView) { pn.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
@@ -6914,7 +7143,7 @@ function rabXlFootGambar() {
     }
     foot.innerHTML = '<div class="rabxl-foot"><span class="info">' + info + '</span>' + tombol + '</div>';
     var reset = function () { clearTimeout(rabXl.timer); rabXl.payload = null; rabXl.wb = null; rabXl.xg = null; rabXl.laci = null; rabXl.berubah = false; rabXl.galat = ''; };
-    var g = foot.querySelector('#rabXlGanti2'); if (g) g.addEventListener('click', function () { reset(); rabXl.drawer = false; rabXl.tahap = 'kosong'; rabXl.hasil = null; rabXl.kembali = false; rabXlSetHidden(); rabXlGambar(); document.getElementById('rabXlFile').click(); });
+    var g = foot.querySelector('#rabXlGanti2'); if (g) g.addEventListener('click', function () { if (rabXl.lama || rabXl.kembali) { rabXlBatalTinjau(); document.getElementById('rabXlFile').click(); return; } reset(); rabXl.drawer = false; rabXl.tahap = 'kosong'; rabXl.hasil = null; rabXl.kembali = false; rabXlSetHidden(); rabXlGambar(); document.getElementById('rabXlFile').click(); });
     var lj = foot.querySelector('#rabXlLanjut'); if (lj) lj.addEventListener('click', function () { rabXlLangkah((rabXl.langkah || 1) + 1); });
     var kb = foot.querySelector('#rabXlKembaliLg'); if (kb) kb.addEventListener('click', function () { rabXlLangkah((rabXl.langkah || 1) - 1); });
     var tp = foot.querySelector('#rabXlTerapkan'); if (tp) tp.addEventListener('click', rabXlTerapkanKlik);
@@ -6932,13 +7161,25 @@ function rabXlDrawerEl() {
     if (!d) { d = document.createElement('div'); d.id = 'rabXlDrawer'; d.className = 'rabxl-dw'; document.body.appendChild(d); }
     return d;
 }
-// Tutup lewat X / latar / Esc. Kalau ini tinjauan ulang file yang sudah diterapkan, sama dengan Batal (isi RAB tidak berubah).
-function rabXlDrawerTutup() {
-    if (rabXl.kembali) {
-        clearTimeout(rabXl.timer); rabXl.payload = null; rabXl.wb = null; rabXl.xg = null; rabXl.laci = null; rabXl.berubah = false; rabXl.galat = '';
-        rabXl.tahap = 'terapkan'; rabXl.kembali = false; rabXl.hasil = null; rabXl.drawer = false; rabXlSetHidden(); rabXlGambar();
-        return;
+// Batal tinjau: tinjauan ulang file yang sudah diterapkan, atau tinjauan file pengganti saat RAB sudah terisi dari Excel lain. Isi RAB dan tampilan kembali seperti sebelum tinjauan.
+function rabXlBatalTinjau() {
+    clearTimeout(rabXl.timer); rabXl.payload = null; rabXl.wb = null; rabXl.xg = null; rabXl.laci = null; rabXl.edited = {}; rabXl.berubah = false; rabXl.galat = '';
+    rabXl.edit = false; rabXl.snap = null; rabXl.status = ''; rabXl.statusGalat = false;
+    var l = rabXl.lama;
+    if (l) {
+        rabXl.token = l.token; rabXl.nama = l.nama; rabXl.ukuran = l.ukuran; rabXl.waktu = l.waktu; rabXl.hasil = l.hasil; rabXl.pilih = l.pilih || {};
+        rabXl.dipakai = l.dipakai || []; rabXl.koreksi = l.koreksi || []; rabXl.masalah = l.masalah || []; rabXl.sheetsPakai = l.sheetsPakai; rabXl.manual = l.manual; rabXl.tab = l.tab || 'ring';
+        rabXl.lama = null;
+    } else {
+        rabXl.hasil = null;
     }
+    rabXl.tahap = 'terapkan'; rabXl.kembali = false; rabXl.drawer = false;
+    rabXlSetHidden(); rabXlGambar();
+    if (l && typeof hitungRabLive === 'function') { hitungRabLive(); }
+}
+// Tutup lewat X / latar / Esc. Kalau ini tinjauan ulang file yang sudah diterapkan atau file pengganti, sama dengan Batal (isi RAB tidak berubah).
+function rabXlDrawerTutup() {
+    if (rabXl.kembali || rabXl.lama) { rabXlBatalTinjau(); return; }
     rabXl.drawer = false; rabXlGambar();
 }
 function rabXlLangkahTanda() {
@@ -9517,15 +9758,9 @@ window.addEventListener('resize', function () {
     }
 });
 
-// Restore saved view mode preference
-var savedViewMode = 'split';
-try {
-    savedViewMode = localStorage.getItem('po_view_mode') || (window.innerWidth < 992 ? 'form' : 'split');
-} catch (e) {}
-
-if (savedViewMode) {
-    window.switchPoViewMode(savedViewMode);
-}
+// Saat form dibuka selalu mulai dari "Form Saja" (tanpa Split View). Split View / Preview dibuka sendiri lewat tombol di atas form;
+// pilihan itu tidak dibawa ke pembukaan berikutnya, jadi form selalu terbuka langsung di isian.
+window.switchPoViewMode('form', true);
 
 // Initial live preview render
 setTimeout(function () {
@@ -9806,6 +10041,9 @@ setTimeout(function () {
         // Perbaikan ulang dari Ketua Tim: catatan asal 'katim' dengan nomor putaran. Yang sedang dikerjakan = putaran terbaru; catatan lama tampil redup.
         function putaranKatim() { var m = 0; data.forEach(function (c) { if (c.asal === 'katim' && c.putaran > m) { m = c.putaran; } }); return m; }
         function berjalan(c, m) { return m > 0 ? (c.asal === 'katim' && c.putaran === m) : true; }
+        // Catatan yang sudah dibalas otomatis dianggap sudah diperbaiki (tercentang, terkunci); balasan dihapus semua = kembali belum (merah)
+        function adaBalasan(c) { return KONTEKS === 'ppk' && !!(c.balasan && c.balasan.length); }
+        function sudahSelesai(c) { return c.state === 'selesai' || adaBalasan(c); }
         function chipAsal(c) { return c.asal === 'katim' ? '<span class="rv-asal kt">Ketua Tim &middot; perbaikan ' + c.putaran + '</span>' : (KONTEKS === 'ppk' ? '<span class="rv-asal">PPK BLU</span>' : ''); }
         // Banner ajuan perbaikan PO (PO sudah disetujui PPK BLU, lalu Ketua Tim / Ketua Pelaksana mengajukan perbaikan)
         function renderAjuan(total) {
@@ -9820,7 +10058,7 @@ setTimeout(function () {
                     '.rv-bar.rv-kecil{padding:8px 12px;margin-bottom:12px}';
                 document.head.appendChild(st);
             }
-            if (!a) { a = document.createElement('div'); a.id = 'rvAjuan'; a.className = 'rv-ajuan'; var pg = bar.querySelector('.rv-prog'); bar.insertBefore(a, pg || list); }
+            if (!a) { a = document.createElement('div'); a.id = 'rvAjuan'; a.className = 'rv-ajuan'; var pg = bar.querySelector('.rv-prog'); bar.insertBefore(a, pg || null); }
             var w = AJUAN.sejak ? String(AJUAN.sejak).substr(0, 16).replace('T', ' ') : '';
             var siapa = (AJUAN.oleh && AJUAN.oleh !== AJUAN.peran_teks) ? esc(AJUAN.oleh) + ' (' + esc(AJUAN.peran_teks) + ')' : esc(AJUAN.peran_teks || AJUAN.oleh || '');
             a.innerHTML = '<div class="a"><span class="t"><b>Alasan:</b> ' + esc(AJUAN.alasan) + '</span>' +
@@ -9847,7 +10085,7 @@ setTimeout(function () {
         }
         function tampil() {
             var pm = putaranKatim(), kerja = data.filter(function (c) { return berjalan(c, pm); });
-            var total = kerja.length, selesai = kerja.filter(function (c) { return c.state === 'selesai'; }).length;
+            var total = kerja.length, selesai = kerja.filter(sudahSelesai).length;
             bar.hidden = data.length === 0 && !AJUAN;
             document.getElementById('rvJudul').textContent = KONTEKS === 'ppk' ? (pm > 0 ? 'Catatan perbaikan Ketua Tim ke-' + pm + ' (dan revisi PPK BLU)' : 'Catatan revisi PPK BLU') : 'Catatan revisi Ketua Tim';
             document.getElementById('rvHit').textContent = selesai + ' dari ' + total + ' catatan sudah diperbaiki';
@@ -9870,24 +10108,40 @@ setTimeout(function () {
                 }
             }
     
-            list.innerHTML = data.map(function (c) {
-                var done = c.state === 'selesai', ada = !!kartu[c.bagian], lama = !berjalan(c, pm);
-                return '<li class="rv-item' + (done ? ' done' : '') + (lama ? ' lama' : '') + '"><input type="checkbox" id="rvc' + c.id + '" data-rv="' + c.id + '"' + (done ? ' checked' : '') + (lama ? ' disabled' : '') + '>' +
-                    '<label for="rvc' + c.id + '">' + chipAsal(c) + '<span class="rv-bag">' + esc(LABEL[c.bagian] || c.bagian) + '</span><span class="t">' + esc(c.teks) + '</span></label>' +
-                    (ada ? '<a href="#" data-rvgo="' + esc(c.bagian) + '">Ke bagian</a>' : '') + balasanHtml(c, 'pn') + '</li>';
+            // Panel geser: catatan dikelompokkan per bagian (urutan kemunculan pertama)
+            var urutBagian = [];
+            data.forEach(function (c) { if (urutBagian.indexOf(c.bagian) === -1) { urutBagian.push(c.bagian); } });
+            list.innerHTML = urutBagian.map(function (bg) {
+                return '<li class="rv-gh" style="list-style:none">' + esc(LABEL[bg] || bg) + '</li>' + data.filter(function (c) { return c.bagian === bg; }).map(function (c) {
+                    var done = sudahSelesai(c), ada = !!kartu[c.bagian], lama = !berjalan(c, pm), kunciBal = adaBalasan(c);
+                    // Klik kotak centang = menandai; klik teks / kartu = langsung menuju bagiannya (panel menutup)
+                    return '<li class="rv-item' + (done ? ' done' : '') + (lama ? ' lama' : '') + '"><input type="checkbox" id="rvc' + c.id + '" data-rv="' + c.id + '" aria-label="Tandai sudah diperbaiki"' + (done ? ' checked' : '') + ((lama || kunciBal) ? ' disabled' : '') + (kunciBal ? ' title="Sudah dibalas, otomatis tercentang. Hapus balasannya untuk membatalkan."' : '') + '>' +
+                        '<div class="rv-tx' + (ada ? ' go' : '') + '"' + (ada ? ' data-rvgo="' + esc(c.bagian) + '" role="button" tabindex="0" title="Lihat di bagian ' + esc(LABEL[c.bagian] || c.bagian) + '"' : '') + '>' + chipAsal(c) + '<span class="t">' + esc(c.teks) + '</span></div>' +
+                        balasanHtml(c, 'pn') + '</li>';
+                }).join('');
             }).join('');
+            var fab = document.getElementById('rvFab'), sisaCat = total - selesai;
+            document.getElementById('rvDrJudul').textContent = document.getElementById('rvJudul').textContent;
+            document.getElementById('rvDrHit').textContent = selesai + ' dari ' + total + ' catatan sudah diperbaiki';
+            document.getElementById('rvProg2').style.width = (total ? Math.round(selesai * 100 / total) : 0) + '%';
+            if (fab) {
+                fab.hidden = data.length === 0 || KONTEKS === 'katim';
+                var fn = document.getElementById('rvFabN'); fn.textContent = sisaCat > 0 ? sisaCat : '\u2713'; fn.classList.toggle('ok', sisaCat < 1);
+                fab.title = sisaCat > 0 ? sisaCat + ' catatan belum diperbaiki' : 'Semua catatan sudah diperbaiki';
+                if (fab.hidden) { tutupCatatan(); }
+            }
     
             // kotak di bawah judul kartu
             Array.prototype.forEach.call(document.querySelectorAll('.rv-inline'), function (n) { n.parentNode.removeChild(n); });
             Object.keys(kartu).forEach(function (k) {
                 var cs = data.filter(function (c) { return c.bagian === k; });
                 if (!cs.length) { return; }
-                var semuaSelesai = cs.every(function (c) { return c.state === 'selesai'; });
+                var semuaSelesai = cs.every(sudahSelesai);
                 var adaKt = cs.some(function (c) { return c.asal === 'katim' && berjalan(c, pm); });
                 var box = document.createElement('div'); box.className = 'rv-inline' + (adaKt ? ' kt' : '') + (semuaSelesai ? ' done' : '');
                 box.innerHTML = cs.map(function (c) {
-                    var done = c.state === 'selesai', lama = !berjalan(c, pm);
-                    return '<div class="rv-row' + (lama ? ' lama' : '') + '"><input type="checkbox" id="rvi' + c.id + '" data-rv="' + c.id + '"' + (done ? ' checked' : '') + (lama ? ' disabled' : '') + '><label for="rvi' + c.id + '">' +
+                    var done = sudahSelesai(c), lama = !berjalan(c, pm);
+                    return '<div class="rv-row' + (lama ? ' lama' : '') + '"><input type="checkbox" id="rvi' + c.id + '" data-rv="' + c.id + '"' + (done ? ' checked' : '') + ((lama || adaBalasan(c)) ? ' disabled' : '') + '><label for="rvi' + c.id + '">' +
                         (KONTEKS === 'ppk' ? chipAsal(c) + ' ' : '<b>Ketua Tim:</b> ') + '<span class="' + (done ? 'done-t' : '') + '">' + esc(c.teks) + '</span></label></div>' + balasanHtml(c, 'in');
                 }).join('');
                 var head = kartu[k].querySelector('.card-header, .po-card-header');
@@ -9896,6 +10150,20 @@ setTimeout(function () {
             });
         }
     
+        var rvFokusAsal = null;
+        function bukaCatatan() {
+            rvFokusAsal = document.activeElement;
+            document.getElementById('rvDrawer').classList.add('open'); document.getElementById('rvScrim').classList.add('open');
+            var tg = document.getElementById('rvTog'); if (tg) { tg.setAttribute('aria-expanded', 'true'); }
+            setTimeout(function () { var x = document.getElementById('rvDrTutup'); if (x) { x.focus(); } }, 30);
+        }
+        function tutupCatatan() {
+            var d = document.getElementById('rvDrawer'); if (!d || !d.classList.contains('open')) { return; }
+            d.classList.remove('open'); document.getElementById('rvScrim').classList.remove('open');
+            var tg = document.getElementById('rvTog'); if (tg) { tg.setAttribute('aria-expanded', 'false'); }
+            if (rvFokusAsal && rvFokusAsal.focus) { try { rvFokusAsal.focus(); } catch (x) {} }
+        }
+
         function galat(m) {
             var e = document.getElementById('rvErr'); e.textContent = m; e.hidden = !m;
             // pesan galat di bar atas bisa tidak terlihat saat form digulir; munculkan juga sebagai notifikasi
@@ -9914,7 +10182,7 @@ setTimeout(function () {
         // Balasan catatan (public/js/po-balasan.js): utas + tombol Balas di panel atas dan di kotak bawah judul kartu
         function balasanHtml(c, ctx) {
             if (!window.PoBalasan || KONTEKS !== 'ppk') { return ''; }
-            return window.PoBalasan.html(c, c.state === 'terbuka' && berjalan(c, putaranKatim()), ctx);
+            return window.PoBalasan.html(c, (c.state === 'terbuka' || adaBalasan(c)) && berjalan(c, putaranKatim()), ctx);   // yang sudah dibalas ikut tercentang, tapi balasannya tetap bisa diubah / dihapus
         }
         if (window.PoBalasan) {
             window.PoBalasan.init({
@@ -9927,7 +10195,21 @@ setTimeout(function () {
                         return j;
                     });
                 },
-                terapkan: function (nid, bl) { data.forEach(function (c) { if (c.id === nid) { c.balasan = bl; } }); },
+                ubah: function (nid, bid, teks) {
+                    var bd = new URLSearchParams(); bd.append('csrf_token', CSRF); bd.append('aksi', 'ubah'); bd.append('teks', teks);
+                    return fetch(BASE + '/po-revisi-ppk/' + PO_ID + '/catatan/' + nid + '/balas/' + bid, { method: 'POST', body: bd, credentials: 'same-origin' }).then(bacaJson);
+                },
+                hapus: function (nid, bid) {
+                    var bd = new URLSearchParams(); bd.append('csrf_token', CSRF); bd.append('aksi', 'hapus');
+                    return fetch(BASE + '/po-revisi-ppk/' + PO_ID + '/catatan/' + nid + '/balas/' + bid, { method: 'POST', body: bd, credentials: 'same-origin' }).then(bacaJson);
+                },
+                terapkan: function (nid, bl) {
+                    data.forEach(function (c) {
+                        if (c.id !== nid) { return; }
+                        var tadi = (c.balasan || []).length; c.balasan = bl;
+                        if (tadi > 0 && bl.length === 0 && c.state === 'selesai') { ubah(nid, false); }   // balasan terakhir dihapus: catatan kembali belum diperbaiki (merah)
+                    });
+                },
                 render: function () { tampil(); }
             });
         }
@@ -9938,11 +10220,14 @@ setTimeout(function () {
         });
         document.addEventListener('click', function (e) {
             var go = e.target.closest ? e.target.closest('[data-rvgo]') : null;
-            if (go) { e.preventDefault(); var k = kartu[go.getAttribute('data-rvgo')]; if (k) { k.scrollIntoView({ behavior: 'smooth', block: 'start' }); } return; }
-            if (e.target.closest && e.target.closest('#rvTog')) {
-                var open = !list.classList.contains('open'); list.classList.toggle('open', open);
-                var b = document.getElementById('rvTog'); b.textContent = open ? 'Sembunyikan' : 'Lihat semua'; b.setAttribute('aria-expanded', open ? 'true' : 'false');
-            }
+            if (go) { e.preventDefault(); var k = kartu[go.getAttribute('data-rvgo')]; tutupCatatan(); if (k) { setTimeout(function () { k.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60); } return; }
+            if (e.target.closest && (e.target.closest('#rvTog') || e.target.closest('#rvFab'))) { bukaCatatan(); return; }
+            if (e.target.closest && (e.target.closest('#rvDrTutup') || e.target.id === 'rvScrim')) { tutupCatatan(); }
+        });
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && document.getElementById('rvDrawer').classList.contains('open')) { tutupCatatan(); return; }
+            var g = (e.key === 'Enter' || e.key === ' ') && e.target.closest ? e.target.closest('.rv-tx.go') : null;
+            if (g && e.target === g) { e.preventDefault(); g.click(); }
         });
     
         // Tombol kirim: simpan form (fetch) lalu panggil endpoint kirim, kemudian kembali ke daftar/panel revisi
@@ -10085,6 +10370,8 @@ setTimeout(function () {
             AJUAN = j.ajuan || null;
             data = (j.catatan || []).map(function (c) { return { id: c.id, bagian: c.bagian, teks: c.teks, state: c.state, asal: c.asal || 'ppk', putaran: c.putaran || 0, balasan: c.balasan || [] }; });
             tampil();
+            // catatan yang sudah dibalas tapi di server masih "terbuka" (dibalas sebelum aturan otomatis centang): samakan ke "selesai"
+            if (KONTEKS === 'ppk') { var pmAwal = putaranKatim(); data.forEach(function (c) { if (c.state === 'terbuka' && adaBalasan(c) && berjalan(c, pmAwal)) { ubah(c.id, true); } }); }
         }).catch(function () { galat('Catatan revisi gagal dimuat. Muat ulang halaman.'); bar.hidden = false; });
     })();
     </script>

@@ -2129,7 +2129,7 @@ class OrderController extends Controller {
                 // Laporan Akhir (ditambahkan Kaa): PKS sudah dibuat, tinggal menyelesaikan Laporan Akhir sebelum BAST
                 $langkahBerikutnya['step'] = 10;
                 $langkahBerikutnya['judul'] = 'Selesaikan Order (Laporan Akhir)';
-                $langkahBerikutnya['deskripsi'] = 'Upload laporan akhir (opsional, boleh dikosongkan kalau bersifat rahasia) lalu tekan Selesai. BAST (Tahap 11) terbuka setelah PKS dibuat dan Laporan Akhir selesai.';
+                $langkahBerikutnya['deskripsi'] = 'Upload laporan akhir (wajib, PDF) lalu tekan Selesai. BAST (Tahap 11) terbuka setelah PKS dibuat dan Laporan Akhir selesai.';
                 $langkahBerikutnya['penanggung_jawab'] = 'Ketua Pelaksana / Ketua Tim';
                 $langkahBerikutnya['role_icon'] = 'bi-journal-check';
                 $langkahBerikutnya['tombol_teks'] = 'Buka Laporan Akhir';

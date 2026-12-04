@@ -436,6 +436,32 @@ try {
             $notifPo[strtolower($r['divisi'])] = (int)$r['c'];
         }
 
+        // Ketua Tim / Kepala Lab yang ditunjuk jadi PIC (Ketua Pelaksana) sebuah order: PO Masuk (order miliknya yang belum ada PO) dan draft PO buatannya ikut dihitung,
+        // sama dengan isi tab Perlu Tindakan di halaman Petunjuk Operasional (sebelumnya badge sidebar hanya menghitung PO yang menunggu review, jadi PO Masuk tidak muncul)
+        if (($role === 'ketua_tim' || $role === 'kepala_lab_lingkungan') && (int)$userId > 0) {
+            $sqlPicMasuk = "SELECT o.jenis_layanan_opti AS divisi, COUNT(*) AS c
+                            FROM order_layanan o
+                            WHERE o.ketua_pelaksana_id = ?
+                              AND o.jenis_layanan_opti IN ('lingkungan', 'selulosa')
+                              AND NOT EXISTS (SELECT 1 FROM po_kegiatan p WHERE p.order_id = o.id" . \PoSchema::bukanSertifikasi('p') . ")
+                              AND " . $this->sqlSyaratPoMasuk('o') . "
+                              AND o.status NOT IN ('batal', 'ditolak', 'selesai')
+                            GROUP BY o.jenis_layanan_opti";
+            $sqlPicDraf = "SELECT o.jenis_layanan_opti AS divisi, COUNT(DISTINCT p.id) AS c
+                           FROM po_kegiatan p
+                           JOIN order_layanan o ON o.id = p.order_id
+                           WHERE o.ketua_pelaksana_id = ?
+                             AND o.jenis_layanan_opti IN ('lingkungan', 'selulosa')
+                             AND p.status = 'draft'"
+                        . \PoSchema::bukanSertifikasi('p') . " GROUP BY o.jenis_layanan_opti";
+            foreach (array($sqlPicMasuk, $sqlPicDraf) as $sqlPic) {
+                foreach ($this->db->exec($sqlPic, array(1 => (int)$userId)) as $r) {
+                    $kDiv = strtolower($r['divisi']);
+                    $notifPo[$kDiv] = (isset($notifPo[$kDiv]) ? (int)$notifPo[$kDiv] : 0) + (int)$r['c'];
+                }
+            }
+        }
+
         // Ketua Pelaksana (tim_kerja): badge Daftar PO = angka tombol "Perlu Tindakan" = PO Masuk (dihitung di atas) + Revisi miliknya (Menunggu Tanda Tangan sudah tidak dihitung: PO TTD opsional)
         if ($role === 'tim_kerja') {
             $sqlPerlu = "SELECT o.jenis_layanan_opti AS divisi, COUNT(DISTINCT p.id) AS c
@@ -449,6 +475,18 @@ try {
                                 OR (o.ketua_pelaksana_id = ? AND p.status = 'draft')
                            )"
                       . \PoSchema::bukanSertifikasi('p') . " GROUP BY o.jenis_layanan_opti";
+            // PIC Cadangan: PO yang revisi PPK BLU-nya dipegang dirinya (ditunjuk Ketua Tim yang jadi PIC order) ikut dihitung di badge Daftar PO
+            try {
+                foreach ($this->db->exec(
+                    "SELECT o.jenis_layanan_opti AS divisi, COUNT(DISTINCT p.id) AS c FROM po_kegiatan p JOIN order_layanan o ON o.id = p.order_id
+                      WHERE p.pic_cadangan_id = ? AND COALESCE(p.ppk_status, '') = 'ketupel_kerja' AND COALESCE(p.status_review, '') = 'disetujui' AND p.validasi_keuangan_at IS NULL
+                        AND o.jenis_layanan_opti IN ('lingkungan', 'selulosa')" . \PoSchema::bukanSertifikasi('p') . " GROUP BY o.jenis_layanan_opti",
+                    array(1 => (int)$userId)
+                ) as $rCad) {
+                    $kDivCad = strtolower($rCad['divisi']);
+                    $notifPo[$kDivCad] = (isset($notifPo[$kDivCad]) ? (int)$notifPo[$kDivCad] : 0) + (int)$rCad['c'];
+                }
+            } catch (\Throwable $eCad) { /* kolom pic_cadangan_id belum ada: tidak ada PIC Cadangan */ }
             foreach ($this->db->exec($sqlPerlu, array(1 => (int)$userId, 2 => (int)$userId)) as $r) {
                 $kDiv = strtolower($r['divisi']);
                 $notifPo[$kDiv] = (isset($notifPo[$kDiv]) ? (int)$notifPo[$kDiv] : 0) + (int)$r['c'];

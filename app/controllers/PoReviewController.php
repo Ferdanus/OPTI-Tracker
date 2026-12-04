@@ -294,7 +294,20 @@ class PoReviewController extends Controller {
         $sql = '';
         $prm = [];
 
-        if ($aksi === 'hapus') {
+        $lewatiNol = false;
+        if ($aksi === 'ubah') {   // Ketua Tim mengubah isi draf catatannya (sebelum dikirim)
+            $this->wajibSisi($sisi, 'katim', 'Hanya Ketua Tim yang dapat mengubah draf catatan.');
+            $this->wajibStatus($po, ['menunggu_review', 'direvisi'], 'Catatan hanya bisa diubah saat PO menunggu review Ketua Tim.');
+            if ($c['state'] !== 'draf') { $this->keluarkanJson(['ok' => false, 'pesan' => 'Hanya catatan draf yang bisa diubah.'], 422); }
+            $teksBaru = trim((string) $f3->get('POST.teks'));
+            if ($teksBaru === '') { $this->keluarkanJson(['ok' => false, 'pesan' => 'Catatan tidak boleh kosong.'], 422); }
+            if (mb_strlen($teksBaru, 'UTF-8') > self::CATATAN_MAKS) {
+                $this->keluarkanJson(['ok' => false, 'pesan' => 'Catatan terlalu panjang (maksimal ' . self::CATATAN_MAKS . ' karakter).'], 422);
+            }
+            $sql = "UPDATE po_revisi_catatan SET teks = ? WHERE id = ? AND po_id = ? AND state = 'draf'";
+            $prm = [1 => $teksBaru, 2 => $nid, 3 => (int) $po['id']];
+            $lewatiNol = true;   // teks yang sama persis = 0 baris berubah, bukan galat
+        } elseif ($aksi === 'hapus') {
             $this->wajibSisi($sisi, 'katim', 'Hanya Ketua Tim yang dapat menghapus draf catatan.');
             if ($c['state'] !== 'draf') { $this->keluarkanJson(['ok' => false, 'pesan' => 'Hanya catatan draf yang bisa dihapus.'], 422); }
             $sql = "DELETE FROM po_revisi_catatan WHERE id = ? AND po_id = ? AND state = 'draf'";
@@ -333,7 +346,7 @@ class PoReviewController extends Controller {
         } catch (\Exception $e) {
             $this->keluarkanJson(['ok' => false, 'pesan' => 'Gagal memperbarui catatan.'], 500);
         }
-        if ((int) $diubah === 0) {
+        if ((int) $diubah === 0 && !$lewatiNol) {
             $this->keluarkanJson(['ok' => false, 'pesan' => 'Catatan sudah berubah. Muat ulang halaman.'], 409);
         }
         $this->keluarkanJson($this->paketDetail((int) $po['id'], $sisi));
@@ -705,6 +718,24 @@ class PoReviewController extends Controller {
         $uid = (int) $this->getUserId();
         if (!$this->adaDariPjt()) {
             $this->keluarkanJson(['ok' => false, 'pesan' => 'Kolom dari_pjt belum ada. Jalankan migration_po_pjt.sql dulu.'], 500);
+        }
+        if (trim((string) $f3->get('POST.aksi')) === 'ubah') {   // PJT mengubah isi draf catatannya sendiri
+            $teksBaru = trim((string) $f3->get('POST.teks'));
+            if ($teksBaru === '') { $this->keluarkanJson(['ok' => false, 'pesan' => 'Catatan tidak boleh kosong.'], 422); }
+            if (mb_strlen($teksBaru, 'UTF-8') > self::CATATAN_MAKS) {
+                $this->keluarkanJson(['ok' => false, 'pesan' => 'Catatan terlalu panjang (maksimal ' . self::CATATAN_MAKS . ' karakter).'], 422);
+            }
+            try {
+                $ada = $this->db->exec(
+                    "SELECT id FROM po_revisi_catatan WHERE id = ? AND po_id = ? AND tahap = 'review' AND dari_pjt = 1 AND state = 'draf' AND dibuat_oleh = ?",
+                    [1 => (int) $params['nid'], 2 => (int) $po['id'], 3 => $uid]
+                );
+                if (empty($ada)) { $this->keluarkanJson(['ok' => false, 'pesan' => 'Catatan tidak ditemukan atau sudah dikirim. Muat ulang halaman.'], 409); }
+                $this->db->exec("UPDATE po_revisi_catatan SET teks = ? WHERE id = ? AND po_id = ? AND state = 'draf'", [1 => $teksBaru, 2 => (int) $params['nid'], 3 => (int) $po['id']]);
+            } catch (\Exception $e) {
+                $this->keluarkanJson(['ok' => false, 'pesan' => 'Gagal mengubah catatan.'], 500);
+            }
+            $this->keluarkanJson($this->paketDetail((int) $po['id'], 'pjt'));
         }
         try {
             $diubah = $this->db->exec(

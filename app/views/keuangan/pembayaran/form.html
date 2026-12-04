@@ -17,18 +17,19 @@
 
         <check if="{{ @order }}">
         <!-- ===== INFO ORDER (terkunci, dari order_id di URL -- TANPA dropdown) ===== -->
-        <div class="order-locked-card shadow-sm" style="border: 1px solid #cbd5e1; border-radius: 12px; padding: 20px 22px; background: #ffffff;">
-            <div class="d-flex justify-content-between align-items-start pb-3 mb-3 border-bottom">
-                <div>
-                    <div class="fw-bold text-dark font-monospace" style="font-size: 1.15rem; letter-spacing: 0.5px;">{{ @order.nomor_order ?: @order.nomor_permintaan ?: ('REQ-' . @order.id) }}</div>
+        <div class="order-locked-card shadow-sm ol-kartu" id="olCard">
+            <button type="button" class="ol-head" id="olHead" aria-expanded="false" aria-controls="olBody">
+                <span class="ol-kiri"><span class="ol-no">{{ @order.nomor_order ?: @order.nomor_permintaan ?: ('REQ-' . @order.id) }}</span><span class="ol-mitra">{{ @order.nama_perusahaan }}</span></span>
+                <i class="bi bi-chevron-down ol-chev"></i>
+            </button>
+            <div class="ol-body" id="olBody"><div class="ol-inner">
+                <div class="ol-panel">
+                    <div class="ol-kotak"><small>Nilai Acuan</small><b>Rp {{ number_format(@order.biaya_acuan, 0, ',', '.') }}</b></div>
+                    <div class="ol-kotak"><small>Sudah Terbayar</small><b>Rp {{ number_format(@order.terbayar, 0, ',', '.') }}</b></div>
+                    <div class="ol-kotak"><small>Sisa Tagihan</small><b>Rp {{ number_format(@order.sisa_tagihan, 0, ',', '.') }}</b></div>
+                    <div class="ol-kotak"><small>Tahap Pembayaran</small><b>Termin ke-{{ @order.termin_berikutnya }}</b></div>
                 </div>
-                
-            </div>
-            <div class="order-locked-row" style="padding: 9px 0 !important; font-size: 14.5px;"><span class="order-locked-label">Mitra</span><span class="order-locked-value font-display" style="font-size: 1rem;">{{ @order.nama_perusahaan }}</span></div>
-            <div class="order-locked-row" style="padding: 9px 0 !important; font-size: 14.5px;"><span class="order-locked-label">Nilai Acuan</span><span class="order-locked-value font-monospace" style="font-size: 1.05rem;">Rp {{ number_format(@order.biaya_acuan, 0, ',', '.') }}</span></div>
-            <div class="order-locked-row" style="padding: 9px 0 !important; font-size: 14.5px;"><span class="order-locked-label">Sudah Terbayar</span><span class="order-locked-value text-dark font-monospace" style="font-size: 1.05rem;">Rp {{ number_format(@order.terbayar, 0, ',', '.') }}</span></div>
-            <div class="order-locked-row" style="padding: 9px 0 !important; font-size: 14.5px;"><span class="order-locked-label">Sisa Tagihan</span><span class="order-locked-value text-dark font-monospace" style="font-size: 1.15rem;">Rp {{ number_format(@order.sisa_tagihan, 0, ',', '.') }}</span></div>
-            <div class="order-locked-row border-0" style="padding-top: 10px !important; padding-bottom: 4px !important; font-size: 14.5px;"><span class="order-locked-label">Tahap Pembayaran</span><span class="badge bg-light text-dark border px-2.5 py-1 fw-bold font-monospace" style="font-size: 0.88rem;">Termin ke-{{ @order.termin_berikutnya }}</span></div>
+            </div></div>
         </div>
 
         <form action="{{ @BASE }}/pembayaran/simpan" method="POST" enctype="multipart/form-data" id="formPembayaran">
@@ -66,7 +67,7 @@
                 <div class="row g-3 mb-3">
                     <div class="col-md-4">
                         <label class="form-label fw-bold">Tahap Termin Ke- <span class="text-danger">*</span></label>
-                        <select name="termin_ke" id="selectTermin" class="form-select">
+                        <select name="termin_ke" id="selectTermin" data-required="1" class="form-select">
                             <check if="{{ (@order.termin_berikutnya ?: 1) <= 1 }}">
                                 <option value="1" {{ (@old.termin_ke ?: @order.termin_berikutnya) == 1 ? 'selected' : '' }}>Termin 1</option>
                             </check>
@@ -88,11 +89,11 @@
                     </div>
                     <div class="col-md-4">
                         <label class="form-label fw-bold">Tanggal Bayar <span class="text-danger">*</span></label>
-                        <input type="date" name="tanggal_bayar" class="form-control" value="{{ @old.tanggal_bayar ?: date('Y-m-d') }}">
+                        <input type="date" name="tanggal_bayar" id="inputTglBayar" data-required="1" class="form-control" value="{{ @old.tanggal_bayar ?: date('Y-m-d') }}">
                     </div>
                     <div class="col-md-4">
                         <label class="form-label fw-bold">Tanggal Pengesahan <span class="text-muted fw-normal small">(opsional)</span></label>
-                        <input type="date" name="tanggal_pengesahan" class="form-control" value="{{ @old.tanggal_pengesahan }}">
+                        <input type="date" name="tanggal_pengesahan" id="inputTglPengesahan" class="form-control" value="{{ @old.tanggal_pengesahan }}">
                     </div>
                 </div>
         
@@ -109,7 +110,7 @@
                         <label class="form-label fw-bold">Jumlah Nominal (Rp) <span class="text-danger">*</span></label>
                         <div class="input-group" id="nominalGroup">
                             <span class="input-group-text">Rp</span>
-                            <input type="text" id="inputNominalDisplay" class="form-control" placeholder="0" inputmode="numeric" autocomplete="off">
+                            <input type="text" id="inputNominalDisplay" data-required="1" class="form-control" placeholder="0" inputmode="numeric" autocomplete="off">
                             <input type="hidden" name="jumlah" id="inputNominal">
                         </div>
                         <div class="pt-1.5 mt-1.5 border-top border-secondary-subtle small text-muted fst-italic" style="font-size: 0.74rem;">
@@ -121,7 +122,7 @@
                     <input type="hidden" name="metode_pembayaran" value="transfer_bank">
                     <div class="col-md-6">
                         <label class="form-label fw-bold">Upload Bukti Pembayaran/Invoice <span class="text-danger">*</span></label>
-                        <input type="file" name="bukti_bayar" id="inputBukti" class="form-control" accept=".pdf">
+                        <input type="file" name="bukti_bayar" id="inputBukti" data-required="1" class="form-control" accept=".pdf">
                         <div class="form-text">Format PDF. Maksimal 5MB.</div>
                     </div>
                 </div>
@@ -240,7 +241,57 @@
     border: 1.5px solid #fde68a; background: #fffbeb; border-radius: 12px; padding: 16px 18px; margin-bottom: 20px;
 }
 .kb-toggle-card.checked { border-color: var(--color-primary); background: rgba(136,19,55,.04); }
+    /* Kartu info order: kotak angka, bisa dibuka-tutup (default tertutup). Font mengikuti font aplikasi. */
+    .order-locked-card.ol-kartu { padding: 0; background: #fff; border: 1px solid #cbd5e1; border-radius: 12px; overflow: hidden; }
+    .ol-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 16px 20px; margin: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+    .ol-head:focus-visible { outline: 2px solid #334155; outline-offset: -3px; border-radius: 12px; }
+    .ol-kiri { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 14px; row-gap: 2px; min-width: 0; }
+    .ol-no { font-weight: 600; font-size: 16px; color: #1e293b; font-variant-numeric: tabular-nums; }
+    .ol-mitra { color: #64748b; }
+    .ol-chev { font-size: 17px; color: #475569; transition: transform .25s ease; flex-shrink: 0; }
+    .ol-open .ol-chev { transform: rotate(180deg); }
+    .ol-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .28s ease; }
+    .ol-open .ol-body { grid-template-rows: 1fr; }
+    .ol-inner { overflow: hidden; min-height: 0; }
+    .ol-panel { padding: 0 20px 18px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .ol-kotak { background: #f1f5f9; border-radius: 10px; padding: 11px 14px; min-width: 0; }
+    .ol-kotak small { display: block; color: #64748b; font-size: 12px; margin-bottom: 1px; }
+    .ol-kotak b { font-weight: 600; font-size: 14.5px; color: #1e293b; font-variant-numeric: tabular-nums; }
+    @media (max-width: 700px) { .ol-panel { grid-template-columns: repeat(2, 1fr); } }
+    @media (prefers-reduced-motion: reduce) { .ol-body, .ol-chev { transition: none !important; } }
+    /* Indikator Kelengkapan khusus halaman ini: tetap tampil dan berubah jadi "Lengkap" kalau semua kolom wajib terisi */
+    .dpk-kl { width: 248px; display: flex; flex-direction: column; gap: 5px; position: fixed; right: 20px; bottom: 12px; z-index: 1000; max-width: calc(100vw - 40px); background: #fff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 6px 12px 8px; box-shadow: 0 6px 18px rgba(15,23,42,.12); overflow: hidden; animation: dpkKlMasuk .45s cubic-bezier(.2,1.2,.4,1); }
+    @keyframes dpkKlMasuk { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+    .dpk-kl-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; color: #64748b; font-weight: 600; min-height: 18px; }
+    .dpk-kl-lk { display: grid; overflow: hidden; white-space: nowrap; flex: none; }
+    .dpk-kl-lk > span { grid-area: 1 / 1; transition: transform .5s cubic-bezier(.3,1,.3,1), opacity .35s; }
+    .dpk-kl-l1 b { color: #0f172a; }
+    .dpk-kl-l2 { transform: translateX(130%); opacity: 0; display: inline-flex; align-items: center; gap: 7px; color: #0f172a; font-weight: 800; }
+    .dpk-kl-go { flex: none; border: 0; background: transparent; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px; border-radius: 6px; color: #0f172a; white-space: nowrap; cursor: pointer; transition: opacity .3s; font-family: inherit; font-size: inherit; }
+    .dpk-kl-go i { transition: transform .2s; }
+    .dpk-kl-go:hover i { transform: translateX(3px); }
+    .dpk-kl-bar { height: 5px; border-radius: 99px; background: #e2e8f0; overflow: hidden; }
+    .dpk-kl-bar i { display: block; height: 100%; width: 0; background: #0f172a; border-radius: 99px; transition: width .6s cubic-bezier(.3,1,.3,1); }
+    .dpk-kl.done .dpk-kl-l1 { transform: translateX(-130%); opacity: 0; }
+    .dpk-kl.done .dpk-kl-l2 { transform: none; opacity: 1; }
+    .dpk-kl.done .dpk-kl-go { opacity: 0; pointer-events: none; }
+    .dpk-kl-bump { display: inline-block; animation: dpkKlBump .4s; }
+    @keyframes dpkKlBump { 0% { transform: translateY(0); } 30% { transform: translateY(-6px); opacity: .3; } 60% { transform: translateY(4px); } 100% { transform: none; opacity: 1; } }
 </style>
+<script>
+(function () {
+    var kartu = document.getElementById('olCard'), head = document.getElementById('olHead');
+    if (!kartu || !head) return;
+    function atur(buka) {
+        kartu.classList.toggle('ol-open', buka);
+        head.setAttribute('aria-expanded', buka ? 'true' : 'false');
+    }
+    head.addEventListener('click', function () { atur(!kartu.classList.contains('ol-open')); });
+    head.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); atur(!kartu.classList.contains('ol-open')); }
+    });
+})();
+</script>
 
 <script>
     document.addEventListener('DOMContentLoaded', function () {
@@ -631,4 +682,54 @@ perbaruiTombolSimpan();
         }
     });
     </script>
-    
+<script>
+/* Indikator Kelengkapan (kolom wajib: Termin, Tanggal Bayar, Nominal, Bukti). Setelah lengkap tetap tampil dengan tulisan "Lengkap". */
+(function () {
+    var form = document.getElementById('formPembayaran');
+    if (!form) { return; }
+    var wajib = Array.prototype.slice.call(form.querySelectorAll('[data-required="1"]'));
+    if (!wajib.length) { return; }
+    var kl = document.createElement('div');
+    kl.id = 'dpkKl'; kl.className = 'dpk-kl';
+    kl.innerHTML = '<div class="dpk-kl-row"><span class="dpk-kl-lk"><span class="dpk-kl-l1"></span><span class="dpk-kl-l2"><i class="bi bi-check-lg"></i>Lengkap</span></span><button type="button" class="dpk-kl-go">Tunjukkan <i class="bi bi-arrow-right"></i></button></div><div class="dpk-kl-bar"><i></i></div>';
+    document.body.appendChild(kl);
+    var l1 = kl.querySelector('.dpk-kl-l1'), fill = kl.querySelector('.dpk-kl-bar i'), go = kl.querySelector('.dpk-kl-go');
+    var terakhir = -1;
+    function terisi(el) {
+        if (el.type === 'file') { return !!(el.files && el.files.length > 0); }
+        return String(el.value || '').trim() !== '';
+    }
+    function aktif() { return wajib.filter(function (el) { return !el.disabled; }); }
+    function perbarui() {
+        var daftar = aktif(), total = daftar.length;
+        if (!total) { kl.style.display = 'none'; return; }
+        kl.style.display = '';
+        var isi = daftar.filter(terisi).length;
+        if (isi !== terakhir) {
+            l1.innerHTML = 'Kelengkapan <b>' + isi + '/' + total + '</b>';
+            if (terakhir !== -1) { var b = l1.querySelector('b'); if (b) { b.classList.add('dpk-kl-bump'); } }
+            fill.style.width = Math.round(isi * 100 / total) + '%';
+            kl.classList.toggle('done', isi === total);
+            terakhir = isi;
+        }
+    }
+    var tunda = null;
+    function jadwal() { clearTimeout(tunda); tunda = setTimeout(perbarui, 60); }
+    form.addEventListener('input', jadwal, true);
+    form.addEventListener('change', jadwal, true);
+    setInterval(perbarui, 800);
+    go.addEventListener('click', function (e) {
+        e.preventDefault();
+        var kosong = aktif().filter(function (el) { return !terisi(el); });
+        if (!kosong.length) { return; }
+        kosong.forEach(function (el) {
+            el.classList.remove('silopti-kl-err'); void el.offsetWidth; el.classList.add('silopti-kl-err');
+            setTimeout(function () { el.classList.remove('silopti-kl-err'); }, 2200);
+        });
+        var t = kosong[0];
+        if (t.scrollIntoView) { t.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+        try { t.focus({ preventScroll: true }); } catch (x) {}
+    });
+    perbarui();
+})();
+</script>

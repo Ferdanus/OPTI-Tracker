@@ -1559,20 +1559,21 @@ class PksKontrakController extends Controller {
             if (\PksDocx::teksBaris($b['runs']) !== '') { $lingkup[] = $b; }
         }
         $atauStrip = function ($x) { $x = trim((string) $x); return $x !== '' ? $x : '-'; };
-        $atauTitik = function ($x) { $x = trim((string) $x); return $x !== '' ? $x : '..........................'; };   // penandatangan klien kosong: garis titik untuk ditulis tangan
+        $bersih = function ($x) { return trim((string) $x); };   // penandatangan klien kosong: dibiarkan kosong (tanpa titik-titik), klien menulisnya sendiri
 
         return [
             'perusahaan'          => $v['perusahaan'],
             'judul'               => $v['judul'],
-            'nomor_pihak_pertama' => $atauStrip($v['nomorPihakPertama']),
+            'nomor_pihak_pertama' => $bersih($v['nomorPihakPertama']),   // kosong: "NOMOR :" tetap ada (klien menulis sendiri), tanpa titik dan tanpa "(Nomor Pihak Pertama)"
             'nomor_pks'           => ($nomorTetap !== '' ? $nomorTetap : $this->nomorPks($v)),
             'hari'                => $d ? self::HARI[(int) $d->format('N') - 1] : '',
             'tanggal_kata'        => $d ? self::terbilang((int) $d->format('j')) : '',
             'bulan'               => $d ? self::BULAN[(int) $d->format('n') - 1] : '',
             'tahun_kata'          => $d ? self::terbilang((int) $d->format('Y')) : '',
             'tanggal_angka'       => $d ? $d->format('d-m-Y') : '',
-            'ttd_nama'            => $atauTitik($v['ttdNama']),
-            'ttd_jabatan'         => $atauTitik($v['ttdJabatan']),
+            'ttd_nama'            => $bersih($v['ttdNama']),
+            'ttd_jabatan'         => $bersih($v['ttdJabatan']),
+            '_hapus_ket_jika_kosong' => ['nomor_pihak_pertama' => '    (Nomor Pihak Pertama)'],   // teks keterangan di template yang ikut dibuang bila nilainya kosong
             'alamat_perusahaan'   => $v['alamatPerusahaan'],
             'kepala_nama'         => $v['kepalaNama'],
             'kepala_jabatan'      => $v['kepalaJabatan'],

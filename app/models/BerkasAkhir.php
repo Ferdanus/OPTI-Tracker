@@ -110,7 +110,7 @@ class BerkasAkhir
             $la['badge'] = ($la['tanggal'] !== '') ? 'Selesai' : 'Sudah Diunggah';
             $la['ket'] = 'File laporan akhir pekerjaan telah diunggah.';
         } else {
-            $la['ket'] = 'Laporan akhir belum diunggah (tahap ini bersifat opsional).';
+            $la['ket'] = 'Laporan akhir belum diunggah (wajib diunggah sebelum order bisa diselesaikan).';
         }
         $hasil[] = $la;
 

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <style>
     @page { margin: 20mm 20mm 20mm 30mm; }
-    body { font-family: 'Times New Roman', Times, serif; color: #000; font-size: 11pt; }
+    body { font-family: 'Times New Roman', Times, serif; color: #000; font-size: 12pt; }
     .doc-title { text-align: center; font-weight: bold; font-size: 14pt; text-decoration: underline; }
     .doc-nomor { text-align: center; font-weight: bold; font-size: 14pt; margin-bottom: 20px; }
     /* [BARU] Judul & Jenis: label tebal, titik dua, isi (tidak tebal) sejajar satu kolom */
@@ -15,7 +15,7 @@
     /* [BARU] tata letak ala surat dinas: nomor bagian di tepi kiri, judul + isi teks sejajar di kolom judul (30px) */
     .section-title { font-weight: bold; font-size: 12pt; margin: 18px 0 8px; text-transform: uppercase; padding-left: 30px; text-indent: -30px; }
     .section-title .no { display: inline-block; width: 30px; text-indent: 0; vertical-align: top; }
-    .sub-title { font-weight: bold; font-size: 11pt; margin: 8px 0 4px 30px; }
+    .sub-title { font-weight: bold; font-size: 12pt; margin: 8px 0 4px 30px; }
     .indent { margin-left: 30px; }
 
     table { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
@@ -23,12 +23,14 @@
     tr { page-break-inside: avoid; }
     .section-title, .sub-title { page-break-after: avoid; }   /* judul ikut tabel/isi di bawahnya */
     tr.ik { page-break-after: avoid; }   /* baris yang direkatkan ke baris sesudahnya: judul kolom + 2 baris pertama, dan 2 baris terakhir, tidak dipisah antar halaman */
-    table.isi th, table.isi td { border: 1px solid #000; padding: 5px 8px; vertical-align: middle; font-size: 11pt; }
+    table.isi th, table.isi td { border: 1px solid #000; padding: 5px 8px; vertical-align: middle; font-size: 12pt; }
     table.isi th { background: transparent; font-weight: bold; text-align: center; }
 
-    table.po-inline-table, .point-row table { width: 100%; border-collapse: collapse; margin: 6px 0 10px 0; font-size: 10pt; white-space: normal !important; table-layout: fixed; word-break: break-word; }
+    table.po-inline-table, .point-row table { width: 100%; border-collapse: collapse; margin: 6px 0 10px 0; font-size: 12pt; white-space: normal !important; table-layout: fixed; word-break: break-word; }
     table.po-inline-table th, table.po-inline-table td, .point-row table th, .point-row table td { border: 1px solid #000; padding: 4px 6px; vertical-align: middle; }
     table.po-inline-table th, .point-row table th { background: transparent; font-weight: bold; text-align: center; }
+    table.po-inline-table[data-border-color="#cbd5e1"] th, table.po-inline-table[data-border-color="#cbd5e1"] td { border-color: #000 !important; }
+    table.po-inline-table[data-border-color="#cbd5e1"] thead tr, table.po-inline-table[data-border-color="#cbd5e1"] th { background: transparent !important; }
 
     /* [BARU] tabel RAB berjenjang (lingkungan) -- banyak kolom sempit (Kali/Jumlah/Hari),
        padding & font dikecilin dikit biar gak kepenuhan / kepotong di kertas A4. */
@@ -44,12 +46,16 @@
     .point-row ul, .point-row ol { margin: 0 0 3px -5px; padding-left: 27px; }
     .point-row li { margin: 0; }
     .point-row ol.list-alpha-upper { list-style-type: upper-alpha; }   /* A. B. C. */
+    .point-row ol.list-roman { list-style-type: lower-roman; }   /* i. ii. iii. */
+    .point-row ol.list-roman-upper { list-style-type: upper-roman; }   /* I. II. III. */
     /* Uraian Tugas Tim Pelaksana (isi dari editor teks) */
     table.isi td.uraian-rt { text-align: left; }
     table.isi td.uraian-rt p, table.isi td.uraian-rt div { margin: 0 0 2px 0; }
     table.isi td.uraian-rt ul, table.isi td.uraian-rt ol { margin: 0 0 2px 0; padding-left: 18px; }
     table.isi td.uraian-rt ol[type="a"], table.isi td.uraian-rt ol.list-alpha { list-style-type: lower-alpha; }
     table.isi td.uraian-rt ol.list-alpha-upper { list-style-type: upper-alpha; }
+    table.isi td.uraian-rt ol.list-roman { list-style-type: lower-roman; }
+    table.isi td.uraian-rt ol.list-roman-upper { list-style-type: upper-roman; }
     table.isi td.uraian-rt li { margin: 0; }
     table.isi td.uraian-rt table { width: 100%; border-collapse: collapse; margin: 3px 0; }
     table.isi td.uraian-rt table td, table.isi td.uraian-rt table th { border: 1px solid #000; padding: 2px 5px; font-size: 10pt; }
@@ -62,7 +68,7 @@
     .jadwal-tahap-title { font-weight: bold; font-size: 9.5pt; margin: 8px 0 4px; }
     .jadwal-keterangan { font-size: 8.5pt; color: #555; font-style: italic; margin-top: 6px; }
 
-    .signature-table { margin-top: 30px; font-size: 11pt; }
+    .signature-table { margin-top: 30px; font-size: 12pt; }
     .signature-table td { border: none; text-align: center; width: 50%; padding: 0 20mm; }
     .signature-space { height: 50px; }
 </style>

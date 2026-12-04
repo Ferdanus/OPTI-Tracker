@@ -337,7 +337,12 @@
 
     /* ---- khusus halaman PPK BLU (panel, banner, catatan) ---- */
     .rvw-divpill { font-size: .72rem; font-weight: 700; padding: 3px 10px; border-radius: 20px; background: #f1f5f9; color: #475569; border: 1px solid var(--rvw-border); white-space: nowrap; display: inline-block; }
-    .rvw-rib { display: flex; align-items: center; gap: 7px; background: #fff7ed; color: #c2410c; border: 1px solid #fed7aa; border-radius: 10px; padding: 7px 12px; font-size: .72rem; font-weight: 800; letter-spacing: .04em; margin-bottom: 12px; }
+    .rvw-rib { display: flex; align-items: center; gap: 7px; background: #f1f5f9; color: #1e293b; border: 1px solid #cbd5e1; border-radius: 10px; padding: 7px 12px; font-size: .72rem; font-weight: 800; letter-spacing: .04em; margin-bottom: 12px; }
+    .rvw-rib .lead { font-weight: 600; letter-spacing: 0; text-transform: none; font-size: .78rem; color: #475569; flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-left: 4px; }
+    .rvw-rib .lead .nub { color: #92400e; font-weight: 700; }
+    .rvw-rib .dt { margin-left: auto; flex: none; border: 1px solid var(--rvw-border); background: #fff; color: #1e293b; border-radius: 8px; font: inherit; font-size: .72rem; font-weight: 700; letter-spacing: 0; text-transform: none; padding: 3px 10px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+    .rvw-rib .dt:hover { background: #f1f5f9; }
+    .rvw-pita-tutup #rvwBanner .rvw-bn, .rvw-pita-tutup #rvwExtra { display: none; }
     .rvw-bn.ppk { background: #f1f5f9; color: #1e293b; border: 1px solid #cbd5e1; }
     .rvw-bn a { color: inherit; font-weight: 700; }
     .rvw-chg { background: #fefce8; border: 1px solid #fde68a; border-radius: 10px; padding: 10px 13px; font-size: .8rem; margin-bottom: 14px; }
@@ -381,6 +386,14 @@
     .rvw-dock { position: relative; }
     .rvw-dnav { display: flex; align-items: center; gap: 1px; border: 1.5px solid #cbd5e1; border-radius: 99px; padding: 1px 3px 1px 11px; font-size: .74rem; font-weight: 700; color: var(--rvw-primary-hover); background: #fff; white-space: nowrap; flex: none; }
     .rvw-dnav[hidden] { display: none; }
+    .rvw-dnav.kotak { border-radius: 9px; padding: 0 4px 0 12px; font-size: .78rem; color: #334155; align-self: stretch; }
+    .rvw-dnav.kotak .n { align-self: center; padding-right: 6px; }
+    .rvw-dnav.kotak .rb { width: 28px; height: 28px; border-radius: 7px; color: #334155; align-self: center; }
+    .rvw-dnav.kotak .rb:hover { background: #f1f5f9; }
+    .rvw-dnav.kotak .rb.on { background: #1e293b; color: #fff; }
+    .rvw-dnav.kotak .sep { width: 1px; height: 18px; background: #e2e8f0; margin: 0 3px; align-self: center; }
+    .rvw-dock .hintline:empty { display: none; }
+    @media (max-width: 575.98px) { .rvw-dock .rvw-dnav.kotak { flex: 1 1 100%; justify-content: center; } }
     .rvw-dnav .n { padding-right: 5px; font-variant-numeric: tabular-nums; }
     .rvw-dnav .rb { border: 0; background: transparent; color: var(--rvw-primary-hover); width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; padding: 0; font-size: .8rem; }
     .rvw-dnav .rb:hover, .rvw-dnav .rb.on { background: #f1f5f9; }
@@ -393,13 +406,6 @@
     .rvw-dock .dmn .sw.on::after { left: 14px; }
     @media (max-width: 575.98px) { .rvw-ajb { padding: 8px 12px; } .rvw-dock .dmn { left: 8px; } .rvw-ajb .pop { left: 8px; right: 8px; } }
     .rvw-fokus .rvw-sec:not(.rvw-has) .rvw-sec-body { opacity: .32; transition: opacity .2s; }
-    .rvw-float .rvw-chgnav { right: 12px; display: flex; align-items: center; gap: 2px; background: #0f172a; color: #fff; border-radius: 999px; padding: 4px 4px 4px 14px; box-shadow: 0 8px 22px rgba(15,23,42,.35); font-size: .78rem; font-weight: 700; }
-    .rvw-float .rvw-chgnav[hidden] { display: none; }
-    .rvw-chgnav button { border: 0; background: transparent; color: #fff; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; padding: 0; }
-    .rvw-chgnav button:hover { background: rgba(255,255,255,.16); }
-    .rvw-chgnav button.on { background: rgba(255,255,255,.26); }
-    .rvw-chgnav .t { margin-right: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-    .rvw-chgnav .sep { width: 1px; height: 18px; background: rgba(255,255,255,.22); margin: 0 3px; }
     .rvw-asal { display: inline-block; font-size: .66rem; font-weight: 700; padding: 1px 8px; border-radius: 20px; background: #e2e8f0; color: #475569; }
     .rvw-note .rvw-cek { display: flex; gap: 9px; align-items: flex-start; }
     .rvw-note .rvw-cek input { margin-top: 3px; width: 16px; height: 16px; flex-shrink: 0; cursor: pointer; }
@@ -782,8 +788,12 @@
                         <div class="col-6 col-sm-auto" id="rvwStatusWrap" hidden>
                             <div class="sel-a"><span class="sel-a-ic"><i class="bi bi-signpost-split"></i></span><select id="rvwStatus" class="sel-a-select" aria-label="Filter Posisi PO">
                                 <option value="">Semua Posisi</option>
-                                <option value="katim">Ketua Tim</option>
-                                <option value="ketupel">Ketua Pelaksana</option>
+                                <option value="a_katim">Review Ketua Tim</option>
+                                <option value="a_revisi_po">Revisi PO</option>
+                                <option value="a_humas">Verifikasi Humas</option>
+                                <option value="a_mitra">Verifikasi Tim Mitra</option>
+                                <option value="katim">Revisi PPK: Ketua Tim</option>
+                                <option value="ketupel">Revisi PPK: Ketua Pelaksana</option>
                             </select></div>
                         </div>
                         <div class="col-12 col-sm-auto">
@@ -846,14 +856,6 @@
                     <div id="rvwCatMitra"></div>
                     <section class="rvw-umum" id="rvwUmum" data-sec="umum"></section>
                     <div class="rvw-float">
-                <div class="rvw-chgnav" id="rvwChgNav" role="group" aria-label="Perubahan pada dokumen PO" hidden>
-                    <span class="t" id="rvwChgT">0 perubahan</span>
-                    <button type="button" id="rvwChgPrev" title="Perubahan sebelumnya" aria-label="Perubahan sebelumnya"><i class="bi bi-chevron-up"></i></button>
-                    <button type="button" id="rvwChgNext" title="Perubahan berikutnya" aria-label="Perubahan berikutnya"><i class="bi bi-chevron-down"></i></button>
-                    <span class="sep"></span>
-                    <button type="button" id="rvwChgLama" class="on" title="Tampilkan versi lama (dicoret)" aria-label="Tampilkan versi lama"><i class="bi bi-clock-history"></i></button>
-                    <button type="button" id="rvwChgFok" title="Redupkan bagian yang tidak berubah" aria-label="Redupkan bagian yang tidak berubah"><i class="bi bi-brightness-low"></i></button>
-                </div>
                 <div class="rvw-fzm on" id="rvwFitBar" role="group" aria-label="Zoom dokumen PO">
                     <button type="button" id="rvwZoomOut" title="Perkecil" aria-label="Perkecil"><i class="bi bi-zoom-out"></i></button>
                     <button type="button" class="zl" id="rvwZoomLbl" title="Kembali ke 100%">100%</button>
@@ -997,7 +999,7 @@
         }
         var BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Ags', 'Sep', 'Okt', 'Nov', 'Des'];
 
-        var tab = '', subP = '', q = '', current = null, detail = null, shTab = 'dok', composer = null, openTicket = 0, secs = {};
+        var tab = '', subP = '', q = '', current = null, detail = null, shTab = 'dok', composer = null, editNid = 0, editTeks = '', openTicket = 0, secs = {};
         var berkas = null, berkasGalat = '', dokBuka = {}, fvSeq = 0;
 
         function $(id) { return document.getElementById(id); }
@@ -1014,6 +1016,7 @@
         /* PDF dibuat di server (GET /po-kegiatan/@id/unduh). Selama PO belum disetujui PPK BLU, PDF diberi watermark DRAFT. */
         function unduhPo() {
             if (!current) { return; }
+            if (window.optiUnduhPo) { window.optiUnduhPo(current); return; }   /* dialog pilihan tanda tangan; tanpa partial ini jatuh ke unduhan biasa di bawah */
             var a = document.createElement('a');
             a.href = PO_URL(current) + '/unduh'; a.download = '';
             document.body.appendChild(a); a.click();
@@ -1023,6 +1026,7 @@
         /* ---------- Status PO (turunan dari state) ---------- */
         function posisi(p) {
             switch (p.state) {
+                case 'awal': return { di: p.awal_oleh, teks: p.awal_teks + ' (' + p.awal_oleh + ')', pendek: p.awal_teks, cls: 'awal' };
                 case 'ppk_cek': return { di: 'PPK BLU', teks: p.ronde > 0 ? 'Menunggu verifikasi ulang PPK BLU' : 'Menunggu verifikasi PPK BLU', pendek: 'Menunggu PPK BLU', cls: 'ppk' };
                 case 'ppk_minta': return { di: 'Ketua Tim', teks: 'Revisi PPK BLU: menunggu keputusan Ketua Tim', pendek: 'Revisi PPK BLU', cls: 'rev' };
                 case 'katim_kerja': return { di: 'Ketua Tim', teks: 'Revisi PPK BLU: dikerjakan Ketua Tim', pendek: 'Revisi PPK BLU', cls: 'rev' };
@@ -1032,13 +1036,14 @@
             return { di: 'PPK BLU', teks: 'Diverifikasi PPK BLU', pendek: 'Diverifikasi PPK BLU', cls: 'ok' };
         }
         // badge status: kelas warna disamakan dengan Daftar Review PO (ppk / dua = revisi / ok)
-        var POS_CLS = { ppk: 'ppk', rev: 'dua', ok: 'ok' };
-        var POS_IK = { ppk: 'bi-send-check', rev: 'bi-arrow-repeat', ok: 'bi-patch-check-fill' };
+        var POS_CLS = { ppk: 'ppk', rev: 'dua', ok: 'ok', awal: 'pre' };
+        var POS_IK = { ppk: 'bi-send-check', rev: 'bi-arrow-repeat', ok: 'bi-patch-check-fill', awal: 'bi-hourglass-split' };
         function badge(p, pendek) { var o = posisi(p); return '<span class="rvw-pbadge ' + POS_CLS[o.cls] + '" title="' + esc(o.teks) + '"><i class="bi ' + POS_IK[o.cls] + '"></i>' + esc(pendek ? o.pendek : o.teks) + '</span>'; }
 
         /* ---------- Jejak kirim dan baca ---------- */
         function jejak(p) {
             switch (p.state) {
+                case 'awal': return { kirim: 'Dikirim PIC ' + fmt(p.dikirim_at), penerima: null };
                 case 'ppk_cek': return { kirim: p.ronde > 0 ? 'Revisi dikirim ' + fmt(p.status_at) : 'Diverifikasi Tim Mitra ' + fmt(p.mitra_valid_at), penerima: 'ppk' };
                 case 'ppk_minta': return { kirim: 'Revisi diminta ' + fmt(p.minta_at || p.status_at), penerima: 'katim' };
                 case 'ketupel_kerja': return { kirim: 'Didisposisikan ' + fmt(p.status_at), penerima: 'pembuat' };
@@ -1100,14 +1105,16 @@
         function sedangRevisi(p) { return ['ppk_minta', 'katim_kerja', 'ketupel_kerja', 'katim_review'].indexOf(p.state) !== -1; }
         // Perlu Tindakan = menunggu verifikasi PPK BLU (baru atau hasil revisi); Sedang Berjalan = sedang direvisi; PO Aktif = sudah diverifikasi PPK BLU
         // Tab Semua: gabungan tiga tab di bawah. tabAsal() = tab asal tiap baris (untuk tombol, penanda baca, dan periode).
+        // PO awal = sudah dikirim PIC tetapi belum giliran PPK BLU (masih di Ketua Tim / revisi PO / Humas / Tim Mitra): tampil di Sedang Berjalan, hanya untuk dilihat
+        function poAwal(p) { return p.state === 'awal'; }
         function tabAsal(p, t) {
             if (t !== 'semua') { return t; }
-            return p.state === 'ppk_cek' ? 'perlu' : (sedangRevisi(p) ? 'berjalan' : (p.order_selesai ? 'selesai' : 'aktif'));
+            return p.state === 'ppk_cek' ? 'perlu' : ((sedangRevisi(p) || poAwal(p)) ? 'berjalan' : (p.order_selesai ? 'selesai' : 'aktif'));
         }
         function dataTab(t) {
-            if (t === 'semua') { return DATA.filter(function (p) { return p.state === 'ppk_cek' || sedangRevisi(p) || p.state === 'selesai'; }); }
+            if (t === 'semua') { return DATA.filter(function (p) { return p.state === 'ppk_cek' || sedangRevisi(p) || poAwal(p) || p.state === 'selesai'; }); }
             if (t === 'perlu') { return DATA.filter(function (p) { return p.state === 'ppk_cek'; }); }
-            if (t === 'berjalan') { return DATA.filter(sedangRevisi); }
+            if (t === 'berjalan') { return DATA.filter(function (p) { return sedangRevisi(p) || poAwal(p); }); }
             if (t === 'selesai') { return DATA.filter(function (p) { return p.state === 'selesai' && !!p.order_selesai; }); }   // PO Selesai = order sudah diselesaikan Ketua Tim (Laporan Akhir / BAST)
             return DATA.filter(function (p) { return p.state === 'selesai' && !p.order_selesai; });   // PO Aktif = sudah diverifikasi PPK BLU, order belum selesai
         }
@@ -1145,6 +1152,7 @@
         // Mencari (kolom cari terisi) menembus batas bulan bawaan: PO bulan-bulan lalu tetap ketemu.
         function cariLintasBulan(t) { return !!q && !periodeDiubah && semuaEks === null && t !== 'perlu'; }
         function cocokPeriode(p, t) {
+            if (poAwal(p)) { return true; }   // PO yang masih di Ketua Tim / Humas / Tim Mitra selalu terlihat, tidak dibatasi bulan
             if (t === 'semua' && !semuaAktif('semua')) { return cocokPeriode(p, tabAsal(p, t)); }   // tab Semua mengikuti aturan periode tab asal tiap baris
             if (semuaAktif(t) || cariLintasBulan(t)) { return true; }
             var bt = bulanTahun(tglAcuan(p, t));
@@ -1168,6 +1176,7 @@
         // Posisi PO (kolom Status PO): sama dengan kolom Status PO di Daftar PO Tim Mitra dan Humas.
         function posisiRinci(p) {
             switch (p.state) {
+                case 'awal': return { key: 'a_' + p.awal_key, teks: p.awal_teks, pill: p.awal_teks, oleh: esc(p.awal_oleh), cls: p.awal_key === 'revisi_po' ? 'rose' : 'slate' };
                 case 'ppk_cek': return { key: 'ppk', teks: p.ajuan ? 'Ajuan perbaikan PO' : (p.ronde > 0 ? 'Verifikasi ulang PPK BLU' : 'Verifikasi PPK BLU'), pill: p.ajuan ? 'Ajuan Perbaikan' : 'Verifikasi PPK BLU', oleh: 'PPK BLU', cls: 'blue', baca: p.dibaca_at, nama: 'PPK BLU', extra: p.ronde > 0 ? 'Putaran PPK BLU ke-' + p.ronde : '' };
                 case 'ppk_minta': return { key: 'katim', teks: 'PPK BLU meminta revisi', pill: 'Revisi PPK BLU', oleh: 'Ketua Tim &middot; ' + esc(namaRingkas(p.katim)), cls: 'rose' };
                 case 'katim_kerja': return { key: 'katim', teks: 'Revisi PPK BLU dikerjakan', pill: 'Revisi PPK BLU', oleh: 'Ketua Tim &middot; ' + esc(namaRingkas(p.katim)), cls: 'rose' };
@@ -1242,9 +1251,9 @@
             $('rvwReset').hidden = !filterAktif();
             $('rvwSemua').checked = semuaAktif(tab);
             if (tab === 'berjalan') {   // jumlah per posisi ditampilkan di pilihan filter, supaya bisa memantau sekilas
-                var hit = { katim: 0, ketupel: 0 };
+                var hit = { a_katim: 0, a_revisi_po: 0, a_humas: 0, a_mitra: 0, katim: 0, ketupel: 0 };
                 dasar.berjalan.forEach(function (p) { var c = posisiRinci(p).key; if (hit[c] !== undefined) { hit[c]++; } });
-                var nama = { '': 'Semua Posisi (' + dasar.berjalan.length + ')', katim: 'Ketua Tim (' + hit.katim + ')', ketupel: 'Ketua Pelaksana (' + hit.ketupel + ')' };
+                var nama = { '': 'Semua Posisi (' + dasar.berjalan.length + ')', a_katim: 'Review Ketua Tim (' + hit.a_katim + ')', a_revisi_po: 'Revisi PO (' + hit.a_revisi_po + ')', a_humas: 'Verifikasi Humas (' + hit.a_humas + ')', a_mitra: 'Verifikasi Tim Mitra (' + hit.a_mitra + ')', katim: 'Revisi PPK: Ketua Tim (' + hit.katim + ')', ketupel: 'Revisi PPK: Ketua Pelaksana (' + hit.ketupel + ')' };
                 Array.prototype.forEach.call($('rvwStatus').options, function (o) { o.textContent = nama[o.value]; });
             }
             var cVer = dasar.perlu.filter(function (p) { return jenisPerlu(p) === 'ver'; }).length, cAju = dasar.perlu.length - cVer;
@@ -1297,7 +1306,7 @@
             // pill = status PO ini sendiri (bukan status order), warnanya sama dengan Daftar Order
             var ps = posisiRinci(p);
             var lbl = ps.pill || ps.teks;
-            var cls = 'status-pill status-pill-' + (ps.cls === 'emerald' ? 'emerald' : (ps.cls === 'rose' ? 'rose' : 'blue'));
+            var cls = 'status-pill status-pill-' + (ps.cls === 'emerald' ? 'emerald' : (ps.cls === 'rose' ? 'rose' : (ps.cls === 'slate' ? 'slate' : 'blue')));
             return '<div class="d-flex flex-column align-items-center justify-content-center"><span class="' + esc(cls) + '" style="white-space: nowrap;">' + esc(lbl) + '</span></div>';
         }
         function ketCell(p) {
@@ -1446,13 +1455,17 @@
         function renderStepper(p) {
             var steps = ['Diverifikasi Tim Mitra', 'Review PPK BLU', 'Revisi', 'Disetujui PPK BLU'];
             var c = p.state === 'selesai' ? 5 : (p.state === 'ppk_cek' ? 2 : 3);
+            if (poAwal(p)) {   // PO belum giliran PPK BLU: tampilkan tahap sebelumnya, posisi sekarang di Ketua Tim / Humas / Tim Mitra
+                steps = ['Review Ketua Tim', 'Verifikasi Humas', 'Verifikasi Tim Mitra', 'Verifikasi PPK BLU'];
+                c = ({ katim: 1, revisi_po: 1, humas: 2, mitra: 3 })[p.awal_key] || 1;
+            }
             var h = '<div class="rvw-steps">';
             steps.forEach(function (st, i) {
                 var n = i + 1, cls = (c === 5 || n < c) ? 'done' : (n === c ? 'cur' : '');
                 h += '<div class="rvw-step ' + cls + '"><span class="n">' + (cls === 'done' ? '<i class="bi bi-check-lg"></i>' : n) + '</span><span class="lb">' + st + '</span></div>';
                 if (i < 3) { h += '<div class="rvw-sline' + (cls === 'done' ? ' done' : '') + '"></div>'; }
             });
-            var note = p.state === 'selesai' ? 'PO sudah diverifikasi PPK BLU. Tahap berikutnya menyusul.' : 'Revisi PPK BLU bisa berulang sampai PPK BLU memverifikasi. Humas dan Tim Mitra tidak terlibat di tahap ini.';
+            var note = poAwal(p) ? 'PO masih di ' + p.awal_oleh + ' (' + p.awal_teks + '). Belum giliran PPK BLU, jadi hanya bisa dilihat.' : p.state === 'selesai' ? 'PO sudah diverifikasi PPK BLU. Tahap berikutnya menyusul.' : 'Revisi PPK BLU bisa berulang sampai PPK BLU memverifikasi. Humas dan Tim Mitra tidak terlibat di tahap ini.';
             $('rvwStepper').innerHTML = h + '</div><div class="rvw-nextnote">' + note + (p.ronde ? ' Putaran PPK BLU: ' + p.ronde + '.' : '') + '</div>';
         }
         function renderShTabs() {
@@ -1470,7 +1483,8 @@
                 katim_kerja: ['ppk', 'bi-pencil', R === 'katim' ? '<b>Revisi PPK BLU Anda kerjakan sendiri.</b> Edit PO lewat tombol Edit PO, centang tiap catatan yang selesai, lalu kirim ke PPK BLU. Anda masih bisa mendisposisikannya ke ' + esc(pm) + '.' : 'Revisi PPK BLU sedang dikerjakan Ketua Tim.'],
                 ketupel_kerja: ['ppk', 'bi-pencil', R === 'pembuat' ? '<b>' + esc(km) + ' mendisposisikan revisi PPK BLU kepada Anda.</b> Edit PO lewat tombol Edit PO, centang tiap catatan yang selesai, lalu kirim ke Ketua Tim.' : 'Revisi PPK BLU sedang dikerjakan ' + esc(pm) + '.'],
                 katim_review: ['ppk', 'bi-info-circle', R === 'katim' ? '<b>' + esc(pm) + ' sudah mengirim revisi PPK BLU.</b> Cek hasilnya, lalu setujui dan kirim ke PPK BLU, atau minta perbaikan lagi.' : 'Menunggu review Ketua Tim atas revisi PPK BLU.'],
-                selesai: ['ok', 'bi-check-circle', 'PO sudah diverifikasi PPK BLU pada ' + fmt(p.ppk_valid_at) + '. PO terkunci.']
+                selesai: ['ok', 'bi-check-circle', 'PO sudah diverifikasi PPK BLU pada ' + fmt(p.ppk_valid_at) + '. PO terkunci.'],
+                awal: ['info', 'bi-eye', 'PO ini masih di <b>' + esc(p.awal_oleh) + '</b> (' + esc(p.awal_teks) + '). Belum giliran PPK BLU, jadi hanya bisa dilihat.']
             };
             h = m[p.state];
             // [BARU] ajuan perbaikan PO setelah disetujui PPK BLU
@@ -1479,11 +1493,20 @@
                 else if (p.state === 'katim_kerja' || p.state === 'ketupel_kerja') { h = ['ppk', 'bi-pencil', 'Ajuan perbaikan PO sedang dikerjakan ' + (p.state === 'katim_kerja' ? 'Ketua Tim' : 'Ketua Pelaksana') + '. PO versi lama tetap berlaku.']; }
             }
             // Tahap cek awal: pita "VERIFIKASI PPK BLU" dan petunjuk catatan tidak ditampilkan (status sudah ada di chip judul)
-            if (p.ajuan) { ketAjuan = h[2]; $('rvwBanner').innerHTML = ''; return; }   // keterangan ajuan pindah ke bar ajuan (tombol Detail)
-            if (p.state === 'ppk_cek' && !p.ajuan) { $('rvwBanner').innerHTML = ''; return; }
-            $('rvwBanner').innerHTML = '<div class="rvw-bn ' + h[0] + '"><i class="bi ' + h[1] + '"></i><div>' + h[2] + '</div></div>';
+            var dok = $('rvwDokPane');
+            if (p.ajuan) { ketAjuan = h[2]; $('rvwBanner').innerHTML = ''; dok.classList.remove('rvw-pita-tutup'); return; }   // keterangan ajuan pindah ke bar ajuan (tombol Detail)
+            var nUb = (detail && detail.perubahan) ? detail.perubahan.length : 0, polos = (p.state === 'ppk_cek');
+            if (polos && !nUb) { $('rvwBanner').innerHTML = ''; dok.classList.remove('rvw-pita-tutup'); return; }
+            // Pita ringkas: label + kalimat pendek + jumlah perubahan; isi lengkap (penjelasan, daftar perubahan) di tombol Detail
+            var lead = polos ? 'Revisi sudah dikirim ulang.' : (h[2].replace(/<[^>]+>/g, '').match(/^[^.]*\.?/) || [''])[0];
+            var lbl = polos ? (p.ronde > 0 ? 'Verifikasi ulang PPK BLU &middot; Putaran ' + p.ronde : 'Verifikasi PPK BLU') : (p.ronde > 0 ? 'Revisi PPK BLU &middot; Putaran ' + p.ronde : 'Verifikasi PPK BLU');
+            var rib = '<div class="rvw-rib"><i class="bi bi-clipboard2-check"></i>' + lbl +
+                '<span class="lead" title="' + lead.replace(/"/g, '&quot;') + '">' + lead + (nUb ? ' <span class="nub">&middot; ' + nUb + ' perubahan</span>' : '') + '</span>' +
+                '<button type="button" class="dt" data-pita="tog" aria-expanded="' + (pitaBuka ? 'true' : 'false') + '">Detail <i class="bi ' + (pitaBuka ? 'bi-chevron-up' : 'bi-chevron-down') + '"></i></button></div>';
+            $('rvwBanner').innerHTML = rib + (polos ? '' : '<div class="rvw-bn ' + h[0] + '"><i class="bi ' + h[1] + '"></i><div>' + h[2] + '</div></div>');
+            dok.classList.toggle('rvw-pita-tutup', !pitaBuka);
         }
-        var ketAjuan = '', ajbBuka = false, ajbMenu = false;
+        var ketAjuan = '', ajbBuka = false, ajbMenu = false, pitaBuka = false;
         function lampiranAjuan(a) { return (a.lampiran_list && a.lampiran_list.length) ? a.lampiran_list : (a.lampiran_url ? [{ nama: a.lampiran, url: a.lampiran_url }] : []); }
         function iniAjuan(n) { return String(n || '?').split(' ').map(function (x) { return x.charAt(0); }).slice(0, 2).join('').toUpperCase(); }
         function barAjuan(p) {
@@ -1509,13 +1532,24 @@
         function gambarNavDock() {
             var el = $('rvwDockNav'); if (!el) { return; }
             var p = curPo();
-            if (!p || !p.ajuan || !daftarUbah.length) { el.hidden = true; el.innerHTML = ''; return; }
+            if (!p || !daftarUbah.length) { el.hidden = true; el.innerHTML = ''; return; }
             var hostL = $('rvwDocHost').classList.contains('rvw-lama'), hostF = $('rvwDocHost').classList.contains('rvw-fokus');
             el.hidden = false;
+            if (!p.ajuan) {
+                el.className = 'rvw-dnav kotak';
+                el.innerHTML = '<span class="n" id="rvwDnN">' + teksUbah() + '</span>' +
+                    '<button type="button" class="rb" data-dn="prev" title="Perubahan sebelumnya" aria-label="Perubahan sebelumnya"><i class="bi bi-chevron-up"></i></button>' +
+                    '<button type="button" class="rb" data-dn="next" title="Perubahan berikutnya" aria-label="Perubahan berikutnya"><i class="bi bi-chevron-down"></i></button>' +
+                    '<span class="sep"></span>' +
+                    '<button type="button" class="rb' + (hostL ? ' on' : '') + '" data-dn="lama" title="Tampilkan versi lama (dicoret)" aria-label="Tampilkan versi lama"><i class="bi bi-clock-history"></i></button>' +
+                    '<button type="button" class="rb' + (hostF ? ' on' : '') + '" data-dn="fokus" title="Redupkan bagian yang tidak berubah" aria-label="Redupkan bagian yang tidak berubah"><i class="bi bi-brightness-low"></i></button>';
+                return;
+            }
+            el.className = 'rvw-dnav';
             el.innerHTML = '<span class="n" id="rvwDnN">' + teksUbah() + '</span><button type="button" class="rb" data-dn="prev" title="Perubahan sebelumnya" aria-label="Perubahan sebelumnya"><i class="bi bi-chevron-up"></i></button><button type="button" class="rb" data-dn="next" title="Perubahan berikutnya" aria-label="Perubahan berikutnya"><i class="bi bi-chevron-down"></i></button><button type="button" class="rb' + (ajbMenu ? ' on' : '') + '" data-dn="menu" title="Tampilan perubahan" aria-label="Tampilan perubahan" aria-expanded="' + (ajbMenu ? 'true' : 'false') + '"><i class="bi bi-three-dots"></i></button>' +
                 (ajbMenu ? '<div class="dmn"><button type="button" data-dn="lama"><i class="bi bi-clock-history"></i> Tampilkan versi lama (dicoret)<span class="sw' + (hostL ? ' on' : '') + '"></span></button><button type="button" data-dn="fokus"><i class="bi bi-brightness-low"></i> Redupkan yang tidak berubah<span class="sw' + (hostF ? ' on' : '') + '"></span></button></div>' : '');
         }
-        function teksUbah() { return idxUbah < 0 ? daftarUbah.length + ' perubahan' : (idxUbah + 1) + ' / ' + daftarUbah.length; }
+        function teksUbah() { var pp = curPo(); if (pp && pp.ajuan) { return idxUbah < 0 ? daftarUbah.length + ' perubahan' : (idxUbah + 1) + ' / ' + daftarUbah.length; } return idxUbah < 0 ? daftarUbah.length + ' perubahan' : 'Perubahan ' + (idxUbah + 1) + ' dari ' + daftarUbah.length; }
         // Tanda kuning pertama pada bagian dokumen yang sama dengan baris perubahan
         function markBagian(k) {
             var host = $('rvwDocHost'); if (!host || !k) { return null; }
@@ -1544,12 +1578,12 @@
                     btns = B('warnb', 'mintaRevisi', 'bi-pencil-square', 'Minta revisi' + (dr ? ' (' + dr + ')' : ''), !dr) + (p.ajuan ? B('', 'tolakAjuan', 'bi-x-circle', 'Tolak ajuan', dr > 0) : '') + B('green', 'validasi', 'bi-patch-check', p.ajuan ? 'Setujui ajuan' : 'Setujui', dr > 0);
                 } else {
                     // revisi sudah dikirim / PO sudah diverifikasi: slide hanya untuk dibaca
-                    hint = '<span class="rvw-lock"><i class="bi bi-lock-fill"></i><span>' + (p.state === 'selesai' ? 'PO sudah diverifikasi. Slide ini hanya untuk dibaca.' : 'Catatan sudah dikirim, jadi tidak bisa menambah atau mengubah catatan. Slide ini hanya untuk dibaca.') + '</span></span>';
+                    hint = '<span class="rvw-lock"><i class="bi bi-lock-fill"></i><span>' + (poAwal(p) ? 'PO belum giliran PPK BLU. Slide ini hanya untuk dilihat.' : p.state === 'selesai' ? 'PO sudah diverifikasi. Slide ini hanya untuk dibaca.' : 'Catatan sudah dikirim, jadi tidak bisa menambah atau mengubah catatan. Slide ini hanya untuk dibaca.') + '</span></span>';
                 }
             } else if (ROLE === 'katim') {
                 if (p.state === 'ppk_minta') { hint = 'Pilih siapa yang mengerjakan revisi PPK BLU.'; btns = B('', 'disposisi', 'bi-person-up', 'Disposisi ke ' + esc(namaRingkas(p.pembuat))) + B('pri', 'kerjakan', 'bi-pencil', 'Kerjakan'); }
                 else if (p.state === 'katim_kerja') { hint = sisa; btns = B('', 'disposisi', 'bi-person-up', 'Disposisikan ke ' + esc(namaRingkas(p.pembuat))) + B('', 'edit', 'bi-pencil-square', 'Edit PO') + B('green', 'kirimPpk', 'bi-send', 'Kirim ke PPK BLU', op > 0); }
-                else if (p.state === 'katim_review') { hint = 'Cek revisi dari ' + esc(namaRingkas(p.pembuat)) + '.'; btns = B('', 'edit', 'bi-pencil-square', 'Edit PO') + B('', 'mintaLagi', 'bi-arrow-counterclockwise', 'Minta perbaikan lagi') + B('green', 'setujuKirim', 'bi-send-check', 'Setujui dan kirim ke PPK BLU'); }
+                else if (p.state === 'katim_review') { hint = ''; btns = B('', 'edit', 'bi-pencil-square', 'Edit PO') + B('', 'mintaLagi', 'bi-arrow-counterclockwise', 'Minta perbaikan lagi') + B('green', 'setujuKirim', 'bi-send-check', 'Setujui dan kirim ke PPK BLU'); }
                 else { hint = posisi(p).teks + '.'; }
             } else {
                 if (p.state === 'ketupel_kerja') { hint = sisa; btns = B('', 'edit', 'bi-pencil-square', 'Edit PO') + B('green', 'kirimKatim', 'bi-send', 'Kirim revisi ke ' + esc(namaRingkas(p.katim)), op > 0); }
@@ -1613,161 +1647,160 @@
             var sl = t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30);
             return 'lain-' + (sl || 'x');
         }
-        /* ---------- Sorotan perubahan di dokumen PO: dibandingkan dengan salinan saat PPK BLU terakhir bertindak (minta revisi / ajuan perbaikan dimulai) ---------- */
-        var BASE_PPK = '', daftarUbah = [], idxUbah = -1;
-        function ambilTokens(els) {
-            var out = [];
-            els.forEach(function (el) {
-                var w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, { acceptNode: function (nd) {
-                    for (var pe = nd.parentNode; pe && pe !== el.parentNode; pe = pe.parentNode) {
-                        if (pe.nodeType === 1 && (/^(SCRIPT|STYLE)$/.test(pe.tagName) || pe.classList.contains('rvw-notes') || pe.classList.contains('rvw-chgnote'))) { return NodeFilter.FILTER_REJECT; }
-                    }
-                    return NodeFilter.FILTER_ACCEPT;
-                } });
-                var nd, m, re;
-                while ((nd = w.nextNode())) {
-                    re = /\S+/g;
-                    while ((m = re.exec(nd.data))) { out.push({ t: m[0], n: nd, s: m.index, e: m.index + m[0].length }); }
-                }
-            });
-            return out;
-        }
-        function kelompokBaseline(html) {
-            var host = document.createElement('div'); host.innerHTML = html;
-            var sheet = host.querySelector('#poDocSheet') || host.querySelector('.po-doc-sheet');
-            if (!sheet) { return null; }
-            var g = { kepala: [] }, cur = 'kepala';
-            Array.prototype.slice.call(sheet.children).forEach(function (el) {
-                if (el.classList.contains('po-section-title')) {
-                    var key = kunciBagian(el.textContent), dasar = key, n = 2;
-                    while (g[key]) { key = dasar + '-' + (n++); }
-                    cur = key; g[cur] = [];
-                } else if (el.classList.contains('po-signature-row') || el.classList.contains('ptd-blok')) { cur = null; }
-                else if (cur) { g[cur].push(el); }
-            });
-            return g;
-        }
-        // Selisih dua deret kata (a = lama, b = baru). flag[j] = kata baru ke-j tidak ada di deret lama. hapus[j] = kata lama yang hilang tepat sebelum kata baru ke-j
-        // (hapus[b.length] = kata lama yang hilang di akhir). lcs = jumlah kata yang sama.
-        function bedaToken(a, b) {
-            var n = a.length, m = b.length, flag = [], hapus = {}, i, j, s = 0, lcs;
-            for (i = 0; i < m; i++) { flag.push(false); }
-            while (s < n && s < m && a[s] === b[s]) { s++; }
-            var ea = n, eb = m;
-            while (ea > s && eb > s && a[ea - 1] === b[eb - 1]) { ea--; eb--; }
-            var w = ea - s, h = eb - s; lcs = s + (n - ea);
-            if (h > 0 && w === 0) { for (j = s; j < eb; j++) { flag[j] = true; } }
-            else if (h === 0 && w > 0) { hapus[eb] = a.slice(s, ea); }
-            else if (h > 0 && w > 0) {
-                if (w * h > 4000000) {   // terlalu besar untuk LCS: bandingkan sebagai kantong kata (tanpa kata lama yang dicoret)
-                    var cnt = {};
-                    for (i = s; i < ea; i++) { cnt[a[i]] = (cnt[a[i]] || 0) + 1; }
-                    for (j = s; j < eb; j++) { if (cnt[b[j]] > 0) { cnt[b[j]]--; lcs++; } else { flag[j] = true; } }
-                } else {
-                    var W = h + 1, dp = new Uint16Array((w + 1) * W);
-                    for (i = w - 1; i >= 0; i--) {
-                        for (j = h - 1; j >= 0; j--) {
-                            dp[i * W + j] = (a[s + i] === b[s + j]) ? dp[(i + 1) * W + j + 1] + 1 : Math.max(dp[(i + 1) * W + j], dp[i * W + j + 1]);
-                        }
-                    }
-                    i = 0; j = 0;
-                    while (i < w && j < h) {
-                        if (a[s + i] === b[s + j]) { lcs++; i++; j++; }
-                        else if (dp[(i + 1) * W + j] >= dp[i * W + j + 1]) { (hapus[s + j] = hapus[s + j] || []).push(a[s + i]); i++; }
-                        else { flag[s + j] = true; j++; }
-                    }
-                    while (j < h) { flag[s + j] = true; j++; }
-                    while (i < w) { (hapus[eb] = hapus[eb] || []).push(a[s + i]); i++; }
-                }
-            }
-            return { flag: flag, hapus: hapus, lcs: lcs };
-        }
-        // Bungkus kata yang berubah dengan <mark class="rvw-mark">; kata lama yang hilang / diganti ditaruh di dalamnya sebagai <del class="rvw-old"> (tampil bila "versi lama" aktif)
-        function tandaiKata(lt, flag, hapus) {
-            var m = lt.length, urut = [];
-            lt.forEach(function (tk, i) {
-                var bef = hapus[i] || null, aft = (i === m - 1 && hapus[m]) ? hapus[m] : null;
-                if (!flag[i] && !bef && !aft) { return; }
-                if (!tk.n.__ud) { tk.n.__ud = []; urut.push(tk.n); }
-                tk.n.__ud.push({ tk: tk, flag: !!flag[i], bef: bef, aft: aft });
-            });
-            urut.forEach(function (nd) {
-                var arr = nd.__ud; delete nd.__ud;
-                var data = nd.data, frag = document.createDocumentFragment(), pos = 0, cur = null;
-                function teks(x) { return document.createTextNode(x); }
-                function tulisSampai(p) { if (p > pos) { (cur || frag).appendChild(teks(data.slice(pos, p))); pos = p; } }
-                function bukaMark(p) {   // pastikan ada mark terbuka pada posisi p (menyambung mark sebelumnya bila hanya dipisah spasi)
-                    if (cur && /^\s*$/.test(data.slice(pos, p))) { tulisSampai(p); return; }
-                    cur = null; tulisSampai(p);
-                    cur = document.createElement('mark'); cur.className = 'rvw-mark rvw-hapus'; frag.appendChild(cur);
-                }
-                function coret(kata) { var d = document.createElement('del'); d.className = 'rvw-old'; d.textContent = kata.join(' '); cur.appendChild(d); }
-                arr.forEach(function (u) {
-                    var tk = u.tk;
-                    if (u.bef) { bukaMark(tk.s); coret(u.bef); }
-                    if (u.flag) {
-                        bukaMark(tk.s);
-                        cur.classList.remove('rvw-hapus'); cur.appendChild(teks(data.slice(tk.s, tk.e))); pos = tk.e;
-                    } else { cur = null; }
-                    if (u.aft) {
-                        if (u.flag && cur) { coret(u.aft); } else { bukaMark(tk.e); coret(u.aft); cur = null; }
-                        if (!u.flag) { pos = Math.max(pos, tk.e); }
-                    }
-                });
-                cur = null;
-                if (pos < data.length) { frag.appendChild(teks(data.slice(pos))); }
-                nd.parentNode.replaceChild(frag, nd);
-            });
-        }
-        function terapkanTandaUbah(sheet) {
-            daftarUbah = []; idxUbah = -1;
-            var p = rowOf(current);
-            if (!BASE_PPK || !p || p.state === 'selesai') { return; }
-            var gb = null;
-            try { gb = kelompokBaseline(BASE_PPK); } catch (e) { gb = null; }
-            if (!gb) { return; }
-            var live = {}, kep = [], i, c;
-            for (i = 0; i < sheet.children.length; i++) {
-                c = sheet.children[i];
-                if (c.classList.contains('rvw-sec')) { break; }
-                if (!c.classList.contains('po-signature-row') && !c.classList.contains('ptd-blok')) { kep.push(c); }
-            }
-            live.kepala = kep;
-            Object.keys(secs).forEach(function (k) { live[k] = [secs[k].body]; });
-            var bagian = 0;
-            Object.keys(live).forEach(function (k) {
-                var lt = ambilTokens(live[k]);
-                var bt = gb[k] ? ambilTokens(gb[k]).map(function (x) { return x.t; }) : [];
-                var hasil = bedaToken(bt, lt.map(function (x) { return x.t; }));
-                var berubah = hasil.lcs < bt.length || hasil.flag.some(function (f) { return f; }) || (!gb[k] && lt.length > 0);
-                if (!berubah) { return; }
-                tandaiKata(lt, hasil.flag, hasil.hapus);
-                if (k !== 'kepala' && secs[k]) { secs[k].body.parentNode.classList.add('rvw-has'); }
-                bagian++;
-            });
-            var jml = sheet.querySelectorAll('mark.rvw-mark').length;
-            if (jml > 0 && !p.ajuan) {
-                var nb = document.createElement('div'); nb.className = 'rvw-chgnote';
-                nb.innerHTML = '<i class="bi bi-brush"></i> Bagian <mark class="rvw-legend">berwarna kuning</mark> berubah sejak PPK BLU terakhir bertindak (' + jml + ' perubahan di ' + bagian + ' bagian).';
-                sheet.parentNode.insertBefore(nb, sheet);
-            }
-        }
-        // Tombol lompat antar perubahan (kanan bawah panel dokumen) + saklar versi lama / fokus perubahan
-        function bangunNavUbah() {
-            var nav = $('rvwChgNav'); if (!nav) { return; }
-            daftarUbah = Array.prototype.slice.call($('rvwDocHost').querySelectorAll('mark.rvw-mark'));
-            idxUbah = -1;
-            var pAju = rowOf(current);
-            nav.hidden = daftarUbah.length === 0 || !!(pAju && pAju.ajuan);   // ajuan: tombol lompat pindah ke bar ajuan di atas
-            if (daftarUbah.length) { $('rvwDocHost').classList.add('rvw-lama'); $('rvwChgLama').classList.add('on'); $('rvwChgFok').classList.remove('on'); $('rvwDocHost').classList.remove('rvw-fokus'); }
+        /* ---------- Sorotan perubahan di dokumen PO: dibandingkan dengan salinan saat PPK BLU terakhir bertindak (minta revisi / ajuan perbaikan dimulai) ---------- */
+        var BASE_PPK = '', daftarUbah = [], idxUbah = -1;
+        function ambilTokens(els) {
+            var out = [];
+            els.forEach(function (el) {
+                var w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, { acceptNode: function (nd) {
+                    for (var pe = nd.parentNode; pe && pe !== el.parentNode; pe = pe.parentNode) {
+                        if (pe.nodeType === 1 && (/^(SCRIPT|STYLE)$/.test(pe.tagName) || pe.classList.contains('rvw-notes') || pe.classList.contains('rvw-chgnote'))) { return NodeFilter.FILTER_REJECT; }
+                    }
+                    return NodeFilter.FILTER_ACCEPT;
+                } });
+                var nd, m, re;
+                while ((nd = w.nextNode())) {
+                    re = /\S+/g;
+                    while ((m = re.exec(nd.data))) { out.push({ t: m[0], n: nd, s: m.index, e: m.index + m[0].length }); }
+                }
+            });
+            return out;
+        }
+        function kelompokBaseline(html) {
+            var host = document.createElement('div'); host.innerHTML = html;
+            var sheet = host.querySelector('#poDocSheet') || host.querySelector('.po-doc-sheet');
+            if (!sheet) { return null; }
+            var g = { kepala: [] }, cur = 'kepala';
+            Array.prototype.slice.call(sheet.children).forEach(function (el) {
+                if (el.classList.contains('po-section-title')) {
+                    var key = kunciBagian(el.textContent), dasar = key, n = 2;
+                    while (g[key]) { key = dasar + '-' + (n++); }
+                    cur = key; g[cur] = [];
+                } else if (el.classList.contains('po-signature-row') || el.classList.contains('ptd-blok')) { cur = null; }
+                else if (cur) { g[cur].push(el); }
+            });
+            return g;
+        }
+        // Selisih dua deret kata (a = lama, b = baru). flag[j] = kata baru ke-j tidak ada di deret lama. hapus[j] = kata lama yang hilang tepat sebelum kata baru ke-j
+        // (hapus[b.length] = kata lama yang hilang di akhir). lcs = jumlah kata yang sama.
+        function bedaToken(a, b) {
+            var n = a.length, m = b.length, flag = [], hapus = {}, i, j, s = 0, lcs;
+            for (i = 0; i < m; i++) { flag.push(false); }
+            while (s < n && s < m && a[s] === b[s]) { s++; }
+            var ea = n, eb = m;
+            while (ea > s && eb > s && a[ea - 1] === b[eb - 1]) { ea--; eb--; }
+            var w = ea - s, h = eb - s; lcs = s + (n - ea);
+            if (h > 0 && w === 0) { for (j = s; j < eb; j++) { flag[j] = true; } }
+            else if (h === 0 && w > 0) { hapus[eb] = a.slice(s, ea); }
+            else if (h > 0 && w > 0) {
+                if (w * h > 4000000) {   // terlalu besar untuk LCS: bandingkan sebagai kantong kata (tanpa kata lama yang dicoret)
+                    var cnt = {};
+                    for (i = s; i < ea; i++) { cnt[a[i]] = (cnt[a[i]] || 0) + 1; }
+                    for (j = s; j < eb; j++) { if (cnt[b[j]] > 0) { cnt[b[j]]--; lcs++; } else { flag[j] = true; } }
+                } else {
+                    var W = h + 1, dp = new Uint16Array((w + 1) * W);
+                    for (i = w - 1; i >= 0; i--) {
+                        for (j = h - 1; j >= 0; j--) {
+                            dp[i * W + j] = (a[s + i] === b[s + j]) ? dp[(i + 1) * W + j + 1] + 1 : Math.max(dp[(i + 1) * W + j], dp[i * W + j + 1]);
+                        }
+                    }
+                    i = 0; j = 0;
+                    while (i < w && j < h) {
+                        if (a[s + i] === b[s + j]) { lcs++; i++; j++; }
+                        else if (dp[(i + 1) * W + j] >= dp[i * W + j + 1]) { (hapus[s + j] = hapus[s + j] || []).push(a[s + i]); i++; }
+                        else { flag[s + j] = true; j++; }
+                    }
+                    while (j < h) { flag[s + j] = true; j++; }
+                    while (i < w) { (hapus[eb] = hapus[eb] || []).push(a[s + i]); i++; }
+                }
+            }
+            return { flag: flag, hapus: hapus, lcs: lcs };
+        }
+        // Bungkus kata yang berubah dengan <mark class="rvw-mark">; kata lama yang hilang / diganti ditaruh di dalamnya sebagai <del class="rvw-old"> (tampil bila "versi lama" aktif)
+        function tandaiKata(lt, flag, hapus) {
+            var m = lt.length, urut = [];
+            lt.forEach(function (tk, i) {
+                var bef = hapus[i] || null, aft = (i === m - 1 && hapus[m]) ? hapus[m] : null;
+                if (!flag[i] && !bef && !aft) { return; }
+                if (!tk.n.__ud) { tk.n.__ud = []; urut.push(tk.n); }
+                tk.n.__ud.push({ tk: tk, flag: !!flag[i], bef: bef, aft: aft });
+            });
+            urut.forEach(function (nd) {
+                var arr = nd.__ud; delete nd.__ud;
+                var data = nd.data, frag = document.createDocumentFragment(), pos = 0, cur = null;
+                function teks(x) { return document.createTextNode(x); }
+                function tulisSampai(p) { if (p > pos) { (cur || frag).appendChild(teks(data.slice(pos, p))); pos = p; } }
+                function bukaMark(p) {   // pastikan ada mark terbuka pada posisi p (menyambung mark sebelumnya bila hanya dipisah spasi)
+                    if (cur && /^\s*$/.test(data.slice(pos, p))) { tulisSampai(p); return; }
+                    cur = null; tulisSampai(p);
+                    cur = document.createElement('mark'); cur.className = 'rvw-mark rvw-hapus'; frag.appendChild(cur);
+                }
+                function coret(kata) { var d = document.createElement('del'); d.className = 'rvw-old'; d.textContent = kata.join(' '); cur.appendChild(d); }
+                arr.forEach(function (u) {
+                    var tk = u.tk;
+                    if (u.bef) { bukaMark(tk.s); coret(u.bef); }
+                    if (u.flag) {
+                        bukaMark(tk.s);
+                        cur.classList.remove('rvw-hapus'); cur.appendChild(teks(data.slice(tk.s, tk.e))); pos = tk.e;
+                    } else { cur = null; }
+                    if (u.aft) {
+                        if (u.flag && cur) { coret(u.aft); } else { bukaMark(tk.e); coret(u.aft); cur = null; }
+                        if (!u.flag) { pos = Math.max(pos, tk.e); }
+                    }
+                });
+                cur = null;
+                if (pos < data.length) { frag.appendChild(teks(data.slice(pos))); }
+                nd.parentNode.replaceChild(frag, nd);
+            });
+        }
+        // RAB dari Excel: penanda berkas di dokumen (data-rab-token). Berkas DIGANTI (token beda) = tidak disorot; berkas yang sama diedit = sel yang berubah disorot
+        function tokenRab(els) {
+            for (var i = 0; i < els.length; i++) {
+                var m = (els[i].matches && els[i].matches('[data-rab-token]')) ? els[i] : (els[i].querySelector ? els[i].querySelector('[data-rab-token]') : null);
+                if (m) { return m.getAttribute('data-rab-token') || ''; }
+            }
+            return '';
+        }
+        function berkasRabDiganti(lama, baru) { var a = tokenRab(lama || []), b = tokenRab(baru || []); return !!a && !!b && a !== b; }
+        function terapkanTandaUbah(sheet) {
+            daftarUbah = []; idxUbah = -1;
+            var p = rowOf(current);
+            if (!BASE_PPK || !p || p.state === 'selesai') { return; }
+            var gb = null;
+            try { gb = kelompokBaseline(BASE_PPK); } catch (e) { gb = null; }
+            if (!gb) { return; }
+            var live = {}, kep = [], i, c;
+            for (i = 0; i < sheet.children.length; i++) {
+                c = sheet.children[i];
+                if (c.classList.contains('rvw-sec')) { break; }
+                if (!c.classList.contains('po-signature-row') && !c.classList.contains('ptd-blok')) { kep.push(c); }
+            }
+            live.kepala = kep;
+            Object.keys(secs).forEach(function (k) { live[k] = [secs[k].body]; });
+            var bagian = 0;
+            Object.keys(live).forEach(function (k) {
+                if (k === 'rab' && berkasRabDiganti(gb[k], live[k])) { return; }   // file Excel RAB diganti: tidak disorot
+                var lt = ambilTokens(live[k]);
+                var bt = gb[k] ? ambilTokens(gb[k]).map(function (x) { return x.t; }) : [];
+                var hasil = bedaToken(bt, lt.map(function (x) { return x.t; }));
+                var berubah = hasil.lcs < bt.length || hasil.flag.some(function (f) { return f; }) || (!gb[k] && lt.length > 0);
+                if (!berubah) { return; }
+                tandaiKata(lt, hasil.flag, hasil.hapus);
+                if (k !== 'kepala' && secs[k]) { secs[k].body.parentNode.classList.add('rvw-has'); }
+                bagian++;
+            });
+        }
+        // Tombol lompat antar perubahan: chip di kiri baris tombol bawah + saklar versi lama / fokus perubahan
+        function bangunNavUbah() {
+            daftarUbah = Array.prototype.slice.call($('rvwDocHost').querySelectorAll('mark.rvw-mark'));
+            idxUbah = -1;
+            if (daftarUbah.length) { $('rvwDocHost').classList.add('rvw-lama'); $('rvwDocHost').classList.remove('rvw-fokus'); }
             ajbMenu = false; gambarBarAjuan(); gambarNavDock();
-            tulisNavUbah();
-        }
-        function tulisNavUbah() {
+            tulisNavUbah();
+        }
+        function tulisNavUbah() {
             var tb = $('rvwDnN'); if (tb) { tb.textContent = teksUbah(); }
-            var t = $('rvwChgT'); if (!t) { return; }
-            t.textContent = idxUbah < 0 ? daftarUbah.length + ' perubahan' : 'Perubahan ' + (idxUbah + 1) + ' dari ' + daftarUbah.length;
-        }
+        }
         function lompatKeMark(e) {
             var k = daftarUbah.indexOf(e); if (k < 0) { return; }
             idxUbah = k;
@@ -1775,19 +1808,18 @@
             e.classList.remove('rvw-flash'); void e.offsetWidth; e.classList.add('rvw-flash');
             tulisNavUbah();
         }
-        function lompatUbah(d) {
-            if (!daftarUbah.length) { return; }
-            idxUbah = (idxUbah < 0 && d < 0) ? daftarUbah.length - 1 : (idxUbah + d + daftarUbah.length) % daftarUbah.length;
-            var e = daftarUbah[idxUbah];
-            e.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
-            e.classList.remove('rvw-flash'); void e.offsetWidth; e.classList.add('rvw-flash');
-            tulisNavUbah();
-        }
+        function lompatUbah(d) {
+            if (!daftarUbah.length) { return; }
+            idxUbah = (idxUbah < 0 && d < 0) ? daftarUbah.length - 1 : (idxUbah + d + daftarUbah.length) % daftarUbah.length;
+            var e = daftarUbah[idxUbah];
+            e.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
+            e.classList.remove('rvw-flash'); void e.offsetWidth; e.classList.add('rvw-flash');
+            tulisNavUbah();
+        }
         function bangunDokumen(html) {
             var host = $('rvwDocHost');
             host.innerHTML = html;
             secs = {};
-            if ($('rvwChgNav')) { $('rvwChgNav').hidden = true; }
             var sheet = host.querySelector('#poDocSheet') || host.querySelector('.po-doc-sheet');
             if (!sheet) { return; }
             var cur = null;
@@ -1826,7 +1858,11 @@
             if (bolehTandai(p) && n.ronde === p.ronde) {
                 return '<div class="rvw-note st-' + n.state + '">' + top + '<div class="rvw-cek"><input type="checkbox" id="cn' + n.id + '" data-tandai="' + n.id + '"' + (n.state === 'selesai' ? ' checked' : '') + '><label for="cn' + n.id + '">' + asal + '<span class="rvw-note-text" style="display:inline;margin:0;">' + esc(n.teks) + '</span></label></div>' + (window.PoBalasan ? PoBalasan.html(n, bolehBalas(p, n), 'sl') : '') + '</div>';
             }
-            var acts = (ROLE === 'ppk' && n.state === 'draf') ? '<div class="rvw-note-acts"><button type="button" class="rvw-btn link red" data-note="' + n.id + '" data-nact="hapus">Hapus draf</button></div>' : '';
+            var acts = (ROLE === 'ppk' && n.state === 'draf') ? '<div class="rvw-note-acts"><button type="button" class="rvw-btn link" data-note="' + n.id + '" data-nact="ubah" title="Ubah catatan ini"><i class="bi bi-pencil-square"></i>Ubah</button><button type="button" class="rvw-btn link red" data-note="' + n.id + '" data-nact="hapus">Hapus draf</button></div>' : '';
+            if (ROLE === 'ppk' && n.state === 'draf' && editNid === n.id) {   // sedang mengubah draf: kotak isian menggantikan teks catatan
+                return '<div class="rvw-note st-' + n.state + '">' + top + '<div class="rvw-cmp"><textarea id="rvwEdText" maxlength="500" aria-label="Ubah catatan">' + esc(editTeks) + '</textarea><div class="err-msg" id="rvwEdErr" hidden>Catatan tidak boleh kosong.</div>' +
+                    '<div class="row2"><button type="button" class="rvw-btn sm" data-note="' + n.id + '" data-nact="ubah-batal">Batal</button><button type="button" class="rvw-btn pri sm" data-note="' + n.id + '" data-nact="ubah-simpan">Simpan perubahan</button></div></div></div>';
+            }
             return '<div class="rvw-note st-' + n.state + '">' + top + '<div class="rvw-note-text">' + asal + esc(n.teks) + '</div>' + acts + (window.PoBalasan ? PoBalasan.html(n, bolehBalas(p, n), 'sl') : '') + '</div>';
         }
         function composerHtml() {
@@ -2113,11 +2149,11 @@
         function openSheet(id) {
             flushCatatan();
             var tiket = ++openTicket;
-            current = id; detail = null; shTab = 'dok'; composer = null; secs = {}; berkas = null; berkasGalat = ''; dokBuka = {};
+            current = id; detail = null; shTab = 'dok'; composer = null; editNid = 0; secs = {}; berkas = null; berkasGalat = ''; dokBuka = {};
             var p = rowOf(id); if (!p) { return; }
             var bt = (BOOT && BOOT.id === id) ? BOOT : null; BOOT = null;
             $('rvwDocHost').innerHTML = bt ? '' : '<div class="rvw-loading">Memuat dokumen PO...</div>';
-            $('rvwUmum').innerHTML = ''; $('rvwUmum').hidden = true; $('rvwBanner').innerHTML = ''; $('rvwExtra').innerHTML = ''; ajbBuka = false; ajbMenu = false; daftarUbah = []; idxUbah = -1; $('rvwAjuBar').innerHTML = '';
+            $('rvwUmum').innerHTML = ''; $('rvwUmum').hidden = true; $('rvwBanner').innerHTML = ''; $('rvwExtra').innerHTML = ''; ajbBuka = false; ajbMenu = false; pitaBuka = false; daftarUbah = []; idxUbah = -1; $('rvwAjuBar').innerHTML = '';
             $('rvwDokPane').hidden = false; $('rvwBerkasPane').hidden = true;
             renderChrome();
             if (praTampil) { tampilkanSheet(); }   // dimuat lebih dulu (pra): panel baru tampil saat induk meminta
@@ -2156,7 +2192,7 @@
         }
         function closeSheet() {
             flushCatatan();
-            openTicket++; current = null; detail = null; composer = null; secs = {};
+            openTicket++; current = null; detail = null; composer = null; editNid = 0; secs = {};
             $('rvwScrim').classList.remove('open'); $('rvwSheet').classList.remove('open'); $('rvwSheet').setAttribute('aria-hidden', 'true');
             if (SOLO) { kabariInduk('tutup'); }
         }
@@ -2227,6 +2263,20 @@
         }
         function aksiCatatan(nid, aksi) {
             if (!current) { return; }
+            if (aksi === 'ubah') {
+                var cur = (detail ? detail.catatan : []).filter(function (n) { return n.id === nid; })[0]; if (!cur) { return; }
+                composer = null; editNid = nid; editTeks = cur.teks; renderNotes();
+                setTimeout(function () { var t = $('rvwEdText'); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); t.scrollIntoView({ block: 'nearest' }); } }, 0);
+                return;
+            }
+            if (aksi === 'ubah-batal') { editNid = 0; editTeks = ''; renderNotes(); return; }
+            if (aksi === 'ubah-simpan') {
+                var t = $('rvwEdText'); if (!t) { return; }
+                var v = t.value.trim();
+                if (!v) { t.classList.add('err'); $('rvwEdErr').hidden = false; t.focus(); return; }
+                post(URL_API(current, 'catatan/' + nid), { aksi: 'ubah', teks: v }).then(function (j) { editNid = 0; editTeks = ''; terapkanDetail(j); toast('Catatan diperbarui.'); }).catch(gagal);
+                return;
+            }
             post(URL_API(current, 'catatan/' + nid), { aksi: aksi }).then(terapkanDetail).catch(gagal);
         }
 
@@ -2238,6 +2288,8 @@
             window.PoBalasan.init({
                 kirim: function (nid, teks) { return post(URL_API(current, 'catatan/' + nid + '/balas'), { teks: teks }); },
                 terapkan: function (nid, bl) { if (detail) { detail.catatan.forEach(function (n) { if (n.id === nid) { n.balasan = bl; } }); } },
+                ubah: function (nid, bid, teks) { return post(URL_API(current, 'catatan/' + nid + '/balas/' + bid), { aksi: 'ubah', teks: teks }); },
+                hapus: function (nid, bid) { return post(URL_API(current, 'catatan/' + nid + '/balas/' + bid), { aksi: 'hapus' }); },
                 render: function () { renderNotes(); }
             });
         }
@@ -2278,7 +2330,8 @@
                 katim_kerja: [['Edit dan kirim revisi ke PPK BLU', 'Ketua Tim'], ['Verifikasi ulang', 'PPK BLU']],
                 ketupel_kerja: [['Edit dan kirim revisi', 'Ketua Pelaksana'], ['Review dan kirim ke PPK BLU', 'Ketua Tim'], ['Verifikasi ulang', 'PPK BLU']],
                 katim_review: [['Review dan kirim ke PPK BLU', 'Ketua Tim'], ['Verifikasi ulang', 'PPK BLU']],
-                selesai: []
+                selesai: [],
+                awal: [['Selesai di ' + p.awal_oleh + ' (' + p.awal_teks + ')', p.awal_oleh], ['Verifikasi atau minta revisi', 'PPK BLU']]
             }[p.state];
             h += nxt.map(function (x, i) { return '<li class="' + (i === 0 ? 'now' : 'todo') + '"><span class="ic"><i class="bi ' + (i === 0 ? 'bi-record-circle' : 'bi-circle') + '"></i></span><div class="tx"><div class="a">' + esc(x[0]) + '</div><div class="b">' + esc(x[1]) + (i === 0 ? ' &middot; sedang di sini' : ' &middot; menunggu') + '</div></div></li>'; }).join('');
             if (p.state === 'selesai') { h += '<li class="done fin"><span class="ic"><i class="bi bi-flag-fill"></i></span><div class="tx"><div class="a">Diverifikasi PPK BLU</div><div class="b">Tahap berikutnya menyusul</div></div></li>'; }
@@ -2306,8 +2359,8 @@
                 if (ad === 'menu') { ajbMenu = !ajbMenu; ajbBuka = false; gambarBarAjuan(); gambarNavDock(); }
                 else if (ad === 'prev') { lompatUbah(-1); }
                 else if (ad === 'next') { lompatUbah(1); }
-                else if (ad === 'lama') { $('rvwDocHost').classList.toggle('rvw-lama'); $('rvwChgLama').classList.toggle('on', $('rvwDocHost').classList.contains('rvw-lama')); gambarNavDock(); }
-                else if (ad === 'fokus') { $('rvwDocHost').classList.toggle('rvw-fokus'); $('rvwChgFok').classList.toggle('on', $('rvwDocHost').classList.contains('rvw-fokus')); gambarNavDock(); }
+                else if (ad === 'lama') { $('rvwDocHost').classList.toggle('rvw-lama'); gambarNavDock(); }
+                else if (ad === 'fokus') { $('rvwDocHost').classList.toggle('rvw-fokus'); gambarNavDock(); }
                 return;
             }
             var tg = e.target.closest ? e.target.closest('[data-ajb],[data-ajb-lihat]') : null;
@@ -2322,15 +2375,12 @@
             }
             var root = $('rvwRoot'); if (!root || !root.contains(e.target)) { return; }
             var t = e.target, el;
+            if ((el = t.closest('[data-pita]'))) { pitaBuka = !pitaBuka; var pp = curPo(); if (pp) { renderBanner(pp); } return; }
             if (t.closest('#rvwCS.err')) { simpanCatatan(); return; }
             if (t.closest('[data-mk-lihat]')) { bukaMapFv(); return; }
             if (t.closest('[data-mk-cetak]')) { var pm = curPo(); if (pm) { cetakMap(pm); } return; }
             if (t.closest('#rvwList a[href]')) { return; }
             if ((el = t.closest('#rvwTabs [data-tab]'))) { pilihTab(el.getAttribute('data-tab')); return; }
-            if (t.closest('#rvwChgPrev')) { lompatUbah(-1); return; }
-            if (t.closest('#rvwChgNext')) { lompatUbah(1); return; }
-            if (t.closest('#rvwChgLama')) { $('rvwChgLama').classList.toggle('on'); $('rvwDocHost').classList.toggle('rvw-lama', $('rvwChgLama').classList.contains('on')); return; }
-            if (t.closest('#rvwChgFok')) { $('rvwChgFok').classList.toggle('on'); $('rvwDocHost').classList.toggle('rvw-fokus', $('rvwChgFok').classList.contains('on')); return; }
             if ((el = t.closest('#rvwDd .rvw-dd-item[data-sub]'))) { var sb = el.getAttribute('data-sub'); if (tab !== 'perlu') { pilihTab('perlu'); } subP = sb; hal = 1; render(); return; }
             if ((el = t.closest('#rvwFoot [data-hal]'))) { var np = parseInt(el.getAttribute('data-hal'), 10); if (np >= 1) { hal = np; render(); } return; }
             if ((el = t.closest('[data-open]'))) { openSheet(parseInt(el.getAttribute('data-open'), 10)); return; }
@@ -2348,7 +2398,7 @@
                 return;
             }
             if ((el = t.closest('[data-addnote]'))) {
-                composer = el.getAttribute('data-addnote'); renderNotes();
+                composer = el.getAttribute('data-addnote'); editNid = 0; renderNotes();
                 setTimeout(function () { var c = $('rvwCmpText'); if (c) { c.focus(); c.scrollIntoView({ block: 'nearest' }); } }, 0); return;
             }
             if ((el = t.closest('[data-cmp]'))) { if (el.getAttribute('data-cmp') === 'simpan') { saveNote(); } else { composer = null; renderNotes(); } return; }
@@ -2365,6 +2415,7 @@
                 setCS('wait'); clearTimeout(csTimer); csTimer = setTimeout(simpanCatatan, 500);   // simpan otomatis 0,5 detik setelah berhenti mengetik
                 return;
             }
+            if (e.target.id === 'rvwEdText') { editTeks = e.target.value; if (e.target.value.trim()) { e.target.classList.remove('err'); if ($('rvwEdErr')) { $('rvwEdErr').hidden = true; } } }
             if (e.target.id === 'rvwCmpText' && e.target.classList.contains('err') && e.target.value.trim()) { e.target.classList.remove('err'); $('rvwCmpErr').hidden = true; }
             if (e.target.id === 'rvwDlgTx' && e.target.value.trim()) { e.target.classList.remove('err'); }
         });

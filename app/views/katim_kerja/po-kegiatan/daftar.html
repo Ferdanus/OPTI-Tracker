@@ -870,7 +870,7 @@
         var BULAN_PANJANG = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
         var SEKARANG = new Date(), BULAN_INI = SEKARANG.getMonth() + 1, TAHUN_INI = SEKARANG.getFullYear();
         var fBaca = '', fRevisi = '', fAlur = '', fBulan = '', fTahun = '', fJenis = '';
-        var tab = '', q = '', current = null, detail = null, shTab = 'dok', composer = null;
+        var tab = '', q = '', current = null, detail = null, shTab = 'dok', composer = null, editNid = 0, editTeks = '', editJenis = '';
         var openTicket = 0, secs = {}, berkas = null, berkasGalat = '', buktiMode = false, buktiSel = {}, buktiSibuk = false, alurPesan = [], alurMuat = false, alurStep = null, alurLast = '';
     
         function $(id) { return document.getElementById(id); }
@@ -1501,6 +1501,15 @@
             });
         }
         // Bandingkan dokumen sekarang dengan salinan terakhir yang ditinjau pengguna ini; kata yang berubah jadi merah, bagiannya diberi chip "Diubah".
+        // RAB dari Excel: penanda berkas di dokumen (data-rab-token). Berkas DIGANTI (token beda) = tidak disorot; berkas yang sama diedit = sel yang berubah disorot
+        function tokenRab(els) {
+            for (var i = 0; i < els.length; i++) {
+                var m = (els[i].matches && els[i].matches('[data-rab-token]')) ? els[i] : (els[i].querySelector ? els[i].querySelector('[data-rab-token]') : null);
+                if (m) { return m.getAttribute('data-rab-token') || ''; }
+            }
+            return '';
+        }
+        function berkasRabDiganti(lama, baru) { var a = tokenRab(lama || []), b = tokenRab(baru || []); return !!a && !!b && a !== b; }
         function terapkanTandaUbah(sheet) {
             CHG = {};
             if (!baselineHtml) { return; }
@@ -1517,6 +1526,7 @@
             Object.keys(secs).forEach(function (k) { live[k] = [secs[k].body]; });
             var jml = 0;
             Object.keys(live).forEach(function (k) {
+                if (k === 'rab' && berkasRabDiganti(gb[k], live[k])) { return; }   // file Excel RAB diganti: tidak disorot
                 var lt = ambilTokens(live[k]);
                 var bt = gb[k] ? ambilTokens(gb[k]).map(function (x) { return x.t; }) : [];
                 var hasil = bedaToken(bt, lt.map(function (x) { return x.t; }));
@@ -1564,12 +1574,17 @@
             var p = curPo();
             var tagTxt = n.state === 'draf' ? 'Draf, belum dikirim' : (n.state === 'terbuka' ? 'Perlu diperbaiki' : 'Sudah diperbaiki');
             var acts = '', skrg = n.ronde === p.ronde;
-            if (PJT_MODE && n.dari_pjt && n.state === 'draf') { acts = '<button type="button" class="rvw-btn link red" data-note="' + n.id + '" data-nact="pjthapus">Hapus catatan</button>'; }
-            if (ROLE === 'katim' && n.state === 'draf') { acts = '<button type="button" class="rvw-btn link red" data-note="' + n.id + '" data-nact="hapus">Hapus draf</button>'; }
+            var btnUbah = function (jenis) { return '<button type="button" class="rvw-btn link" data-note="' + n.id + '" data-nact="' + jenis + '" title="Ubah catatan ini"><i class="bi bi-pencil-square"></i>Ubah</button>'; };
+            var bisaUbah = false, jenisUbah = '';
+            if (PJT_MODE && n.dari_pjt && n.state === 'draf') { acts = btnUbah('pjtubah') + '<button type="button" class="rvw-btn link red" data-note="' + n.id + '" data-nact="pjthapus">Hapus catatan</button>'; bisaUbah = true; jenisUbah = 'pjt'; }
+            if (ROLE === 'katim' && n.state === 'draf') { acts = btnUbah('ubah') + '<button type="button" class="rvw-btn link red" data-note="' + n.id + '" data-nact="hapus">Hapus draf</button>'; bisaUbah = true; jenisUbah = 'katim'; }
             if (ROLE === 'katim' && p.status === 'direvisi' && skrg && n.state === 'selesai') { acts = '<button type="button" class="rvw-btn link" data-note="' + n.id + '" data-nact="buka">Buka kembali</button>'; }
             if (ROLE === 'katim' && p.status === 'direvisi' && skrg && n.state === 'terbuka') { acts = '<button type="button" class="rvw-btn link" data-note="' + n.id + '" data-nact="batalbuka">Batal buka kembali</button>'; }
             return '<div class="rvw-note st-' + n.state + '"><div class="rvw-note-top"><span class="rvw-av dark">' + esc(initials(n.oleh)) + '</span><b>' + esc(n.oleh) + '</b><span class="time">' + fmt(n.waktu) + '</span><span class="rvw-tag ' + n.state + '">' + tagTxt + '</span>' + (n.dari_pjt ? '<span class="rvw-tag pjt">Dari PJT</span>' : '') + '</div>' +
-                '<div class="rvw-note-text">' + esc(n.teks) + '</div>' + (acts && (!LIHAT || PJT_MODE) ? '<div class="rvw-note-acts">' + acts + '</div>' : '') + '</div>';
+                (bisaUbah && editNid === n.id && (!LIHAT || PJT_MODE)
+                    ? '<div class="rvw-cmp"><textarea id="rvwEdText" maxlength="500" aria-label="Ubah catatan">' + esc(editTeks) + '</textarea><div class="err-msg" id="rvwEdErr" hidden>Catatan tidak boleh kosong.</div>' +
+                      '<div class="row2"><button type="button" class="rvw-btn sm" data-note="' + n.id + '" data-nact="ubah-batal">Batal</button><button type="button" class="rvw-btn pri sm" data-note="' + n.id + '" data-nact="ubah-simpan">Simpan perubahan</button></div></div>'
+                    : '<div class="rvw-note-text">' + esc(n.teks) + '</div>' + (acts && (!LIHAT || PJT_MODE) ? '<div class="rvw-note-acts">' + acts + '</div>' : '')) + '</div>';
         }
         function composerHtml() {
             return '<div class="rvw-cmp"><textarea id="rvwCmpText" maxlength="500" placeholder="Tulis catatan revisi untuk bagian ini" aria-label="Catatan revisi"></textarea><div class="err-msg" id="rvwCmpErr" hidden>Catatan tidak boleh kosong.</div>' +
@@ -1640,7 +1655,7 @@
                 return;
             }
             var tiket = ++openTicket;
-            current = id; detail = null; shTab = 'dok'; composer = null; secs = {}; berkas = null; berkasGalat = ''; buktiMode = false; buktiSel = {}; dokBuka = {}; alurPesan = []; alurStep = null; alurLast = ''; alurMuat = false;
+            current = id; detail = null; shTab = 'dok'; composer = null; editNid = 0; secs = {}; berkas = null; berkasGalat = ''; buktiMode = false; buktiSel = {}; dokBuka = {}; alurPesan = []; alurStep = null; alurLast = ''; alurMuat = false;
             var p = rowOf(id); if (!p) { return; }
             $('rvwDocHost').innerHTML = '<div class="rvw-loading">Memuat dokumen PO...</div>';
             $('rvwUmum').innerHTML = ''; $('rvwUmum').hidden = true; $('rvwBanner').innerHTML = ''; $('rvwCatBawah').innerHTML = '';
@@ -1682,7 +1697,7 @@
                 if (baru) { kabariInduk('dibaca'); }
             }).catch(function () {});
         }
-        function closeSheet() {            openTicket++; current = null; detail = null; composer = null; secs = {};
+        function closeSheet() {            openTicket++; current = null; detail = null; composer = null; editNid = 0; secs = {};
             tutupFv();
             $('rvwScrim').classList.remove('open'); $('rvwSheet').classList.remove('open'); $('rvwSheet').setAttribute('aria-hidden', 'true');
             if (SOLO) { kabariInduk('tutup'); }
@@ -1763,6 +1778,20 @@
         }
         function doNote(nid, aksi) {
             if (!current) { return; }
+            if (aksi === 'ubah' || aksi === 'pjtubah') {   // mulai mengubah isi draf catatan
+                var cur = (detail ? (detail.catatan || []) : []).filter(function (n) { return n.id === nid; })[0]; if (!cur) { return; }
+                composer = null; editNid = nid; editTeks = cur.teks; editJenis = aksi === 'pjtubah' ? 'pjt' : 'katim'; renderNotes();
+                setTimeout(function () { var t = $('rvwEdText'); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); t.scrollIntoView({ block: 'nearest' }); } }, 0);
+                return;
+            }
+            if (aksi === 'ubah-batal') { editNid = 0; editTeks = ''; renderNotes(); return; }
+            if (aksi === 'ubah-simpan') {
+                var te = $('rvwEdText'); if (!te) { return; }
+                var v = te.value.trim();
+                if (!v) { te.classList.add('err'); $('rvwEdErr').hidden = false; te.focus(); return; }
+                post(URL_PO(current) + (editJenis === 'pjt' ? '/pjt-catatan/' : '/catatan/') + nid, { aksi: 'ubah', teks: v }).then(function (j) { editNid = 0; editTeks = ''; terapkanDetail(j); toast('Catatan diperbarui.'); }).catch(gagal);
+                return;
+            }
             if (aksi === 'pjthapus') { post(URL_PO(current) + '/pjt-catatan/' + nid, {}).then(terapkanDetail).catch(gagal); return; }
             post(URL_PO(current) + '/catatan/' + nid, { aksi: aksi }).then(terapkanDetail).catch(gagal);
         }
@@ -1780,6 +1809,7 @@
            PDF dibuat di server (GET /po-kegiatan/@id/unduh). Selama PO belum disetujui PPK BLU, PDF diberi watermark DRAFT. */
         function unduhPo() {
             if (!current) { return; }
+            if (window.optiUnduhPo) { window.optiUnduhPo(current); return; }   /* dialog pilihan tanda tangan; tanpa partial ini jatuh ke unduhan biasa di bawah */
             var a = document.createElement('a');
             a.href = BASE + '/po-kegiatan/' + current + '/unduh'; a.download = '';
             document.body.appendChild(a); a.click();
@@ -2323,7 +2353,7 @@
                 return;
             }
             if ((el = t.closest('[data-addnote]'))) {
-                composer = el.getAttribute('data-addnote'); renderNotes();
+                composer = el.getAttribute('data-addnote'); editNid = 0; renderNotes();
                 setTimeout(function () { var c = $('rvwCmpText'); if (c) { c.focus(); c.scrollIntoView({ block: 'nearest' }); } }, 0); return;
             }
             if ((el = t.closest('[data-cmp]'))) { if (el.getAttribute('data-cmp') === 'simpan') { saveNote(); } else { composer = null; renderNotes(); } return; }
@@ -2331,6 +2361,7 @@
             if ((el = t.closest('[data-act]'))) { if (!el.disabled) { doAct(el.getAttribute('data-act')); } return; }
         });
         document.addEventListener('input', function (e) {
+            if (e.target.id === 'rvwEdText') { editTeks = e.target.value; if (e.target.value.trim()) { e.target.classList.remove('err'); if ($('rvwEdErr')) { $('rvwEdErr').hidden = true; } } }
             if (e.target.id === 'rvwCmpText' && e.target.classList.contains('err') && e.target.value.trim()) { e.target.classList.remove('err'); $('rvwCmpErr').hidden = true; }
         });
         document.addEventListener('keydown', function (e) {

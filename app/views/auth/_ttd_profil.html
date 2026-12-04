@@ -61,30 +61,90 @@
     .ttdp-tebal .contoh i { display: block; width: 44px; border-radius: 99px; background: #1e3a8a; transition: height .12s; }
     .ttdp-drop { display: block; border: 2px dashed #94a3b8; border-radius: 12px; padding: 28px 16px; text-align: center; color: #64748b; cursor: pointer; transition: background .15s, border-color .15s; }
     .ttdp-drop:hover { background: #f8fafc; border-color: #334155; }
+
+    /* Role belum / tidak boleh memakai TTD digital: kartu redup, tombol disabel */
+    #ttdpKartu.ttdp-off .ttdp-stage { opacity: .55; }
+    #ttdpKartu.ttdp-off .ttdp-aksi .btn { cursor: not-allowed; }
+
+    /* Tata letak ringkas (B): kiri TTD + tombol, kanan kotak izin (saklar mata + dokumen mini) */
+    .ttdp-b .ttdp-split { gap: 20px; align-items: stretch; }
+    .ttdp-b .ttdp-half.l { display: flex; align-items: center; }
+    .ttdp-b .ttdp-half.r { display: flex; padding-left: 0; }
+    .ttdp-b .ttdp-half.r[hidden] { display: none; }
+    .ttdb-kiri { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; min-width: 0; }
+    .ttdb-info { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; min-width: 0; }
+    .ttdp-b .ttdp-half.l .ttdp-chk { height: 64px; width: 130px; min-height: 64px; padding: 4px; border-radius: 10px; flex: none; }
+    .ttdp-b .ttdp-half.l .ttdp-chk img { max-height: 54px; }
+    .ttdp-b .ttdp-judul { font-size: 1rem; }
+    .ttdp-b .ttdp-aksi { margin-top: 0; }
+    .ttdp-info { display: inline-flex; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid #94a3b8; color: #64748b; font: 700 11px/15px Georgia, serif; align-items: center; justify-content: center; cursor: help; position: relative; flex: none; background: #fff; }
+    .ttdp-info .tip { display: none; position: absolute; left: 24px; top: -6px; width: 300px; max-width: 72vw; background: #1e293b; color: #fff; border-radius: 8px; padding: 8px 10px; font: 400 12.5px/1.45 system-ui, sans-serif; z-index: 20; text-align: left; }
+    .ttdp-info:hover .tip, .ttdp-info:focus .tip { display: block; }
+
+    .ttdi-kotak { display: flex; gap: 14px; align-items: center; justify-content: space-between; border: 2px solid #e2e8f0; border-radius: 12px; padding: 10px 12px; transition: border-color .25s, background .25s; background: #fff; flex: 1; min-width: 0; }
+    .ttdi-kotak.on { border-color: #86efac; background: #ecfdf3; }
+    .ttdi-tx { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+    .ttdi-q { font-weight: 700; color: #1e293b; font-size: .9rem; margin: 0; }
+    .ttdi-ket { font-size: .8rem; color: #64748b; }
+    .ttdi-baris { display: flex; align-items: center; gap: 10px; }
+    .ttdi-lbl { font-weight: 700; min-width: 36px; transition: color .2s; }
+    .ttdi-kotak.on .ttdi-lbl { color: #16a34a; }
+    .ttdi-sw { position: relative; width: 56px; height: 28px; border-radius: 999px; border: 0; background: #cbd5e1; cursor: pointer; transition: background .25s; flex: none; padding: 0; }
+    .ttdi-sw i { position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.3); transition: left .25s cubic-bezier(.3,1.4,.5,1); display: flex; align-items: center; justify-content: center; }
+    .ttdi-sw.on { background: #16a34a; } .ttdi-sw.on i { left: 31px; }
+    .ttdi-sw svg { width: 13px; height: 13px; stroke: #64748b; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: stroke .2s; }
+    .ttdi-sw.on svg { stroke: #16a34a; }
+    .ttdi-sw .coret { transition: opacity .2s; } .ttdi-sw.on .coret { opacity: 0; }
+    .ttdi-sw:disabled { opacity: .6; cursor: wait; }
+    .ttdi-kt { width: 118px; background: #fff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 6px; text-align: center; font-family: "Times New Roman", Times, serif; color: #000; box-shadow: 0 1px 4px rgba(15,23,42,.1); flex: none; }
+    .ttdi-kt .j { font-weight: 700; font-size: 10px; line-height: 1.3; }
+    .ttdi-kt .rg { position: relative; height: 38px; display: flex; align-items: center; justify-content: center; }
+    .ttdi-kt .rg img { max-height: 34px; max-width: 90px; clip-path: inset(0 100% 0 0); transition: clip-path .9s ease; }
+    .ttdi-kt.on .rg img { clip-path: inset(0 0 0 0); }
+    .ttdi-kt .kos { position: absolute; font: italic 9.5px "Times New Roman", serif; color: #94a3b8; border: 1px dashed #cbd5e1; border-radius: 3px; padding: 1px 5px; transition: opacity .3s; }
+    .ttdi-kt.on .kos { opacity: 0; }
+    .ttdi-kt .n { font-weight: 700; font-size: 10px; text-decoration: underline; }
+    @media (prefers-reduced-motion: reduce) { .ttdi-kt .rg img, .ttdi-sw, .ttdi-sw i { transition: none !important; } }
 </style>
 
 <!-- ===== TTD DIGITAL (mulai) ===== -->
 <div class="card border-0 shadow-sm mt-4" id="ttdpKartu">
-    <div class="card-header bg-white py-3 border-bottom">
-        <h6 class="m-0 fw-bold text-dark"><i class="bi bi-pen text-primary me-2"></i>Tanda Tangan Digital</h6>
+    <div class="card-header bg-white py-3 border-bottom d-flex align-items-center gap-2">
+        <h6 class="m-0 fw-bold text-dark"><i class="bi bi-pen text-primary me-2"></i>Tanda Tangan Digital<span class="badge bg-warning-subtle text-warning-emphasis ms-2 align-middle" id="ttdpSoon" hidden>Segera hadir</span></h6>
+        <span class="ttdp-info" tabindex="0" aria-label="Keterangan">i<span class="tip">Buat sekali (gambar langsung di layar atau upload foto), lalu otomatis dipakai di dokumen PO yang kamu approve. TTD hanya tampil di dokumen setelah kamu menekan Approve. Berkas disimpan di folder privat, tidak bisa dibuka orang lain lewat alamat web.</span></span>
+        <span class="ttdp-aktif ms-auto" id="ttdpAktif" hidden><i></i>Aktif</span>
     </div>
     <div class="card-body p-4">
-        <p class="text-muted small mb-4">Buat sekali (gambar langsung di layar atau upload foto), lalu otomatis dipakai di dokumen PO yang kamu approve. TTD hanya tampil di dokumen setelah kamu menekan Approve. Berkas disimpan di folder privat, tidak bisa dibuka orang lain lewat alamat web.</p>
+        <p class="text-muted small mb-3" id="ttdpIntro" hidden></p>
 
         <div class="ttdp-stage" id="ttdpStage">
-            <!-- Sisi depan: dibagi dua sejajar -->
+            <!-- Sisi depan: kiri TTD + tombol, kanan izin tampil (tata letak ringkas) -->
             <div class="ttdp-face ttdp-front" id="ttdpFront">
-                <div class="ttdp-split">
+                <div class="ttdp-split ttdp-b">
                     <div class="ttdp-half l">
-                        <div class="ttdp-chk" id="ttdpSaved"><span class="text-muted small" id="ttdpSavedKosong">Belum ada TTD tersimpan.</span><img id="ttdpSavedImg" alt="TTD tersimpan" hidden></div>
+                        <div class="ttdb-kiri">
+                            <div class="ttdp-chk" id="ttdpSaved"><span class="text-muted small" id="ttdpSavedKosong">Belum ada TTD tersimpan.</span><img id="ttdpSavedImg" alt="TTD tersimpan" hidden></div>
+                            <div class="ttdb-info">
+                                <div class="ttdp-judul" id="ttdpJudulV">Belum ada TTD</div>
+                                <span class="text-muted small" id="ttdpMeta">Buat sekali, dipakai di semua PO.</span>
+                                <div class="ttdp-aksi" id="ttdpAksi" hidden>
+                                    <button type="button" class="btn btn-dark btn-sm fw-semibold" id="ttdpBuka" disabled><i class="bi bi-plus-lg me-1"></i>Buat TTD</button>
+                                    <button type="button" class="btn btn-outline-danger btn-sm" id="ttdpHapus" hidden><i class="bi bi-trash me-1"></i>Hapus</button>
+                                </div>
+                            </div>
+                        </div>
                     </div>
-                    <div class="ttdp-half r">
-                        <span class="ttdp-aktif" id="ttdpAktif" hidden><i></i>Aktif</span>
-                        <div class="ttdp-judul" id="ttdpJudulV">Belum ada TTD</div>
-                        <span class="text-muted small" id="ttdpMeta">Buat sekali, dipakai di semua PO.</span>
-                        <div class="ttdp-aksi">
-                            <button type="button" class="btn btn-dark fw-semibold" id="ttdpBuka"><i class="bi bi-plus-lg me-1"></i>Buat TTD</button>
-                            <button type="button" class="btn btn-outline-danger" id="ttdpHapus" hidden><i class="bi bi-trash me-1"></i>Hapus</button>
+                    <div class="ttdp-half r" id="ttdiBlok" hidden>
+                        <div class="ttdi-kotak" id="ttdiKotak">
+                            <div class="ttdi-tx">
+                                <p class="ttdi-q">Apakah TTD diizinkan dimunculkan di sistem?</p>
+                                <div class="ttdi-baris">
+                                    <button type="button" class="ttdi-sw" id="ttdiSw" aria-label="Izinkan TTD tampil di dokumen orang lain"><i><svg viewBox="0 0 24 24"><path d="M1.5 12S5.5 5 12 5s10.500 7 10.500 7-4 7-10.500 7S1.500 12 1.500 12z"/><circle cx="12" cy="12" r="3"/><path class="coret" d="M3 3l18 18"/></svg></i></button>
+                                    <span class="ttdi-lbl" id="ttdiLbl">Tidak</span>
+                                </div>
+                                <div class="ttdi-ket" id="ttdiKet"></div>
+                            </div>
+                            <div class="ttdi-kt" id="ttdiKt" aria-hidden="true"><div class="j" id="ttdiJab"></div><div class="rg"><span class="kos">( kolom kosong )</span><img id="ttdiImg" alt=""></div><div class="n" id="ttdiNama"></div></div>
                         </div>
                     </div>
                 </div>
@@ -157,6 +217,7 @@
     var BASE = '{{ @BASE }}', CSRF = '{{ @csrf_token }}';
     var $ = function (id) { return document.getElementById(id); };
     var ada = false, mode = 'g', raw = null, rawFile = null, sibuk = false, hapusT = 0;
+    var peran = '', izin = true, jab1 = '', jab2 = '';
 
     function pesan(t, ok) { var el = $('ttdpPesan'); el.textContent = t || ''; el.className = 'small mt-3 ' + (ok ? 'text-success fw-semibold' : 'text-danger'); }
     function fmtTgl(detik) {
@@ -175,19 +236,72 @@
             .then(function (r) { return r.json(); })
             .then(function (j) {
                 ada = !!(j && j.ada);
+                peran = (j && j.peran) || 'nonaktif'; izin = !(j && j.izin === false); jab1 = (j && j.jab1) || ''; jab2 = (j && j.jab2) || '';
                 var img = $('ttdpSavedImg');
                 img.hidden = !ada; $('ttdpSavedKosong').hidden = ada; $('ttdpHapus').hidden = !ada; $('ttdpAktif').hidden = !ada;
                 $('ttdpMeta').textContent = ada ? fmtTgl(j.versi || 0) : 'Buat sekali, dipakai di semua PO.';
                 img.classList.remove('ttdp-tulis');
                 if (ada) { img.src = BASE + '/profil/ttd/gambar?v=' + (j.versi || Date.now()); if (animasi) { void img.offsetWidth; img.classList.add('ttdp-tulis'); } }
                 teksTombol();
-                if (!ada && bukaBilaKosong) { buka(true); } else { fit(); }
+                terapkanPeran();
+                if (!ada && bukaBilaKosong && peran === 'aktif') { buka(true); } else { fit(); }
+                segarIzin(true);
             }).catch(function () { fit(); });
     }
+
+    // ===== Role: aktif (Ketua Tim, PPK, Keuangan) / segera (Kepala) / nonaktif (lainnya) =====
+    function terapkanPeran() {
+        var aktif = peran === 'aktif';
+        $('ttdpAksi').hidden = false;
+        $('ttdpBuka').disabled = !aktif; $('ttdpHapus').disabled = !aktif;
+        $('ttdpKartu').classList.toggle('ttdp-off', !aktif);
+        $('ttdpSoon').hidden = peran !== 'segera';
+        if (!aktif) {
+            $('ttdpIntro').textContent = peran === 'segera' ? 'Tanda tangan digital untuk Kepala segera hadir.' : 'Tanda tangan digital hanya tersedia untuk Ketua Tim, PPK, dan Keuangan.';
+            $('ttdpIntro').hidden = false;
+            $('ttdpMeta').textContent = peran === 'segera' ? 'Segera hadir.' : 'Tidak tersedia untuk role kamu.';
+            $('ttdpJudulV').textContent = 'Belum tersedia';
+        }
+    }
+
+    // ===== Izin tampil di dokumen orang lain (saklar mata + dokumen mini) =====
+    function gambarIzin(animasi) {
+        var on = izin;
+        $('ttdiKotak').classList.toggle('on', on); $('ttdiSw').classList.toggle('on', on);
+        $('ttdiLbl').textContent = on ? 'Ya' : 'Tidak';
+        $('ttdiKet').textContent = on ? 'Ya, TTD kamu muncul di dokumen yang dicetak atau diunduh orang lain.' : 'Tidak, TTD kamu tidak muncul di dokumen orang lain. Di dokumen yang kamu unduh sendiri, TTD tetap bisa dipakai.';
+        var kt = $('ttdiKt');
+        if (animasi) { kt.classList.remove('on'); void kt.offsetWidth; }
+        kt.classList.toggle('on', on);
+    }
+    function segarIzin(animasi) {
+        var tampil = peran === 'aktif' && ada;
+        $('ttdiBlok').hidden = !tampil;
+        if (!tampil) { fit(); return; }
+        var inp = document.querySelector('input[name=nama_user]');
+        $('ttdiJab').innerHTML = esc2(jab1) + '<br>' + esc2(jab2);
+        $('ttdiNama').textContent = (inp && inp.value.trim()) || 'Nama kamu';
+        var src = $('ttdpSavedImg').getAttribute('src'); if (src && $('ttdiImg').getAttribute('src') !== src) { $('ttdiImg').src = src; }
+        gambarIzin(animasi);
+        fit();
+    }
+    function esc2(t) { return String(t).replace(/[&<>"]/g, function (m) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]; }); }
+    $('ttdiSw').addEventListener('click', function () {
+        var sw = this, lama = izin;
+        if (sw.disabled || peran !== 'aktif') { return; }
+        izin = !izin; gambarIzin(false); sw.disabled = true;
+        var fd = new URLSearchParams(); fd.append('csrf_token', CSRF); fd.append('izin', izin ? '1' : '0');
+        fetch(BASE + '/profil/ttd/izin', { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
+            .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+            .then(function (o) { if (!o.ok || !o.j.ok) { throw new Error((o.j && o.j.pesan) || 'Gagal menyimpan pengaturan.'); } pesan('Pengaturan disimpan.', true); })
+            .catch(function (e) { izin = lama; gambarIzin(false); pesan(e.message || 'Gagal menyimpan pengaturan.'); })
+            .then(function () { sw.disabled = false; });
+    });
 
     // ===== Buka / tutup form (tirai terbelah) =====
     function buka(b) {
         $('ttdpStage').classList.toggle('open', b);
+        segarIzin(!b);
         if (b) { resetEditor(); pesan(''); setTimeout(ukuranPad, 60); setTimeout(ukuranPad, 740); }
         fit(); setTimeout(fit, 80); setTimeout(fit, 740);
     }

@@ -199,6 +199,9 @@
             if (slotDef.key === 'ketua' && kd.length) {   // Ketua Tim layanan ini tampil paling atas
                 saran = saran.filter(function (d) { return namaKetuaCocok(d, kd); }).concat(saran.filter(function (d) { return !namaKetuaCocok(d, kd); }));
             }
+            // Hanya pejabat yang disarankan untuk kolom ini (revisi: "Pejabat lain" tidak ditampilkan). Halaman BAST tetap menampilkan semua pejabat.
+            // Kalau suatu kolom tidak punya saran sama sekali, semua pejabat tetap tampil supaya kolomnya tidak buntu.
+            if (saran.length && !window.PTD_UTAMA_MENGETAHUI) { lain = []; }
             tampil = saran.concat(lain);
             if (!tampil.length) { lst.innerHTML = '<div class="ptd-info">Pejabat atau jabatan tidak ditemukan</div>'; return; }
             var h = '';

@@ -1330,6 +1330,7 @@
        PDF dibuat di server (GET /po-kegiatan/@id/unduh). Selama PO belum disetujui PPK BLU, PDF diberi watermark DRAFT. */
     function unduhPo() {
         if (!current) { return; }
+        if (window.optiUnduhPo) { window.optiUnduhPo(current); return; }   /* dialog pilihan tanda tangan; tanpa partial ini jatuh ke unduhan biasa di bawah */
         var a = document.createElement('a');
         a.href = BASE + '/po-kegiatan/' + current + '/unduh'; a.download = '';
         document.body.appendChild(a); a.click();
