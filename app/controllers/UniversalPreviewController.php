@@ -109,12 +109,13 @@ class UniversalPreviewController extends Controller
                 return;
             }
 
-            // 4. Pola Surat Penawaran: /order/@id/penawaran/cetak ATAU /surat-penawaran/@id/cetak
-            if (preg_match('#(?:order/(\d+)/penawaran/cetak|surat-penawaran/(\d+)/cetak|penawaran/cetak/(\d+))#i', $path, $m)) {
+            // 4. Pola Surat Penawaran: /order/@id/penawaran/(cetak|pdf) ATAU /surat-penawaran/@id/(cetak|pdf)
+            if (preg_match('#(?:order/(\d+)/penawaran/(?:cetak|pdf)|surat-penawaran/(\d+)/(?:cetak|pdf)|penawaran/cetak/(\d+))#i', $path, $m)) {
+                $isSpRoute = !empty($m[2]);
                 $orderOrSpId = (int)(!empty($m[1]) ? $m[1] : (!empty($m[2]) ? $m[2] : $m[3]));
                 $spIdExplicit = (int)($query['id'] ?? 0);
                 $useKop = !isset($query['kop']) || ($query['kop'] !== '0' && $query['kop'] !== 'tanpa_kop');
-                $this->handleSuratPenawaran($orderOrSpId, $spIdExplicit, $useKop, $query);
+                $this->handleSuratPenawaran($orderOrSpId, $spIdExplicit, $useKop, $query, $isSpRoute);
                 return;
             }
 
@@ -409,7 +410,7 @@ class UniversalPreviewController extends Controller
      * Pratinjau Surat Penawaran Resmi BBSPJIS
      * Render langsung dari Dompdf / generator sistem agar realtime dan bebas intercept download
      */
-    protected function handleSuratPenawaran($orderOrSpId, $spIdExplicit = 0, $useKop = true, array $queryParams = [])
+    protected function handleSuratPenawaran($orderOrSpId, $spIdExplicit = 0, $useKop = true, array $queryParams = [], bool $isSpRoute = false)
     {
         $spController = new SuratPenawaranController();
         $f3 = \Base::instance();
@@ -417,20 +418,38 @@ class UniversalPreviewController extends Controller
         $spModel = new SuratPenawaran($this->db);
         $orderModel = new OrderLayanan($this->db);
 
-        $order = $orderModel->getDetail($orderOrSpId);
+        $order = null;
         $sp = null;
 
-        if ($order) {
-            if ($spIdExplicit > 0) {
-                $sp = $spModel->getById($spIdExplicit);
+        if ($spIdExplicit > 0) {
+            $sp = $spModel->getById($spIdExplicit);
+            if ($sp && !empty($sp['order_id'])) {
+                $order = $orderModel->getDetail((int)$sp['order_id']);
             }
-            if (!$sp) {
-                $sp = $spModel->getByOrderId($orderOrSpId);
+            if (!$order && $orderOrSpId > 0) {
+                $order = $orderModel->getDetail($orderOrSpId);
             }
-        } else {
+        } elseif ($isSpRoute) {
+            // Route /surat-penawaran/@id/(pdf|cetak) -> @id adalah sp.id (bukan order_id)
             $sp = $spModel->getById($orderOrSpId);
             if ($sp && !empty($sp['order_id'])) {
                 $order = $orderModel->getDetail((int)$sp['order_id']);
+            }
+            if (!$sp) {
+                $order = $orderModel->getDetail($orderOrSpId);
+                if ($order) {
+                    $sp = $spModel->getByOrderId($orderOrSpId);
+                }
+            }
+        } else {
+            $order = $orderModel->getDetail($orderOrSpId);
+            if ($order) {
+                $sp = $spModel->getByOrderId($orderOrSpId);
+            } else {
+                $sp = $spModel->getById($orderOrSpId);
+                if ($sp && !empty($sp['order_id'])) {
+                    $order = $orderModel->getDetail((int)$sp['order_id']);
+                }
             }
         }
 

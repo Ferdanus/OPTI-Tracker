@@ -1092,6 +1092,79 @@
             box-shadow: 0 2px 6px rgba(225, 29, 72, 0.45);
         }
 
+        /* Highlight global baris tabel yang perlu dikerjakan user yang login (seragam dengan Daftar Order) */
+        tr.row-user-task,
+        tr.row-user-task > td {
+            background-color: #edf3f8 !important;
+        }
+        tr.row-user-task:hover > td {
+            background-color: #e2ecf5 !important;
+        }
+
+        /* Tombol filter "Tugas Saya di Tab Ini" global (seragam dengan Daftar Order) */
+        .btn-filter-tugas-saya {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            padding: 0.2rem 0.55rem !important;
+            font-size: 0.74rem !important;
+            font-weight: 600 !important;
+            line-height: 1.2 !important;
+            border-radius: 9999px !important;
+            border: 1px solid #cbd5e1 !important;
+            color: #475569 !important;
+            background-color: #ffffff !important;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03) !important;
+            transition: all 0.15s ease-in-out !important;
+            cursor: pointer;
+            user-select: none;
+            text-decoration: none;
+        }
+        .btn-filter-tugas-saya i {
+            font-size: 0.72rem;
+            color: #64748b;
+            transition: color 0.15s ease;
+        }
+        .btn-filter-tugas-saya:hover {
+            color: #0f172a !important;
+            background-color: #f8fafc !important;
+            border-color: #94a3b8 !important;
+        }
+        .btn-filter-tugas-saya:hover i {
+            color: #0f172a;
+        }
+        .btn-filter-tugas-saya.is-filtering {
+            background-color: #1e293b !important;
+            border-color: #1e293b !important;
+            color: #ffffff !important;
+            box-shadow: 0 1px 3px rgba(30, 41, 59, 0.2) !important;
+        }
+        .btn-filter-tugas-saya.is-filtering i {
+            color: #ffffff !important;
+        }
+        .btn-filter-tugas-saya .task-filter-count-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 17px;
+            height: 17px;
+            padding: 0 4px;
+            border-radius: 9999px;
+            font-size: 0.65rem;
+            font-weight: 700;
+            line-height: 1;
+            background-color: #1e293b;
+            color: #ffffff;
+            transition: all 0.15s ease;
+        }
+        .btn-filter-tugas-saya:hover .task-filter-count-badge {
+            background-color: #0f172a;
+        }
+        .btn-filter-tugas-saya.is-filtering .task-filter-count-badge {
+            background-color: #ffffff !important;
+            color: #1e293b !important;
+        }
+
         .user-avatar {
             width: 32px;
             height: 32px;
@@ -5698,7 +5771,136 @@
             });
         })();
     </script>
+
     <!-- Dialog pilihan tanda tangan saat unduh / cetak PO OPTI (dua kartu: dengan / tanpa ttd) -->
     <include href="katim_kerja/po-kegiatan/_ttd_unduh.html" />
+
+    <script>
+        /* Auto-inject tombol filter "Tugas Saya di Tab Ini" untuk semua halaman tabel yang memiliki baris tr.row-user-task */
+        (function () {
+            function getScopeRows(card) {
+                var activePane = card.querySelector('.tab-pane.show.active') || card.querySelector('.tab-pane.active');
+                var scope = activePane || card;
+                return Array.prototype.slice.call(scope.querySelectorAll('.table-responsive tbody tr'));
+            }
+
+            function syncCardTaskFilter(card, resetFilter) {
+                var wrapper = card.querySelector('.filter-tabs-wrapper');
+                if (!wrapper) return;
+                if (card.querySelector('#btnFilterTugasSaya')) return;
+
+                var rows = getScopeRows(card);
+                var taskRows = rows.filter(function (r) { return r.classList.contains('row-user-task'); });
+                var count = taskRows.length;
+
+                var btn = wrapper.querySelector('.btn-filter-tugas-saya-auto');
+                if (count === 0) {
+                    if (btn) {
+                        btn.classList.remove('is-filtering');
+                        var icHide = btn.querySelector('i');
+                        if (icHide) icHide.className = 'bi bi-funnel';
+                        btn.style.display = 'none';
+                    }
+                    if (resetFilter) {
+                        rows.forEach(function (r) { r.style.display = ''; });
+                    }
+                    return;
+                }
+
+                if (!btn) {
+                    btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'btn-filter-tugas-saya btn-filter-tugas-saya-auto';
+                    btn.innerHTML = '<i class="bi bi-funnel"></i><span>Tugas Saya di Tab Ini</span><span class="task-filter-count-badge">0</span>';
+
+                    wrapper.classList.add('d-flex', 'justify-content-between', 'align-items-center', 'flex-wrap', 'gap-2');
+                    var rightSlot = wrapper.querySelector('.task-filter-right-slot');
+                    if (!rightSlot) {
+                        var lastChild = wrapper.lastElementChild;
+                        if (lastChild && lastChild.tagName === 'SPAN' && /total/i.test(lastChild.textContent || '')) {
+                            rightSlot = document.createElement('div');
+                            rightSlot.className = 'd-flex align-items-center gap-2 flex-wrap task-filter-right-slot';
+                            wrapper.insertBefore(rightSlot, lastChild);
+                            rightSlot.appendChild(btn);
+                            rightSlot.appendChild(lastChild);
+                        } else {
+                            rightSlot = document.createElement('div');
+                            rightSlot.className = 'd-flex align-items-center gap-2 flex-wrap task-filter-right-slot ms-auto';
+                            rightSlot.appendChild(btn);
+                            wrapper.appendChild(rightSlot);
+                        }
+                    } else {
+                        rightSlot.insertBefore(btn, rightSlot.firstChild);
+                    }
+
+                    btn.addEventListener('click', function () {
+                        var isFiltering = btn.classList.toggle('is-filtering');
+                        var ic = btn.querySelector('i');
+                        if (ic) ic.className = isFiltering ? 'bi bi-funnel-fill' : 'bi bi-funnel';
+
+                        var curRows = getScopeRows(card);
+                        var vis = 0;
+                        curRows.forEach(function (row) {
+                            if (isFiltering) {
+                                if (row.classList.contains('row-user-task')) {
+                                    row.style.display = '';
+                                    vis++;
+                                } else {
+                                    row.style.display = 'none';
+                                }
+                            } else {
+                                row.style.display = '';
+                                vis++;
+                            }
+                        });
+
+                        var totalEl = wrapper.querySelector('#proposalTotalCount, #totalCountDisplay, .task-filter-right-slot span strong');
+                        if (totalEl) {
+                            totalEl.textContent = String(vis);
+                        }
+                    });
+                }
+
+                if (resetFilter && btn.classList.contains('is-filtering')) {
+                    btn.classList.remove('is-filtering');
+                    var icReset = btn.querySelector('i');
+                    if (icReset) icReset.className = 'bi bi-funnel';
+                    rows.forEach(function (r) { r.style.display = ''; });
+                }
+
+                var badge = btn.querySelector('.task-filter-count-badge');
+                if (badge) badge.textContent = String(count);
+                btn.title = 'Klik untuk memfilter dan hanya menampilkan ' + count + ' tugas Anda pada tab ini';
+                btn.style.display = 'inline-flex';
+            }
+
+            function refreshAllTaskFilters(resetFilter) {
+                document.querySelectorAll('.card').forEach(function (card) {
+                    if (card.querySelector('.filter-tabs-wrapper') && card.querySelector('.table-responsive tbody')) {
+                        syncCardTaskFilter(card, !!resetFilter);
+                    }
+                });
+            }
+
+            document.addEventListener('DOMContentLoaded', function () {
+                refreshAllTaskFilters(false);
+
+                document.addEventListener('shown.bs.tab', function () {
+                    refreshAllTaskFilters(true);
+                });
+
+                document.querySelectorAll('.card .table-responsive tbody').forEach(function (tbody) {
+                    var card = tbody.closest('.card');
+                    if (!card || card.querySelector('#btnFilterTugasSaya')) return;
+                    if (typeof MutationObserver !== 'undefined') {
+                        var obs = new MutationObserver(function () {
+                            syncCardTaskFilter(card, true);
+                        });
+                        obs.observe(tbody, { childList: true });
+                    }
+                });
+            });
+        })();
+    </script>
 </body>
 </html>

@@ -305,7 +305,7 @@
                             <check if="{{ @daftar_aktif && count(@daftar_aktif) > 0 }}">
                                 <true>
                                     <repeat group="{{ @daftar_aktif }}" value="{{ @sp }}" key="{{ @i }}">
-                                        <tr>
+                                        <tr class="{{ !empty(@sp.is_user_task) ? 'row-user-task' : '' }}">
                                             <td class="text-muted small text-center">{{ @i + 1 }}</td>
                                             <td>
                                                 <div class="fw-bold font-monospace text-dark">{{ @sp.nomor_surat }}</div>
@@ -472,7 +472,7 @@
                             <check if="{{ @daftar_nego && count(@daftar_nego) > 0 }}">
                                 <true>
                                     <repeat group="{{ @daftar_nego }}" value="{{ @sp }}" key="{{ @i }}">
-                                        <tr>
+                                        <tr class="{{ !empty(@sp.is_user_task) ? 'row-user-task' : '' }}">
                                             <td class="text-muted small text-center">{{ @i + 1 }}</td>
                                             <td>
                                                 <div class="fw-bold font-monospace text-dark">{{ @sp.nomor_surat }}</div>
@@ -599,7 +599,7 @@
                             <check if="{{ @daftar_deal && count(@daftar_deal) > 0 }}">
                                 <true>
                                     <repeat group="{{ @daftar_deal }}" value="{{ @sp }}" key="{{ @i }}">
-                                        <tr>
+                                        <tr class="{{ !empty(@sp.is_user_task) ? 'row-user-task' : '' }}">
                                             <td class="text-muted small text-center">{{ @i + 1 }}</td>
                                             <td>
                                                 <div class="fw-bold font-monospace text-dark">{{ @sp.nomor_surat }}</div>
@@ -826,7 +826,7 @@
                             <check if="{{ @daftar_semua && count(@daftar_semua) > 0 }}">
                                 <true>
                                     <repeat group="{{ @daftar_semua }}" value="{{ @sp }}" key="{{ @i }}">
-                                        <tr>
+                                        <tr class="{{ !empty(@sp.is_user_task) ? 'row-user-task' : '' }}">
                                             <td class="text-muted small text-center">{{ @i + 1 }}</td>
                                             <td>
                                                 <div class="fw-bold font-monospace text-dark">{{ @sp.nomor_surat }}</div>

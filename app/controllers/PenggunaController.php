@@ -268,6 +268,14 @@ class PenggunaController extends Controller {
                 'category' => 'manajemen',
                 'desc' => 'Layanan informasi publik, sub tim humas & publikasi balai'
             ),
+            'kepala_balai' => array(
+                'label' => 'Kepala Balai (Ka BB)',
+                'badge_class' => 'role-badge role-badge-ppk',
+                'badge_style' => '',
+                'icon' => 'bi-award-fill',
+                'category' => 'pejabat',
+                'desc' => 'Kepala Balai Besar (Ka BB) — Pimpinan Balai'
+            ),
             'ppk' => array(
                 'label' => 'PPK',
                 'badge_class' => 'role-badge role-badge-ppk',
@@ -417,7 +425,10 @@ class PenggunaController extends Controller {
             'pic_proposal_lingkungan'   => 'tim_kerja_lingkungan',
             'penanggung_jawab_teknis_lingkungan' => 'pjt_lingkungan',
             'kalab_lingkungan'          => 'kepala_lab_lingkungan',
-            'kepala_lab'                => 'kepala_lab_lingkungan'
+            'kepala_lab'                => 'kepala_lab_lingkungan',
+            'ka_bb'                     => 'kepala_balai',
+            'kabb'                      => 'kepala_balai',
+            'kepala_balai_besar'        => 'kepala_balai'
         );
         return $roleAliases[$roleKey] ?? $roleKey;
     }
@@ -548,6 +559,7 @@ class PenggunaController extends Controller {
         $countPo = 0;
 
         $strukturalRoleMap = array(
+            3   => 'kepala_balai',
             170 => 'ketua_tim_selulosa',
             180 => 'tim_kerja_selulosa',
             190 => 'ketua_tim_lingkungan',
@@ -806,6 +818,12 @@ class PenggunaController extends Controller {
                 'title' => 'Uji Profisiensi',
                 'lead_roles' => array('ketua_tim_profisiensi'),
                 'sub_roles' => array('pic_po_profisiensi')
+            ),
+            'kepala_balai' => array(
+                'key' => 'kepala_balai',
+                'title' => 'Kepala Balai Besar (Ka BB)',
+                'lead_roles' => array('kepala_balai'),
+                'sub_roles' => array()
             ),
             'ppk' => array(
                 'key' => 'ppk',
@@ -1192,6 +1210,11 @@ class PenggunaController extends Controller {
         } elseif ($siOpti === 'humas') {
             $roleOpti = 'humas';
             $layanan = 'semua';
+        } elseif ($siOpti === 'kepala_balai') {
+            $roleOpti = 'kepala_balai';
+            $layanan = 'semua';
+            $aksesOpti = 1;
+            $aksesPo = 1;
         } elseif ($siOpti === 'ppk') {
             $roleOpti = 'ppk';
             $layanan = 'semua';
@@ -1294,6 +1317,11 @@ class PenggunaController extends Controller {
         } elseif ($siOpti === 'humas') {
             $roleOpti = 'humas';
             $layanan = 'semua';
+        } elseif ($siOpti === 'kepala_balai') {
+            $roleOpti = 'kepala_balai';
+            $layanan = 'semua';
+            $aksesOpti = 1;
+            $aksesPo = 1;
         } elseif ($siOpti === 'ppk') {
             $roleOpti = 'ppk';
             $layanan = 'semua';

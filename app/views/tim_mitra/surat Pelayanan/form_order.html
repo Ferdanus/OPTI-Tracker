@@ -4875,28 +4875,7 @@ function hapusLampiranUser(silent) {
 }
 
 async function unduhSpPdf(withKop) {
-    var params = new URLSearchParams();
-    var spId = '{{ @sp_existing && @sp_existing.id ? @sp_existing.id : 0 }}';
-    if (spId && spId !== '0') {
-        params.append('id', spId);
-    }
-    params.append('kop', withKop ? '1' : '0');
-    params.append('t', Date.now());
-
-    var fieldNames = [
-        'nomor_surat', 'tanggal_surat', 'perusahaan', 'nama', 'alamat',
-        'hal', 'lampiran_teks', 'nominal_penawaran', 'durasi_hari', 'durasi_satuan',
-        'ruang_lingkup', 'jadwal_pelaksanaan', 'catatan_sampel',
-        'jabatan_pejabat', 'pejabat_nama', 'spm_layanan', 'permintaan_melalui'
-    ];
-    fieldNames.forEach(function(fieldName) {
-        var el = document.querySelector('[name="' + fieldName + '"]');
-        if (el && el.value !== undefined && el.value.trim() !== '') {
-            params.append(fieldName, el.value.trim());
-        }
-    });
-
-    var pdfUrl = '{{ @BASE }}/order/{{ @order.id }}/penawaran/cetak?' + params.toString();
+    var pdfUrl = buildLiveSpPdfUrl(withKop);
 
     if (typeof Swal !== 'undefined') {
         Swal.fire({
@@ -4985,8 +4964,9 @@ function unduhSpWord() {
         'ruang_lingkup', 'jadwal_pelaksanaan', 'catatan_sampel',
         'jabatan_pejabat', 'pejabat_nama', 'spm_layanan', 'permintaan_melalui'
     ];
+    var spFormWord = document.getElementById('formPenawaranOrder') || document;
     fieldNames.forEach(function(fieldName) {
-        var input = document.querySelector('[name="' + fieldName + '"]');
+        var input = spFormWord.querySelector('[name="' + fieldName + '"]');
         if (input) {
             var hidden = document.createElement('input');
             hidden.type = 'hidden';
@@ -5059,13 +5039,7 @@ function bukaModalCetakKop() {
     }
 }
 
-async function eksekusiCetakSp(withKop) {
-    var modalEl = document.getElementById('modalPilihanCetakKop');
-    if (modalEl) {
-        var modal = bootstrap.Modal.getInstance(modalEl);
-        if (modal) modal.hide();
-    }
-
+function buildLiveSpPdfUrl(withKop) {
     var params = new URLSearchParams();
     var spId = '{{ @sp_existing && @sp_existing.id ? @sp_existing.id : 0 }}';
     if (spId && spId !== '0') {
@@ -5078,16 +5052,36 @@ async function eksekusiCetakSp(withKop) {
         'nomor_surat', 'tanggal_surat', 'perusahaan', 'nama', 'alamat',
         'hal', 'lampiran_teks', 'nominal_penawaran', 'durasi_hari', 'durasi_satuan',
         'ruang_lingkup', 'jadwal_pelaksanaan', 'catatan_sampel',
-        'jabatan_pejabat', 'pejabat_nama', 'spm_layanan', 'permintaan_melalui'
+        'jabatan_pejabat', 'pejabat_nama', 'spm_layanan', 'permintaan_melalui',
+        'opsi_lampiran_sumber'
     ];
+    var spForm = document.getElementById('formPenawaranOrder') || document;
     fieldNames.forEach(function(fieldName) {
-        var el = document.querySelector('[name="' + fieldName + '"]');
+        var el = spForm.querySelector('[name="' + fieldName + '"]');
         if (el && el.value !== undefined && el.value.trim() !== '') {
             params.append(fieldName, el.value.trim());
         }
     });
 
-    var pdfUrl = '{{ @BASE }}/order/{{ @order.id }}/penawaran/cetak?' + params.toString();
+    return '{{ @BASE }}/order/{{ @order.id }}/penawaran/cetak?' + params.toString();
+}
+
+// Pastikan tombol Preview PDF (#btnPreviewSpPdfMain) selalu memuat data form/draf terbaru sama persis dengan Cetak
+document.addEventListener('click', function(e) {
+    var btnPrev = e.target && e.target.closest ? e.target.closest('#btnPreviewSpPdfMain') : null;
+    if (btnPrev) {
+        btnPrev.setAttribute('data-preview-pdf', buildLiveSpPdfUrl(true));
+    }
+}, true);
+
+async function eksekusiCetakSp(withKop) {
+    var modalEl = document.getElementById('modalPilihanCetakKop');
+    if (modalEl) {
+        var modal = bootstrap.Modal.getInstance(modalEl);
+        if (modal) modal.hide();
+    }
+
+    var pdfUrl = buildLiveSpPdfUrl(withKop);
 
     if (typeof Swal !== 'undefined') {
         Swal.fire({

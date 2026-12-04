@@ -335,7 +335,7 @@
                             </thead>
                             <tbody>
                                 <repeat group="{{ @list_proposal }}" value="{{ @row }}" counter="{{ @ctr }}">
-                                    <tr>
+                                    <tr class="{{ !empty(@row.is_user_task) ? 'row-user-task' : '' }}">
                                         <!-- No Urut -->
                                         <td class="text-center text-muted small">
                                             {{ @ctr }}
@@ -429,11 +429,11 @@
                                                             </span>
                                                         </true>
                                                         <false>
-                                                            <check if="{{ @row.status_proposal == 'diajukan' || @row.status_proposal_biaya == 'menunggu_approval' }}">
+                                                            <check if="{{ @row.status_proposal == 'diajukan' || @row.status_proposal_biaya == 'menunggu_approval' || @row.status_proposal_biaya == 'menunggu_pjt' }}">
                                                                 <true>
-                                                                    <span class="status-pill status-pill-amber">
-                                                                        <i class="bi bi-clock-history"></i>
-                                                                        <span>Menunggu Review</span>
+                                                                    <span class="status-pill {{ @row.status_proposal_biaya == 'menunggu_pjt' ? 'status-pill-blue' : 'status-pill-amber' }}">
+                                                                        <i class="bi {{ @row.status_proposal_biaya == 'menunggu_pjt' ? 'bi-clipboard2-check' : 'bi-clock-history' }}"></i>
+                                                                        <span>{{ @row.status_proposal_biaya == 'menunggu_pjt' ? 'Menunggu PJT' : 'Menunggu ACC' }}</span>
                                                                     </span>
                                                                 </true>
                                                                 <false>

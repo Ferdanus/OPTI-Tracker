@@ -162,6 +162,7 @@ class SuratPenawaranController extends Controller
                        o.id AS order_id_real,
                        o.judul_kegiatan,
                        o.status AS order_status,
+                       o.status_keuangan,
                        COALESCE(NULLIF(u.nama_user, ''), NULLIF(u_klaim.nama_user, ''), NULLIF(sp.pejabat_nama, ''), 'Tim Mitra') AS pembuat_nama,
                        sk.id_surat_keluar,
                        sk.nama_berkas_surat_keluar,
@@ -298,29 +299,36 @@ class SuratPenawaranController extends Controller
         $daftarBatal = [];
         $daftarSemua = [];
 
+        $canActPenawaran = ($this->isTimMitra() || $this->isAdminOrder() || $this->isSuperadmin());
         foreach ($allRows as $r) {
             $isBatal = ($r['status_respon_klien'] === 'batal' || $r['status_respon_klien'] === 'tolak' || $r['status'] === 'batal' || $r['status'] === 'nonaktif');
             $ordKey = !empty($r['order_id']) ? (int)$r['order_id'] : 0;
             $isOldReplaced = ($ordKey > 0 && isset($latestIdsPerOrder[$ordKey]) && (int)$r['id'] !== $latestIdsPerOrder[$ordKey]);
             $r['is_old_replaced'] = $isOldReplaced;
+            $r['is_user_task'] = false;
 
             if ($r['status'] === 'draft' && !$isOldReplaced && $r['status'] !== 'batal' && $r['status'] !== 'nonaktif') {
                 // Draf yang belum diterbitkan tetap berada di daftar Aktif/Draft meskipun menyimpan progres pilihan status_respon_klien
                 $r['status_badge_type'] = 'draft';
+                $r['is_user_task'] = $canActPenawaran;
                 $daftarAktif[] = $r;
             } elseif ($isBatal || $isOldReplaced) {
                 $r['status_badge_type'] = 'batal';
                 $daftarBatal[] = $r;
             } elseif ($r['status_respon_klien'] === 'deal' || $r['status'] === 'disetujui') {
                 $r['status_badge_type'] = 'deal';
+                $belumDisposisiKeu = !in_array($r['status_keuangan'] ?? '', ['menunggu_pembayaran', 'terbayar_sebagian', 'lunas'], true);
+                $r['is_user_task'] = $canActPenawaran && $belumDisposisiKeu;
                 $daftarDeal[] = $r;
             } elseif ($r['status_respon_klien'] === 'nego') {
                 // Khusus surat yang sedang dalam tahap tawar-menawar/negosiasi
                 $r['status_badge_type'] = 'nego';
+                $r['is_user_task'] = $canActPenawaran;
                 $daftarNego[] = $r;
             } else {
                 // Penawaran aktif berjalan (Draft atau Terkirim / Menunggu Respon)
                 $r['status_badge_type'] = $r['status_respon_klien'] ?: ($r['status'] ?: 'draft');
+                $r['is_user_task'] = $canActPenawaran;
                 $daftarAktif[] = $r;
             }
             $daftarSemua[] = $r;
@@ -1204,8 +1212,9 @@ $daftarPegawai = $arsipUser->find(
         }
 
         $post = $f3->get('POST');
+        $actionStatus = strtolower(trim((string)($post['action_status'] ?? '')));
         $opsiLampiran = trim((string)($post['opsi_lampiran_sumber'] ?? ''));
-        if (empty($opsiLampiran) || !in_array($opsiLampiran, ['proposal', 'upload', 'tanpa'])) {
+        if ($actionStatus !== 'draft' && (empty($opsiLampiran) || !in_array($opsiLampiran, ['proposal', 'upload', 'tanpa'], true))) {
             $this->setFlashError("Gagal: Pilihan sumber Dokumen Lampiran Penawaran wajib ditentukan (Proposal Teknis, Upload File Baru, atau Tanpa Lampiran).");
             $f3->reroute("/order/{$orderId}");
             return;
@@ -1864,25 +1873,43 @@ $daftarPegawai = $arsipUser->find(
         $spModel  = new SuratPenawaran($this->db);
         $orderModel = new OrderLayanan($this->db);
 
-        $order = $orderModel->getDetail($targetId);
+        $order = null;
         $sp    = null;
+        $spId  = (int)($queryParams['id'] ?? ($f3->get('GET.id') ?? 0));
+        $curPath = (string)($f3->get('PATH') ?? '');
+        $isSpRoute = (strpos($curPath, '/surat-penawaran/') === 0);
 
-        if ($order) {
-            $spId = (int)($queryParams['id'] ?? ($f3->get('GET.id') ?? 0));
-            if ($spId > 0) {
-                $sp = $spModel->getById($spId);
-                if ($sp && (int)$sp['order_id'] !== $targetId) {
-                    $sp = null;
-                }
+        if ($spId > 0) {
+            // Jika ?id={sp_id} dikirim eksplisit, selalu muat berdasarkan sp.id agar tidak bentrok dengan order_layanan.id
+            $sp = $spModel->getById($spId);
+            if ($sp && !empty($sp['order_id'])) {
+                $order = $orderModel->getDetail((int)$sp['order_id']);
             }
-            if (!$sp) {
-                $sp = $spModel->getByOrderId($targetId);
+            if (!$order && $targetId > 0) {
+                $order = $orderModel->getDetail($targetId);
             }
-        } else {
-            // Coba cari sebagai ID Surat Penawaran langsung
+        } elseif ($isSpRoute) {
+            // Pada route /surat-penawaran/@id/(pdf|cetak|word), @id adalah sp.id (bukan order_id)
             $sp = $spModel->getById($targetId);
             if ($sp && !empty($sp['order_id'])) {
                 $order = $orderModel->getDetail((int)$sp['order_id']);
+            }
+            if (!$sp) {
+                $order = $orderModel->getDetail($targetId);
+                if ($order) {
+                    $sp = $spModel->getByOrderId($targetId);
+                }
+            }
+        } else {
+            // Route /order/@id/penawaran/... -> @id adalah order_id
+            $order = $orderModel->getDetail($targetId);
+            if ($order) {
+                $sp = $spModel->getByOrderId($targetId);
+            } else {
+                $sp = $spModel->getById($targetId);
+                if ($sp && !empty($sp['order_id'])) {
+                    $order = $orderModel->getDetail((int)$sp['order_id']);
+                }
             }
         }
 
@@ -1892,7 +1919,7 @@ $daftarPegawai = $arsipUser->find(
             $sp = [
                 'id'                  => 0,
                 'order_id'            => (int)$order['id'],
-                'nomor_surat'         => $spModel->generateNomorSurat($isLing ? 'LK' : 'SL'),
+                'nomor_surat'         => $spModel->generateNomorSurat(),
                 'perusahaan'          => $order['nama_perusahaan'] ?? 'Mitra Balai',
                 'nama'                => $order['pic'] ?? '-',
                 'alamat'              => $order['alamat'] ?? '-',
@@ -1927,14 +1954,28 @@ $daftarPegawai = $arsipUser->find(
             $sp['nominal_penawaran'] = (float)str_replace(['.', ','], '', (string)$nomParam);
         }
         $durParam = $queryParams['durasi_hari'] ?? ($f3->get('POST.durasi_hari') ?? $f3->get('GET.durasi_hari'));
+        $satuanParam = trim((string)($queryParams['durasi_satuan'] ?? ($f3->get('POST.durasi_satuan') ?? ($f3->get('GET.durasi_satuan') ?? ''))));
         if ($durParam !== null && $durParam !== '') {
             $sp['durasi_hari'] = (int)$durParam;
+            $satuanLabel = ($satuanParam !== '') ? $satuanParam : 'Hari Kerja';
             if ($order) {
-                $order['spm_layanan'] = "{$sp['durasi_hari']} Hari Kerja";
+                $order['spm_layanan'] = "{$sp['durasi_hari']} {$satuanLabel}";
             }
         }
+        $spmParam = trim((string)($queryParams['spm_layanan'] ?? ($f3->get('POST.spm_layanan') ?? ($f3->get('GET.spm_layanan') ?? ''))));
+        if ($spmParam !== '' && $order) {
+            $order['spm_layanan'] = $spmParam;
+        }
 
-        if ($sp && empty($sp['file_lampiran_user']) && !empty($_SESSION['pending_lampiran_sp_' . $orderIdActual])) {
+        $opsiLampParam = strtolower(trim((string)($queryParams['opsi_lampiran_sumber'] ?? ($f3->get('POST.opsi_lampiran_sumber') ?? ($f3->get('GET.opsi_lampiran_sumber') ?? '')))));
+        if ($sp && $opsiLampParam === 'tanpa') {
+            $sp['file_lampiran_user'] = null;
+        } elseif ($sp && $opsiLampParam === 'proposal') {
+            $propData = $orderModel->getProposalRiset($orderIdActual);
+            if (!empty($propData['file_proposal'])) {
+                $sp['file_lampiran_user'] = str_replace('\\', '/', trim((string)$propData['file_proposal']));
+            }
+        } elseif ($sp && empty($sp['file_lampiran_user']) && !empty($_SESSION['pending_lampiran_sp_' . $orderIdActual])) {
             $sp['file_lampiran_user'] = $_SESSION['pending_lampiran_sp_' . $orderIdActual];
         }
 

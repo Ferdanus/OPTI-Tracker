@@ -36,7 +36,8 @@ class AuthController extends Controller {
             ORDER BY 
                 CASE 
                     WHEN u.si_opti = 'superadmin' OR m.role = 'superadmin' OR u.bidang = 'all' THEN 1
-                    WHEN u.si_opti IN ('ketua_tim_mitra', 'katim_mitra', 'ketua_tim_mitra_industri') OR m.role = 'ketua_tim_mitra' THEN 2
+                    WHEN u.si_opti IN ('kepala_balai', 'ka_bb') OR m.role = 'kepala_balai' OR u.id_struktural = 3 THEN 2
+                    WHEN u.si_opti IN ('ketua_tim_mitra', 'katim_mitra', 'ketua_tim_mitra_industri') OR m.role = 'ketua_tim_mitra' THEN 3
                     WHEN u.si_opti = 'admin_order' OR u.si_opti = 'tim_mitra_industri' OR m.role = 'admin_order' THEN 3
                     WHEN u.si_opti LIKE 'ketua_tim_%' OR u.si_opti LIKE 'katim_%' OR m.role = 'ketua_tim' THEN 4
                     WHEN u.si_opti IN ('ketua_tim_keuangan', 'katim_keuangan') OR m.role = 'ketua_tim_keuangan' THEN 5
@@ -77,7 +78,7 @@ class AuthController extends Controller {
              FROM tb_arsipuser u
              LEFT JOIN opti_user_map m ON u.id_user = m.id_user AND m.status_tampil = 'show' AND (m.is_active = 1 OR m.is_active = '1')
              WHERE u.id_user = ? AND (u.status = 1 OR u.status = '1' OR u.status = 'aktif')
-             ORDER BY CASE WHEN m.role LIKE 'ketua_tim%' THEN 1 WHEN m.role LIKE 'tim_kerja%' THEN 2 ELSE 3 END ASC",
+             ORDER BY CASE WHEN m.role = 'kepala_balai' THEN 0 WHEN m.role LIKE 'ketua_tim%' THEN 1 WHEN m.role LIKE 'tim_kerja%' THEN 2 ELSE 3 END ASC",
             array(1 => $id)
         );
 
