@@ -95,6 +95,15 @@ class Controller {
             'klien:view',
             'alert:manage'
         ),
+        'kepala_balai' => array(
+            'surat_masuk:view',
+            'order:view',
+            'penawaran:view',
+            'pembayaran:view',
+            'po:view',
+            'kontrak:view',
+            'klien:view'
+        ),
         'ppk' => array(
             'surat_masuk:view',
             'order:view',
@@ -188,6 +197,7 @@ class Controller {
         $this->f3->set('is_keuangan', $isKeuangan);
         $this->f3->set('is_ketua_tim_keuangan', $role === 'ketua_tim_keuangan');
         $this->f3->set('is_humas', $role === 'humas');
+        $this->f3->set('is_kepala_balai', $role === 'kepala_balai');
         $this->f3->set('is_ppk', $role === 'ppk');
         $this->f3->set('is_tim_kerja', $role === 'tim_kerja');
         $this->f3->set('is_pjt_lingkungan', $this->isPjtLingkungan());
@@ -600,6 +610,7 @@ $this->f3->set('jumlah_notif_po_selulosa', $notifPo['selulosa']);
         $switchUsers = array();
         try {
             $strukturalRoleMap = array(
+                3   => 'kepala_balai',
                 170 => 'ketua_tim_selulosa',
                 180 => 'tim_kerja_selulosa',
                 190 => 'ketua_tim_lingkungan',
@@ -643,11 +654,13 @@ $this->f3->set('jumlah_notif_po_selulosa', $notifPo['selulosa']);
                         u.login, 
                         u.bidang, 
                         u.nama_avatar,
+                        u.id_struktural,
                         u.id_struktural_tim
                  FROM tb_arsipuser u
                  WHERE (
                      (u.si_opti IS NOT NULL AND u.si_opti != '' AND u.si_opti != 'user')
-                     OR u.id_struktural_tim IN (170, 180, 190, 140, 150, 100, 210, 160, 240, 30, 31)
+                     OR u.id_struktural = 3
+                     OR u.id_struktural_tim IN (3, 170, 180, 190, 140, 150, 100, 210, 160, 240, 30, 31)
                      OR u.id_user IN (SELECT id_user FROM opti_user_map WHERE status_tampil = 'show' AND (is_active = 1 OR is_active = '1'))
                  )
                  AND (u.status = 1 OR u.status = '1' OR u.status = 'aktif')
@@ -660,6 +673,10 @@ $this->f3->set('jumlah_notif_po_selulosa', $notifPo['selulosa']);
                     $uid = (int)$u['id'];
                     $rawRole = trim($u['si_opti'] ?? '');
                     $idStruktural = (int)($u['id_struktural_tim'] ?? 0);
+                    $idStrukturalJab = (int)($u['id_struktural'] ?? 0);
+                    if (!isset($strukturalRoleMap[$idStruktural]) && isset($strukturalRoleMap[$idStrukturalJab])) {
+                        $idStruktural = $idStrukturalJab;
+                    }
 
                     $userRoleKeys = array();
 
@@ -785,6 +802,9 @@ $this->f3->set('jumlah_notif_po_selulosa', $notifPo['selulosa']);
                             } elseif (strpos($rk, 'profisiensi') !== false) {
                                 $divisiKey = 'profisiensi';
                                 $divisiTitle = 'Uji Profisiensi';
+                            } elseif ($rk === 'kepala_balai') {
+                                $divisiKey = 'kepala_balai';
+                                $divisiTitle = 'Kepala Balai Besar (Ka BB)';
                             } elseif (strpos($rk, 'ppk') !== false) {
                                 $divisiKey = 'ppk';
                                 $divisiTitle = 'Pejabat Pembuat Komitmen (PPK)';
@@ -826,17 +846,18 @@ $this->f3->set('jumlah_notif_po_selulosa', $notifPo['selulosa']);
                 // Superadmin -> OPTI Selulosa -> OPTI Lingkungan -> Mitra Industri -> Keuangan -> Pengujian -> Kalibrasi -> Sertifikasi -> Pendampingan -> PPK
                 $divRankMap = array(
                     'superadmin' => 1,
-                    'selulosa' => 2,
-                    'lingkungan' => 3,
-                    'mitra' => 4,
-                    'keuangan' => 5,
-                    'pengujian' => 6,
-                    'kalibrasi' => 7,
-                    'sertifikasi' => 8,
-                    'pendampingan' => 9,
-                    'inspeksi' => 10,
-                    'profisiensi' => 11,
-                    'ppk' => 12,
+                    'kepala_balai' => 2,
+                    'selulosa' => 3,
+                    'lingkungan' => 4,
+                    'mitra' => 5,
+                    'keuangan' => 6,
+                    'pengujian' => 7,
+                    'kalibrasi' => 8,
+                    'sertifikasi' => 9,
+                    'pendampingan' => 10,
+                    'inspeksi' => 11,
+                    'profisiensi' => 12,
+                    'ppk' => 13,
                     'lainnya' => 99
                 );
 
@@ -1029,6 +1050,10 @@ $this->f3->set('jumlah_notif_po_selulosa', $notifPo['selulosa']);
     /**
      * Cek apakah role aktif adalah Keuangan (Kasir / Pembayaran)
      */
+    public function isKepalaBalai(): bool {
+        return $this->getUserRole() === 'kepala_balai';
+    }
+
     public function isKeuangan(): bool {
         $r = $this->getUserRole();
         return $r === 'keuangan' || $r === 'ketua_tim_keuangan';

@@ -144,7 +144,7 @@
         
                         <div class="mb-3">
                             <label class="form-label fw-bold small text-dark" id="mppSelectLabel">Ketua Pelaksana <span class="text-danger">*</span></label>
-                            <select name="ketua_pelaksana_id" id="selectPelaksana" class="form-select searchable-select" required>
+                            <select name="ketua_pelaksana_id" id="selectPelaksana" class="form-select" required>
                                 <option value="">Cari nama pegawai...</option>
                             </select>
                             <div class="form-text small" id="mppHintLingkungan" style="display:none;"></div>
@@ -307,7 +307,7 @@ function render() {
         var kesanggupanBadge = (o.punya_kesanggupan_bayar == 1 || o.surat_kesanggupan_bayar) ? 
             '<div class="mt-1"><span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle" style="font-size: 0.65rem;"><i class="bi bi-file-earmark-check me-1"></i>Kesanggupan Bayar</span></div>' : '';
 
-        return '<tr>' +
+        return '<tr class="' + (tab === 'belum' ? 'row-user-task' : '') + '">' +
             '<td class="text-muted text-center small">' + (idx + 1) + '</td>' +
             '<td>' +
                 '<a href="' + BASE + '/order/' + o.id + '" class="fw-bold font-monospace text-primary text-decoration-none d-block">' + o.nomor_order + '</a>' +
@@ -393,21 +393,27 @@ document.addEventListener('click', function (e) {
 document.addEventListener('DOMContentLoaded', function () {
     var selectEl = document.getElementById('selectPelaksana');
     if (selectEl && typeof TomSelect !== 'undefined') {
-        DATA_PELAKSANA.forEach(function (u) {
-            var opt = document.createElement('option');
-            opt.value = u.id_user;
-            opt.textContent = u.nama_user;
-            selectEl.appendChild(opt);
-        });
-
-        if (!selectEl.tomselect) {
-            new TomSelect(selectEl, {
-                create: false,
-                sortField: { field: "text", direction: "asc" },
-                placeholder: 'Ketik untuk mencari nama pegawai...',
-                maxOptions: 200,
+        if (Array.isArray(DATA_PELAKSANA)) {
+            DATA_PELAKSANA.forEach(function (u) {
+                if (!u || !u.id_user) return;
+                var nama = String(u.nama_user || u.nama || '').trim();
+                if (!nama) return;
+                var opt = document.createElement('option');
+                opt.value = String(u.id_user);
+                opt.textContent = nama;
+                selectEl.appendChild(opt);
             });
         }
+
+        if (selectEl.tomselect) {
+            selectEl.tomselect.destroy();
+        }
+        new TomSelect(selectEl, {
+            create: false,
+            sortField: { field: "text", direction: "asc" },
+            placeholder: 'Ketik untuk mencari nama pegawai...',
+            maxOptions: 200,
+        });
         tomPelaksana = selectEl.tomselect;
     }
 });

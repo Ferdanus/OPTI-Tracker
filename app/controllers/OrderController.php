@@ -1016,6 +1016,11 @@ class OrderController extends Controller {
             $lingAccess = $this->resolveLingkunganAccess($order, $kalkulasiLingkungan, $isOrderDealOrSelesai || $isOrderSelesai, $canKoreksi);
             $canEditLingkungan = $lingAccess['can_edit'];
             $lingkunganLockMessage = $lingAccess['lock_message'];
+            $f3->set('is_pjt_lingkungan', !empty($lingAccess['is_pjt_lingkungan']));
+            $f3->set('is_pic_lingkungan', !empty($lingAccess['is_pic']));
+        } else {
+            $f3->set('is_pjt_lingkungan', false);
+            $f3->set('is_pic_lingkungan', false);
         }
 
         $f3->set('can_koreksi', $canKoreksi);
@@ -1023,6 +1028,7 @@ class OrderController extends Controller {
         $f3->set('is_order_deal_or_selesai', $isOrderDealOrSelesai);
         $f3->set('is_spm_active', $isSpmActive);
         $f3->set('is_ketua_tim_divisi', $isKetuaTimDivisi);
+        $f3->set('can_edit_judul', ($isSuperadmin || $isKetuaTimDivisi) && !$isOrderSelesai && !$this->isOrderTerminated($order));
         $f3->set('order', $order);
         $f3->set('surat_masuk', $suratMasuk);
         $f3->set('tinjauan', $tinjauan);
@@ -1043,6 +1049,7 @@ class OrderController extends Controller {
         $f3->set('can_review_proposal', $canReviewProposal);
         $f3->set('is_revisi', $isRevisi);
         $f3->set('is_ketua_selulosa', $isKetuaSelulosa);
+        $f3->set('is_katim_is_pic', ($isKetuaTimDivisi && $isPic));
         $f3->set('durasi_nilai', $durasiNilai);
         $f3->set('durasi_satuan', $durasiSatuan);
         $f3->set('durasi_nilai', $durasiNilai);
@@ -1368,7 +1375,7 @@ class OrderController extends Controller {
             $isStep4Done = $isProposalApproved;
         } elseif ($isLingkungan) {
             // Lingkungan: Tarif & parameter selesai jika sudah siap penawaran / disetujui atau penawaran sudah terbit
-            $isPropDraftOrPending = in_array($order['status_proposal_biaya'] ?? '', ['draft', 'draft_disimpan', 'menunggu_approval']);
+            $isPropDraftOrPending = in_array($order['status_proposal_biaya'] ?? '', ['draft', 'draft_disimpan', 'menunggu_pjt', 'menunggu_approval', 'perlu_revisi']);
             $isStep4Done = $isTinjauanDone && !$isPropDraftOrPending && (in_array($order['status_proposal_biaya'] ?? '', ['siap_penawaran', 'disetujui']) || $hasPenawaran);
             $isProposalApproved = $isStep4Done;
         } else {
@@ -1758,7 +1765,9 @@ class OrderController extends Controller {
         $f3->set('can_open_stage5', $canOpenStage5);
 
         $perluPenunjukanPicSelulosa = ($isSelulosa && $isTinjauanDone && empty($order['pic_proposal_id']));
+        $perluPenunjukanPicLingkungan = ($isLingkungan && $isTinjauanDone && empty($order['pic_proposal_id']) && !in_array($order['status_proposal_biaya'] ?? '', ['siap_penawaran', 'disetujui'], true));
         $f3->set('perlu_penunjukan_pic_selulosa', $perluPenunjukanPicSelulosa);
+        $f3->set('perlu_penunjukan_pic_lingkungan', $perluPenunjukanPicLingkungan);
 
         // Panduan Langkah Selanjutnya yang Jelas & Ramah Awam (Non-IT)
         $isFinished = ($isBastDone || ($order['status'] ?? '') === 'selesai' || ($order['status_pelaksanaan'] ?? '') === 'laporan_selesai');
@@ -1839,15 +1848,37 @@ class OrderController extends Controller {
                     $langkahBerikutnya['tombol_class'] = 'btn-primary';
                     $langkahBerikutnya['target_card'] = '#cardPenawaran';
                 } elseif ($stBiayaStep4 === 'menunggu_approval') {
-                    $langkahBerikutnya['judul'] = 'Review Persetujuan Tarif Parameter Lingkungan';
-                    $langkahBerikutnya['deskripsi'] = 'Rincian tarif dan parameter pengujian telah diajukan. Ketua Tim OPTI Lingkungan perlu memeriksa dan menyetujui rincian sebelum surat penawaran dapat diterbitkan.';
+                    $langkahBerikutnya['judul'] = 'Persetujuan Akhir Tarif Parameter Lingkungan';
+                    $langkahBerikutnya['deskripsi'] = 'Rincian tarif dan parameter pengujian telah diperiksa PJT Lingkungan. Ketua Tim OPTI Lingkungan perlu memberikan keputusan akhir ACC (Setujui) atau meminta revisi.';
                     $langkahBerikutnya['penanggung_jawab'] = 'Ketua Tim OPTI Lingkungan';
                     $langkahBerikutnya['role_icon'] = 'bi-shield-check';
                     $langkahBerikutnya['tipe_badge'] = 'warning';
-                    $langkahBerikutnya['tombol_teks'] = 'Periksa Tarif Parameter';
+                    $langkahBerikutnya['tombol_teks'] = 'Periksa & ACC Tarif';
                     $langkahBerikutnya['tombol_url'] = '#cardParameterBiaya';
                     $langkahBerikutnya['tombol_icon'] = 'bi-calculator-fill';
                     $langkahBerikutnya['tombol_class'] = 'btn-primary';
+                    $langkahBerikutnya['target_card'] = '#cardParameterBiaya';
+                } elseif ($stBiayaStep4 === 'menunggu_pjt') {
+                    $langkahBerikutnya['judul'] = 'Review & Edit Parameter oleh PJT Lingkungan';
+                    $langkahBerikutnya['deskripsi'] = 'PIC Pengujian telah menyusun rincian parameter & tarif. PJT Lingkungan perlu memeriksa, mengedit bila perlu, lalu meneruskan ke Ketua Tim OPTI Lingkungan untuk ACC.';
+                    $langkahBerikutnya['penanggung_jawab'] = 'PJT Lingkungan';
+                    $langkahBerikutnya['role_icon'] = 'bi-clipboard2-check';
+                    $langkahBerikutnya['tipe_badge'] = 'info';
+                    $langkahBerikutnya['tombol_teks'] = 'Review Parameter (PJT)';
+                    $langkahBerikutnya['tombol_url'] = '#cardParameterBiaya';
+                    $langkahBerikutnya['tombol_icon'] = 'bi-pencil-square';
+                    $langkahBerikutnya['tombol_class'] = 'btn-primary';
+                    $langkahBerikutnya['target_card'] = '#cardParameterBiaya';
+                } elseif (empty($order['pic_proposal_id'])) {
+                    $langkahBerikutnya['judul'] = 'Tetapkan PIC Pengujian Lingkungan';
+                    $langkahBerikutnya['deskripsi'] = 'Kaji kelayakan teknis telah disetujui. Ketua Tim OPTI Lingkungan perlu menetapkan PIC Pengujian terlebih dahulu agar pengisian parameter & tarif dapat dimulai.';
+                    $langkahBerikutnya['penanggung_jawab'] = 'Ketua Tim OPTI Lingkungan';
+                    $langkahBerikutnya['role_icon'] = 'bi-person-check-fill';
+                    $langkahBerikutnya['tipe_badge'] = 'warning';
+                    $langkahBerikutnya['tombol_teks'] = 'Tetapkan PIC Pengujian';
+                    $langkahBerikutnya['tombol_url'] = '#cardParameterBiaya';
+                    $langkahBerikutnya['tombol_icon'] = 'bi-person-plus-fill';
+                    $langkahBerikutnya['tombol_class'] = 'btn-warning';
                     $langkahBerikutnya['target_card'] = '#cardParameterBiaya';
                 } elseif ($stBiayaStep4 === 'perlu_revisi') {
                     $langkahBerikutnya['judul'] = 'Revisi Rincian Tarif Parameter Lingkungan';
@@ -2239,12 +2270,22 @@ class OrderController extends Controller {
                     if (strpos($act['aksi'], 'melihat') === false && $act['aksi'] !== 'baca_tahap') {
                         $waktuDisposisi = \StageAudit::getWaktuDisposisiTahap($actTahap, $auditStages, $order, $suratMasuk);
                         $waktuProses = $act['created_at'];
-                        if ($actTahap === 9 && $dispPksLog !== '') { $waktuDisposisi = $dispPksLog; }
-                        if ($actTahap === 8 && array_key_exists((int) $act['id'], $poPrevLog)) {
-                            $prevPo = $poPrevLog[(int) $act['id']];
-                            $tDispPo = !empty($waktuDisposisi) ? (int) strtotime($waktuDisposisi) : 0;
-                            $mulaiPo = max((int) $prevPo, $tDispPo);
-                            if ($mulaiPo > 0) { $waktuDisposisi = date('Y-m-d H:i:s', $mulaiPo); }
+                        $aksiLower = strtolower(trim((string)($act['aksi'] ?? '')));
+                        if (in_array($aksiLower, ['tunjuk_ketupel', 'simpan_pelaksana'], true)) {
+                            // Penunjukan Ketua Pelaksana bisa dilakukan segera setelah verifikasi keuangan (sebelum/sesudah aktivasi SPM)
+                            $tDisp8 = !empty($waktuDisposisi) ? strtotime($waktuDisposisi) : false;
+                            $tProc  = !empty($waktuProses) ? strtotime($waktuProses) : false;
+                            if ($tDisp8 === false || ($tProc !== false && $tProc < $tDisp8)) {
+                                $waktuDisposisi = \StageAudit::getWaktuDisposisiTahap(7, $auditStages, $order, $suratMasuk);
+                            }
+                        } else {
+                            if ($actTahap === 9 && $dispPksLog !== '') { $waktuDisposisi = $dispPksLog; }
+                            if ($actTahap === 8 && array_key_exists((int) $act['id'], $poPrevLog)) {
+                                $prevPo = $poPrevLog[(int) $act['id']];
+                                $tDispPo = !empty($waktuDisposisi) ? (int) strtotime($waktuDisposisi) : 0;
+                                $mulaiPo = max((int) $prevPo, $tDispPo);
+                                if ($mulaiPo > 0) { $waktuDisposisi = date('Y-m-d H:i:s', $mulaiPo); }
+                            }
                         }
                         $act['durasi_pengerjaan'] = \StageAudit::formatDurasiPengerjaan($waktuDisposisi, $waktuProses);
                     }
@@ -2971,33 +3012,50 @@ class OrderController extends Controller {
 
         $stBiaya = strtolower(trim((string)($order['status_proposal_biaya'] ?? '')));
         $isDealLocked = ($orderDealOrSelesai !== null) ? $orderDealOrSelesai : $this->isOrderDealOrSelesai($order);
+        $isMenungguPjt = ($stBiaya === 'menunggu_pjt');
         $isMenungguKatim = ($stBiaya === 'menunggu_approval');
         $isApprovedOrPenawaran = in_array($stBiaya, ['siap_penawaran', 'disetujui'], true)
             || (!empty($order['penawaran_id']) && in_array($order['status'] ?? '', ['penawaran', 'negosiasi', 'po_terbit', 'selesai'], true));
-        $isSubmitted = $isDealLocked || (!empty($kalkulasiItems) && ($isApprovedOrPenawaran || ($isMenungguKatim && !$isKetuaTimDivisi && !$isSuperadmin)));
         $canBypassLock = ($canKoreksi !== null) ? $canKoreksi : $this->canEditSubmittedData(true, $id);
 
+        // Alur 3 Tahap OPTI Lingkungan:
+        // 1) PIC mengerjakan (draft / draft_disimpan / perlu_revisi) -> ajukan ke PJT (menunggu_pjt)
+        // 2) PJT Lingkungan review & edit (menunggu_pjt) -> ajukan ke Ketua Tim (menunggu_approval) atau minta revisi ke PIC
+        // 3) Ketua Tim OPTI Lingkungan keputusan akhir ACC / Revisi (menunggu_approval -> siap_penawaran / perlu_revisi)
         $hasRoleAccess = $hasPic
-            ? ($isPic || $isKetuaTimDivisi || $isPjtLingkungan || $isSuperadmin)
-            : ($isKetuaTimDivisi || $isPjtLingkungan || $isSuperadmin);
+            ? ($isPic || $isPjtLingkungan || $isKetuaTimDivisi || $isSuperadmin)
+            : ($isKetuaTimDivisi || $isSuperadmin);
+
+        $isSubmitted = $isDealLocked || $isApprovedOrPenawaran
+            || ($isMenungguPjt && !$isPjtLingkungan && !$isSuperadmin)
+            || ($isMenungguKatim && !$isSuperadmin);
 
         $canEdit = false;
         $lockMessage = '';
         if ($isTimKerjaNonPic) {
-            $namaPic = !empty($order['pic_proposal_nama']) ? $order['pic_proposal_nama'] : 'PIC Teknis yang ditunjuk';
+            $namaPic = !empty($order['pic_proposal_nama']) ? $order['pic_proposal_nama'] : 'PIC Pengujian yang ditunjuk';
             $lockMessage = "Kalkulasi tarif dan parameter ini ditugaskan khusus kepada {$namaPic}. Akun Anda bukan PIC yang ditugaskan untuk order ini (Mode Lihat Saja).";
         } elseif ($this->isTimMitra() && !$isSuperadmin) {
-            $lockMessage = "Mode Pratinjau (Read-Only): Tim Mitra hanya dapat memantau rincian tarif dan parameter pengujian yang disusun oleh PIC / Ketua Tim.";
+            $lockMessage = "Mode Pratinjau (Read-Only): Tim Mitra hanya dapat memantau rincian tarif dan parameter pengujian yang disusun oleh PIC / PJT.";
+        } elseif (!$hasPic && !$isApprovedOrPenawaran && !$canBypassLock) {
+            $lockMessage = "PIC Pengujian belum ditentukan. Silakan tetapkan PIC Pengujian terlebih dahulu agar pengisian parameter & tarif dapat dilakukan.";
         } elseif (!$hasRoleAccess) {
             $lockMessage = "Anda tidak memiliki hak akses untuk mengubah kalkulasi tarif pengujian ini.";
         } elseif ($isDealLocked && !$canBypassLock) {
             $lockMessage = "Order telah memasuki tahap Penawaran DEAL / Selesai. Pengeditan kalkulasi tarif dikunci dan hanya dapat dibuka oleh Superadmin.";
-        } elseif ($isSubmitted && !$canBypassLock) {
-            if ($isMenungguKatim && !$isApprovedOrPenawaran) {
-                $lockMessage = "Rincian tarif dan parameter telah diajukan dan sedang menunggu persetujuan Ketua Tim OPTI Lingkungan.";
+        } elseif ($isApprovedOrPenawaran && !$canBypassLock) {
+            $lockMessage = "Rincian tarif dan parameter telah disetujui Ketua Tim OPTI Lingkungan (Siap Penawaran). Pengeditan dikunci, silakan hubungi superadmin.";
+        } elseif ($isMenungguKatim && !$canBypassLock) {
+            if ($isKetuaTimDivisi) {
+                $lockMessage = "Rincian parameter & tarif telah diperiksa PJT Lingkungan. Silakan berikan keputusan akhir (Setujui / Minta Revisi) pada panel Review Ketua Tim di atas.";
             } else {
-                $lockMessage = "Rincian tarif dan parameter telah disetujui Ketua Tim OPTI Lingkungan (Siap Penawaran). Pengeditan dikunci, silakan hubungi superadmin.";
+                $lockMessage = "Rincian tarif dan parameter telah diteruskan PJT Lingkungan dan sedang menunggu persetujuan akhir (ACC) Ketua Tim OPTI Lingkungan.";
             }
+        } elseif ($isMenungguPjt && !$isPjtLingkungan && !$isSuperadmin && !$canBypassLock) {
+            $lockMessage = "Rincian parameter & tarif telah diajukan oleh PIC dan sedang diperiksa / diedit oleh PJT Lingkungan.";
+        } elseif (!$isMenungguPjt && !$isMenungguKatim && !$isApprovedOrPenawaran && !$isPic && !$isSuperadmin && !$canBypassLock) {
+            $namaPic = !empty($order['pic_proposal_nama']) ? $order['pic_proposal_nama'] : 'PIC Pengujian';
+            $lockMessage = "Tahap parameter & tarif wajib diisi terlebih dahulu oleh PIC ({$namaPic}) sebelum diperiksa oleh PJT Lingkungan dan disetujui Ketua Tim.";
         } else {
             $canEdit = true;
         }
@@ -3012,6 +3070,8 @@ class OrderController extends Controller {
             'has_pic'               => $hasPic,
             'is_ketua_tim_divisi'   => $isKetuaTimDivisi,
             'is_pjt_lingkungan'     => $isPjtLingkungan,
+            'is_menunggu_pjt'       => $isMenungguPjt,
+            'is_menunggu_katim'     => $isMenungguKatim,
         ];
     }
 
@@ -3029,8 +3089,19 @@ class OrderController extends Controller {
             $f3->reroute('/order');
             return;
         }
-        if (!$this->isKetuaTimForOrder($order) && !$this->isSuperadmin()) {
-            $this->setFlashError("Akses Ditolak: Review & persetujuan tarif & parameter hanya dapat dilakukan oleh Ketua Tim OPTI Lingkungan.");
+        $aksi = strtolower(trim((string)($f3->get('POST.aksi') ?? '')));
+        $catatan = trim((string)($f3->get('POST.catatan_revisi') ?? ''));
+        $isPjtAction = in_array($aksi, ['teruskan_katim', 'revisi_pjt'], true);
+        $isKatimForOrder = $this->isKetuaTimForOrder($order) || $this->isSuperadmin();
+        $isPjtForOrder = $this->isPjtForOrder($order) || $this->isSuperadmin();
+
+        if ($isPjtAction && !$isPjtForOrder) {
+            $this->setFlashError("Akses Ditolak: Review & penerusan parameter ke Ketua Tim hanya dapat dilakukan oleh PJT Lingkungan.");
+            $f3->reroute("/order/{$id}");
+            return;
+        }
+        if (!$isPjtAction && !$isKatimForOrder) {
+            $this->setFlashError("Akses Ditolak: Keputusan akhir persetujuan (ACC) tarif & parameter hanya dapat dilakukan oleh Ketua Tim OPTI Lingkungan.");
             $f3->reroute("/order/{$id}");
             return;
         }
@@ -3048,22 +3119,38 @@ class OrderController extends Controller {
             return;
         }
 
-        $aksi = strtolower(trim((string)($f3->get('POST.aksi') ?? '')));
-        $catatan = trim((string)($f3->get('POST.catatan_revisi') ?? ''));
         $userId = (int)$this->getUserId();
-        $userNama = $_SESSION['nama_lengkap'] ?? 'Ketua Tim OPTI';
+        $userNama = $_SESSION['nama_lengkap'] ?? ($isPjtAction ? 'PJT Lingkungan' : 'Ketua Tim OPTI');
         $ordLabel = \NotificationService::formatOrderLabel($order, $id);
+        $stBiayaNow = strtolower(trim((string)($order['status_proposal_biaya'] ?? '')));
 
-        if ($aksi === 'setujui') {
+        if ($aksi === 'teruskan_katim') {
             $kalkItemsCheck = $orderModel->getKalkulasiLingkungan($id);
-            $stBiayaNow = strtolower(trim((string)($order['status_proposal_biaya'] ?? '')));
+            if (empty($kalkItemsCheck) || (float)($order['estimasi_biaya'] ?? 0) <= 0) {
+                $this->setFlashError("Gagal: Rincian parameter dan tarif pengujian Lingkungan (lebih dari Rp 0) wajib terisi sebelum diteruskan ke Ketua Tim.");
+                $f3->reroute("/order/{$id}");
+                return;
+            }
+            if ($stBiayaNow !== 'menunggu_pjt') {
+                $this->setFlashError("Gagal: Status saat ini bukan Menunggu Review PJT Lingkungan.");
+                $f3->reroute("/order/{$id}");
+                return;
+            }
+        } elseif ($aksi === 'revisi_pjt') {
+            if ($stBiayaNow !== 'menunggu_pjt') {
+                $this->setFlashError("Gagal: Permintaan revisi PJT hanya dapat dilakukan saat status Menunggu Review PJT.");
+                $f3->reroute("/order/{$id}");
+                return;
+            }
+        } elseif ($aksi === 'setujui') {
+            $kalkItemsCheck = $orderModel->getKalkulasiLingkungan($id);
             if (empty($kalkItemsCheck) || (float)($order['estimasi_biaya'] ?? 0) <= 0) {
                 $this->setFlashError("Gagal: Rincian parameter dan tarif pengujian Lingkungan (lebih dari Rp 0) wajib diisi sebelum disetujui.");
                 $f3->reroute("/order/{$id}");
                 return;
             }
             if (!in_array($stBiayaNow, ['menunggu_approval', 'siap_penawaran', 'disetujui'], true)) {
-                $this->setFlashError("Gagal: Kalkulasi tarif belum diajukan ke Ketua Tim (status saat ini bukan Menunggu Persetujuan).");
+                $this->setFlashError("Gagal: Kalkulasi tarif belum diperiksa & diajukan oleh PJT Lingkungan ke Ketua Tim (status saat ini bukan Menunggu Persetujuan Ketua Tim).");
                 $f3->reroute("/order/{$id}");
                 return;
             }
@@ -3080,7 +3167,64 @@ class OrderController extends Controller {
             }
         } catch (\Throwable $eCol) {}
 
-        if ($aksi === 'setujui') {
+        if ($aksi === 'teruskan_katim') {
+            $this->db->exec(
+                "UPDATE order_layanan SET status_proposal_biaya = 'menunggu_approval', catatan_revisi_biaya = NULL WHERE id = ?",
+                [1 => $id]
+            );
+            $this->logActivity($id, 'kalkulasi_lingkungan', 'ajukan_kalkulasi', "PJT Lingkungan selesai mereview dan meneruskan tarif & parameter ke Ketua Tim OPTI Lingkungan untuk ACC");
+
+            try {
+                $ptLing = !empty($order['nama_perusahaan']) ? $order['nama_perusahaan'] : 'Klien';
+                \NotificationService::send($this->db, [
+                    'order_id'       => $id,
+                    'target_role'    => 'ketua_tim',
+                    'target_layanan' => 'lingkungan',
+                    'judul'          => 'Persetujuan Akhir Tarif Lingkungan',
+                    'pesan'          => "PJT Lingkungan telah mereview tarif {$ordLabel} ({$ptLing}). Menunggu ACC Ketua Tim.",
+                    'tipe'           => 'primary',
+                    'icon'           => 'bi-shield-check',
+                    'link_url'       => "/order/{$id}",
+                    'created_by'     => $userId,
+                    'created_by_name'=> $userNama,
+                ]);
+            } catch (\Throwable $eNotif) {}
+
+            $this->setFlashSuccess("Rincian parameter & tarif berhasil diteruskan ke <strong>Ketua Tim OPTI Lingkungan</strong> untuk persetujuan akhir (ACC).");
+        } elseif ($aksi === 'revisi_pjt') {
+            if ($catatan === '') {
+                $catatan = 'Mohon periksa dan perbaiki kembali rincian parameter & tarif pengujian sesuai catatan PJT Lingkungan.';
+            }
+            $this->db->exec(
+                "UPDATE order_layanan SET status_proposal_biaya = 'perlu_revisi', catatan_revisi_biaya = ? WHERE id = ?",
+                [1 => $catatan, 2 => $id]
+            );
+            $this->logActivity($id, 'kalkulasi_lingkungan', 'revisi_pjt', "PJT Lingkungan meminta revisi parameter & tarif ke PIC: {$catatan}");
+
+            try {
+                $picIds = array_unique(array_filter([
+                    (int)($order['pic_proposal_id'] ?? 0),
+                    (int)($order['pic_proposal_cadangan_id'] ?? 0),
+                ]));
+                foreach ($picIds as $picIdTarget) {
+                    \NotificationService::send($this->db, [
+                        'order_id'       => $id,
+                        'target_role'    => 'tim_kerja',
+                        'target_user_id' => $picIdTarget,
+                        'target_layanan' => 'lingkungan',
+                        'judul'          => 'Revisi Parameter dari PJT',
+                        'pesan'          => "PJT Lingkungan meminta revisi {$ordLabel}: {$catatan}",
+                        'tipe'           => 'warning',
+                        'icon'           => 'bi-exclamation-triangle-fill',
+                        'link_url'       => "/order/{$id}",
+                        'created_by'     => $userId,
+                        'created_by_name'=> $userNama,
+                    ]);
+                }
+            } catch (\Throwable $eNotif) {}
+
+            $this->setFlashSuccess("Permintaan revisi dari PJT Lingkungan berhasil dikirim kembali ke <strong>PIC Pengujian</strong>.");
+        } elseif ($aksi === 'setujui') {
             $this->db->exec(
                 "UPDATE order_layanan SET status_proposal_biaya = 'siap_penawaran', catatan_revisi_biaya = NULL WHERE id = ?",
                 [1 => $id]
@@ -3280,12 +3424,12 @@ class OrderController extends Controller {
             return;
         }
         if (!$lingAccess['has_role_access']) {
-            $this->setFlashError("Akses Ditolak: Perhitungan rincian pengujian merupakan wewenang PIC yang ditunjuk, Ketua Tim OPTI Lingkungan, atau PJT Lingkungan.");
+            $this->setFlashError("Akses Ditolak: Perhitungan rincian pengujian merupakan wewenang PIC yang ditunjuk atau PJT Lingkungan.");
             $f3->reroute("/order/{$id}");
             return;
         }
-        if ($lingAccess['is_submitted'] && !$this->canEditSubmittedData(true, $id)) {
-            $this->setFlashError("Gagal: Fitur edit data dikunci. Perubahan pada data yang sudah diajukan, disetujui, DEAL, atau selesai tidak diperbolehkan tanpa izin Super Admin.");
+        if (!$lingAccess['can_edit'] && !$this->canEditSubmittedData(true, $id)) {
+            $this->setFlashError("Gagal: " . ($lingAccess['lock_message'] ?: "Fitur edit data sedang terkunci."));
             $f3->reroute("/order/{$id}");
             return;
         }
@@ -3342,14 +3486,29 @@ class OrderController extends Controller {
             $orderBefore = $orderModel->getDetail($id);
 
             $actionBtn = $post['action_btn'] ?? 'save_draft';
-            $isAlreadyApproved = in_array($orderBefore['status_proposal_biaya'] ?? '', ['siap_penawaran', 'disetujui']);
-            // Jika tombol Simpan Draf diklik, prioritaskan sebagai draft murni tanpa memajukan status
-            $isDraft = in_array($actionBtn, ['save_draft', 'draft']);
+            $stBefore = strtolower(trim((string)($orderBefore['status_proposal_biaya'] ?? '')));
+            $isAlreadyApproved = in_array($stBefore, ['siap_penawaran', 'disetujui'], true);
+            $isDraft = in_array($actionBtn, ['save_draft', 'draft'], true);
             $canApproveLingkungan = $this->isKetuaTimForOrder($orderBefore) || $this->isSuperadmin();
+            $isPjtActor = $this->isPjtForOrder($orderBefore);
+            $isSuperadminActor = $this->isSuperadmin();
 
-            // Cegah PIC / PJT Lingkungan mem-bypass persetujuan Ketua Tim
-            if (!$isDraft && !$isAlreadyApproved && !$canApproveLingkungan) {
-                $actionBtn = 'kirim_katim';
+            // Alur 3 Tahap OPTI Lingkungan:
+            // - Saat dikerjakan PIC (status draft / draft_disimpan / perlu_revisi): submit non-draft -> 'kirim_pjt' (menunggu_pjt)
+            //   (Kecuali jika yang mengerjakan adalah Superadmin yang memilih aksi khusus)
+            // - Saat direview/diedit PJT (status menunggu_pjt): submit non-draft -> 'kirim_katim' (menunggu_approval)
+            //   dan simpan draf PJT tetap mempertahankan status 'menunggu_pjt' agar tidak mundur ke PIC.
+            if (!$isDraft && !$isAlreadyApproved) {
+                if ($stBefore === 'menunggu_pjt') {
+                    if (!$isSuperadminActor) {
+                        $actionBtn = 'kirim_katim';
+                    }
+                } else {
+                    // Dari PIC (draft / draft_disimpan / perlu_revisi) wajib diajukan ke PJT terlebih dahulu
+                    if (!$isSuperadminActor) {
+                        $actionBtn = 'kirim_pjt';
+                    }
+                }
             }
 
             // Validasi item & total tarif > 0 saat mengajukan atau menyetujui (bukan draf)
@@ -3370,10 +3529,13 @@ class OrderController extends Controller {
                 }
             }
 
-            $isWillBeApproved = !$isDraft && ($isAlreadyApproved || ($canApproveLingkungan && in_array($actionBtn, ['siap_penawaran', 'update_biaya'], true)));
+            $isWillBeApproved = !$isDraft && ($isAlreadyApproved || ($isSuperadminActor && in_array($actionBtn, ['siap_penawaran', 'update_biaya'], true)));
             $statusToSave = 'draft_disimpan';
             if ($isDraft) {
-                $statusToSave = 'draft_disimpan';
+                // Jika PJT menyimpan hasil koreksi saat status menunggu_pjt, tetap pertahankan status menunggu_pjt
+                $statusToSave = ($stBefore === 'menunggu_pjt') ? 'menunggu_pjt' : 'draft_disimpan';
+            } elseif ($actionBtn === 'kirim_pjt' && !$isAlreadyApproved) {
+                $statusToSave = 'menunggu_pjt';
             } elseif ($actionBtn === 'kirim_katim' && !$isAlreadyApproved) {
                 $statusToSave = 'menunggu_approval';
             } elseif ($isWillBeApproved) {
@@ -3430,10 +3592,17 @@ class OrderController extends Controller {
             $order = $orderModel->getDetail($id);
 
             if ($isDraft) {
-                $this->logActivity($id, 'kalkulasi_lingkungan', 'simpan_draft_kalkulasi', 'Menyimpan draf parameter dan tarif pengujian laboratorium lingkungan (Total: Rp ' . number_format($hasil['total_netto'], 0, ',', '.') . ')');
-                $this->setFlashSuccess(
-                    "Draf kalkulasi parameter dan tarif pengujian berhasil disimpan (Status: <strong>Draft Disimpan</strong>, Total: Rp " . number_format($hasil['total_netto'], 0, ',', '.') . "). Anda dapat melanjutkannya kembali nanti."
-                );
+                if ($stBefore === 'menunggu_pjt') {
+                    $this->logActivity($id, 'kalkulasi_lingkungan', 'simpan_koreksi_pjt', 'PJT Lingkungan menyimpan perubahan koreksi parameter & tarif (Total: Rp ' . number_format($hasil['total_netto'], 0, ',', '.') . ')');
+                    $this->setFlashSuccess(
+                        "Perubahan koreksi PJT berhasil disimpan (Total: Rp " . number_format($hasil['total_netto'], 0, ',', '.') . "). Klik <strong>Teruskan ke Ketua Tim</strong> jika sudah siap diajukan untuk ACC."
+                    );
+                } else {
+                    $this->logActivity($id, 'kalkulasi_lingkungan', 'simpan_draft_kalkulasi', 'Menyimpan draf parameter dan tarif pengujian laboratorium lingkungan (Total: Rp ' . number_format($hasil['total_netto'], 0, ',', '.') . ')');
+                    $this->setFlashSuccess(
+                        "Draf kalkulasi parameter dan tarif pengujian berhasil disimpan (Status: <strong>Draft Disimpan</strong>, Total: Rp " . number_format($hasil['total_netto'], 0, ',', '.') . "). Anda dapat melanjutkannya kembali nanti."
+                    );
+                }
                 $f3->reroute("/order/{$id}");
                 return;
             }
@@ -3441,7 +3610,7 @@ class OrderController extends Controller {
             // Audit Waktu & Petugas: Catat waktu proses / simpan kalkulasi multi-metode (First time only) jika diajukan atau disetujui
             $currentUserNama = $_SESSION['nama_lengkap'] ?? ($_SESSION['nama_user'] ?? 'Tim Pelaksana');
             $isPic = ((int)$userId > 0 && ((int)$userId === (int)($order['pic_proposal_id'] ?? 0) || (int)$userId === (int)($order['pic_proposal_cadangan_id'] ?? 0)));
-            $roleLabel = ($this->isKetuaTim() ? 'Ketua Tim OPTI' : ($isPic ? 'PIC Teknis' : 'Tim Pelaksana'));
+            $roleLabel = ($this->isKetuaTim() ? 'Ketua Tim OPTI' : ($isPjtActor ? 'PJT Lingkungan' : ($isPic ? 'PIC Teknis' : 'Tim Pelaksana')));
             StageAudit::recordKirim(
                 $this->db,
                 $id,
@@ -3454,19 +3623,32 @@ class OrderController extends Controller {
                 'Parameter & Tarif Disusun'
             );
 
-            // Kirim notifikasi ke Tim Mitra / Ka Tim
+            // Kirim notifikasi ke PJT / Ka Tim / Tim Mitra
             try {
                 $ordLblKalk = \NotificationService::formatOrderLabel($order, $id);
                 $ptKalk = !empty($order['nama_perusahaan']) ? $order['nama_perusahaan'] : 'Klien';
-                if ($actionBtn === 'kirim_katim' && !$isAlreadyApproved) {
+                if ($actionBtn === 'kirim_pjt' && !$isAlreadyApproved) {
+                    \NotificationService::send($this->db, [
+                        'order_id'       => $id,
+                        'target_role'    => 'pjt_lingkungan',
+                        'target_layanan' => 'lingkungan',
+                        'judul'          => 'Review Parameter & Tarif (PJT)',
+                        'pesan'          => "PIC telah menyusun parameter & tarif {$ordLblKalk} ({$ptKalk}). Silakan diperiksa / diedit oleh PJT Lingkungan.",
+                        'tipe'           => 'primary',
+                        'icon'           => 'bi-clipboard2-check',
+                        'link_url'       => "/order/{$id}",
+                        'created_by'     => $userId,
+                        'created_by_name'=> $currentUserNama
+                    ]);
+                } elseif ($actionBtn === 'kirim_katim' && !$isAlreadyApproved) {
                     \NotificationService::send($this->db, [
                         'order_id'       => $id,
                         'target_role'    => 'ketua_tim',
                         'target_layanan' => 'lingkungan',
-                        'judul'          => 'Review Tarif Lingkungan',
-                        'pesan'          => "Kalkulasi tarif {$ordLblKalk} ({$ptKalk}) siap direview.",
+                        'judul'          => 'Persetujuan Akhir Tarif Lingkungan',
+                        'pesan'          => "PJT Lingkungan telah mereview tarif {$ordLblKalk} ({$ptKalk}). Menunggu ACC Ketua Tim.",
                         'tipe'           => 'primary',
-                        'icon'           => 'bi-calculator-fill',
+                        'icon'           => 'bi-shield-check',
                         'link_url'       => "/order/{$id}",
                         'created_by'     => $userId,
                         'created_by_name'=> $currentUserNama
@@ -3487,10 +3669,14 @@ class OrderController extends Controller {
                 }
             } catch (\Exception $eNotif) {}
 
-            if ($actionBtn === 'kirim_katim' && !$isAlreadyApproved) {
-                $this->db->exec("UPDATE order_layanan SET status_proposal_biaya = 'menunggu_approval' WHERE id = ?", array(1 => $id));
-                $this->logActivity($id, 'kalkulasi_lingkungan', 'ajukan_kalkulasi', 'Ajukan tarif lab lingkungan ke Ka. Tim (Rp ' . number_format($hasil['total_netto'], 0, ',', '.') . ')');
-                $this->setFlashSuccess("Kalkulasi biaya berhasil disimpan &amp; <strong>diajukan ke Ketua Tim OPTI</strong> untuk diperiksa.");
+            if ($actionBtn === 'kirim_pjt' && !$isAlreadyApproved) {
+                $this->db->exec("UPDATE order_layanan SET status_proposal_biaya = 'menunggu_pjt', catatan_revisi_biaya = NULL WHERE id = ?", array(1 => $id));
+                $this->logActivity($id, 'kalkulasi_lingkungan', 'ajukan_ke_pjt', 'PIC mengajukan parameter & tarif lab lingkungan ke PJT Lingkungan (Rp ' . number_format($hasil['total_netto'], 0, ',', '.') . ')');
+                $this->setFlashSuccess("Parameter & tarif berhasil disimpan dan <strong>diajukan ke PJT Lingkungan</strong> untuk diperiksa.");
+            } elseif ($actionBtn === 'kirim_katim' && !$isAlreadyApproved) {
+                $this->db->exec("UPDATE order_layanan SET status_proposal_biaya = 'menunggu_approval', catatan_revisi_biaya = NULL WHERE id = ?", array(1 => $id));
+                $this->logActivity($id, 'kalkulasi_lingkungan', 'ajukan_kalkulasi', 'PJT Lingkungan meneruskan tarif lab lingkungan ke Ka. Tim untuk ACC (Rp ' . number_format($hasil['total_netto'], 0, ',', '.') . ')');
+                $this->setFlashSuccess("Kalkulasi biaya berhasil disimpan &amp; <strong>diajukan ke Ketua Tim OPTI Lingkungan</strong> untuk persetujuan akhir (ACC).");
             } elseif ($isWillBeApproved) {
                 $this->db->exec("UPDATE order_layanan SET status_proposal_biaya = 'siap_penawaran' WHERE id = ?", array(1 => $id));
                 
@@ -5615,9 +5801,38 @@ class OrderController extends Controller {
         // Ambil seluruh proposal dalam lingkup pengguna (unfiltered status) untuk kalkulasi statistik yang konsisten
         $allProposals = $this->db->exec($sql, $binds) ?: [];
 
-        // Standarisasi format nama perusahaan dengan PT/CV resmi (konsisten dengan OrderLayanan & Daftar Order)
+        // Standarisasi format nama perusahaan & tandai baris tugas aktif user (highlight biru seperti Daftar Order)
         foreach ($allProposals as &$pItem) {
             $pItem['nama_perusahaan'] = \Customer::formatNamaPerusahaan($pItem['pt_cv'] ?? '', $pItem['nama_perusahaan'] ?? '');
+
+            $stPropItem  = (string)($pItem['status_proposal'] ?? '');
+            $stBiayaItem = (string)($pItem['status_proposal_biaya'] ?? '');
+            $isLingItem  = (($pItem['jenis_layanan_opti'] ?? '') === 'lingkungan');
+            $isAccItem   = $isLingItem
+                ? in_array($stBiayaItem, ['siap_penawaran', 'disetujui'], true)
+                : (in_array($stPropItem, ['disetujui', 'disetujui_ketua', 'disetujui_pimpinan'], true) || in_array($stBiayaItem, ['siap_penawaran', 'disetujui'], true));
+            $isReviewItem = !$isAccItem && ($isLingItem ? in_array($stBiayaItem, ['menunggu_pjt', 'menunggu_approval'], true) : ($stPropItem === 'diajukan' || $stBiayaItem === 'menunggu_approval'));
+            $isRevisiItem = !$isAccItem && !$isReviewItem && ($isLingItem ? ($stBiayaItem === 'perlu_revisi') : ($stPropItem === 'ditolak' || $stBiayaItem === 'perlu_revisi'));
+            $isDraftItem  = !$isAccItem && !$isReviewItem && !$isRevisiItem;
+            $isAssignedPic = ($userId > 0 && ((int)($pItem['pic_proposal_id'] ?? 0) === $userId || (int)($pItem['pic_proposal_cadangan_id'] ?? 0) === $userId));
+
+            $isTaskRow = false;
+            if (!$isAccItem) {
+                if ($isSuperadmin) {
+                    $isTaskRow = true;
+                } elseif ($isTimKerja) {
+                    $isTaskRow = ($isDraftItem || $isRevisiItem) && $isAssignedPic;
+                } elseif ($isPjtLingkungan) {
+                    $isTaskRow = $isLingItem && ($stBiayaItem === 'menunggu_pjt' || ($isAssignedPic && ($isDraftItem || $isRevisiItem)));
+                } elseif ($isKetuaTim || $this->isKepalaLabLingkungan()) {
+                    if ($this->isKetuaTimForOrder($pItem)) {
+                        $isTaskRow = ($isLingItem ? ($stBiayaItem === 'menunggu_approval') : $isReviewItem)
+                            || ($isAssignedPic && ($isDraftItem || $isRevisiItem))
+                            || ($isLingItem && empty($pItem['pic_proposal_id']) && ($isDraftItem || $isRevisiItem));
+                    }
+                }
+            }
+            $pItem['is_user_task'] = $isTaskRow;
         }
         unset($pItem);
 
@@ -5635,7 +5850,7 @@ class OrderController extends Controller {
             if ($isLing) {
                 if ($stBiaya === 'siap_penawaran') {
                     $statDisetujui++;
-                } elseif ($stBiaya === 'menunggu_approval') {
+                } elseif (in_array($stBiaya, ['menunggu_pjt', 'menunggu_approval'], true)) {
                     $statDiajukan++;
                 } elseif ($stBiaya === 'perlu_revisi') {
                     $statDitolak++;
@@ -5672,7 +5887,7 @@ class OrderController extends Controller {
                     }
                 } elseif ($filterStatus === 'diajukan') {
                     if ($isLing) {
-                        return $stBiaya === 'menunggu_approval';
+                        return in_array($stBiaya, ['menunggu_pjt', 'menunggu_approval'], true);
                     } else {
                         return $stProp === 'diajukan' || $stBiaya === 'menunggu_approval';
                     }
@@ -5937,6 +6152,7 @@ class OrderController extends Controller {
         $f3->set('can_review', $canReview);
         $f3->set('is_revisi', $isRevisi);
         $f3->set('is_ketua_selulosa', $isKetuaSelulosa);
+        $f3->set('is_katim_is_pic', ($isKetuaTimDivisi && $isPic));
         $f3->set('lock_message', $lockMessage);
         $f3->set('is_proposal_approved', $proposalDisetujui);
         $proposalHasFileAndCost = !empty($proposal) && !empty($proposal['file_proposal']) && (float)($proposal['estimasi_total_biaya'] ?? 0) > 0 && !empty($durasiHari) && (int)$durasiHari > 0;
@@ -6808,10 +7024,15 @@ class OrderController extends Controller {
         $action = $post['action_review'] ?? 'approve';
         $catatan = trim($post['catatan_revisi'] ?? '');
 
+        $curUid = (int)$this->getUserId();
+        $isKatimIsPic = ($curUid > 0 && (
+            (int)($order['pic_proposal_id'] ?? 0) === $curUid ||
+            (int)($order['pic_proposal_cadangan_id'] ?? 0) === $curUid
+        ));
         $propCheck = $orderModel->getProposalRiset($id);
         $isSubmittedProp = (($propCheck['status_proposal'] ?? '') === 'diajukan')
             || (($order['status_proposal_biaya'] ?? '') === 'menunggu_approval');
-        if (!$isSubmittedProp) {
+        if (!$isSubmittedProp && !($action === 'approve' && $isKatimIsPic)) {
             $this->setFlashError("Proposal masih berstatus Draf dan belum dikirim oleh PIC ke Ketua Tim. Ketua Tim belum dapat menyetujui atau meminta revisi pada proposal yang masih draft.");
             $f3->reroute($redirectUrl);
             return;
@@ -8044,6 +8265,80 @@ class OrderController extends Controller {
         $this->logActivity($id, 'pembayaran', 'hapus_draf_kesanggupan', "Menghapus draf surat kesanggupan bayar ID #{$payId}");
         $this->setFlashSuccess('Draf kesanggupan bayar berhasil dihapus.');
         $f3->reroute("/order/{$id}?tahap=6");
+    }
+
+    /**
+     * Ubah Judul Kegiatan Order (selama order belum selesai / ditolak / batal)
+     * Hanya Superadmin dan Ketua Tim OPTI divisi terkait (Selulosa / Lingkungan)
+     * Route: POST /order/@id/update-judul
+     */
+    public function updateJudulKegiatan($f3, $params) {
+        $this->requireAuth();
+        $id = (int)($params['id'] ?? 0);
+        $tahap = trim((string)($f3->get('POST.tahap_aktif') ?? ''));
+        $redirectUrl = "/order/{$id}" . ($tahap !== '' ? "?tahap=" . urlencode($tahap) : "");
+
+        $orderModel = new OrderLayanan($this->db);
+        $order = $orderModel->getDetail($id);
+        if (!$order) {
+            $this->setFlashError('Order tidak ditemukan.');
+            $f3->reroute('/order');
+            return;
+        }
+
+        if ($this->blockIfOrderTerminated($order, $f3, $redirectUrl)) {
+            return;
+        }
+
+        if (strtolower(trim((string)($order['status'] ?? ''))) === 'selesai') {
+            $this->setFlashError('Judul kegiatan tidak dapat diubah karena order sudah berstatus Selesai.');
+            $f3->reroute($redirectUrl);
+            return;
+        }
+
+        if (!$this->isSuperadmin() && !$this->isKetuaTimForOrder($order)) {
+            $this->setFlashError('Akses Ditolak: Hanya Superadmin atau Ketua Tim OPTI divisi terkait yang dapat mengubah judul kegiatan.');
+            $f3->reroute($redirectUrl);
+            return;
+        }
+
+        $judulBaru = trim((string)($f3->get('POST.judul_kegiatan') ?? ''));
+        $judulBaru = preg_replace('/\s+/', ' ', $judulBaru);
+        if ($judulBaru === '') {
+            $this->setFlashError('Judul kegiatan tidak boleh kosong.');
+            $f3->reroute($redirectUrl);
+            return;
+        }
+        if (mb_strlen($judulBaru) > 200) {
+            $judulBaru = mb_substr($judulBaru, 0, 200);
+        }
+
+        $judulLama = trim((string)($order['judul_kegiatan'] ?? ''));
+        if ($judulBaru === $judulLama) {
+            $this->setFlashSuccess('Tidak ada perubahan pada judul kegiatan.');
+            $f3->reroute($redirectUrl);
+            return;
+        }
+
+        try {
+            $this->db->exec(
+                "UPDATE order_layanan SET judul_kegiatan = ? WHERE id = ?",
+                [1 => $judulBaru, 2 => $id]
+            );
+
+            $this->logActivity(
+                $id,
+                'order',
+                'ubah_judul',
+                "Mengubah judul kegiatan dari \"{$judulLama}\" menjadi \"{$judulBaru}\""
+            );
+
+            $this->setFlashSuccess('Judul kegiatan berhasil diperbarui.');
+        } catch (\Exception $e) {
+            $this->setFlashError('Gagal memperbarui judul kegiatan: ' . $e->getMessage());
+        }
+
+        $f3->reroute($redirectUrl);
     }
 
 }

@@ -1999,12 +1999,55 @@
         }
     </style>
 
+    <check if="{{ @can_edit_judul }}">
+        <!-- Modal Ubah Judul Kegiatan -->
+        <div class="modal fade" id="modalEditJudulKegiatan" tabindex="-1" aria-labelledby="modalEditJudulKegiatanLabel" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content border-0 shadow-lg rounded-3 overflow-hidden">
+                    <div class="modal-header bg-light border-bottom py-3 px-4">
+                        <div class="d-flex align-items-center gap-2">
+                            <i class="bi bi-pencil-square text-primary fs-5"></i>
+                            <h6 class="modal-title fw-bold text-dark mb-0 font-display" id="modalEditJudulKegiatanLabel">Ubah Judul Kegiatan</h6>
+                        </div>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                    </div>
+                    <form action="{{ @BASE }}/order/{{ @order.id }}/update-judul" method="POST">
+                        <input type="hidden" name="csrf_token" value="{{ @csrf_token }}">
+                        <input type="hidden" name="tahap_aktif" value="{{ @GET.tahap ?: '' }}">
+                        <div class="modal-body p-4">
+                            <div class="mb-3">
+                                <label for="inputEditJudulKegiatan" class="form-label small fw-bold text-dark">Judul Kegiatan Order <span class="text-danger">*</span></label>
+                                <textarea name="judul_kegiatan" id="inputEditJudulKegiatan" class="form-control" rows="3" maxlength="200" required placeholder="Masukkan judul kegiatan...">{{ @order.judul_kegiatan }}</textarea>
+                                <div class="form-text small text-muted mt-1">
+                                    Perubahan hanya memperbarui judul kegiatan order (tidak mengubah judul proposal) selama order belum selesai dan tercatat di Riwayat Aktivitas.
+                                </div>
+                            </div>
+                        </div>
+                        <div class="modal-footer bg-light border-top py-2.5 px-4 d-flex justify-content-end gap-2">
+                            <button type="button" class="btn btn-outline-secondary btn-sm px-3" data-bs-dismiss="modal">Batal</button>
+                            <button type="submit" class="btn btn-primary btn-sm px-4 fw-semibold d-inline-flex align-items-center gap-1">
+                                <i class="bi bi-check2-circle"></i>
+                                <span>Simpan Judul</span>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </check>
+
     <!-- Header & Info Bar -->
     <div class="order-hero-card">
         <div class="d-flex flex-column flex-lg-row justify-content-between align-items-start align-items-lg-center gap-3">
             <div>
                 <div class="d-flex align-items-center gap-2 flex-wrap mb-2">
-                    <h4 class="fw-bold text-dark m-0 font-display me-2 fs-4">{{ @order.judul_kegiatan }}</h4>
+                    <h4 class="fw-bold text-dark m-0 font-display me-1 fs-4">{{ @order.judul_kegiatan }}</h4>
+                    <check if="{{ @can_edit_judul }}">
+                        <button type="button" class="btn btn-light btn-sm border rounded-pill px-2 py-0.5 text-secondary d-inline-flex align-items-center gap-1 me-1" data-bs-toggle="modal" data-bs-target="#modalEditJudulKegiatan" title="Ubah Judul Kegiatan" style="font-size: 0.72rem; font-weight: 600;">
+                            <i class="bi bi-pencil-square"></i>
+                            <span>Edit Judul</span>
+                        </button>
+                    </check>
                     <check if="{{ @order.jenis_layanan_opti == 'selulosa' }}">
                         <span class="badge bg-light text-dark border text-uppercase fw-bold px-3 py-1.5 rounded-pill" style="font-size: 0.82rem; letter-spacing: 0.4px;">
                             OPTI SELULOSA
@@ -3775,8 +3818,11 @@
                         <check if="{{ (@order.status_proposal_biaya == 'siap_penawaran' || @order.status_proposal_biaya == 'disetujui') && (@order.jenis_layanan_opti != 'selulosa' || @is_proposal_approved) }}">
                             <span class="badge bg-dark text-white px-2.5 py-1 fw-semibold"><i class="bi bi-check-circle-fill me-1"></i> {{ @order.jenis_layanan_opti == 'lingkungan' ? 'Tarif & Parameter Disetujui' : 'Proposal Disetujui' }}</span>
                         </check>
+                        <check if="{{ @order.status_proposal_biaya == 'menunggu_pjt' }}">
+                            <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle px-2.5 py-1 fw-semibold"><i class="bi bi-clipboard2-check me-1"></i> Menunggu Review PJT</span>
+                        </check>
                         <check if="{{ @order.status_proposal_biaya == 'menunggu_approval' }}">
-                            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2.5 py-1 fw-semibold"><i class="bi bi-hourglass-split me-1"></i> Menunggu Persetujuan Ketua Tim</span>
+                            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2.5 py-1 fw-semibold"><i class="bi bi-hourglass-split me-1"></i> Menunggu ACC Ketua Tim</span>
                         </check>
                         <check if="{{ @order.status_proposal_biaya == 'perlu_revisi' }}">
                             <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2.5 py-1 fw-semibold"><i class="bi bi-exclamation-triangle-fill me-1"></i> Perlu Revisi</span>
@@ -3803,21 +3849,21 @@
                         </div>
                     </check>
                     <check if="{{ @is_tinjauan_done }}">
-                        <check if="{{ @perlu_penunjukan_pic_selulosa }}">
+                        <check if="{{ @perlu_penunjukan_pic_selulosa || @perlu_penunjukan_pic_lingkungan }}">
                             <div class="alert alert-warning border border-warning-subtle shadow-xs rounded-3 p-3.5 mb-3.5 d-flex align-items-start gap-3">
                                 <i class="bi bi-exclamation-triangle-fill text-warning fs-4 flex-shrink-0 mt-0.5"></i>
                                 <div class="flex-grow-1">
-                                    <strong class="d-block text-dark mb-1">PIC Proposal Belum Ditetapkan</strong>
-                                    <p class="small text-muted mb-2">Silakan tetapkan PIC Proposal agar penyusunan proposal dapat dimulai.</p>
+                                    <strong class="d-block text-dark mb-1">{{ @order.jenis_layanan_opti == 'lingkungan' ? 'PIC Pengujian Belum Ditetapkan' : 'PIC Proposal Belum Ditetapkan' }}</strong>
+                                    <p class="small text-muted mb-2">{{ @order.jenis_layanan_opti == 'lingkungan' ? 'Silakan tetapkan PIC Pengujian terlebih dahulu. Parameter & tarif wajib diisi oleh PIC sebelum diperiksa PJT Lingkungan dan disetujui Ketua Tim.' : 'Silakan tetapkan PIC Proposal agar penyusunan proposal dapat dimulai.' }}</p>
                                     <check if="{{ (@is_ketua_tim_divisi || @is_superadmin) && (!@is_order_deal_or_selesai || @can_koreksi) }}">
                                         <true>
                                             <button type="button" class="btn btn-warning btn-sm fw-bold px-3 shadow-xs" data-bs-toggle="modal" data-bs-target="#modalTunjukPic">
-                                                <i class="bi bi-person-check-fill me-1"></i> Tetapkan PIC Proposal Sekarang
+                                                <i class="bi bi-person-check-fill me-1"></i> {{ @order.jenis_layanan_opti == 'lingkungan' ? 'Tetapkan PIC Pengujian Sekarang' : 'Tetapkan PIC Proposal Sekarang' }}
                                             </button>
                                         </true>
                                         <false>
                                             <span class="badge bg-white text-muted border px-2.5 py-1.5 fw-semibold small">
-                                                <i class="bi bi-lock-fill text-secondary me-1"></i> Menunggu Penetapan oleh Ketua Tim OPTI Selulosa
+                                                <i class="bi bi-lock-fill text-secondary me-1"></i> Menunggu Penetapan oleh Ketua Tim OPTI {{ @order.jenis_layanan_opti == 'lingkungan' ? 'Lingkungan' : 'Selulosa' }}
                                             </span>
                                         </false>
                                     </check>
@@ -3862,15 +3908,15 @@
                                 </div>
                                 <check if="{{ @order.jenis_layanan_opti == 'lingkungan' && !empty(@kalkulasi_lingkungan) && count(@kalkulasi_lingkungan) > 0 }}">
                                     <div class="flex-shrink-0">
-                                        <check if="{{ @can_edit_lingkungan && (@can_koreksi || !@order.status_proposal_biaya || in_array(@order.status_proposal_biaya, ['draft', 'draft_disimpan', 'menunggu_approval', 'perlu_revisi'])) }}">
+                                        <check if="{{ @can_edit_lingkungan && (@can_koreksi || !@order.status_proposal_biaya || in_array(@order.status_proposal_biaya, ['draft', 'draft_disimpan', 'menunggu_pjt', 'menunggu_approval', 'perlu_revisi'])) }}">
                                             <true>
                                                 <button type="button" class="btn btn-white btn-sm border fw-semibold shadow-sm text-secondary d-inline-flex align-items-center gap-1.5" data-bs-toggle="collapse" data-bs-target="#collapseEditBiayaLingkungan" aria-expanded="false" aria-controls="collapseEditBiayaLingkungan">
                                                     <i class="bi bi-pencil-square"></i>
-                                                    <span>Koreksi Tarif &amp; Layanan</span>
+                                                    <span>{{ (@order.status_proposal_biaya == 'menunggu_pjt' && @is_pjt_lingkungan) ? 'Edit Parameter & Tarif (PJT)' : 'Koreksi Tarif & Layanan' }}</span>
                                                 </button>
                                             </true>
                                             <false>
-                                                <button type="button" class="btn btn-light btn-sm border fw-semibold text-muted d-inline-flex align-items-center gap-1.5" disabled title="Koreksi tarif dan layanan dikunci karena tahapan telah selesai dan berlanjut ke tahap berikutnya. Hubungi Superadmin untuk membuka izin edit order ini.">
+                                                <button type="button" class="btn btn-light btn-sm border fw-semibold text-muted d-inline-flex align-items-center gap-1.5" disabled title="{{ @lingkungan_lock_message ?: 'Koreksi tarif dan layanan dikunci.' }}">
                                                     <i class="bi bi-lock-fill text-muted"></i>
                                                     <span>Koreksi Tarif &amp; Layanan</span>
                                                 </button>
@@ -3895,7 +3941,39 @@
                                 </div>
                             </check>
 
-                            <!-- Panel Review Ketua Tim OPTI Lingkungan (Setujui / Minta Revisi) -->
+                            <!-- Panel Review & Edit PJT Lingkungan (Status: menunggu_pjt) -->
+                            <check if="{{ @order.status_proposal_biaya == 'menunggu_pjt' && (@is_pjt_lingkungan || @is_superadmin) && !empty(@kalkulasi_lingkungan) && count(@kalkulasi_lingkungan) > 0 }}">
+                                <div class="card border border-info-subtle bg-light-subtle rounded-3 mb-3 shadow-xs">
+                                    <div class="card-body p-3 d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
+                                        <div class="d-flex align-items-start gap-2.5">
+                                            <div class="rounded-circle bg-info-subtle text-info-emphasis d-flex align-items-center justify-content-center flex-shrink-0" style="width: 36px; height: 36px;">
+                                                <i class="bi bi-clipboard2-check fs-5"></i>
+                                            </div>
+                                            <div>
+                                                <div class="fw-bold text-dark small">Review &amp; Pemeriksaan PJT Lingkungan</div>
+                                                <div class="text-muted" style="font-size: 0.78rem;">PIC Pengujian telah mengajukan rincian parameter &amp; tarif. Klik <strong>Edit Parameter &amp; Tarif (PJT)</strong> bila perlu menyesuaikan, atau langsung teruskan ke Ketua Tim OPTI Lingkungan untuk ACC.</div>
+                                            </div>
+                                        </div>
+                                        <div class="d-flex align-items-center gap-2 flex-shrink-0 flex-wrap">
+                                            <form id="formReviewLingkunganPjt" method="POST" action="{{ @BASE }}/order/{{ @order.id }}/biaya-lingkungan/review" class="d-inline-flex align-items-center gap-2 flex-wrap m-0">
+                                                <input type="hidden" name="csrf_token" value="{{ @csrf_token }}">
+                                                <input type="hidden" name="aksi" id="inputReviewLingkunganPjtAksi" value="">
+                                                <input type="hidden" name="catatan_revisi" id="inputReviewLingkunganPjtCatatan" value="">
+                                                <button type="button" class="btn btn-outline-danger btn-sm fw-semibold px-3 py-1.5 d-inline-flex align-items-center gap-1.5" onclick="submitReviewLingkungan('revisi_pjt', 'formReviewLingkunganPjt', 'inputReviewLingkunganPjtAksi', 'inputReviewLingkunganPjtCatatan')">
+                                                    <i class="bi bi-arrow-counterclockwise"></i>
+                                                    <span>Minta Revisi ke PIC</span>
+                                                </button>
+                                                <button type="button" class="btn btn-submit-theme btn-sm fw-semibold px-3.5 py-1.5 d-inline-flex align-items-center gap-1.5" onclick="submitReviewLingkungan('teruskan_katim', 'formReviewLingkunganPjt', 'inputReviewLingkunganPjtAksi', 'inputReviewLingkunganPjtCatatan')">
+                                                    <i class="bi bi-send-check-fill"></i>
+                                                    <span>Teruskan ke Ketua Tim</span>
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </div>
+                                </div>
+                            </check>
+
+                            <!-- Panel Review & Keputusan Akhir ACC Ketua Tim OPTI Lingkungan (Status: menunggu_approval) -->
                             <check if="{{ @order.status_proposal_biaya == 'menunggu_approval' && (@is_ketua_tim_divisi || @is_superadmin) && !empty(@kalkulasi_lingkungan) && count(@kalkulasi_lingkungan) > 0 }}">
                                 <div class="card border border-primary-subtle bg-light-subtle rounded-3 mb-3 shadow-xs">
                                     <div class="card-body p-3 d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
@@ -3904,12 +3982,13 @@
                                                 <i class="bi bi-shield-check fs-5"></i>
                                             </div>
                                             <div>
-                                                <div class="fw-bold text-dark small">Menunggu Review &amp; Persetujuan Ketua Tim OPTI Lingkungan</div>
-                                                <div class="text-muted" style="font-size: 0.78rem;">Periksa rincian tarif dan parameter di bawah. Anda dapat langsung menyetujui, meminta revisi, atau klik <strong>Koreksi Tarif &amp; Layanan</strong> untuk menyesuaikan.</div>
+                                                <div class="fw-bold text-dark small">Menunggu Keputusan Akhir (ACC) Ketua Tim OPTI Lingkungan</div>
+                                                <div class="text-muted" style="font-size: 0.78rem;">Rincian parameter &amp; tarif telah disusun oleh PIC dan diperiksa oleh PJT Lingkungan. Silakan berikan keputusan akhir: <strong>Setujui (Siap Penawaran)</strong> atau <strong>Minta Revisi</strong>.</div>
                                             </div>
                                         </div>
                                         <div class="d-flex align-items-center gap-2 flex-shrink-0 flex-wrap">
                                             <form id="formReviewLingkungan" method="POST" action="{{ @BASE }}/order/{{ @order.id }}/biaya-lingkungan/review" class="d-inline-flex align-items-center gap-2 flex-wrap m-0">
+                                                <input type="hidden" name="csrf_token" value="{{ @csrf_token }}">
                                                 <input type="hidden" name="aksi" id="inputReviewLingkunganAksi" value="">
                                                 <input type="hidden" name="catatan_revisi" id="inputReviewLingkunganCatatan" value="">
                                                 <button type="button" class="btn btn-outline-danger btn-sm fw-semibold px-3 py-1.5 d-inline-flex align-items-center gap-1.5" onclick="submitReviewLingkungan('revisi')">
@@ -3924,20 +4003,27 @@
                                         </div>
                                     </div>
                                 </div>
+                            </check>
+
+                            <check if="{{ (@order.status_proposal_biaya == 'menunggu_pjt' && (@is_pjt_lingkungan || @is_superadmin)) || (@order.status_proposal_biaya == 'menunggu_approval' && (@is_ketua_tim_divisi || @is_superadmin)) }}">
                                 <script>
-                                function submitReviewLingkungan(aksi) {
-                                    var form = document.getElementById('formReviewLingkungan');
-                                    var inpAksi = document.getElementById('inputReviewLingkunganAksi');
-                                    var inpCat = document.getElementById('inputReviewLingkunganCatatan');
+                                function submitReviewLingkungan(aksi, formId, aksiInputId, catatanInputId) {
+                                    var form = document.getElementById(formId || 'formReviewLingkungan');
+                                    var inpAksi = document.getElementById(aksiInputId || 'inputReviewLingkunganAksi');
+                                    var inpCat = document.getElementById(catatanInputId || 'inputReviewLingkunganCatatan');
                                     if (!form || !inpAksi) return;
 
-                                    if (aksi === 'revisi') {
+                                    if (aksi === 'revisi' || aksi === 'revisi_pjt') {
+                                        var isPjtRev = (aksi === 'revisi_pjt');
+                                        var revDesc = isPjtRev
+                                            ? 'Berikan catatan perbaikan untuk PIC Pengujian agar rincian parameter &amp; tarif dapat segera disesuaikan.'
+                                            : 'Berikan catatan perbaikan untuk PIC / PJT Lingkungan agar rincian tarif &amp; parameter dapat segera disesuaikan.';
                                         if (typeof Swal !== 'undefined') {
                                             Swal.fire({
                                                 iconHtml: '<i class="bi bi-arrow-counterclockwise" style="font-size:1.5rem;color:#1e293b;"></i>',
-                                                title: '<span class="fs-5 fw-bold text-dark">Minta Revisi Tarif &amp; Parameter</span>',
+                                                title: '<span class="fs-5 fw-bold text-dark">' + (isPjtRev ? 'Minta Revisi ke PIC Pengujian' : 'Minta Revisi Tarif &amp; Parameter') + '</span>',
                                                 html: '<div class="text-start mt-1">'
-                                                    + '<p class="text-muted small mb-2.5">Berikan catatan perbaikan untuk PIC / PJT Lingkungan agar rincian tarif &amp; parameter dapat segera disesuaikan.</p>'
+                                                    + '<p class="text-muted small mb-2.5">' + revDesc + '</p>'
                                                     + '<label for="swalRevisiLingkunganInput" class="form-label small fw-semibold text-dark mb-1">Catatan Revisi <span class="text-danger">*</span></label>'
                                                     + '<textarea id="swalRevisiLingkunganInput" class="form-control form-control-sm" rows="4" style="font-size:0.85rem;border-color:#cbd5e1;border-radius:8px;resize:vertical;"></textarea>'
                                                     + '</div>',
@@ -3964,15 +4050,15 @@
                                                 }
                                             }).then(function(res) {
                                                 if (res.isConfirmed && res.value) {
-                                                    inpAksi.value = 'revisi';
+                                                    inpAksi.value = aksi;
                                                     inpCat.value = res.value;
                                                     form.submit();
                                                 }
                                             });
                                         } else {
-                                            var note = prompt('Masukkan catatan revisi untuk PIC / PJT:');
+                                            var note = prompt('Masukkan catatan revisi:');
                                             if (note && note.trim()) {
-                                                inpAksi.value = 'revisi';
+                                                inpAksi.value = aksi;
                                                 inpCat.value = note.trim();
                                                 form.submit();
                                             }
@@ -3980,23 +4066,30 @@
                                         return;
                                     }
 
+                                    var isTeruskan = (aksi === 'teruskan_katim');
+                                    var cfTitle = isTeruskan ? 'Teruskan ke Ketua Tim OPTI Lingkungan?' : 'Setujui Tarif & Parameter?';
+                                    var cfText = isTeruskan
+                                        ? 'Rincian parameter & tarif yang telah diperiksa PJT akan diteruskan ke Ketua Tim OPTI Lingkungan untuk keputusan akhir (ACC).'
+                                        : 'Status order akan ditetapkan menjadi Siap Penawaran agar Tim Mitra dapat menerbitkan Surat Penawaran Resmi.';
+                                    var cfBtn = isTeruskan ? 'Ya, Teruskan ke Ketua Tim' : 'Ya, Setujui & Siap Penawaran';
+
                                     if (typeof Swal !== 'undefined') {
                                         Swal.fire({
                                             icon: 'question',
-                                            title: 'Setujui Tarif & Parameter?',
-                                            text: 'Status order akan ditetapkan menjadi Siap Penawaran agar Tim Mitra dapat menerbitkan Surat Penawaran Resmi.',
+                                            title: cfTitle,
+                                            text: cfText,
                                             showCancelButton: true,
-                                            confirmButtonText: 'Ya, Setujui & Siap Penawaran',
+                                            confirmButtonText: cfBtn,
                                             cancelButtonText: 'Batal'
                                         }).then(function(res) {
                                             if (res.isConfirmed) {
-                                                inpAksi.value = 'setujui';
+                                                inpAksi.value = aksi;
                                                 inpCat.value = '';
                                                 form.submit();
                                             }
                                         });
-                                    } else if (confirm('Setujui tarif & parameter dan tetapkan Siap Penawaran?')) {
-                                        inpAksi.value = 'setujui';
+                                    } else if (confirm(cfText)) {
+                                        inpAksi.value = aksi;
                                         inpCat.value = '';
                                         form.submit();
                                     }
@@ -4407,19 +4500,30 @@
                                                                 </button>
                                                             </true>
                                                             <false>
-                                                                <button type="submit" name="action_btn" value="save_draft" formnovalidate class="btn-draft-theme">
-                                                                    <i class="bi bi-bookmark-fill"></i>
-                                                                    <span>Simpan Draf</span>
-                                                                </button>
-                                                                <check if="{{ (@is_ketua_tim_divisi || @is_superadmin) && (!@is_order_deal_or_selesai || @can_koreksi) }}">
-                                                                    <button type="button" class="btn btn-submit-theme btn-sm px-4 py-1.5 fw-semibold" onclick="confirmSubmitLingkungan('siap_penawaran')">
-                                                                        <i class="bi bi-check2-all me-1"></i> Tetapkan Siap Penawaran
-                                                                    </button>
-                                                                </check>
-                                                                <check if="{{ !@is_ketua_tim && !@is_superadmin }}">
-                                                                    <button type="button" class="btn btn-submit-theme btn-sm px-4 py-1.5 fw-semibold" onclick="confirmSubmitLingkungan('kirim_katim')">
-                                                                        <i class="bi bi-send-fill me-1"></i> Ajukan ke Ketua Tim
-                                                                    </button>
+                                                                <check if="{{ @order.status_proposal_biaya == 'menunggu_pjt' && (@is_pjt_lingkungan || @is_superadmin) }}">
+                                                                    <true>
+                                                                        <button type="submit" name="action_btn" value="save_draft" formnovalidate class="btn-draft-theme">
+                                                                            <i class="bi bi-bookmark-fill"></i>
+                                                                            <span>Simpan Koreksi PJT</span>
+                                                                        </button>
+                                                                        <button type="button" class="btn btn-submit-theme btn-sm px-4 py-1.5 fw-semibold" onclick="confirmSubmitLingkungan('kirim_katim')">
+                                                                            <i class="bi bi-send-check-fill me-1"></i> Simpan &amp; Ajukan ke Ketua Tim
+                                                                        </button>
+                                                                    </true>
+                                                                    <false>
+                                                                        <button type="submit" name="action_btn" value="save_draft" formnovalidate class="btn-draft-theme">
+                                                                            <i class="bi bi-bookmark-fill"></i>
+                                                                            <span>Simpan Draf</span>
+                                                                        </button>
+                                                                        <button type="button" class="btn btn-submit-theme btn-sm px-4 py-1.5 fw-semibold" onclick="confirmSubmitLingkungan('kirim_pjt')">
+                                                                            <i class="bi bi-send-fill me-1"></i> Ajukan ke PJT Lingkungan
+                                                                        </button>
+                                                                        <check if="{{ @is_superadmin && (!@is_order_deal_or_selesai || @can_koreksi) }}">
+                                                                            <button type="button" class="btn btn-outline-primary btn-sm px-3 py-1.5 fw-semibold" onclick="confirmSubmitLingkungan('siap_penawaran')">
+                                                                                <i class="bi bi-check2-all me-1"></i> Langsung Siap Penawaran
+                                                                            </button>
+                                                                        </check>
+                                                                    </false>
                                                                 </check>
                                                             </false>
                                                         </check>
@@ -4460,10 +4564,10 @@
                             <div class="row g-3">
                                 <!-- Kolom Kiri: Informasi Permintaan & Riwayat Aktivitas (5 Kolom) -->
                                 <div class="col-lg-5">
-                                    <!-- Card 1: Data Permintaan & PIC -->
+                                    <!-- Card 1: Informasi Permintaan -->
                                     <div class="card border rounded-3 bg-white shadow-xs mb-3">
                                         <div class="card-header bg-white py-2.5 px-3 border-bottom d-flex justify-content-between align-items-center">
-                                            <h6 class="m-0 fw-bold text-dark font-display" style="font-size: 0.88rem;">Data Permintaan &amp; PIC</h6>
+                                            <h6 class="m-0 fw-bold text-dark font-display" style="font-size: 0.88rem;">Informasi Permintaan</h6>
                                             <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-0.5 text-uppercase fw-semibold" style="font-size: 0.7rem;">
                                                 OPTI Selulosa
                                             </span>
@@ -4487,32 +4591,6 @@
                                                 <div class="row g-2 mb-2 pb-2 border-bottom">
                                                     <div class="col-4 text-muted">PIC Klien</div>
                                                     <div class="col-8 text-dark">{{ @order.pic ?: (@surat_masuk.pic_pengirim ?: '-') }} <span class="text-muted small">({{ @order.telepon ?: (@surat_masuk.no_telp_pengirim ?: '-') }})</span></div>
-                                                </div>
-                                                <div class="row g-2 mb-2 pb-2 border-bottom">
-                                                    <div class="col-4 text-muted">PIC Peneliti</div>
-                                                    <div class="col-8">
-                                                        <check if="{{ @order.pic_proposal_nama || @proposal.pic_nama }}">
-                                                            <true>
-                                                                <span class="fw-semibold text-dark">{{ @order.pic_proposal_nama ?: @proposal.pic_nama }}</span>
-                                                            </true>
-                                                            <false>
-                                                                <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle px-2 py-0.5 fw-semibold" style="font-size: 0.75rem;">Belum Ditentukan</span>
-                                                            </false>
-                                                        </check>
-                                                    </div>
-                                                </div>
-                                                <div class="row g-2 mb-2 pb-2 border-bottom">
-                                                    <div class="col-4 text-muted">PIC Cadangan</div>
-                                                    <div class="col-8">
-                                                        <check if="{{ !empty(@order.pic_proposal_cadangan_nama) }}">
-                                                            <true>
-                                                                <span class="fw-semibold text-dark">{{ @order.pic_proposal_cadangan_nama }}</span>
-                                                            </true>
-                                                            <false>
-                                                                <span class="fw-semibold text-dark">-</span>
-                                                            </false>
-                                                        </check>
-                                                    </div>
                                                 </div>
                                                 <div class="row g-2">
                                                     <div class="col-4 text-muted">Perihal</div>
@@ -4881,6 +4959,13 @@
                                                                         <span>{{ @is_ketua_selulosa ? 'Simpan Draf Perubahan' : 'Simpan Draf' }}</span>
                                                                     </button>
 
+                                                                    <check if="{{ @is_ketua_selulosa && @is_katim_is_pic }}">
+                                                                        <button type="button" id="btnSimpanApproveProposalDetail" class="btn btn-primary btn-sm px-4 py-1.5 fw-semibold d-inline-flex align-items-center gap-1.5" onclick="confirmSimpanDanApproveDetail()">
+                                                                            <i class="bi bi-check2-circle"></i>
+                                                                            <span>Simpan &amp; Setujui Proposal</span>
+                                                                        </button>
+                                                                    </check>
+
                                                                     <check if="{{ !@is_ketua_selulosa }}">
                                                                         <button type="button" id="btnKirimProposalDetail" class="btn btn-primary btn-sm px-4 py-1.5 fw-semibold d-inline-flex align-items-center gap-1.5" onclick="confirmKirimProposalActionDetail()" {{ empty(@proposal.file_proposal) || ((float)(@proposal.estimasi_total_biaya ?: (@order.estimasi_biaya ?: 0)) <= 0) || empty(@durasi_hari) || ((int)@durasi_hari <= 0) ? 'disabled' : '' }}>
                                                                             <i class="bi bi-send-fill"></i>
@@ -4908,16 +4993,17 @@
                                                     <input type="hidden" name="redirect" value="detail">
                                                     <input type="hidden" name="action_review" id="inputActionReviewKatimDetail" value="">
                                                     <set isProposalSubmitted="{{ (@proposal && @proposal.status_proposal == 'diajukan') || @order.status_proposal_biaya == 'menunggu_approval' }}" />
-                                                    <check if="{{ !@isProposalSubmitted }}">
+                                                    <set canApproveDirectKatim="{{ @isProposalSubmitted || @is_katim_is_pic }}" />
+                                                    <check if="{{ !@canApproveDirectKatim }}">
                                                         <div class="alert alert-warning border border-warning-subtle p-2.5 mb-3 rounded-2 small d-flex align-items-center gap-2">
                                                             <i class="bi bi-lock-fill text-warning-emphasis flex-shrink-0"></i>
                                                             <div>Proposal masih berstatus <strong>Draf / Belum Dikirim</strong> oleh PIC. Tombol <strong>Setujui Proposal</strong> terkunci sampai PIC menekan <strong>Kirim ke Ka. Tim</strong>.</div>
                                                         </div>
                                                     </check>
-                                                    <check if="{{ @isProposalSubmitted && !@proposal_has_file_cost }}">
+                                                    <check if="{{ @canApproveDirectKatim && !@proposal_has_file_cost }}">
                                                         <div class="alert alert-danger border border-danger-subtle p-2.5 mb-3 rounded-2 small d-flex align-items-center gap-2">
                                                             <i class="bi bi-exclamation-circle text-danger flex-shrink-0"></i>
-                                                            <div>PIC belum melengkapi estimasi kerja, estimasi biaya (RAB), atau berkas proposal. Proposal belum dapat disetujui.</div>
+                                                            <div>{{ @is_katim_is_pic && !@isProposalSubmitted ? 'Lengkapi estimasi kerja, estimasi biaya (RAB), dan unggah berkas proposal di atas lalu klik Simpan & Setujui Proposal (atau Simpan Draf terlebih dahulu).' : 'PIC belum melengkapi estimasi kerja, estimasi biaya (RAB), atau berkas proposal. Proposal belum dapat disetujui.' }}</div>
                                                         </div>
                                                     </check>
                                                     <div class="mb-3">
@@ -4934,21 +5020,23 @@
                                                                 </button>
                                                             </true>
                                                             <false>
-                                                                <button type="button" class="btn btn-secondary btn-sm px-3.5 py-1.5 fw-medium d-inline-flex align-items-center gap-1.5" disabled title="Terkunci: Proposal masih berstatus draf dan belum dikirim ke Ka. Tim">
-                                                                    <i class="bi bi-lock-fill"></i>
-                                                                    <span>Minta Revisi</span>
-                                                                </button>
+                                                                <check if="{{ !@is_katim_is_pic }}">
+                                                                    <button type="button" class="btn btn-secondary btn-sm px-3.5 py-1.5 fw-medium d-inline-flex align-items-center gap-1.5" disabled title="Terkunci: Proposal masih berstatus draf dan belum dikirim ke Ka. Tim">
+                                                                        <i class="bi bi-lock-fill"></i>
+                                                                        <span>Minta Revisi</span>
+                                                                    </button>
+                                                                </check>
                                                             </false>
                                                         </check>
                                                         
-                                                        <check if="{{ !@isProposalSubmitted || !@proposal_has_file_cost }}">
-                                                            <button type="button" class="btn btn-secondary btn-sm px-4 py-1.5 fw-medium d-inline-flex align-items-center gap-1.5" disabled title="{{ !@isProposalSubmitted ? 'Terkunci: Proposal masih berstatus draf dan belum dikirim ke Ka. Tim' : 'Terkunci: Proposal belum lengkap' }}">
+                                                        <check if="{{ !@canApproveDirectKatim || !@proposal_has_file_cost }}">
+                                                            <button type="button" class="btn btn-secondary btn-sm px-4 py-1.5 fw-medium d-inline-flex align-items-center gap-1.5 ms-auto" disabled title="{{ !@canApproveDirectKatim ? 'Terkunci: Proposal masih berstatus draf dan belum dikirim ke Ka. Tim' : 'Terkunci: Lengkapi estimasi kerja, biaya, dan berkas proposal terlebih dahulu' }}">
                                                                 <i class="bi bi-lock-fill"></i>
                                                                 <span>Setujui Proposal</span>
                                                             </button>
                                                         </check>
-                                                        <check if="{{ @isProposalSubmitted && @proposal_has_file_cost }}">
-                                                            <button type="button" class="btn btn-primary btn-sm px-4 py-1.5 fw-semibold d-inline-flex align-items-center gap-1.5" onclick="confirmReviewKatimDetail('approve')">
+                                                        <check if="{{ @canApproveDirectKatim && @proposal_has_file_cost }}">
+                                                            <button type="button" class="btn btn-primary btn-sm px-4 py-1.5 fw-semibold d-inline-flex align-items-center gap-1.5 ms-auto" onclick="confirmReviewKatimDetail('approve')">
                                                                 <i class="bi bi-check2-circle"></i>
                                                                 <span>Setujui Proposal</span>
                                                             </button>
@@ -6221,7 +6309,8 @@
                                             <input type="hidden" name="redirect" value="detail">
                                             <input type="hidden" name="action_review" id="inputActionReviewKatimLingkunganDetail" value="">
                                             <set isPropLingSubmitted="{{ @proposal.status_proposal == 'diajukan' || @order.status_proposal_biaya == 'menunggu_approval' }}" />
-                                            <check if="{{ !@isPropLingSubmitted }}">
+                                            <set canApprovePropLing="{{ @isPropLingSubmitted || @is_katim_is_pic }}" />
+                                            <check if="{{ !@canApprovePropLing }}">
                                                 <div class="alert alert-warning border border-warning-subtle p-2 mb-2 rounded-2 small d-flex align-items-center gap-2">
                                                     <i class="bi bi-lock-fill text-warning-emphasis flex-shrink-0"></i>
                                                     <span>Proposal masih berstatus <strong>Draf</strong>. Tombol Setujui terkunci hingga PIC mengirimkannya ke Ka. Tim.</span>
@@ -6236,14 +6325,22 @@
                                                         <button type="button" class="btn btn-outline-danger btn-sm px-3 fw-semibold" onclick="confirmReviewKatimLingkunganDetail('revisi')">
                                                             <i class="bi bi-arrow-counterclockwise me-1"></i> Minta Revisi
                                                         </button>
+                                                    </true>
+                                                    <false>
+                                                        <check if="{{ !@is_katim_is_pic }}">
+                                                            <button type="button" class="btn btn-secondary btn-sm px-3 fw-medium" disabled title="Terkunci: Proposal masih berstatus draf dan belum dikirim">
+                                                                <i class="bi bi-lock-fill me-1"></i> Minta Revisi
+                                                            </button>
+                                                        </check>
+                                                    </false>
+                                                </check>
+                                                <check if="{{ @canApprovePropLing }}">
+                                                    <true>
                                                         <button type="button" class="btn btn-primary btn-sm px-4 fw-bold shadow-xs" onclick="confirmReviewKatimLingkunganDetail('approve')">
                                                             <i class="bi bi-check-circle-fill me-1"></i> Setujui Proposal Teknis
                                                         </button>
                                                     </true>
                                                     <false>
-                                                        <button type="button" class="btn btn-secondary btn-sm px-3 fw-medium" disabled title="Terkunci: Proposal masih berstatus draf dan belum dikirim">
-                                                            <i class="bi bi-lock-fill me-1"></i> Minta Revisi
-                                                        </button>
                                                         <button type="button" class="btn btn-secondary btn-sm px-4 fw-medium" disabled title="Terkunci: Proposal masih berstatus draf dan belum dikirim">
                                                             <i class="bi bi-lock-fill me-1"></i> Setujui Proposal Teknis
                                                         </button>
@@ -8767,10 +8864,9 @@ function tutup() { if (!dd) { return; } dd.classList.remove('open'); var b = dd.
                         <!-- Header Alur Riwayat Tahapan -->
                         <div class="d-flex align-items-center justify-content-between mb-3 px-1">
                             <div>
-                                <h6 class="fw-bold text-dark m-0 font-display" style="font-size: 0.92rem;">
-                                    <i class="bi bi-diagram-3-fill me-1.5 text-dark"></i>Alur Riwayat &amp; Tahapan Proses Resmi
+                                <h6 class="fw-bold text-dark m-0 font-display d-inline-flex align-items-center gap-2" style="font-size: 0.92rem;">
+                                    <i class="bi bi-diagram-3-fill text-dark"></i><span>Alur Riwayat &amp; Tahapan Proses Resmi</span>
                                 </h6>
-                                <small class="text-muted">Rincian perjalanan tonggak proses yang terjadi pada tahap ini</small>
                             </div>
                             <span class="badge border rounded-pill px-2.5 py-1" style="font-size: 0.72rem; color: #0f172a; background: #ffffff; border-color: #cbd5e1;">
                                 {{ @stg.total_tonggak }} Tahapan Alur
@@ -8797,7 +8893,7 @@ function tutup() { if (!dd) { return; } dd.classList.remove('open'); var b = dd.
 
                                         <!-- Card Info Tonggak Alur -->
                                         <div class="milestone-card">
-                                            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-1.5">
+                                            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
                                                 <div class="d-flex align-items-center gap-2">
                                                     <span class="badge bg-light text-secondary border px-2 py-0.5 font-monospace" style="font-size: 0.68rem; font-weight: 600;">
                                                         Langkah {{ @mil.urutan }}
@@ -8819,9 +8915,9 @@ function tutup() { if (!dd) { return; } dd.classList.remove('open'); var b = dd.
                                                 </div>
                                             </div>
 
-                                            <p class="text-secondary mb-2" style="font-size: 0.82rem; line-height: 1.45;">
+                                            <div class="rounded-2 px-3 py-2 mb-2" style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-left: 3px solid {{ @mil.status == 'done' ? '#16a34a' : (@mil.status == 'current' ? '#1e3a5f' : '#cbd5e1') }}; font-size: 0.83rem; line-height: 1.5; color: #334155;">
                                                 {{ @mil.deskripsi }}
-                                            </p>
+                                            </div>
 
                                             <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 pt-2 border-top border-light">
                                                 <div class="d-flex align-items-center gap-2 flex-wrap">
@@ -8959,21 +9055,22 @@ function tutup() { if (!dd) { return; } dd.classList.remove('open'); var b = dd.
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow">
             <form action="{{ @BASE }}/order/{{ @order.id }}/tunjuk-pic" method="POST">
+                <input type="hidden" name="csrf_token" value="{{ @csrf_token }}">
                 <div class="modal-header bg-warning-subtle border-0 py-3">
                     <h6 class="modal-title fw-bold text-dark d-flex align-items-center gap-2" id="modalTunjukPicLabel">
-                        <i class="bi bi-person-check-fill text-warning fs-5"></i> Penetapan PIC Proposal Teknis (OPTI Selulosa)
+                        <i class="bi bi-person-check-fill text-warning fs-5"></i> {{ @order.jenis_layanan_opti == 'lingkungan' ? 'Penetapan PIC Pengujian (OPTI Lingkungan)' : 'Penetapan PIC Proposal Teknis (OPTI Selulosa)' }}
                     </h6>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body py-3 px-4">
                     <div class="alert alert-warning border border-warning-subtle rounded-3 small mb-3">
                         <i class="bi bi-info-circle-fill me-1"></i>
-                        Kaji kelayakan telah selesai dilakukan. Silakan pilih <strong>Peneliti / Penyusun Proposal</strong> yang bertugas menyusun berkas proposal teknis dan rincian biaya pengerjaan.
+                        {{ @order.jenis_layanan_opti == 'lingkungan' ? 'Kaji kelayakan telah selesai dilakukan. Silakan pilih PIC Pengujian yang bertugas mengisi parameter & tarif terlebih dahulu sebelum diperiksa PJT Lingkungan dan di-ACC Ketua Tim.' : 'Kaji kelayakan telah selesai dilakukan. Silakan pilih Peneliti / Penyusun Proposal yang bertugas menyusun berkas proposal teknis dan rincian biaya pengerjaan.' }}
                     </div>
 
                     <div class="mb-3">
                         <label class="form-label small fw-bold text-dark">
-                            Pilih PIC Peneliti / Penyusun Proposal <span class="text-danger">*</span>:
+                            {{ @order.jenis_layanan_opti == 'lingkungan' ? 'Pilih PIC Pengujian Lingkungan' : 'Pilih PIC Peneliti / Penyusun Proposal' }} <span class="text-danger">*</span>:
                         </label>
                         <select name="pic_proposal_id" class="form-select form-select-sm" required>
                             <option value="">-- Pilih Peneliti Pelaksana --</option>
@@ -14534,14 +14631,21 @@ function confirmSubmitLingkungan(actionVal) {
         return;
     }
 
-    var isKirim = actionVal === 'kirim_katim';
-    var title = isKirim ? 'Ajukan ke Ketua Tim?' : 'Tetapkan Siap Penawaran?';
-    var text = isKirim 
-        ? 'Apakah Anda yakin ingin mengajukan rincian biaya pengujian ini ke Ketua Tim OPTI?' 
-        : 'Apakah Anda yakin ingin menetapkan biaya pengujian ini siap diterbitkan Surat Penawaran?';
-    var confirmText = isKirim 
-        ? '<i class="bi bi-send-fill me-1"></i> Ya, Ajukan' 
-        : '<i class="bi bi-check2-circle me-1"></i> Ya, Tetapkan';
+    var isKirimPjt = actionVal === 'kirim_pjt';
+    var isKirimKatim = actionVal === 'kirim_katim';
+    var title = isKirimPjt
+        ? 'Ajukan ke PJT Lingkungan?'
+        : (isKirimKatim ? 'Ajukan ke Ketua Tim OPTI Lingkungan?' : 'Tetapkan Siap Penawaran?');
+    var text = isKirimPjt
+        ? 'Rincian parameter dan tarif pengujian akan disimpan dan dikirim ke PJT Lingkungan untuk diperiksa/diedit sebelum diajukan ke Ketua Tim.'
+        : (isKirimKatim
+            ? 'Hasil pemeriksaan & koreksi PJT akan disimpan dan diteruskan ke Ketua Tim OPTI Lingkungan untuk keputusan akhir (ACC).'
+            : 'Apakah Anda yakin ingin menetapkan biaya pengujian ini siap diterbitkan Surat Penawaran?');
+    var confirmText = isKirimPjt
+        ? '<i class="bi bi-send-fill me-1"></i> Ya, Ajukan ke PJT'
+        : (isKirimKatim
+            ? '<i class="bi bi-send-check-fill me-1"></i> Ya, Ajukan ke Ketua Tim'
+            : '<i class="bi bi-check2-circle me-1"></i> Ya, Tetapkan');
 
     if (typeof Swal !== 'undefined') {
         Swal.fire({

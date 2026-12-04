@@ -11,6 +11,7 @@ class ArsipUser extends \DB\SQL\Mapper {
      * Peta id_struktural_tim dari tabel sil2020.tb_struktural_tim ke divisi layanan
      */
     const STRUKTURAL_KETUA_MAP = array(
+        'kepala_balai' => 3,
         'selulosa'     => 170,
         'lingkungan'   => 190,
         'pengujian'    => 140,
@@ -32,6 +33,7 @@ class ArsipUser extends \DB\SQL\Mapper {
      * Resolusi role & jenis layanan dari kombinasi id_struktural_tim, si_opti, dan opti_user_map
      */
     public static function resolveUserRoleAndLayanan(array $row): array {
+        $idStruktural = (int)($row['id_struktural'] ?? 0);
         $idStrukturalTim = (int)($row['id_struktural_tim'] ?? 0);
         $rawRoleCsv = !empty($row['si_opti']) ? trim($row['si_opti']) : trim($row['role'] ?? '');
         $tokens = array_values(array_filter(array_map(function($t) {
@@ -55,8 +57,9 @@ class ArsipUser extends \DB\SQL\Mapper {
             return array('role' => 'superadmin', 'jenis_layanan_opti' => 'semua');
         }
 
-        // Cek apakah menjabat Ketua Tim / Sub Tim berdasarkan id_struktural_tim di tb_arsipuser (2B)
+        // Cek apakah menjabat Kepala Balai / Ketua Tim / Sub Tim berdasarkan id_struktural / id_struktural_tim di tb_arsipuser (2B)
         $strukturalToDivisi = array(
+            3   => array('role' => 'kepala_balai', 'layanan' => 'semua'),
             170 => array('role' => 'ketua_tim', 'layanan' => 'selulosa'),
             180 => array('role' => 'tim_kerja', 'layanan' => 'selulosa'),
             190 => array('role' => 'ketua_tim', 'layanan' => 'lingkungan'),
@@ -69,10 +72,13 @@ class ArsipUser extends \DB\SQL\Mapper {
             30  => array('role' => 'ketua_tim_keuangan', 'layanan' => 'semua'),
             31  => array('role' => 'ppk', 'layanan' => 'semua'),
         );
-        if (isset($strukturalToDivisi[$idStrukturalTim]) && (empty($rawRole) || $rawRole === 'user' || strpos($rawRole, 'ketua_tim') !== false || strpos($rawRole, 'katim') !== false || $rawRole === 'ppk' || $rawRole === 'tim_kerja')) {
+        $effectiveStruktural = isset($strukturalToDivisi[$idStrukturalTim])
+            ? $idStrukturalTim
+            : (isset($strukturalToDivisi[$idStruktural]) ? $idStruktural : 0);
+        if ($effectiveStruktural > 0 && (empty($rawRole) || $rawRole === 'user' || $rawRole === 'kepala_balai' || $rawRole === 'ka_bb' || strpos($rawRole, 'ketua_tim') !== false || strpos($rawRole, 'katim') !== false || $rawRole === 'ppk' || $rawRole === 'tim_kerja')) {
             return array(
-                'role'               => $strukturalToDivisi[$idStrukturalTim]['role'],
-                'jenis_layanan_opti' => $strukturalToDivisi[$idStrukturalTim]['layanan']
+                'role'               => $strukturalToDivisi[$effectiveStruktural]['role'],
+                'jenis_layanan_opti' => $strukturalToDivisi[$effectiveStruktural]['layanan']
             );
         }
 
@@ -114,6 +120,9 @@ class ArsipUser extends \DB\SQL\Mapper {
             $jenisLayananOpti = 'semua';
         } elseif ($rawRole === 'humas') {
             $roleOpti = 'humas';
+            $jenisLayananOpti = 'semua';
+        } elseif ($rawRole === 'kepala_balai' || $rawRole === 'ka_bb' || $rawRole === 'kabb' || $rawRole === 'kepala_balai_besar') {
+            $roleOpti = 'kepala_balai';
             $jenisLayananOpti = 'semua';
         } elseif ($rawRole === 'ppk') {
             $roleOpti = 'ppk';

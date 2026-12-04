@@ -236,7 +236,7 @@
                                     </thead>
                                     <tbody class="small">
                                         <repeat group="{{ @daftar_surat }}" key="{{ @idx }}" value="{{ @surat }}">
-                                            <tr>
+                                            <tr class="{{ (@is_tim_mitra || @is_admin_order || @is_superadmin) ? 'row-user-task' : '' }}">
                                                 <td class="text-center text-muted fw-bold">{{ @idx + 1 }}</td>
                                                 <td>
                                                     <div class="fw-bold text-dark font-monospace mb-1">{{ @surat.nomor_surat }}</div>

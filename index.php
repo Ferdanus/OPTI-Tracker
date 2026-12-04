@@ -199,6 +199,7 @@ $f3->route('POST /order/simpan-manual', 'OrderController->simpanPermohonanManual
 $f3->route('GET /order/@id', 'OrderController->detail');
 $f3->route('GET /order/@id/edit', 'OrderController->edit');
 $f3->route('POST /order/@id/update', 'OrderController->update');
+$f3->route('POST /order/@id/update-judul', 'OrderController->updateJudulKegiatan');
 $f3->route('POST /order/@id/klien/update', 'OrderController->updateCustomer');
 $f3->route('POST /order/@id/stage/@tahap/baca', 'OrderController->catatTahapDibaca');
 $f3->route('POST /order/@id/hapus', 'OrderController->hapus');
