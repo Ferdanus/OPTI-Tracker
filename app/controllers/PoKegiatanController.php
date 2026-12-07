@@ -1021,6 +1021,7 @@ public function index($f3) {
         'baru'    => "COALESCE(p.status_review, '') NOT IN ('disetujui', 'perlu_revisi', 'direvisi')",
         'revisi'  => "COALESCE(p.status_review, '') = 'direvisi'",
         'ppk'     => "COALESCE(p.status_review, '') = 'disetujui' AND {$kondisiRevisi}",
+        'review'  => "COALESCE(p.status_review, '') NOT IN ('disetujui', 'perlu_revisi')",   // sub-tab Review: PO baru + hasil revisi (tanpa Revisi PPK BLU)
     ];
     $kondisiJenis = [
         'katim' => "COALESCE(p.status_review, '') = 'perlu_revisi'",
@@ -1283,6 +1284,7 @@ $daftarPo = $this->safeQuery($sql, $params);
                 elseif ($ps === 'katim_kerja') { $pos = $set('Revisi PPK BLU dikerjakan', 'Ketua Tim', 'rose', true, 'revisi', 'Buka'); }
                 elseif ($ps === 'ketupel_kerja') { $pos = $set('Revisi PPK BLU dikerjakan', 'Ketua Pelaksana', 'rose', true, 'revisi', 'Buka', 'baca_ppk'); }
                 elseif ($ps === 'katim_review') { $pos = $set('Review hasil revisi PPK BLU', 'Ketua Tim', 'rose', true, 'revisi', 'Review', 'baca_ppk'); }
+                elseif ($ps === 'kabalai' && !$adaWaktu($pPos['validasi_ppk_at'] ?? '')) { $pos = $set('Verifikasi Kepala Balai', 'Kepala Balai', 'blue', false, '', '', 'baca_ppk'); }   // sudah diverifikasi PPK BLU, menunggu Kepala Balai (PO belum Aktif)
                 elseif ($adaWaktu($pPos['validasi_ppk_at'] ?? '')) {
                     // PO sudah aktif: posisi akhir mengikuti TTD dan kontrak (sama dengan Tahap 8 detail order)
                     if (!empty($pPos['order_selesai'])) { $pos = $set('PO Selesai', 'Order telah selesai', 'emerald'); }   // order sudah diselesaikan Ketua Tim
@@ -1317,6 +1319,7 @@ $daftarPo = $this->safeQuery($sql, $params);
                 if ($ps2 === 'minta' || $ps2 === 'katim_review') { $b = ['baca_ppk', 'Ketua Tim', '']; }
                 elseif ($ps2 === 'ketupel_kerja') { $b = ['baca_ppk', 'Ketua Pelaksana', '']; }
                 elseif ($ps2 === 'katim_kerja') { $b = null; }
+                elseif ($ps2 === 'kabalai') { $b = ['baca_ppk', 'Kepala Balai', 'ppk_status_at_x']; }
                 elseif ($adaWaktu($pPos['verif_mitra_at'] ?? '')) { $b = ['baca_ppk', 'PPK BLU', ((int) ($pPos['ronde_ppk_x'] ?? 0) > 0 && $adaWaktu($pPos['ppk_status_at_x'] ?? '')) ? 'ppk_status_at_x' : 'verif_mitra_at']; }
                 else { $b = ['baca_mitra', 'Tim Mitra', 'verif_humas_at']; }
             } elseif ($sr2 === 'perlu_revisi') { $b = ['baca_minta', 'Ketua Pelaksana', '']; }
@@ -1368,6 +1371,16 @@ $daftarPo = $this->safeQuery($sql, $params);
         if ($pidTtd > 0 && (string) ($pPos['po_status'] ?? '') === 'disetujui' && isset($infoTtd[$pidTtd])) {
             $pos['aktif_ket'] = empty($infoTtd[$pidTtd]['po_ttd_file']) ? 'ttd' : (empty($infoTtd[$pidTtd]['kontrak_at']) ? 'kontrak' : 'lengkap');
         }
+        // Status PO (kolom di Perlu Tindakan > Semua): PO Baru / Draft / Review / Revisi Ketua Tim / Revisi PPK BLU. Hanya membaca kolom yang sudah ada.
+        $spLabel = ''; $spKelas = 'slate';
+        $srX = (string) ($pPos['status_review'] ?? ''); $psX = (string) ($pPos['ppk_status'] ?? '');
+        if (empty($pPos['po_id'])) { $spLabel = 'PO Baru'; $spKelas = 'blue'; }
+        elseif ($srX === 'perlu_revisi') { $spLabel = 'Revisi Ketua Tim'; $spKelas = 'rose'; }
+        elseif ($srX === 'disetujui' && in_array($psX, ['minta', 'katim_kerja', 'ketupel_kerja', 'katim_review'], true)) { $spLabel = !empty($pPos['ajuan_id']) ? 'Ajuan Perbaikan' : 'Revisi PPK BLU'; $spKelas = 'rose'; }
+        elseif ($stPo === 'draft') { $spLabel = 'Draft'; $spKelas = 'amber'; }
+        elseif ($stPo === 'terkirim' && $srX !== 'disetujui') { $spLabel = 'Review'; $spKelas = 'amber'; }
+        else { $spLabel = (string) ($pos['posisi_teks'] ?? ''); $spKelas = (string) ($pos['posisi_kelas'] ?? '') ?: 'slate'; }
+        $pos['status_po'] = $spLabel; $pos['status_po_kelas'] = $spKelas;
         $pPos = array_merge($pPos, $pos);
     }
     unset($pPos);
@@ -1408,6 +1421,10 @@ $daftarPo = $this->safeQuery($sql, $params);
         }
         $selTab[] = "SUM(CASE WHEN {$cond} THEN 1 ELSE 0 END) AS {$kT}";
     }
+    // Sub-tab Review dan Revisi PPK BLU (sama-sama bagian dari tab 'tinjau', dibedakan filter tindak): angka memakai aturan yang sama dengan isinya
+    $condTj = "(" . $kondisiTabPerTab['tinjau'] . ")";
+    $selTab[] = "SUM(CASE WHEN {$condTj} AND ({$kondisiTindak['ppk']}) THEN 1 ELSE 0 END) AS tinjau_ppk";
+    $selTab[] = "SUM(CASE WHEN {$condTj} AND ({$kondisiTindak['review']}) THEN 1 ELSE 0 END) AS tinjau_review";
     if ($kAjuanAda) {   // angka "Ada ajuan" di filter PO Aktif: aturan sama persis dengan tab PO Aktif
         $condAj = $kondisiTabPerTab['disetujui'];   // tanpa filter periode: ajuan perbaikan dikunci, selalu tampil semua
         $selTab[] = "SUM(CASE WHEN ({$condAj}) AND p.ajuan_id IS NOT NULL THEN 1 ELSE 0 END) AS ajuan_aktif";
@@ -1430,6 +1447,8 @@ $daftarPo = $this->safeQuery($sql, $params);
     );
     $tabStat = $resTab[0] ?? [];
     $f3->set('ajuan_aktif_n', (int) ($tabStat['ajuan_aktif'] ?? 0));
+    $f3->set('tinjau_ppk_n', (int) ($tabStat['tinjau_ppk'] ?? 0));
+    $f3->set('tinjau_review_n', (int) ($tabStat['tinjau_review'] ?? 0));
     $f3->set('tampil_filter_ajuan', $tampilFilterAjuan && $kAjuanAda);
     $f3->set('filter_ajuan', $ajuanFilter ? '1' : '');
     $tabCounts = [];
@@ -1565,6 +1584,8 @@ $daftarPo = $this->safeQuery($sql, $params);
     unset($xSaya);
 
     $f3->set('daftar_po', $daftarPo);
+    // kolom Status PO tampil di Perlu Tindakan: Semua dan semua sub-tabnya (PO Masuk, Draft, Review, Revisi PPK BLU, Revisi, Ajuan Perbaikan, Menunggu TTD)
+    $f3->set('kolom_status_po', in_array($tab, $untukKatim ? ['tindakan', 'masuk', 'draft', 'tinjau', 'ajuan', 'ttd'] : ['tindakan', 'perlu', 'masuk', 'revisi', 'ajuan', 'ttd'], true));
     $f3->set('kolom_alur', in_array($tab, ['semua', 'berjalan', 'disetujui', 'selesai'], true));   // kolom Status Alur & Keterangan hanya di tab Semua, Sedang Berjalan, PO Aktif, PO Selesai
     $f3->set('tab_aktif', $tab);
     $f3->set('q', $q);

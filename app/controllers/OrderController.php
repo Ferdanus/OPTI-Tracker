@@ -135,6 +135,8 @@ class OrderController extends Controller {
                     $giliran = $this->isTimMitra();
                 } elseif ($pemegang === 'ppk') {
                     $giliran = in_array($userRole, array('ppk', 'ppk_blu', 'pejabat'), true);
+                } elseif ($pemegang === 'kabalai') {
+                    $giliran = ($userRole === 'kepala_balai');
                 } elseif ($pemegang === 'katim' || $pemegang === 'katim_ttd') {
                     $giliran = $this->isKetuaTimForOrder($barisOrder);
                 } elseif ($pemegang === 'humas_kontrak' || $pemegang === 'humas_bast') {
@@ -1694,6 +1696,12 @@ class OrderController extends Controller {
             'boleh'     => ($this->isSuperadmin() || in_array((string) $this->getUserRole(), array('humas', 'admin_kontrak'), true)),
             // Semua user boleh MELIHAT PKS yang sudah selesai; mengunduh / mencetak hanya Tim Mitra, Ketua Tim, Humas, Admin PKS, dan Superadmin.
             'lihat'     => true,
+            // Upload PKS bertanda tangan dari kartu PKS: hanya Humas / Admin PKS, setelah PKS selesai dibuat (pakai POST /pks/o/@id/ttd yang sama dengan menu PKS)
+            'boleh_upload' => ($pksSelesai && in_array((string) $this->getUserRole(), array('humas', 'admin_kontrak'), true)),
+            'ttd_nama'  => ($pksSelesai && !empty($pksRow['pks_ttd_file'])) ? (string) ($pksRow['pks_ttd_nama_file'] ?? '') : '',
+            'ttd_at'    => ($pksSelesai && !empty($pksRow['pks_ttd_file']) && !empty($pksRow['pks_ttd_at'])) ? date('d M Y, H:i', strtotime((string) $pksRow['pks_ttd_at'])) : '',
+            'ttd_oleh'  => ($pksSelesai && !empty($pksRow['pks_ttd_file'])) ? (string) ($pksRow['pks_ttd_oleh_nama'] ?? '') : '',
+            'ttd_url'   => ($pksSelesai && !empty($pksRow['pks_ttd_file'])) ? ($f3->get('BASE') . '/pks-mitra/o/' . (int) $id . '/ttd') : '',
             'unduh'     => ($this->isSuperadmin() || $this->isTimMitra() || $this->isKetuaTim() || in_array((string) $this->getUserRole(), array('humas', 'admin_kontrak'), true)),
             'ada'       => $poKontrakAda,
             'nomor'     => $pksNomorTampil,
@@ -4259,6 +4267,7 @@ class OrderController extends Controller {
         $isHumas = ($this->getUserRole() === 'humas');
         $isMitra = $this->isTimMitra();
         $isPpk = in_array($this->getUserRole(), array('ppk', 'ppk_blu', 'pejabat'), true);
+        $isKabalai = ($this->getUserRole() === 'kepala_balai');
         $nomor  = $po ? (string) ($po['nomor_po'] ?? '') : '';
 
         $bulanPo = array('', 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des');
@@ -4279,6 +4288,8 @@ class OrderController extends Controller {
                 $ps = (string) ($po['ppk_status'] ?? '');
                 if (in_array($ps, array('minta', 'katim_kerja', 'ketupel_kerja', 'katim_review'), true)) {
                     $state = 'ppk_' . $ps;
+                } elseif ($ps === 'kabalai' && $kosong('validasi_keuangan_at')) {
+                    $state = 'verif_kabalai';   // sudah diverifikasi PPK BLU, menunggu Kepala Balai (PO belum Aktif)
                 } elseif (!$kosong('validasi_keuangan_at') && $kosong('ajuan_id')) {
                     $state = 'aktif';
                 } elseif (!$kosong('tervalidasi_mitra_at')) {
@@ -4318,6 +4329,7 @@ class OrderController extends Controller {
             'direvisi'           => array(1, 'katim', false),
             'verif_mitra'        => array(2, '', false),
             'verif_ppk'          => array(3, '', false),
+            'verif_kabalai'      => array(3, '', false),
             'ppk_minta'          => array(3, 'katim', true),
             'ppk_katim_kerja'    => array(3, 'katim', true),
             'ppk_ketupel_kerja'  => array(3, 'pic', true),
@@ -4353,6 +4365,11 @@ class OrderController extends Controller {
         // 5 langkah: PO langsung Aktif begitu PPK BLU menyetujui. PO bertanda tangan tidak lagi jadi langkah, hanya berkas opsional.
         $namaLangkah = array('Penyusunan', 'Peninjauan Ketua Tim', 'Verifikasi Tim Mitra', 'Verifikasi PPK BLU', 'PO Aktif');
         $aktorLangkah = array('Ketua Pelaksana', 'Ketua Tim OPTI', 'Tim Mitra', 'PPK BLU', '');
+        // Verifikasi Kepala Balai berlaku (atau PO sedang menunggu Kepala Balai): langkah 4 mencakup PPK BLU lalu Kepala Balai
+        if ($state === 'verif_kabalai' || \PoRevisiPpkController::kabalaiBerlaku($this->db)) {
+            $namaLangkah[3] = 'Verifikasi PPK BLU & Kepala Balai';
+            $aktorLangkah[3] = 'PPK BLU, Kepala Balai';
+        }
         $waktu = array(
             $po ? $fmt(!empty($po['dikirim_at']) ? $po['dikirim_at'] : ($po['created_at'] ?? null)) : '',
             $po ? $fmt($po['disetujui_at'] ?? null) : '',
@@ -4383,6 +4400,7 @@ class OrderController extends Controller {
             'ppk_minta' => array('ppk_dibaca_at', 'Ketua Tim', ''), 'ppk_katim_review' => array('ppk_dibaca_at', 'Ketua Tim', ''),
             'ppk_ketupel_kerja' => array('ppk_dibaca_at', 'Ketua Pelaksana', ''),
             'verif_mitra' => array('mitra_dibaca_at', 'Tim Mitra', 'verifikasi_humas_at'),
+            'verif_kabalai' => array('ppk_dibaca_at', 'Kepala Balai', 'ppk_status_at'),
             // meja PPK BLU berulang: pada ronde > 0 acuan waktu masuk = ppk_status_at (saat PO dikembalikan ke PPK BLU)
             'verif_ppk' => array('ppk_dibaca_at', 'PPK BLU', ($po && (int) ($po['ronde_ppk'] ?? 0) > 0 && !empty($po['ppk_status_at'])) ? 'ppk_status_at' : 'tervalidasi_mitra_at'),
         );
@@ -4519,6 +4537,7 @@ class OrderController extends Controller {
             'direvisi' => array('Review Ulang PO yang Direvisi', 'Ketua Pelaksana sudah mengirim revisi. Periksa kembali, lalu setujui atau minta revisi lagi.', 'Ketua Tim OPTI'),
             'verif_mitra' => array('Menunggu Verifikasi Tim Mitra', 'PO disetujui Ketua Tim dan sedang diverifikasi Tim Mitra.', 'Tim Mitra'),
             'verif_ppk' => array('Menunggu Verifikasi PPK BLU', 'PO sudah diverifikasi Tim Mitra dan sedang diperiksa PPK BLU.', 'PPK BLU'),
+            'verif_kabalai' => array('Menunggu Verifikasi Kepala Balai', 'PO sudah diverifikasi PPK BLU dan sedang diperiksa Kepala Balai.', 'Kepala Balai'),
             'ppk_minta' => array('Putuskan Penanganan Revisi PPK BLU', 'PPK BLU meminta revisi. Kerjakan sendiri, atau disposisikan ke ' . $nkRaw . '.', 'Ketua Tim OPTI'),
             'ppk_katim_kerja' => array('Revisi PPK BLU Dikerjakan Ketua Tim', 'Perbaiki PO sesuai catatan PPK BLU, centang catatan yang selesai, lalu kirim ke PPK BLU.', 'Ketua Tim OPTI'),
             'ppk_ketupel_kerja' => array('Revisi PPK BLU Didisposisikan ke Ketua Pelaksana', 'Ketua Tim OPTI mendisposisikan revisi PPK BLU. Perbaiki PO, centang catatan, lalu kirim ke Ketua Tim untuk direview.', 'Ketua Pelaksana'),
@@ -4546,6 +4565,11 @@ class OrderController extends Controller {
         } elseif ($state === 'verif_ppk' && $isPpk && !$isSuper && $poId > 0) {
             // PPK BLU: slide verifikasi yang sama dengan halaman Daftar Review PO PPK BLU, dibuka langsung di atas detail order
             $aksi = array('label' => 'Verifikasi PO', 'url' => $base . '/po-ppk', 'modal' => '', 'panel' => $poId, 'panel_jenis' => 'ppk');
+        } elseif ($state === 'verif_kabalai' && $isKabalai && !$isSuper && $poId > 0) {
+            // Kepala Balai: slide verifikasi yang sama dengan halaman Daftar PO Kepala Balai, dibuka langsung di atas detail order
+            $aksi = array('label' => 'Verifikasi PO', 'url' => $base . '/po-kabalai', 'modal' => '', 'panel' => $poId, 'panel_jenis' => 'kabalai');
+        } elseif ($isKabalai && !$isSuper && $poId > 0 && $sent) {
+            $aksi = array('label' => 'Lihat PO', 'url' => '', 'modal' => '', 'panel' => 0, 'panel_lihat' => $poId, 'panel_jenis' => 'kabalai_lihat');
         } elseif ($isPpk && !$isSuper && $poId > 0 && in_array($state, array('ppk_minta', 'ppk_katim_kerja', 'ppk_ketupel_kerja', 'ppk_katim_review'), true)) {
             // PPK BLU saat revisi yang dia minta sedang dikerjakan: "Lihat PO" = slide yang sama, baca saja (catatan sudah terkirim).
             // panel_pra = slide dimuat lebih dulu (tersembunyi) supaya terbuka tanpa loading.
@@ -4596,7 +4620,7 @@ class OrderController extends Controller {
 
         // pesan di bawah garis progres
         $info = array('tipe' => 'info', 'html' => '');
-        $giliran = (bool) ($sisi && $actor !== '') || ($state === 'verif_mitra' && $isMitra && !$isSuper) || ($state === 'verif_ppk' && $isPpk && !$isSuper);
+        $giliran = (bool) ($sisi && $actor !== '') || ($state === 'verif_mitra' && $isMitra && !$isSuper) || ($state === 'verif_ppk' && $isPpk && !$isSuper) || ($state === 'verif_kabalai' && $isKabalai && !$isSuper);
         $bidang = function ($t, $h) { return array('tipe' => $t, 'html' => $h); };
         switch ($state) {
             case 'menunggu_review':
@@ -4640,6 +4664,10 @@ class OrderController extends Controller {
                 $info = ($isMitra && !$isSuper) ? $bidang('warning', 'Silakan buka Verifikasi PO untuk memeriksa PO dan berkas, kemudian lakukan verifikasi.')
                     : $bidang('info', 'PO disetujui Ketua Tim OPTI dan saat ini berada pada <b>Tim Mitra</b>. Humas dapat melihat PO setelah diverifikasi Tim Mitra.');
                 break;
+            case 'verif_kabalai':
+                $info = ($isKabalai && !$isSuper) ? $bidang('warning', 'Silakan buka Verifikasi PO untuk memeriksa PO, kemudian verifikasi, kembalikan ke PPK BLU, atau ajukan revisi disertai catatan.')
+                    : $bidang('info', 'PO telah diverifikasi PPK BLU dan saat ini berada pada <b>Kepala Balai</b>. PO menjadi Aktif setelah Kepala Balai memverifikasi.');
+                break;
             case 'verif_ppk':
                 $info = ($isPpk && !$isSuper) ? $bidang('warning', 'Silakan buka Verifikasi PO untuk memeriksa PO, kemudian lakukan verifikasi atau ajukan revisi disertai catatan.')
                     : $bidang('info', ($rondePpk > 0 ? 'Hasil revisi (ronde ' . $rondePpk . ') telah dikirim kembali kepada <b>PPK BLU</b>.' : 'PO telah diverifikasi Tim Mitra dan saat ini berada pada <b>PPK BLU</b>. Tahap 8 hanya menampilkan posisi PO.'));
@@ -4664,6 +4692,7 @@ class OrderController extends Controller {
             'ppk_katim_review' => array('Giliran Anda untuk Meninjau Hasil Revisi', 'Menunggu Peninjauan Hasil Revisi'),
             'verif_mitra' => array('Giliran Anda untuk Memverifikasi PO', 'Sedang Diverifikasi oleh Tim Mitra'),
             'verif_ppk' => array('Giliran Anda untuk Memverifikasi PO', 'Sedang Diverifikasi oleh PPK BLU'),
+            'verif_kabalai' => array('Giliran Anda untuk Memverifikasi PO', 'Sedang Diverifikasi oleh Kepala Balai'),
             'aktif' => array('PO Telah Aktif', 'PO Telah Aktif'),
         );
         if ($putKatim > 0) {
@@ -4675,7 +4704,7 @@ class OrderController extends Controller {
         $info['judul'] = isset($judulKartu[$state]) ? $judulKartu[$state][$idxJudul] : '';
         $info['eyebrow'] = $adaGiliran ? 'Perlu tindakan' : 'Status PO';
         if ($state === 'aktif') { $info['scene'] = 'selesai'; }
-        elseif (in_array($state, array('verif_mitra', 'verif_ppk'), true)) { $info['scene'] = $adaGiliran ? 'giliran' : 'periksa'; }
+        elseif (in_array($state, array('verif_mitra', 'verif_ppk', 'verif_kabalai'), true)) { $info['scene'] = $adaGiliran ? 'giliran' : 'periksa'; }
         elseif (in_array($state, array('perlu_revisi', 'ppk_katim_kerja', 'ppk_ketupel_kerja'), true)) { $info['scene'] = 'revisi'; }
         else { $info['scene'] = $adaGiliran ? 'giliran' : 'tunggu'; }
         if ($state === 'aktif') { $info['pihak'] = 'Berikutnya: PKS (Humas) dan Laporan Akhir'; }
@@ -4692,6 +4721,7 @@ class OrderController extends Controller {
             'direvisi' => array('po-bdg', 'Menunggu Review Ulang', 'Review'),
             'verif_mitra' => array('po-bdg', 'Verifikasi Tim Mitra', 'Tim Mitra'),
             'verif_ppk' => array('po-bdg', 'Verifikasi PPK BLU', 'PPK BLU'),
+            'verif_kabalai' => array('po-bdg', 'Verifikasi Kepala Balai', 'Kepala Balai'),
             'ppk_minta' => array('po-bdg po-bdg-red', 'Revisi PPK BLU', 'Revisi PPK'),
             'ppk_katim_kerja' => array('po-bdg po-bdg-red', 'Revisi PPK BLU', 'Revisi PPK'),
             'ppk_ketupel_kerja' => array('po-bdg po-bdg-red', 'Revisi PPK BLU', 'Revisi PPK'),
@@ -4711,7 +4741,8 @@ class OrderController extends Controller {
                 || ($pn === 'Ketua Pelaksana' && ($isKetupel || $isSuper))
                 || ($pn === 'Humas' && $isHumas)
                 || ($pn === 'Tim Mitra' && $isMitra && !$isSuper)
-                || ($pn === 'PPK BLU' && $isPpk && !$isSuper);
+                || ($pn === 'PPK BLU' && $isPpk && !$isSuper)
+                || ($pn === 'Kepala Balai' && $isKabalai && !$isSuper);
         }
 
         $embedUrl = $poId > 0

@@ -923,6 +923,7 @@
             if (ps === 'katim_kerja') { return { key: 'revisi', teks: 'Revisi PPK BLU dikerjakan', oleh: 'Ketua Tim', cls: 'rose' }; }
             if (ps === 'ketupel_kerja') { return { key: 'revisi', teks: 'Revisi PPK BLU dikerjakan', oleh: 'Ketua Pelaksana', cls: 'rose' }; }
             if (ps === 'katim_review') { return { key: 'revisi', teks: 'Review hasil revisi PPK BLU', oleh: 'Ketua Tim', cls: 'rose' }; }
+            if (ps === 'kabalai') { return { key: 'kabalai', teks: 'Verifikasi Kepala Balai', oleh: 'Kepala Balai', cls: 'blue' }; }
             return { key: 'ppk', teks: 'Verifikasi PPK BLU', oleh: 'PPK BLU', cls: 'blue', baca: p.ppk_baca_at, nama: 'PPK BLU' };
         }
         // PO bertanda tangan opsional: disetujui PPK BLU = PO Aktif
@@ -991,6 +992,10 @@
     function syncBadge() {
         var n = unreadCount(), a = document.querySelector('a[href$="/po-kegiatan/validasi-mitra"]');
         if (a) { a.classList.toggle('hm-has-unread', n > 0); }
+        // Angka badge merah sidebar = angka tab Perlu Tindakan (tanpa filter pencarian), ikut berubah langsung saat PO divalidasi
+        var m = dataTab('perlu').length, el = document.getElementById('notifValidasiPo');
+        if (!el && a && m > 0) { el = document.createElement('span'); el.id = 'notifValidasiPo'; el.className = 'badge rounded-pill ms-auto sidebar-notif-badge'; el.style.cssText = 'font-size: 0.68rem; padding: 0.25em 0.6em; background-color: #e11d48; color: #ffffff;'; a.appendChild(el); }
+        if (el) { el.textContent = m; el.style.display = m > 0 ? '' : 'none'; }
     }
 
     /* ---------- Daftar ---------- */

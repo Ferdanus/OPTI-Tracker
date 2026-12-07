@@ -541,7 +541,7 @@ class PoReviewController extends Controller {
 
     /** Simpan salinan HTML dokumen untuk satu pihak. $timpa = true menimpa, false hanya mengisi bila belum ada. */
     public static function simpanBaseline($db, $poId, $sisi, $html, $timpa) {
-        if ((string) $html === '' || !in_array($sisi, ['katim', 'pembuat', 'ppk'], true)) { return; }   // 'ppk' = pembanding slide review PPK BLU (diisi saat PPK BLU minta revisi / ajuan perbaikan dimulai)
+        if ((string) $html === '' || !in_array($sisi, ['katim', 'pembuat', 'ppk', 'kabalai'], true)) { return; }   // 'ppk' = pembanding slide review PPK BLU (diisi saat PPK BLU minta revisi / ajuan perbaikan dimulai); 'kabalai' = pembanding slide Kepala Balai (diisi saat Kepala Balai minta revisi)
         try {
             if ($timpa) {
                 $db->exec("INSERT INTO po_baseline (po_id, sisi, isi, diperbarui_at) VALUES (?, ?, ?, NOW()) ON DUPLICATE KEY UPDATE isi = VALUES(isi), diperbarui_at = NOW()",

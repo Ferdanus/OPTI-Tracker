@@ -302,7 +302,8 @@ class PenggunaController extends Controller {
             'ketua_tim_inspeksi'     => 'Ketua Tim Inspeksi',
             'ketua_tim_profisiensi'  => 'Ketua Tim Uji Profisiensi',
             'ketua_tim_mitra'        => 'Ketua Tim Mitra',
-            'ketua_tim_keuangan'     => 'Ketua Tim Keuangan'
+            'ketua_tim_keuangan'     => 'Ketua Tim Keuangan',
+            'kepala_balai'           => 'Kepala Balai'
         );
     }
 
@@ -322,7 +323,7 @@ class PenggunaController extends Controller {
                 JOIN tb_arsipuser u ON m.id_user = u.id_user
                 WHERE m.status_tampil = 'show' 
                   AND m.is_active = 1
-                  AND (m.role = 'ketua_tim' OR m.role LIKE 'ketua_tim_%' OR m.role = 'superadmin')
+                  AND (m.role = 'ketua_tim' OR m.role LIKE 'ketua_tim_%' OR m.role = 'superadmin' OR m.role = 'kepala_balai')
             ");
             if (is_array($mapRows)) {
                 foreach ($mapRows as $r) {
@@ -342,11 +343,12 @@ class PenggunaController extends Controller {
             $strukturalRows = $db->exec("
                 SELECT id_user, nama_user, id_struktural_tim 
                 FROM tb_arsipuser 
-                WHERE id_struktural_tim IN (170, 190) AND status = 1
+                WHERE id_struktural_tim IN (3, 170, 190) AND status = 1
             ");
             if (is_array($strukturalRows)) {
                 foreach ($strukturalRows as $sr) {
-                    $rKey = ((int)$sr['id_struktural_tim'] === 170) ? 'ketua_tim_selulosa' : 'ketua_tim_lingkungan';
+                    $idStr = (int)$sr['id_struktural_tim'];
+                    $rKey = ($idStr === 3) ? 'kepala_balai' : (($idStr === 170) ? 'ketua_tim_selulosa' : 'ketua_tim_lingkungan');
                     if (!isset($occupied[$rKey])) {
                         $occupied[$rKey] = array(
                             'id_user'   => (int)$sr['id_user'],
@@ -505,6 +507,7 @@ class PenggunaController extends Controller {
                     (u.si_opti IS NOT NULL AND u.si_opti != '' AND u.si_opti != 'user')
                     OR (m.id IS NOT NULL AND m.role != '' AND m.role != 'user')
                     OR u.id_struktural_tim IN (170, 180, 190, 140, 150, 100, 210, 160, 240, 30, 31)
+                    OR (u.id_struktural_tim = 3 AND u.status = 1)
                 )";
 
         $params = array();
@@ -574,7 +577,7 @@ class PenggunaController extends Controller {
         );
 
         $nonOptiRoles = array(
-            'kepala_balai', 'ppk', 'humas',
+            'ppk', 'humas',
             'ketua_tim_pengujian', 'ketua_tim_kalibrasi', 'ketua_tim_sertifikasi',
             'ketua_tim_pendampingan', 'ketua_tim_inspeksi', 'ketua_tim_profisiensi',
             'pic_po_pengujian', 'pic_po_kalibrasi', 'pic_po_sertifikasi',
@@ -645,7 +648,7 @@ class PenggunaController extends Controller {
                 }
 
                 $modul = 'keduanya';
-                if (strpos($rk, 'pic_po_') === 0 || $rk === 'ppk' || $rk === 'kepala_balai') {
+                if (strpos($rk, 'pic_po_') === 0 || $rk === 'ppk') {
                     $modul = 'po';
                 } elseif (strpos($rk, 'tim_kerja_') === 0) {
                     $modul = 'opti';
@@ -671,6 +674,7 @@ class PenggunaController extends Controller {
                 }
             }
 
+            $p['is_kepala_balai'] = in_array('kepala_balai', $userRoleKeys, true) ? 1 : 0;
             $p['akses_opti'] = $userAksesOpti;
             $p['akses_po'] = $userAksesPo;
 
@@ -926,6 +930,7 @@ class PenggunaController extends Controller {
         $f3->set('daftar_pengguna', $daftarPengguna);
         $f3->set('unassigned_users', $unassignedUsers);
         $f3->set('role_options', self::getRoleOptions());
+        $f3->set('kabalai_verifikasi_nyala', self::verifikasiKabalaiNyala($this->db));
         $f3->set('occupied_ketua', $occupiedKetua);
         $f3->set('occupied_ketua_json', json_encode($occupiedKetua, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT));
         $f3->set('count_total', $countTotal);
@@ -1073,6 +1078,84 @@ class PenggunaController extends Controller {
         $f3->reroute('/pengguna');
     }
 
+    // =====================================================================
+    // Saklar "Verifikasi PO oleh Kepala Balai" (disimpan di tabel kecil opti_alur_pengaturan)
+    // =====================================================================
+    const KUNCI_VERIF_KABALAI = 'verifikasi_kepala_balai';
+
+    /** Buat tabel pengaturan alur kalau belum ada (otomatis, tidak perlu SQL manual). */
+    public static function pastikanTabelPengaturan($db) {
+        try {
+            $db->exec("CREATE TABLE IF NOT EXISTS opti_alur_pengaturan (
+                kunci VARCHAR(80) NOT NULL PRIMARY KEY,
+                nilai VARCHAR(255) NULL,
+                updated_by INT NULL,
+                updated_at DATETIME NULL
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        } catch (\Throwable $e) {}
+    }
+
+    /** Saklar nyala? Default nyala kalau belum pernah diatur. */
+    public static function verifikasiKabalaiNyala($db): bool {
+        self::pastikanTabelPengaturan($db);
+        try {
+            $r = $db->exec("SELECT nilai FROM opti_alur_pengaturan WHERE kunci = ? LIMIT 1", array(1 => self::KUNCI_VERIF_KABALAI));
+            if (!empty($r)) {
+                return (string)$r[0]['nilai'] !== '0';
+            }
+        } catch (\Throwable $e) {}
+        return true;
+    }
+
+    /** Ada akun Kepala Balai yang aktif (punya role kepala_balai)? */
+    public static function adaKepalaBalaiAktif($db): bool {
+        try {
+            $m = $db->exec("SELECT COUNT(*) AS n FROM opti_user_map WHERE role = 'kepala_balai' AND is_active = 1 AND status_tampil = 'show'");
+            if (!empty($m) && (int)$m[0]['n'] > 0) return true;
+            $u = $db->exec("SELECT COUNT(*) AS n FROM tb_arsipuser WHERE FIND_IN_SET('kepala_balai', REPLACE(COALESCE(si_opti, ''), ' ', '')) > 0");
+            if (!empty($u) && (int)$u[0]['n'] > 0) return true;
+        } catch (\Throwable $e) {}
+        return false;
+    }
+
+    /** Verifikasi Kepala Balai benar-benar berlaku: ada akun Kepala Balai aktif DAN saklar nyala. */
+    public static function verifikasiKabalaiBerlaku($db): bool {
+        return self::adaKepalaBalaiAktif($db) && self::verifikasiKabalaiNyala($db);
+    }
+
+    /**
+     * Nyalakan / matikan verifikasi Kepala Balai
+     * Route: POST /pengguna/verifikasi-kabalai
+     */
+    public function verifikasiKabalai($f3) {
+        if (!$this->isLoggedIn()) {
+            $f3->reroute('/login');
+            return;
+        }
+        if (!$this->isSuperadmin()) {
+            $this->setFlashError('Akses Ditolak: Pengaturan verifikasi Kepala Balai hanya dapat diubah oleh Super Administrator.');
+            $f3->reroute('/dashboard');
+            return;
+        }
+
+        $nyala = ((string)$f3->get('POST.nyala') === '1');
+        self::pastikanTabelPengaturan($this->db);
+        $this->db->exec(
+            "INSERT INTO opti_alur_pengaturan (kunci, nilai, updated_by, updated_at) VALUES (?, ?, ?, NOW())
+             ON DUPLICATE KEY UPDATE nilai = VALUES(nilai), updated_by = VALUES(updated_by), updated_at = NOW()",
+            array(1 => self::KUNCI_VERIF_KABALAI, 2 => $nyala ? '1' : '0', 3 => (int)$this->getUserId())
+        );
+
+        if ($nyala) {
+            $this->setFlashSuccess('Verifikasi Kepala Balai <strong>dinyalakan</strong>. PO yang baru diverifikasi PPK BLU mulai sekarang menunggu verifikasi Kepala Balai. PO yang sudah Aktif tidak terpengaruh.');
+        } else {
+            $n = 0;
+            try { if (class_exists('PoRevisiPpkController')) { $n = (int) \PoRevisiPpkController::aktifkanTertahanKabalai($this->db); } } catch (\Throwable $e) {}
+            $this->setFlashSuccess('Verifikasi Kepala Balai <strong>dimatikan</strong>. PO langsung Aktif setelah PPK BLU memverifikasi.' . ($n > 0 ? ' ' . $n . ' PO yang sedang menunggu Kepala Balai ikut diaktifkan.' : ''));
+        }
+        $f3->reroute('/pengguna');
+    }
+
     /**
      * Cabut Role Pengguna dari SILOPTI (mengembalikan ke user biasa / view-only)
      * Route: POST /pengguna/hapus
@@ -1213,7 +1296,7 @@ class PenggunaController extends Controller {
         } elseif ($siOpti === 'kepala_balai') {
             $roleOpti = 'kepala_balai';
             $layanan = 'semua';
-            $aksesOpti = 0;
+            $aksesOpti = 1;
             $aksesPo = 1;
         } elseif ($siOpti === 'ppk') {
             $roleOpti = 'ppk';
@@ -1320,7 +1403,7 @@ class PenggunaController extends Controller {
         } elseif ($siOpti === 'kepala_balai') {
             $roleOpti = 'kepala_balai';
             $layanan = 'semua';
-            $aksesOpti = 0;
+            $aksesOpti = 1;
             $aksesPo = 1;
         } elseif ($siOpti === 'ppk') {
             $roleOpti = 'ppk';

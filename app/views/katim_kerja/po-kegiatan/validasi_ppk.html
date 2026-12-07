@@ -792,8 +792,8 @@
                                 <option value="a_revisi_po">Revisi PO</option>
                                 <option value="a_humas">Verifikasi Humas</option>
                                 <option value="a_mitra">Verifikasi Tim Mitra</option>
-                                <option value="katim">Revisi PPK: Ketua Tim</option>
-                                <option value="ketupel">Revisi PPK: Ketua Pelaksana</option>
+                                <option value="katim">Revisi: Ketua Tim</option>
+                                <option value="ketupel">Revisi: Ketua Pelaksana</option>
                             </select></div>
                         </div>
                         <div class="col-12 col-sm-auto">
@@ -968,6 +968,9 @@
         var BASE = '{{ @BASE }}';
         var CSRF = '{{ @csrf_token }}';
         var ROLE = '{{ @mode }}';              // katim | pembuat | ppk
+        var KB_BERLAKU = {{ @kabalai_berlaku ? '1' : '0' }} === 1;   // tahap Kepala Balai berlaku: PPK BLU meneruskan PO ke Kepala Balai, bukan langsung mengaktifkan
+        // Pihak yang meminta revisi yang sedang berjalan (PPK BLU atau Kepala Balai)
+        function PEM(p) { return p && p.minta_dari === 'kabalai' ? 'Kepala Balai' : 'PPK BLU'; }
         var PREFIX = BASE + '{{ @prefix_api }}';   // /po-revisi-ppk (Ketua Tim, Ketua Pelaksana) atau /po-ppk (PPK BLU)
         var DATA = {{ @daftar_po_json | raw }};
         // Mode panel tunggal (dari detail order): panel dibuka langsung, tanpa pindah halaman. Tutup panel = kembali ke detail order.
@@ -1028,11 +1031,13 @@
             switch (p.state) {
                 case 'awal': return { di: p.awal_oleh, teks: p.awal_teks + ' (' + p.awal_oleh + ')', pendek: p.awal_teks, cls: 'awal' };
                 case 'ppk_cek': return { di: 'PPK BLU', teks: p.ronde > 0 ? 'Menunggu verifikasi ulang PPK BLU' : 'Menunggu verifikasi PPK BLU', pendek: 'Menunggu PPK BLU', cls: 'ppk' };
-                case 'ppk_minta': return { di: 'Ketua Tim', teks: 'Revisi PPK BLU: menunggu keputusan Ketua Tim', pendek: 'Revisi PPK BLU', cls: 'rev' };
-                case 'katim_kerja': return { di: 'Ketua Tim', teks: 'Revisi PPK BLU: dikerjakan Ketua Tim', pendek: 'Revisi PPK BLU', cls: 'rev' };
-                case 'ketupel_kerja': return { di: 'Ketua Pelaksana', teks: 'Revisi PPK BLU: dikerjakan Ketua Pelaksana', pendek: 'Revisi PPK BLU', cls: 'rev' };
-                case 'katim_review': return { di: 'Ketua Tim', teks: 'Revisi PPK BLU: menunggu review Ketua Tim', pendek: 'Revisi PPK BLU', cls: 'rev' };
+                case 'kabalai_cek': return { di: 'Kepala Balai', teks: 'Menunggu verifikasi Kepala Balai', pendek: 'Menunggu Kepala Balai', cls: 'ppk' };
+                case 'ppk_minta': return { di: 'Ketua Tim', teks: 'Revisi ' + PEM(p) + ': menunggu keputusan Ketua Tim', pendek: 'Revisi ' + PEM(p), cls: 'rev' };
+                case 'katim_kerja': return { di: 'Ketua Tim', teks: 'Revisi ' + PEM(p) + ': dikerjakan Ketua Tim', pendek: 'Revisi ' + PEM(p), cls: 'rev' };
+                case 'ketupel_kerja': return { di: 'Ketua Pelaksana', teks: 'Revisi ' + PEM(p) + ': dikerjakan Ketua Pelaksana', pendek: 'Revisi ' + PEM(p), cls: 'rev' };
+                case 'katim_review': return { di: 'Ketua Tim', teks: 'Revisi ' + PEM(p) + ': menunggu review Ketua Tim', pendek: 'Revisi ' + PEM(p), cls: 'rev' };
             }
+            if (p.kabalai_valid_at) { return { di: 'Kepala Balai', teks: 'Diverifikasi Kepala Balai', pendek: 'Diverifikasi Kepala Balai', cls: 'ok' }; }
             return { di: 'PPK BLU', teks: 'Diverifikasi PPK BLU', pendek: 'Diverifikasi PPK BLU', cls: 'ok' };
         }
         // badge status: kelas warna disamakan dengan Daftar Review PO (ppk / dua = revisi / ok)
@@ -1044,7 +1049,8 @@
         function jejak(p) {
             switch (p.state) {
                 case 'awal': return { kirim: 'Dikirim PIC ' + fmt(p.dikirim_at), penerima: null };
-                case 'ppk_cek': return { kirim: p.ronde > 0 ? 'Revisi dikirim ' + fmt(p.status_at) : 'Diverifikasi Tim Mitra ' + fmt(p.mitra_valid_at), penerima: 'ppk' };
+                case 'ppk_cek': return { kirim: p.kabalai_alasan ? 'Dikembalikan Kepala Balai ' + fmt(p.kabalai_alasan_at) : (p.ronde > 0 ? 'Revisi dikirim ' + fmt(p.status_at) : 'Diverifikasi Tim Mitra ' + fmt(p.mitra_valid_at)), penerima: 'ppk' };
+                case 'kabalai_cek': return { kirim: 'Diverifikasi PPK BLU ' + fmt(p.status_at), penerima: 'kabalai' };
                 case 'ppk_minta': return { kirim: 'Revisi diminta ' + fmt(p.minta_at || p.status_at), penerima: 'katim' };
                 case 'ketupel_kerja': return { kirim: 'Didisposisikan ' + fmt(p.status_at), penerima: 'pembuat' };
                 case 'katim_review': return { kirim: 'Revisi dikirim ' + fmt(p.status_at), penerima: 'katim' };
@@ -1057,7 +1063,7 @@
         function ticksSvg(biru) { return '<svg class="rvw-ticks' + (biru ? ' read' : '') + '" viewBox="0 0 18 12" width="17" height="11" aria-hidden="true"><path d="M1 6.5L4.5 10L11 2.5"/><path d="M6 6.5L9.5 10L16 2.5"/></svg>'; }
         function readLine(p) {
             if (!p.penerima) { return ''; }
-            var siapa = p.penerima === ROLE ? '' : (p.penerima === 'ppk' ? ' PPK BLU' : (p.penerima === 'katim' ? ' Ketua Tim' : ' Ketua Pelaksana'));
+            var siapa = p.penerima === ROLE ? '' : (p.penerima === 'ppk' ? ' PPK BLU' : (p.penerima === 'kabalai' ? ' Kepala Balai' : (p.penerima === 'katim' ? ' Ketua Tim' : ' Ketua Pelaksana')));
             var baca = !!p.dibaca_at;
             return '<div class="rvw-readline' + (baca ? ' is-read' : '') + '">' + (baca ? ticksSvg(true) + '<span>Dibaca' + siapa + ' ' + fmt(p.dibaca_at) + '</span>' : ticksSvg(false) + '<span>Belum dibaca' + siapa + '</span>') + '</div>';
         }
@@ -1109,12 +1115,12 @@
         function poAwal(p) { return p.state === 'awal'; }
         function tabAsal(p, t) {
             if (t !== 'semua') { return t; }
-            return p.state === 'ppk_cek' ? 'perlu' : ((sedangRevisi(p) || poAwal(p)) ? 'berjalan' : (p.order_selesai ? 'selesai' : 'aktif'));
+            return p.state === 'ppk_cek' ? 'perlu' : ((sedangRevisi(p) || poAwal(p) || p.state === 'kabalai_cek') ? 'berjalan' : (p.order_selesai ? 'selesai' : 'aktif'));
         }
         function dataTab(t) {
-            if (t === 'semua') { return DATA.filter(function (p) { return p.state === 'ppk_cek' || sedangRevisi(p) || poAwal(p) || p.state === 'selesai'; }); }
+            if (t === 'semua') { return DATA.filter(function (p) { return p.state === 'ppk_cek' || sedangRevisi(p) || poAwal(p) || p.state === 'kabalai_cek' || p.state === 'selesai'; }); }
             if (t === 'perlu') { return DATA.filter(function (p) { return p.state === 'ppk_cek'; }); }
-            if (t === 'berjalan') { return DATA.filter(function (p) { return sedangRevisi(p) || poAwal(p); }); }
+            if (t === 'berjalan') { return DATA.filter(function (p) { return sedangRevisi(p) || poAwal(p) || p.state === 'kabalai_cek'; }); }
             if (t === 'selesai') { return DATA.filter(function (p) { return p.state === 'selesai' && !!p.order_selesai; }); }   // PO Selesai = order sudah diselesaikan Ketua Tim (Laporan Akhir / BAST)
             return DATA.filter(function (p) { return p.state === 'selesai' && !p.order_selesai; });   // PO Aktif = sudah diverifikasi PPK BLU, order belum selesai
         }
@@ -1178,10 +1184,11 @@
             switch (p.state) {
                 case 'awal': return { key: 'a_' + p.awal_key, teks: p.awal_teks, pill: p.awal_teks, oleh: esc(p.awal_oleh), cls: p.awal_key === 'revisi_po' ? 'rose' : 'slate' };
                 case 'ppk_cek': return { key: 'ppk', teks: p.ajuan ? 'Ajuan perbaikan PO' : (p.ronde > 0 ? 'Verifikasi ulang PPK BLU' : 'Verifikasi PPK BLU'), pill: p.ajuan ? 'Ajuan Perbaikan' : 'Verifikasi PPK BLU', oleh: 'PPK BLU', cls: 'blue', baca: p.dibaca_at, nama: 'PPK BLU', extra: p.ronde > 0 ? 'Putaran PPK BLU ke-' + p.ronde : '' };
-                case 'ppk_minta': return { key: 'katim', teks: 'PPK BLU meminta revisi', pill: 'Revisi PPK BLU', oleh: 'Ketua Tim &middot; ' + esc(namaRingkas(p.katim)), cls: 'rose' };
-                case 'katim_kerja': return { key: 'katim', teks: 'Revisi PPK BLU dikerjakan', pill: 'Revisi PPK BLU', oleh: 'Ketua Tim &middot; ' + esc(namaRingkas(p.katim)), cls: 'rose' };
-                case 'ketupel_kerja': return { key: 'ketupel', teks: 'Revisi PPK BLU dikerjakan', pill: 'Revisi PPK BLU', oleh: 'Ketua Pelaksana &middot; ' + esc(namaRingkas(p.pembuat)), cls: 'rose' };
-                case 'katim_review': return { key: 'katim', teks: 'Review hasil revisi PPK BLU', pill: 'Revisi PPK BLU', oleh: 'Ketua Tim &middot; ' + esc(namaRingkas(p.katim)), cls: 'rose' };
+                case 'kabalai_cek': return { key: 'kabalai', teks: 'Verifikasi Kepala Balai', pill: 'Verifikasi Kepala Balai', oleh: 'Kepala Balai', cls: 'blue', baca: p.dibaca_at, nama: 'Kepala Balai' };
+                case 'ppk_minta': return { key: 'katim', teks: PEM(p) + ' meminta revisi', pill: 'Revisi ' + PEM(p), oleh: 'Ketua Tim &middot; ' + esc(namaRingkas(p.katim)), cls: 'rose' };
+                case 'katim_kerja': return { key: 'katim', teks: 'Revisi ' + PEM(p) + ' dikerjakan', pill: 'Revisi ' + PEM(p), oleh: 'Ketua Tim &middot; ' + esc(namaRingkas(p.katim)), cls: 'rose' };
+                case 'ketupel_kerja': return { key: 'ketupel', teks: 'Revisi ' + PEM(p) + ' dikerjakan', pill: 'Revisi ' + PEM(p), oleh: 'Ketua Pelaksana &middot; ' + esc(namaRingkas(p.pembuat)), cls: 'rose' };
+                case 'katim_review': return { key: 'katim', teks: 'Review hasil revisi ' + PEM(p), pill: 'Revisi ' + PEM(p), oleh: 'Ketua Tim &middot; ' + esc(namaRingkas(p.katim)), cls: 'rose' };
             }
             if (p.order_selesai) { return { key: 'selesai', teks: 'PO Selesai', pill: 'PO Selesai', oleh: 'Order telah selesai', cls: 'emerald' }; }
             // PO bertanda tangan opsional: disetujui PPK BLU = PO Aktif
@@ -1253,7 +1260,7 @@
             if (tab === 'berjalan') {   // jumlah per posisi ditampilkan di pilihan filter, supaya bisa memantau sekilas
                 var hit = { a_katim: 0, a_revisi_po: 0, a_humas: 0, a_mitra: 0, katim: 0, ketupel: 0 };
                 dasar.berjalan.forEach(function (p) { var c = posisiRinci(p).key; if (hit[c] !== undefined) { hit[c]++; } });
-                var nama = { '': 'Semua Posisi (' + dasar.berjalan.length + ')', a_katim: 'Review Ketua Tim (' + hit.a_katim + ')', a_revisi_po: 'Revisi PO (' + hit.a_revisi_po + ')', a_humas: 'Verifikasi Humas (' + hit.a_humas + ')', a_mitra: 'Verifikasi Tim Mitra (' + hit.a_mitra + ')', katim: 'Revisi PPK: Ketua Tim (' + hit.katim + ')', ketupel: 'Revisi PPK: Ketua Pelaksana (' + hit.ketupel + ')' };
+                var nama = { '': 'Semua Posisi (' + dasar.berjalan.length + ')', a_katim: 'Review Ketua Tim (' + hit.a_katim + ')', a_revisi_po: 'Revisi PO (' + hit.a_revisi_po + ')', a_humas: 'Verifikasi Humas (' + hit.a_humas + ')', a_mitra: 'Verifikasi Tim Mitra (' + hit.a_mitra + ')', katim: 'Revisi: Ketua Tim (' + hit.katim + ')', ketupel: 'Revisi: Ketua Pelaksana (' + hit.ketupel + ')' };
                 Array.prototype.forEach.call($('rvwStatus').options, function (o) { o.textContent = nama[o.value]; });
             }
             var cVer = dasar.perlu.filter(function (p) { return jenisPerlu(p) === 'ver'; }).length, cAju = dasar.perlu.length - cVer;
@@ -1455,6 +1462,10 @@
         function renderStepper(p) {
             var steps = ['Diverifikasi Tim Mitra', 'Review PPK BLU', 'Revisi', 'Disetujui PPK BLU'];
             var c = p.state === 'selesai' ? 5 : (p.state === 'ppk_cek' ? 2 : 3);
+            if (p.state === 'kabalai_cek' || (p.state === 'selesai' && p.kabalai_valid_at)) {   // tahap Kepala Balai: PPK BLU sudah menyetujui, giliran Kepala Balai
+                steps = ['Diverifikasi Tim Mitra', 'Review PPK BLU', 'Verifikasi Kepala Balai', 'PO Aktif'];
+                c = p.state === 'selesai' ? 5 : 3;
+            }
             if (poAwal(p)) {   // PO belum giliran PPK BLU: tampilkan tahap sebelumnya, posisi sekarang di Ketua Tim / Humas / Tim Mitra
                 steps = ['Review Ketua Tim', 'Verifikasi Humas', 'Verifikasi Tim Mitra', 'Verifikasi PPK BLU'];
                 c = ({ katim: 1, revisi_po: 1, humas: 2, mitra: 3 })[p.awal_key] || 1;
@@ -1479,10 +1490,11 @@
             var R = ROLE, pm = namaRingkas(p.pembuat), km = namaRingkas(p.katim), h;
             var m = {
                 ppk_cek: ['info', 'bi-info-circle', R === 'ppk' ? 'Beri catatan pada bagian yang perlu diperbaiki lalu <b>Minta revisi</b>.' : 'PO sedang dicek PPK BLU.'],
-                ppk_minta: ['ppk', 'bi-clipboard2-check', R === 'katim' ? '<b>PPK BLU meminta revisi.</b> Pilih: kerjakan sendiri atau disposisikan ke ' + esc(pm) + '.' : (R === 'ppk' ? 'Revisi diminta. Menunggu keputusan Ketua Tim.' : 'PPK BLU meminta revisi. Menunggu keputusan Ketua Tim.')],
-                katim_kerja: ['ppk', 'bi-pencil', R === 'katim' ? '<b>Revisi PPK BLU Anda kerjakan sendiri.</b> Edit PO lewat tombol Edit PO, centang tiap catatan yang selesai, lalu kirim ke PPK BLU. Anda masih bisa mendisposisikannya ke ' + esc(pm) + '.' : 'Revisi PPK BLU sedang dikerjakan Ketua Tim.'],
-                ketupel_kerja: ['ppk', 'bi-pencil', R === 'pembuat' ? '<b>' + esc(km) + ' mendisposisikan revisi PPK BLU kepada Anda.</b> Edit PO lewat tombol Edit PO, centang tiap catatan yang selesai, lalu kirim ke Ketua Tim.' : 'Revisi PPK BLU sedang dikerjakan ' + esc(pm) + '.'],
-                katim_review: ['ppk', 'bi-info-circle', R === 'katim' ? '<b>' + esc(pm) + ' sudah mengirim revisi PPK BLU.</b> Cek hasilnya, lalu setujui dan kirim ke PPK BLU, atau minta perbaikan lagi.' : 'Menunggu review Ketua Tim atas revisi PPK BLU.'],
+                kabalai_cek: ['info', 'bi-hourglass-split', 'PO sudah Anda verifikasi dan kini <b>menunggu verifikasi Kepala Balai</b>. PO menjadi Aktif setelah Kepala Balai memverifikasi.'],
+                ppk_minta: ['ppk', 'bi-clipboard2-check', R === 'katim' ? '<b>PPK BLU meminta revisi.</b> Pilih: kerjakan sendiri atau disposisikan ke ' + esc(pm) + '.' : (R === 'ppk' ? 'Revisi diminta. Menunggu keputusan Ketua Tim.' : PEM(p) + ' meminta revisi. Menunggu keputusan Ketua Tim.')],
+                katim_kerja: ['ppk', 'bi-pencil', R === 'katim' ? '<b>Revisi PPK BLU Anda kerjakan sendiri.</b> Edit PO lewat tombol Edit PO, centang tiap catatan yang selesai, lalu kirim ke PPK BLU. Anda masih bisa mendisposisikannya ke ' + esc(pm) + '.' : 'Revisi ' + PEM(p) + ' sedang dikerjakan Ketua Tim.'],
+                ketupel_kerja: ['ppk', 'bi-pencil', R === 'pembuat' ? '<b>' + esc(km) + ' mendisposisikan revisi PPK BLU kepada Anda.</b> Edit PO lewat tombol Edit PO, centang tiap catatan yang selesai, lalu kirim ke Ketua Tim.' : 'Revisi ' + PEM(p) + ' sedang dikerjakan ' + esc(pm) + '.'],
+                katim_review: ['ppk', 'bi-info-circle', R === 'katim' ? '<b>' + esc(pm) + ' sudah mengirim revisi PPK BLU.</b> Cek hasilnya, lalu setujui dan kirim ke PPK BLU, atau minta perbaikan lagi.' : 'Menunggu review Ketua Tim atas revisi ' + PEM(p) + '.'],
                 selesai: ['ok', 'bi-check-circle', 'PO sudah diverifikasi PPK BLU pada ' + fmt(p.ppk_valid_at) + '. PO terkunci.'],
                 awal: ['info', 'bi-eye', 'PO ini masih di <b>' + esc(p.awal_oleh) + '</b> (' + esc(p.awal_teks) + '). Belum giliran PPK BLU, jadi hanya bisa dilihat.']
             };
@@ -1495,11 +1507,16 @@
             // Tahap cek awal: pita "VERIFIKASI PPK BLU" dan petunjuk catatan tidak ditampilkan (status sudah ada di chip judul)
             var dok = $('rvwDokPane');
             if (p.ajuan) { ketAjuan = h[2]; $('rvwBanner').innerHTML = ''; dok.classList.remove('rvw-pita-tutup'); return; }   // keterangan ajuan pindah ke bar ajuan (tombol Detail)
+            // PO dikembalikan Kepala Balai ke PPK BLU: tampilkan alasan pengembalian
+            if (p.state === 'ppk_cek' && p.kabalai_alasan && !p.ajuan) {
+                $('rvwBanner').innerHTML = '<div class="rvw-bn ppk"><i class="bi bi-arrow-return-left"></i><div><b>Dikembalikan Kepala Balai</b> (' + fmt(p.kabalai_alasan_at) + '): ' + esc(p.kabalai_alasan) + '</div></div>';
+                dok.classList.remove('rvw-pita-tutup'); return;
+            }
             var nUb = (detail && detail.perubahan) ? detail.perubahan.length : 0, polos = (p.state === 'ppk_cek');
             if (polos && !nUb) { $('rvwBanner').innerHTML = ''; dok.classList.remove('rvw-pita-tutup'); return; }
             // Pita ringkas: label + kalimat pendek + jumlah perubahan; isi lengkap (penjelasan, daftar perubahan) di tombol Detail
             var lead = polos ? 'Revisi sudah dikirim ulang.' : (h[2].replace(/<[^>]+>/g, '').match(/^[^.]*\.?/) || [''])[0];
-            var lbl = polos ? (p.ronde > 0 ? 'Verifikasi ulang PPK BLU &middot; Putaran ' + p.ronde : 'Verifikasi PPK BLU') : (p.ronde > 0 ? 'Revisi PPK BLU &middot; Putaran ' + p.ronde : 'Verifikasi PPK BLU');
+            var lbl = polos ? (p.state === 'kabalai_cek' ? 'Menunggu Kepala Balai' : (p.ronde > 0 ? 'Verifikasi ulang PPK BLU &middot; Putaran ' + p.ronde : 'Verifikasi PPK BLU')) : (p.ronde > 0 ? 'Revisi PPK BLU &middot; Putaran ' + p.ronde : 'Verifikasi PPK BLU');
             var rib = '<div class="rvw-rib"><i class="bi bi-clipboard2-check"></i>' + lbl +
                 '<span class="lead" title="' + lead.replace(/"/g, '&quot;') + '">' + lead + (nUb ? ' <span class="nub">&middot; ' + nUb + ' perubahan</span>' : '') + '</span>' +
                 '<button type="button" class="dt" data-pita="tog" aria-expanded="' + (pitaBuka ? 'true' : 'false') + '">Detail <i class="bi ' + (pitaBuka ? 'bi-chevron-up' : 'bi-chevron-down') + '"></i></button></div>';
@@ -1578,7 +1595,7 @@
                     btns = B('warnb', 'mintaRevisi', 'bi-pencil-square', 'Minta revisi' + (dr ? ' (' + dr + ')' : ''), !dr) + (p.ajuan ? B('', 'tolakAjuan', 'bi-x-circle', 'Tolak ajuan', dr > 0) : '') + B('green', 'validasi', 'bi-patch-check', p.ajuan ? 'Setujui ajuan' : 'Setujui', dr > 0);
                 } else {
                     // revisi sudah dikirim / PO sudah diverifikasi: slide hanya untuk dibaca
-                    hint = '<span class="rvw-lock"><i class="bi bi-lock-fill"></i><span>' + (poAwal(p) ? 'PO belum giliran PPK BLU. Slide ini hanya untuk dilihat.' : p.state === 'selesai' ? 'PO sudah diverifikasi. Slide ini hanya untuk dibaca.' : 'Catatan sudah dikirim, jadi tidak bisa menambah atau mengubah catatan. Slide ini hanya untuk dibaca.') + '</span></span>';
+                    hint = '<span class="rvw-lock"><i class="bi bi-lock-fill"></i><span>' + (poAwal(p) ? 'PO belum giliran PPK BLU. Slide ini hanya untuk dilihat.' : p.state === 'kabalai_cek' ? 'PO sudah Anda verifikasi dan menunggu Kepala Balai. Slide ini hanya untuk dibaca.' : p.state === 'selesai' ? 'PO sudah diverifikasi. Slide ini hanya untuk dibaca.' : 'Catatan sudah dikirim, jadi tidak bisa menambah atau mengubah catatan. Slide ini hanya untuk dibaca.') + '</span></span>';
                 }
             } else if (ROLE === 'katim') {
                 if (p.state === 'ppk_minta') { hint = 'Pilih siapa yang mengerjakan revisi PPK BLU.'; btns = B('', 'disposisi', 'bi-person-up', 'Disposisi ke ' + esc(namaRingkas(p.pembuat))) + B('pri', 'kerjakan', 'bi-pencil', 'Kerjakan'); }
@@ -2232,11 +2249,11 @@
                 var n = cnt('draf');
                 D({ judul: 'Kirim permintaan revisi?', pesan: n + ' catatan akan dikirim ke Ketua Tim untuk diputuskan siapa yang mengerjakan.', ya: 'Kirim', ikon: 'bi-send', warna: 'warn' }).then(function (r) { if (r) { kirim('minta-revisi', {}, 'Permintaan revisi dikirim ke Ketua Tim.'); } });
             } else if (act === 'validasi') {
-                D(p.ajuan ? { judul: 'Setujui ajuan perbaikan PO?', pesan: 'PO versi baru berlaku setelah disetujui. PO bertanda tangan yang lama dilepas, dan Ketua Tim perlu mengunggah PO bertanda tangan yang baru.', ya: 'Setujui ajuan', ikon: 'bi-patch-check', warna: 'ok' } : { judul: 'Setujui PO sebagai PPK BLU?', pesan: 'PO ini selesai di tahap PPK BLU dan langsung terkunci, jadi tidak ada putaran revisi lagi.', ya: 'Setujui PO', ikon: 'bi-patch-check', warna: 'ok' }).then(function (r) {
+                D(p.ajuan ? { judul: 'Setujui ajuan perbaikan PO?', pesan: 'PO versi baru berlaku setelah disetujui. PO bertanda tangan yang lama dilepas, dan Ketua Tim perlu mengunggah PO bertanda tangan yang baru.', ya: 'Setujui ajuan', ikon: 'bi-patch-check', warna: 'ok' } : (KB_BERLAKU ? { judul: 'Setujui PO dan teruskan ke Kepala Balai?', pesan: 'PO diteruskan ke Kepala Balai untuk diverifikasi. PO menjadi Aktif setelah Kepala Balai memverifikasi, atau dikembalikan ke Anda bila Kepala Balai belum menyetujui.', ya: 'Setujui dan teruskan', ikon: 'bi-patch-check', warna: 'ok' } : { judul: 'Setujui PO sebagai PPK BLU?', pesan: 'PO ini selesai di tahap PPK BLU dan langsung terkunci, jadi tidak ada putaran revisi lagi.', ya: 'Setujui PO', ikon: 'bi-patch-check', warna: 'ok' })).then(function (r) {
                     if (!r) { return; }
                     var inp = $('rvwCatPpk'), cat = inp ? inp.value : (p.catatan_ppk || '');
                     clearTimeout(csTimer); csTimer = null; delete catDraft[id];   // catatan ikut terkirim bersama verifikasi
-                    kirim('validasi', { catatan: cat }, 'PO disetujui PPK BLU.');
+                    kirim('validasi', { catatan: cat }, KB_BERLAKU ? 'PO diteruskan ke Kepala Balai.' : 'PO disetujui PPK BLU.');
                 });
             } else if (act === 'tolakAjuan') {
                 D({ judul: 'Tolak ajuan perbaikan?', pesan: 'Isi PO dikembalikan seperti sebelum ajuan dan PO versi lama tetap berlaku. Tulis alasan penolakan supaya pengaju tahu langkah berikutnya.', ya: 'Tolak ajuan', ikon: 'bi-x-circle', warna: 'warn', alasan: true }).then(function (r) { if (r) { kirim('/po-ajuan/' + id + '/tolak', { catatan: r.alasan }, 'Ajuan ditolak. PO kembali seperti semula.'); } });
@@ -2302,7 +2319,7 @@
                 var tk = m.pesan || '';
                 if (/dikirim untuk direview|mengirim PO untuk direview/.test(tk)) { return; }
                 if (/menyetujui PO/.test(tk)) { adaSetuju = true; }
-                var pm = /\((PPK BLU|Ketua Tim|Ketua Pelaksana)\)/.exec(tk);
+                var pm = /\((PPK BLU|Kepala Balai|Ketua Tim|Ketua Pelaksana)\)/.exec(tk);
                 var oleh = pm ? pm[1] : (/menyetujui|meminta|membuka kembali/.test(tk) ? 'Ketua Tim' : (/Tim Mitra/.test(tk) ? 'Tim Mitra' : 'Ketua Pelaksana'));
                 var ic = /membaca/.test(tk) ? 'bi-eye' : /mem(?:validasi|verifikasi)|di(?:validasi|verifikasi)/.test(tk) ? 'bi-patch-check' : (/mendisposisikan/.test(tk) ? 'bi-person-up' : (/menyetujui/.test(tk) ? 'bi-check2-circle' : (/meminta|disimpan|mengerjakan/.test(tk) ? 'bi-pencil-square' : (/membuka kembali/.test(tk) ? 'bi-unlock' : 'bi-send'))));
                 it(m.waktu, tk, oleh, ic);
@@ -2316,7 +2333,7 @@
             if (!adaSetuju) { it(p.disetujui_at, 'Disetujui Ketua Tim. PO diteruskan ke Tim Mitra dan Humas (hanya melihat).', 'Ketua Tim', 'bi-check2-circle'); }
             it(p.humas_baca_at, 'PO dibuka', 'Humas', 'bi-eye');
             it(p.mitra_valid_at, 'Diverifikasi', 'Tim Mitra', 'bi-patch-check');
-            if (!a.some(function (x) { return x.oleh === 'PPK BLU' && /validasi|verifikasi/.test(x.teks); })) { it(p.ppk_valid_at, 'Diverifikasi', 'PPK BLU', 'bi-patch-check'); }
+            if (!a.some(function (x) { return (x.oleh === 'PPK BLU' || x.oleh === 'Kepala Balai') && /validasi|verifikasi/.test(x.teks); })) { it(p.ppk_valid_at, 'Diverifikasi', p.kabalai_valid_at ? 'Kepala Balai' : 'PPK BLU', 'bi-patch-check'); }
             a.sort(function (x, y) { return x.t < y.t ? -1 : (x.t > y.t ? 1 : 0); });
             return a;
         }
@@ -2326,15 +2343,16 @@
             h += items.map(function (x) { return '<li class="done"><span class="ic"><i class="bi ' + x.ic + '"></i></span><div class="tx"><div class="a">' + esc(x.teks) + '</div><div class="b">' + esc(x.oleh) + ' &middot; ' + fmt(x.t) + '</div></div></li>'; }).join('');
             var nxt = {
                 ppk_cek: [['Verifikasi atau minta revisi', 'PPK BLU']],
-                ppk_minta: [['Keputusan: kerjakan sendiri atau disposisi', 'Ketua Tim'], ['Kirim revisi', 'Ketua Tim atau Ketua Pelaksana'], ['Verifikasi ulang', 'PPK BLU']],
-                katim_kerja: [['Edit dan kirim revisi ke PPK BLU', 'Ketua Tim'], ['Verifikasi ulang', 'PPK BLU']],
-                ketupel_kerja: [['Edit dan kirim revisi', 'Ketua Pelaksana'], ['Review dan kirim ke PPK BLU', 'Ketua Tim'], ['Verifikasi ulang', 'PPK BLU']],
-                katim_review: [['Review dan kirim ke PPK BLU', 'Ketua Tim'], ['Verifikasi ulang', 'PPK BLU']],
+                kabalai_cek: [['Verifikasi, kembalikan ke PPK BLU, atau minta revisi', 'Kepala Balai']],
+                ppk_minta: [['Keputusan: kerjakan sendiri atau disposisi', 'Ketua Tim'], ['Kirim revisi', 'Ketua Tim atau Ketua Pelaksana'], ['Verifikasi ulang', PEM(p)]],
+                katim_kerja: [['Edit dan kirim revisi ke ' + PEM(p), 'Ketua Tim'], ['Verifikasi ulang', PEM(p)]],
+                ketupel_kerja: [['Edit dan kirim revisi', 'Ketua Pelaksana'], ['Review dan kirim ke ' + PEM(p), 'Ketua Tim'], ['Verifikasi ulang', PEM(p)]],
+                katim_review: [['Review dan kirim ke ' + PEM(p), 'Ketua Tim'], ['Verifikasi ulang', PEM(p)]],
                 selesai: [],
                 awal: [['Selesai di ' + p.awal_oleh + ' (' + p.awal_teks + ')', p.awal_oleh], ['Verifikasi atau minta revisi', 'PPK BLU']]
             }[p.state];
             h += nxt.map(function (x, i) { return '<li class="' + (i === 0 ? 'now' : 'todo') + '"><span class="ic"><i class="bi ' + (i === 0 ? 'bi-record-circle' : 'bi-circle') + '"></i></span><div class="tx"><div class="a">' + esc(x[0]) + '</div><div class="b">' + esc(x[1]) + (i === 0 ? ' &middot; sedang di sini' : ' &middot; menunggu') + '</div></div></li>'; }).join('');
-            if (p.state === 'selesai') { h += '<li class="done fin"><span class="ic"><i class="bi bi-flag-fill"></i></span><div class="tx"><div class="a">Diverifikasi PPK BLU</div><div class="b">Tahap berikutnya menyusul</div></div></li>'; }
+            if (p.state === 'selesai') { h += '<li class="done fin"><span class="ic"><i class="bi bi-flag-fill"></i></span><div class="tx"><div class="a">' + (p.kabalai_valid_at ? 'Diverifikasi Kepala Balai' : 'Diverifikasi PPK BLU') + '</div><div class="b">Tahap berikutnya menyusul</div></div></li>'; }
             return h + '</ol>';
         }
         function renderAlur() { var p = curPo(), box = $('rvwAlurPane'); if (!p || !box) { return; } box.innerHTML = alurHtml(p) + (detail ? '' : '<div class="rvw-loading">Memuat riwayat...</div>'); }

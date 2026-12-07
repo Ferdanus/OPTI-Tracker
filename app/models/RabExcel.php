@@ -58,6 +58,7 @@ class RabExcel {
                 $nama = (string) $sh['name'];
                 $state = (string) $sh['state'];
                 if ($state === 'hidden' || $state === 'veryHidden') { continue; }
+                if (preg_match('/^\s*(petunjuk|panduan|cara\s+(pakai|isi))\b/iu', $nama)) { continue; }   // sheet petunjuk pada template RAB bukan data biaya
                 $rid = (string) $sh->attributes($nsR)['id'];
                 $target = isset($rels[$rid]) ? $rels[$rid] : ('worksheets/sheet' . $urut . '.xml');
                 $target = ltrim($target, '/');
@@ -249,7 +250,9 @@ class RabExcel {
         if ($k === '') { return ''; }
         $bagian = preg_split('/(?<!\\\\);/', $k)[0];
         $desimal = function ($t) { return preg_match('/\.([0#?]+)/', $t, $m) ? min(6, strlen($m[1])) : 0; };
-        if (strpos($bagian, '%') !== false) { return 'pct:' . $desimal(substr($bagian, 0, strpos($bagian, '%'))); }
+        // tanda % yang ditulis sebagai teks (General"%") hanya hiasan: angkanya tetap 50,4 (bukan pecahan 0,504), jadi jangan dikali 100
+        $tanpaTeks = preg_replace('/"[^"]*"|\\\\./', '', $bagian);
+        if (strpos($tanpaTeks, '%') !== false) { return 'pct:' . $desimal(substr($tanpaTeks, 0, strpos($tanpaTeks, '%'))); }
         if (stripos($bagian, 'Rp') !== false) { $d = $desimal($bagian); return $d > 0 ? 'rp:' . $d : 'rp'; }
         $bersih = preg_replace('/\[[^\]]*\]|"[^"]*"|\\\\.|_.|\*./', '', $bagian);
         $bersih = trim($bersih);
@@ -352,8 +355,29 @@ class RabExcel {
         return null;
     }
 
-    /** Cari baris judul kolom. Mengembalikan [noBaris, [peran => indeksKolom]] atau null. */
+    /**
+     * Cari baris judul kolom. Mengembalikan [noBaris, [peran => indeksKolom]] atau null.
+     * Judul kolom yang selnya digabung (mis. "Satuan Biaya" di I:J) dengan tulisan "Rp" di sel pertama dan angkanya di sel sebelah kanannya:
+     * kolom angkanya digeser satu ke kanan.
+     */
     protected static function cariHeader(array $baris) {
+        $h = self::cariHeaderDasar($baris);
+        if (!$h) { return $h; }
+        list($no, $peran) = $h;
+        foreach (['harga', 'total', 'subtotal'] as $r) {
+            if (!isset($peran[$r])) { continue; }
+            $c = $peran[$r]; $rp = 0; $n = 0;
+            foreach ($baris as $no2 => $c2) {
+                if ($no2 <= $no) { continue; }
+                if (++$n > 40) { break; }
+                if (isset($c2[$c]) && is_string($c2[$c]) && preg_match('/^rp\.?$/i', trim($c2[$c])) && isset($c2[$c + 1]) && (is_int($c2[$c + 1]) || is_float($c2[$c + 1]))) { $rp++; }
+            }
+            if ($rp >= ($r === 'subtotal' ? 1 : 2)) { $peran[$r] = $c + 1; }
+        }
+        return [$no, $peran];
+    }
+
+    protected static function cariHeaderDasar(array $baris) {
         $pel = self::cariHeaderPelatihan($baris);
         if ($pel) { return $pel; }
         $kandidat = null;
@@ -500,6 +524,15 @@ class RabExcel {
                     if ($v > 0 && $v < 1 && $persen === null) { $persen = round($v * 100, 2); } else { $angka[] = (float) $v; }
                 }
             }
+            // persen yang ditulis sebagai angka biasa (60 = 60%, seperti di template): dikenali dari kecocokan dengan nilai / Nilai Kontrak di baris yang sama
+            if ($teks !== null && $persen === null && $angka) {
+                if ($nilaiKontrak > 0 && count($angka) >= 2) {
+                    $mx = max($angka);
+                    foreach ($angka as $a1) { if ($a1 >= 1 && $a1 <= 100 && $a1 < $mx && abs($mx / $nilaiKontrak * 100 - $a1) < 0.05) { $persen = $a1; break; } }
+                } elseif (!($nilaiKontrak > 0) && count($angka) === 1 && $angka[0] >= 1 && $angka[0] <= 100 && preg_match('/^\d+[.)]\s*\S/u', $teks)) {
+                    $persen = $angka[0]; $angka = [];   // Nilai Kontrak belum diisi, jadi nilainya belum ada: yang terbaca hanya persen
+                }
+            }
             if ($teks === null) { continue; }
             // susunan Pelatihan: "Nilai Pemasukan" = angka paling kanan di barisnya (kolom Total); hanya informasi, tidak dipakai sebagai Nilai Kontrak
             if ($nilaiPemasukan === null && preg_match('/^nilai\s*pemasukan/iu', trim($teks))) {
@@ -507,7 +540,7 @@ class RabExcel {
             }
             if (preg_match('/nilai\s*kontrak/i', $teks)) { if ($angka) { $nilaiKontrak = max($angka); } $peranBaris[$no] = 'ringkas'; continue; }
             if (preg_match('/^\d+[.)]\s*(.+)$/u', $teks, $m) && ($persen !== null || $angka)) {
-                $ringkas[] = ['nama' => $bersih($teks), 'persen' => $persen, 'nilai' => $angka ? max($angka) : null, 'dipakai' => false]; $peranBaris[$no] = 'ringkas';
+                $ringkas[] = ['nama' => $bersih($teks), 'persen' => $persen, 'nilai' => $angka ? max($angka) : null, 'dipakai' => false, 'baris' => $no]; $peranBaris[$no] = 'ringkas';
             }
         }
         $cocokRingkas = function ($teks) use (&$ringkas, $bersih) {
@@ -574,13 +607,19 @@ class RabExcel {
             $k = ['sheet' => null, 'nama' => $nama, 'kegiatan' => [], 'total' => 0.0, 'total_excel' => null, 'rekap' => null, 'cocok' => null, 'persen' => '', 'tanpa_rincian' => false];
             if ($rIdx !== null) {
                 $k['nama'] = $ringkas[$rIdx]['nama']; $k['rekap'] = $ringkas[$rIdx]['nilai'];
+                $k['ridx'] = $rIdx;
                 $k['persen'] = $ringkas[$rIdx]['persen'] !== null ? rtrim(rtrim(number_format($ringkas[$rIdx]['persen'], 2, '.', ''), '0'), '.') : '';
                 $ringkas[$rIdx]['dipakai'] = true;
             }
             $kats[] = $k; $ki = count($kats) - 1; $gi = -1; $ji = -1;
         };
-        $kegiatanBaru = function ($nama, $sub = null) use (&$kats, &$ki, &$gi, &$ji, &$kategoriBaru, $namaSheet) {
-            if ($ki < 0) { $kategoriBaru($namaSheet); }
+        $kegiatanBaru = function ($nama, $sub = null) use (&$kats, &$ki, &$gi, &$ji, &$kategoriBaru, &$ringkas, $namaSheet) {
+            if ($ki < 0) {
+                // tidak ada judul kategori di atas rincian: pakai kategori pertama di ringkasan yang belum terpakai (kalau ada), bukan nama sheet
+                $rPertama = null;
+                foreach ($ringkas as $ri => $rr) { if (empty($rr['dipakai'])) { $rPertama = $ri; break; } }
+                $kategoriBaru($namaSheet, $rPertama);
+            }
             $kats[$ki]['kegiatan'][] = ['nama' => $nama, 'items' => [], 'grup' => [], 'sub_excel' => $sub];
             $gi = count($kats[$ki]['kegiatan']) - 1; $ji = -1;
         };
@@ -588,9 +627,12 @@ class RabExcel {
         foreach ($baris as $no => $cells) {
             if ($no <= $noHeader) { continue; }
             $r = $bacaBaris($cells);
-            if ($r['nm'] === null) { continue; }
+            // baris item yang kolom namanya kosong tapi ada angka (harga / pasangan angka-satuan): tetap dibaca, namanya diisi dari kegiatannya
+            if ($r['nm'] === null || trim((string) $r['nm']) === '') {
+                if (!($r['harga'] !== null || $r['pairs'])) { continue; }
+                $r['nm'] = '';
+            }
             $nm = trim(preg_replace('/\s+/u', ' ', $r['nm']));
-            if ($nm === '') { continue; }
 
             // baris Total / Jumlah
             if (preg_match('/^(grand\s*total|t\s*o\s*t\s*a\s*l|jumlah|sub\s*total)\b/iu', $nm)) {
@@ -695,6 +737,8 @@ class RabExcel {
                 $kg['grup'] = $grup;
                 if (!$kg['items'] && !$kg['grup']) { continue; }
                 if ($kg['nama'] === '') { $kg['nama'] = $k['nama']; }
+                foreach ($kg['items'] as $ix => $it0) { if ($it0['jenis'] === '') { $kg['items'][$ix]['jenis'] = $kg['nama']; } }
+                foreach ($kg['grup'] as $gx => $g0) { foreach ($g0['items'] as $ix => $it0) { if ($it0['jenis'] === '') { $kg['grup'][$gx]['items'][$ix]['jenis'] = $kg['nama']; } } }
                 $hit = 0.0; $barisPertama = null;
                 foreach ($kg['items'] as $it) { $hit += $it['total_hitung']; if ($barisPertama === null) { $barisPertama = $it['baris']; } }
                 foreach ($kg['grup'] as $g) { foreach ($g['items'] as $it) { $hit += $it['total_hitung']; if ($barisPertama === null) { $barisPertama = $it['baris']; } } }
@@ -705,25 +749,44 @@ class RabExcel {
                 $k['total'] += $hit;
                 $keg[] = $kg;
             }
-            if (!$keg) { continue; }
+            if (!$keg) {
+                // judul kategori / nama kegiatan terisi tapi tanpa item biaya: kategori ringkasan-nya dilepas lagi supaya tetap dibaca sebagai "tanpa rincian"
+                if (isset($k['ridx']) && isset($ringkas[$k['ridx']])) { $ringkas[$k['ridx']]['dipakai'] = false; }
+                continue;
+            }
             $k['kegiatan'] = $keg; $k['sheet'] = $namaSheet;
             $hasil[] = $k;
         }
         if (count($hasil) === 1 && $totalExcelSheet !== null) { $hasil[0]['total_excel'] = $totalExcelSheet; }
 
-        // kategori di blok ringkasan yang tidak punya rincian -> kategori "tanpa rincian item" (nilai = persen x Nilai Kontrak)
-        foreach ($ringkas as $r) {
+        // Baris ringkasan di bawah Nilai Kontrak (kategori + persen) adalah acuan: tidak boleh ada yang hilang, apa pun nama kategorinya di tabel rincian
+        // (nama bisa saja diubah, mis. "Biaya Operasional" jadi "Biaya Oper"). Tiap baris ringkasan yang belum terhubung ke rincian:
+        //   1. dihubungkan ke kategori rincian yang namanya mirip, atau kalau tidak ada,
+        //   2. dihubungkan ke kategori rincian pertama yang belum punya pasangan (urut), atau kalau tidak ada,
+        //   3. dimasukkan sebagai kategori "tanpa rincian item" (nilai = persen x Nilai Kontrak).
+        foreach ($ringkas as $ri => $r) {
             if ($r['dipakai'] || ($r['persen'] === null && $r['nilai'] === null)) { continue; }
-            // cocokkan dengan kategori berisi item yang namanya mirip (judul kategori tidak ada di tabel)
-            $sudah = false;
+            $tujuan = null; $b = self::norm($r['nama']);
             foreach ($hasil as $i => $k) {
-                $a = self::norm($k['nama']); $b = self::norm($r['nama']);
-                if ($a !== '' && ($a === $b || strpos($a, $b) !== false || strpos($b, $a) !== false)) { $sudah = true; break; }
+                if (isset($k['ridx'])) { continue; }
+                $a = self::norm($k['nama']);
+                if ($a !== '' && $b !== '' && ($a === $b || strpos($a, $b) !== false || strpos($b, $a) !== false)) { $tujuan = $i; break; }
             }
-            if ($sudah) { continue; }
+            if ($tujuan === null) { foreach ($hasil as $i => $k) { if (!isset($k['ridx'])) { $tujuan = $i; break; } } }
+            if ($tujuan !== null) {
+                $hasil[$tujuan]['ridx'] = $ri; $hasil[$tujuan]['nama'] = $r['nama']; $hasil[$tujuan]['rekap'] = $r['nilai'];
+                $hasil[$tujuan]['persen'] = $r['persen'] !== null ? rtrim(rtrim(number_format($r['persen'], 2, '.', ''), '0'), '.') : '';
+                $ringkas[$ri]['dipakai'] = true;
+                continue;
+            }
             $hasil[] = ['sheet' => $namaSheet, 'nama' => $r['nama'], 'kegiatan' => [], 'total' => (float) ($r['nilai'] !== null ? $r['nilai'] : 0), 'total_excel' => null,
-                        'rekap' => $r['nilai'], 'cocok' => true, 'persen' => $r['persen'] !== null ? self::persenTepat($r['persen'], $r['nilai'], $nilaiKontrak) : '', 'tanpa_rincian' => true];
+                        'rekap' => $r['nilai'], 'cocok' => true, 'persen' => $r['persen'] !== null ? self::persenTepat($r['persen'], $r['nilai'], $nilaiKontrak) : '', 'tanpa_rincian' => true, 'ridx' => $ri];
+            $ringkas[$ri]['dipakai'] = true;
         }
+        // urutan kategori mengikuti urutan baris ringkasan di Excel
+        $semuaTerhubung = (bool) $hasil;
+        foreach ($hasil as $k) { if (!isset($k['ridx'])) { $semuaTerhubung = false; break; } }
+        if ($semuaTerhubung) { usort($hasil, function ($x, $y) { return $x['ridx'] - $y['ridx']; }); }
         return ['kategori' => $hasil, 'nilai_kontrak' => $nilaiKontrak, 'nilai_pemasukan' => $nilaiPemasukan, 'ringkas' => $ringkas, 'jumlah' => $jumlahBaris, 'masalah_sheet' => $masalahSheet];
     }
 
@@ -741,7 +804,7 @@ class RabExcel {
     public static function analisis(array $buku) {
         // analisis tetap bekerja pada teks satu baris (sel multi-baris diratakan)
         foreach ($buku['sheets'] as $si => $shx) { foreach ($shx['baris'] as $no => $cellsx) { foreach ($cellsx as $kx => $vx) { if (is_string($vx) && strpos($vx, "\n") !== false) { $buku['sheets'][$si]['baris'][$no][$kx] = trim(preg_replace('/\s+/u', ' ', $vx)); } } } }
-        $sheetsOut = []; $kategori = []; $rekapRows = []; $masalah = []; $koreksi = []; $nilaiKontrakExcel = null; $nilaiPemasukanExcel = null;
+        $sheetsOut = []; $kategori = []; $rekapRows = []; $masalah = []; $koreksi = []; $nilaiKontrakExcel = null; $nilaiPemasukanExcel = null; $cekRingkasan = null;
 
         // ---- sheet pendukung: dirujuk lewat rumus dari sheet RAB lain (mis. Rincian Kebutuhan / Deskripsi yang diambil berdasarkan Kode).
         // Nilainya sudah terbawa ke sheet RAB, jadi tidak dihitung lagi (kalau tidak, total jadi dobel).
@@ -818,6 +881,19 @@ class RabExcel {
             }
             if ($nilaiKontrakExcel === null && $br['nilai_kontrak'] !== null) { $nilaiKontrakExcel = $br['nilai_kontrak']; }
             if ($nilaiPemasukanExcel === null && $br['nilai_pemasukan'] !== null) { $nilaiPemasukanExcel = $br['nilai_pemasukan']; }
+            // pengecekan utama: jumlah kategori di ringkasan (di bawah Nilai Kontrak, ada persennya) harus sama dengan Nilai Kontrak (100%)
+            if ($cekRingkasan === null && !empty($br['ringkas']) && $br['nilai_kontrak'] > 0) {
+                $nkR = (float) $br['nilai_kontrak']; $jmlR = 0.0; $nR = 0; $barisR = 0;
+                foreach ($br['ringkas'] as $rg) {
+                    $nl = $rg['nilai'] !== null ? (float) $rg['nilai'] : ($rg['persen'] !== null ? $rg['persen'] / 100 * $nkR : null);
+                    if ($nl === null) { continue; }
+                    $jmlR += $nl; $nR++; $barisR = max($barisR, (int) $rg['baris']);
+                }
+                if ($nR > 0) {
+                    $cekRingkasan = ['sheet' => $nama, 'baris' => $barisR, 'nilai_kontrak' => $nkR, 'total' => $jmlR, 'persen' => round($jmlR / $nkR * 100, 2), 'jumlah' => $nR,
+                                     'selisih' => $jmlR - $nkR, 'cocok' => abs($jmlR - $nkR) <= max(1, 0.001 * $nkR)];
+                }
+            }
             $namaKat = []; $totalSheet = 0.0;
             foreach ($br['kategori'] as $k) { $kategori[] = $k; $namaKat[] = $k['nama']; $totalSheet += $k['total']; }
             $info['jenis'] = 'rab'; $info['jumlah_item'] = $br['jumlah']; $info['total'] = $totalSheet; $info['baris_masalah'] = count(array_filter($masalah, function ($m) use ($nama) { return $m['sheet'] === $nama; }));
@@ -851,11 +927,18 @@ class RabExcel {
         unset($k);
         if ($rekapRows) { $totalRekap = 0.0; foreach ($rekapRows as $r) { $totalRekap += $r['nilai']; } }
 
+        // Nilai Kontrak + ringkasan kategori ada: yang dicek hanya itu (total persen = Nilai Kontrak). Catatan soal isi rincian tidak ditampilkan.
+        if ($cekRingkasan !== null) {
+            foreach ($masalah as $mi => $m) {
+                if ($m['sheet'] === $cekRingkasan['sheet'] && strpos($m['pesan'], 'error rumus') === false) { $masalah[$mi]['tingkat'] = 'info'; }
+            }
+        }
+
         $total = 0.0; foreach ($kategori as $k) { $total += $k['total']; }
         return [
             'sheets' => $sheetsOut, 'kategori' => $kategori, 'rekap' => $rekapRows,
             'masalah' => $masalah, 'koreksi' => $koreksi,
-            'total' => $total, 'total_rekap' => $totalRekap, 'nilai_kontrak' => $nilaiKontrakExcel, 'nilai_pemasukan' => $nilaiPemasukanExcel,
+            'total' => $total, 'total_rekap' => $totalRekap, 'nilai_kontrak' => $nilaiKontrakExcel, 'nilai_pemasukan' => $nilaiPemasukanExcel, 'cek_ringkasan' => $cekRingkasan,
             'cocok_rekap' => $totalRekap === null ? null : (abs($total - $totalRekap) <= max(1, 0.001 * $totalRekap)),
         ];
     }
@@ -950,6 +1033,7 @@ class RabExcel {
                 if ($x[0] === 'n') { $bobot[$k] = max($bobot[$k], 1.6 * $pj + 2.5); }
                 elseif ($rr['jenis'] === 'biasa' && $pj <= 14) { $bobot[$k] = max($bobot[$k], 1.7 * $pj + 3); }
                 elseif ($rr['jenis'] === 'judul' && $pj <= 9) { $bobot[$k] = max($bobot[$k], 1.9 * $pj + 3); }
+                if ($rr['jenis'] === 'judul' && $x[0] === 't') { $kataMax = 0; foreach (preg_split('/\s+/u', trim($x[2])) as $kt) { $kataMax = max($kataMax, mb_strlen($kt)); } if ($kataMax >= 10) { $bobot[$k] = max($bobot[$k], 1.9 * $kataMax + 3); } }
             }
         }
         // sel gabungan -> colspan / rowspan (hanya pada baris yang tampil)
@@ -985,23 +1069,26 @@ class RabExcel {
         $o .= '</tr>';
         $e = function ($t) { return nl2br(htmlspecialchars($t, ENT_QUOTES, 'UTF-8')); };
         $dA = function ($x) { return ($x && !empty($x[4])) ? ' data-a="' . $x[4] . '"' : ''; };   // alamat sel Excel (mis. K17): dipakai form untuk menyorot sel yang diubah
+        $sudahPemisah = false;
         foreach ($info as $bi => $r) {
             if ($nHead > 0 && $bi === $nHead) { $o .= '</thead><tbody>'; }
             $c = $r['c']; $jenis = $r['jenis'];
+            // jarak kosong tanpa garis antara blok di atas judul kolom (Nilai Kontrak + ringkasan kategori) dan tabel rinciannya
+            if ($jenis === 'judul' && !$sudahPemisah && $bi > 0) { $o .= '<tr><td colspan="' . $nk . '" style="border:0;padding:0;height:9px;font-size:1px;line-height:1px;"></td></tr>'; $sudahPemisah = true; }
             $tebalSel = function ($x, $biasa) use ($adaGaya) { return $adaGaya ? !empty($x[3]['b']) : $biasa; };
             $ratakan = function ($x, $bawaan) { $a = isset($x[3]['a']) ? $x[3]['a'] : ''; $jorok = !empty($x[3]['i']) ? 'padding-left:' . (3 + 9 * (int) $x[3]['i']) . 'px;' : ''; if ($a === 'l') { return 'text-align:left;' . $jorok; } if ($a === 'c') { return 'text-align:center;' . $jorok; } if ($a === 'r') { return 'text-align:right;' . $jorok; } return $bawaan . $jorok; };
-            if ($jenis === 'bagian') { $o .= '<tr><td' . $dA($c[0]) . ' colspan="' . $nk . '" style="' . $tb . $ratakan($c[0], 'text-align:center;') . ($tebalSel($c[0], true) ? 'font-weight:bold;' : '') . 'background:#f3f5f8;">' . $e($c[0][2]) . '</td></tr>'; continue; }
+            if ($jenis === 'bagian') { $o .= '<tr><td' . $dA($c[0]) . ' colspan="' . $nk . '" style="' . $tb . $ratakan($c[0], 'text-align:center;') . ($tebalSel($c[0], true) ? 'font-weight:bold;' : '') . '">' . $e($c[0][2]) . '</td></tr>'; continue; }
             if ($jenis === 'sub') { $p = $r['pertama']; $o .= '<tr>' . ($p > 0 ? '<td colspan="' . $p . '" style="' . $tb . '"></td>' : '') . '<td' . $dA($c[$p]) . ' colspan="' . ($nk - $p) . '" style="' . $tb . $ratakan($c[$p], '') . ($tebalSel($c[$p], false) ? 'font-weight:bold;' : '') . '">' . $e($c[$p][2]) . '</td></tr>'; continue; }
             $o .= '<tr>';
             if ($jenis === 'judul') {
                 for ($k = 0; $k < $nk; $k++) {
                     if (!empty($tt[$bi][$k])) { continue; }
                     $mgk = isset($sp[$bi][$k]) ? $sp[$bi][$k] : null;
-                    if ($c[$k] === null && !$mgk) { $o .= '<td style="' . $tb . 'background:#e4e8ee;"></td>'; continue; }
+                    if ($c[$k] === null && !$mgk) { $o .= '<td style="' . $tb . '"></td>'; continue; }
                     $span = 1; while ($k + $span < $nk && $c[$k + $span] === null && empty($tt[$bi][$k + $span])) { $span++; }
                     if ($mgk) { $span = $mgk[0]; }
                     $rsp = ($mgk && $mgk[1] > 1) ? ' rowspan="' . $mgk[1] . '"' : '';
-                    $o .= '<td' . $dA($c[$k]) . ($span > 1 ? ' colspan="' . $span . '"' : '') . $rsp . ' style="' . $tb . ($c[$k] !== null ? $ratakan($c[$k], 'text-align:center;') . ($tebalSel($c[$k], true) ? 'font-weight:bold;' : '') : '') . 'background:#e4e8ee;">' . ($c[$k] !== null ? $e($c[$k][2]) : '') . '</td>';
+                    $o .= '<td' . $dA($c[$k]) . ($span > 1 ? ' colspan="' . $span . '"' : '') . $rsp . ' style="' . $tb . ($c[$k] !== null ? $ratakan($c[$k], 'text-align:center;') . ($tebalSel($c[$k], true) ? 'font-weight:bold;' : '') : '') . '">' . ($c[$k] !== null ? $e($c[$k][2]) : '') . '</td>';
                     $k += $span - 1;
                 }
             } else {

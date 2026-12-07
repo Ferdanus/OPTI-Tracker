@@ -932,6 +932,7 @@
             if (p.ppk_status === 'katim_kerja') { return { di: 'Ketua Tim', teks: 'Revisi PPK BLU: dikerjakan Ketua Tim', pendek: 'Revisi PPK BLU', cls: 'dua', ik: 'bi-arrow-repeat', langkah: 3 }; }
             if (p.ppk_status === 'ketupel_kerja') { return { di: 'Ketua Pelaksana', teks: 'Revisi PPK BLU: dikerjakan Ketua Pelaksana', pendek: 'Revisi PPK BLU', cls: 'dua', ik: 'bi-arrow-repeat', langkah: 3 }; }
             if (p.ppk_status === 'katim_review') { return { di: 'Ketua Tim', teks: 'Revisi PPK BLU: menunggu review Ketua Tim', pendek: 'Revisi PPK BLU', cls: 'dua', ik: 'bi-arrow-repeat', langkah: 3 }; }
+            if (p.ppk_status === 'kabalai' && !p.ppk_valid_at) { return { di: 'Kepala Balai', teks: 'Menunggu verifikasi Kepala Balai', pendek: 'Menunggu Kepala Balai', cls: 'ppk', ik: 'bi-send-check', langkah: 3 }; }
             if (!p.ppk_valid_at) { return { di: 'PPK BLU', teks: p.ronde_ppk > 0 ? 'Menunggu verifikasi ulang PPK BLU' : 'Menunggu verifikasi PPK BLU', pendek: p.ronde_ppk > 0 ? 'Verifikasi ulang PPK BLU' : 'Menunggu PPK BLU', cls: 'ppk', ik: 'bi-send-check', langkah: 3 }; }
             return { di: 'PPK BLU', teks: 'Diverifikasi PPK BLU', pendek: 'Diverifikasi PPK BLU', cls: 'ok', ik: 'bi-patch-check-fill', langkah: 4 };
         }

@@ -380,6 +380,7 @@
                     <div class="col-6 col-sm-auto {{ (@tab_aktif == 'tindakan' || @tab_aktif == 'tinjau') ? '' : 'd-none' }}" data-filter-tab="tindakan">
                         <div class="sel-a"><span class="sel-a-ic"><i class="bi bi-funnel"></i></span><select name="tindak" class="sel-a-select" aria-label="Filter Jenis Tindakan" {{ (@tab_aktif == 'tindakan' || @tab_aktif == 'tinjau') ? '' : 'disabled' }}>
                             <option value="" {{ !@filter_tindak ? 'selected' : '' }}>Semua Tindakan</option>
+                            <option value="review" {{ @filter_tindak == 'review' ? 'selected' : '' }}>Semua Review</option>
                             <option value="baru" {{ @filter_tindak == 'baru' ? 'selected' : '' }}>Review PO Baru</option>
                             <option value="revisi" {{ @filter_tindak == 'revisi' ? 'selected' : '' }}>Review Hasil Revisi</option>
                             <option value="ppk" {{ @filter_tindak == 'ppk' ? 'selected' : '' }}>Revisi PPK BLU</option>
@@ -411,7 +412,8 @@
                     <a data-no-loader="true" role="menuitem" class="po-tab po-dd-item {{ @tab_aktif == 'masuk' ? 'active' : '' }}" href="{{ @BASE }}/po-kegiatan?tab=masuk&amp;divisi={{ @divisi }}&amp;bulan={{ @bulan_filter }}&amp;tahun={{ @tahun_filter }}&amp;q={{ @q_url }}{{ @semua_param }}"><i class="bi bi-inbox"></i>PO Masuk <span class="count-chip">{{ @tab_counts.masuk ?: 0 }}</span></a>
                     <a data-no-loader="true" role="menuitem" class="po-tab po-dd-item {{ @tab_aktif == 'draft' ? 'active' : '' }}" href="{{ @BASE }}/po-kegiatan?tab=draft&amp;divisi={{ @divisi }}&amp;bulan={{ @bulan_filter }}&amp;tahun={{ @tahun_filter }}&amp;q={{ @q_url }}{{ @semua_param }}"><i class="bi bi-pencil-square"></i>Draft <span class="count-chip">{{ @tab_counts.draft ?: 0 }}</span></a>
                     </check>
-                    <a data-no-loader="true" role="menuitem" class="po-tab po-dd-item {{ @tab_aktif == 'tinjau' ? 'active' : '' }}" href="{{ @BASE }}/po-kegiatan?tab=tinjau&amp;divisi={{ @divisi }}&amp;bulan={{ @bulan_filter }}&amp;tahun={{ @tahun_filter }}&amp;q={{ @q_url }}{{ @semua_param }}"><i class="bi bi-eye"></i>Review <span class="count-chip">{{ @tab_counts.tinjau ?: 0 }}</span></a>
+                    <a data-no-loader="true" role="menuitem" class="po-tab po-dd-item {{ (@tab_aktif == 'tinjau' && @filter_tindak != 'ppk') ? 'active' : '' }}" href="{{ @BASE }}/po-kegiatan?tab=tinjau&amp;tindak=review&amp;divisi={{ @divisi }}&amp;bulan={{ @bulan_filter }}&amp;tahun={{ @tahun_filter }}&amp;q={{ @q_url }}{{ @semua_param }}"><i class="bi bi-eye"></i>Review <span class="count-chip">{{ @tinjau_review_n ?: 0 }}</span></a>
+                    <a data-no-loader="true" role="menuitem" class="po-tab po-dd-item {{ (@tab_aktif == 'tinjau' && @filter_tindak == 'ppk') ? 'active' : '' }}" href="{{ @BASE }}/po-kegiatan?tab=tinjau&amp;tindak=ppk&amp;divisi={{ @divisi }}&amp;bulan={{ @bulan_filter }}&amp;tahun={{ @tahun_filter }}&amp;q={{ @q_url }}{{ @semua_param }}"><i class="bi bi-arrow-counterclockwise"></i>Revisi PPK BLU <span class="count-chip">{{ @tinjau_ppk_n ?: 0 }}</span></a>
                     <check if="{{ @tampil_tab_ajuan }}">
                     <a data-no-loader="true" role="menuitem" class="po-tab po-dd-item {{ @tab_aktif == 'ajuan' ? 'active' : '' }}" href="{{ @BASE }}/po-kegiatan?tab=ajuan&amp;divisi={{ @divisi }}&amp;bulan={{ @bulan_filter }}&amp;tahun={{ @tahun_filter }}&amp;q={{ @q_url }}{{ @semua_param }}"><i class="bi bi-pencil-square"></i>Ajuan Perbaikan <span class="count-chip">{{ @tab_counts.ajuan ?: 0 }}</span></a>
                     </check>
@@ -485,6 +487,7 @@
                                 <th style="width: 155px;">No. &amp; Tgl Order</th>
                                 <th style="width: 185px;">Nomor PO</th>
                                 <th style="min-width: 240px;">Judul Kegiatan &amp; Klien</th>
+                                <check if="{{ @kolom_status_po }}"><th class="text-center" style="width: 140px;">Status PO</th></check>
                                 <th class="text-center" style="width: 110px;">Divisi OPTI</th>
                                 <th class="text-end text-nowrap" style="width: 150px;">Estimasi Biaya</th>
                                 <check if="{{ @kolom_alur }}">
@@ -690,6 +693,14 @@
                                             <div class="text-muted small d-flex align-items-center gap-1" style="font-size: 0.75rem;"><i class="bi bi-person text-secondary"></i><span>PIC: {{ @p.nama_pembuat ?: 'Ketua Pelaksana' }}</span></div>
                                         </check>
                                     </td>
+                                    <check if="{{ @kolom_status_po }}">
+                                    <td class="text-center">
+                                        <check if="{{ @p.status_po }}">
+                                            <true><span class="status-pill status-pill-{{ @p.status_po_kelas }}" style="white-space: nowrap;">{{ @p.status_po }}</span></true>
+                                            <false><span class="text-muted small">-</span></false>
+                                        </check>
+                                    </td>
+                                    </check>
                                     <td class="text-center">
                                         <check if="{{ @p.jenis_layanan_opti == 'selulosa' }}"><span class="badge rounded-pill bg-light text-dark border px-2.5 py-1 fw-semibold text-nowrap" style="font-size: 0.75rem;">Selulosa</span></check>
                                         <check if="{{ @p.jenis_layanan_opti == 'lingkungan' }}"><span class="badge rounded-pill bg-light text-dark border px-2.5 py-1 fw-semibold text-nowrap" style="font-size: 0.75rem;">Lingkungan</span></check>
@@ -934,7 +945,8 @@
     function ambil(tbl) {
         data = [];
         var ths = Array.prototype.map.call(tbl.querySelectorAll('thead th'), function (x) { return t(x).toLowerCase(); });
-        var iKet = ths.indexOf('keterangan'), lab = labelTab();
+        var iKet = ths.indexOf('keterangan'), iBia = ths.indexOf('estimasi biaya'), lab = labelTab();
+        if (iBia < 0) { iBia = 5; }
         Array.prototype.forEach.call(tbl.querySelectorAll('tbody > tr'), function (tr) {
             var td = tr.children;
             if (td.length < 6) { return; }
@@ -942,8 +954,8 @@
             var judul = td[3].querySelector('div.text-secondary[title]');
             data.push({
                 klien: t(td[3].querySelector('.fw-bold')) || t(td[3]).slice(0, 40), judul: t(judul), po: t(td[2].querySelector('.fw-bold')),
-                biaya: t(td[5].querySelector('.fw-bold')) || t(td[5]), st: st, kls: kelas(st, pill), baru: tr.classList.contains('po-unread'),
-                order: td[1].innerHTML, poHtml: td[2].innerHTML, biayaHtml: td[5].innerHTML, ket: iKet > -1 && td[iKet] ? td[iKet].innerHTML : '',
+                biaya: t(td[iBia].querySelector('.fw-bold')) || t(td[iBia]), st: st, kls: kelas(st, pill), baru: tr.classList.contains('po-unread'),
+                order: td[1].innerHTML, poHtml: td[2].innerHTML, biayaHtml: td[iBia].innerHTML, ket: iKet > -1 && td[iKet] ? td[iKet].innerHTML : '',
                 aksi: td[td.length - 1]
             });
         });
@@ -2543,13 +2555,13 @@ function downloadPoPDF() {
         var wrap = document.getElementById('poTabs');
         if (!wrap) return;
         var t = '';
-        var ajuanA = '';
-        try { var ua = new URL(a.getAttribute('href'), window.location.href).searchParams; t = ua.get('tab') || ''; ajuanA = (t === 'disetujui' && ua.get('ajuan') === '1') ? '1' : ''; } catch (e) {}
+        var ajuanA = '', tindA = '';
+        try { var ua = new URL(a.getAttribute('href'), window.location.href).searchParams; t = ua.get('tab') || ''; ajuanA = (t === 'disetujui' && ua.get('ajuan') === '1') ? '1' : ''; tindA = (t === 'tinjau') ? (ua.get('tindak') || '') : ''; } catch (e) {}
         if (form.elements.ajuan) { form.elements.ajuan.disabled = (ajuanA !== '1'); }   // filter "Ada ajuan" ikut terbawa saat mencari / ganti periode
         Array.prototype.forEach.call(document.querySelectorAll('#poTabs a.po-tab, #poSub a.po-tab'), function (x) {
             var on = (x === a), grup = x.getAttribute('data-tabs');
             if (!on && grup && t) { on = grup.split(',').indexOf(t) > -1; }   // tab utama Perlu Tindakan tetap aktif selama sub-tabnya dibuka
-            if (!on && !grup && t) { try { var ux = new URL(x.getAttribute('href'), window.location.href).searchParams; on = ux.get('tab') === t && (ux.get('ajuan') || '') === ajuanA; } catch (e) {} }
+            if (!on && !grup && t) { try { var ux = new URL(x.getAttribute('href'), window.location.href).searchParams; on = ux.get('tab') === t && (ux.get('ajuan') || '') === ajuanA && (t !== 'tinjau' || (ux.get('tindak') || '') === tindA); } catch (e) {} }
             x.classList.toggle('active', on);
         });
         if (t && form.elements.tab) { form.elements.tab.value = t; }

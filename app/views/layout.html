@@ -2193,7 +2193,7 @@
                         <a class="sidebar-link {{ @active_menu == 'po_validasi_mitra' ? 'active' : '' }}" href="{{ @BASE }}/po-kegiatan/validasi-mitra" title="Daftar PO Tim Mitra">
                             <i class="bi bi-clipboard-check"></i> <span>Daftar PO</span>
                             <check if="{{ @jumlah_notif_validasi_po > 0 }}">
-                                <span class="badge rounded-pill ms-auto sidebar-notif-badge" style="font-size: 0.68rem; padding: 0.25em 0.6em; background-color: #e11d48; color: #ffffff;">{{ @jumlah_notif_validasi_po }}</span>
+                                <span id="notifValidasiPo" class="badge rounded-pill ms-auto sidebar-notif-badge" style="font-size: 0.68rem; padding: 0.25em 0.6em; background-color: #e11d48; color: #ffffff;">{{ @jumlah_notif_validasi_po }}</span>
                             </check>
                         </a>
                     </li>
@@ -2222,7 +2222,7 @@
                         <a class="sidebar-link {{ @active_menu == 'po_humas' ? 'active' : '' }}" href="{{ @BASE }}/po-humas" title="Daftar PO Humas">
                             <i class="bi bi-clipboard-check"></i> <span>Daftar PO</span>
                             <check if="{{ @jumlah_notif_po_humas > 0 }}">
-                                <span class="badge rounded-pill ms-auto sidebar-notif-badge" style="font-size: 0.68rem; padding: 0.25em 0.6em; background-color: #e11d48; color: #ffffff;">{{ @jumlah_notif_po_humas }}</span>
+                                <span id="notifPoHumas" class="badge rounded-pill ms-auto sidebar-notif-badge" style="font-size: 0.68rem; padding: 0.25em 0.6em; background-color: #e11d48; color: #ffffff;">{{ @jumlah_notif_po_humas }}</span>
                             </check>
                         </a>
                     </li>
@@ -2358,6 +2358,17 @@
                         <a class="sidebar-link {{ @active_menu == 'po_ppk' ? 'active' : '' }}" href="{{ @BASE }}/po-ppk" title="Daftar PO PPK BLU">
                             <i class="bi bi-clipboard-check"></i> <span>Daftar PO</span>
                             <span id="notifRevisiPpk" class="badge rounded-pill ms-auto sidebar-notif-badge" style="font-size: 0.68rem; padding: 0.25em 0.6em; background-color: #e11d48; color: #ffffff; {{ @jumlah_notif_revisi_ppk > 0 ? '' : 'display:none' }}">{{ @jumlah_notif_revisi_ppk }}</span>
+                        </a>
+                    </li>
+                </check>
+
+                <!-- Kepala Balai: Daftar PO (verifikasi PO sesudah PPK BLU; menu ini tampil hanya untuk akun Kepala Balai) -->
+                <check if="{{ @is_kepala_balai }}">
+                    <li class="sidebar-section-label">Verifikasi PO</li>
+                    <li>
+                        <a class="sidebar-link {{ @active_menu == 'po_kabalai' ? 'active' : '' }}" href="{{ @BASE }}/po-kabalai" title="Daftar PO Kepala Balai">
+                            <i class="bi bi-clipboard-check"></i> <span>Daftar PO</span>
+                            <span id="notifPoKabalai" class="badge rounded-pill ms-auto sidebar-notif-badge" style="font-size: 0.68rem; padding: 0.25em 0.6em; background-color: #e11d48; color: #ffffff; {{ @jumlah_notif_revisi_ppk > 0 ? '' : 'display:none' }}">{{ @jumlah_notif_revisi_ppk }}</span>
                         </a>
                     </li>
                 </check>
