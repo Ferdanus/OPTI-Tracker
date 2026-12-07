@@ -7,7 +7,7 @@
         </div>
         <div class="d-flex gap-2">
             <check if="{{ @bisa_tambah_po && @tombol_tambah_atas }}">
-                <a href="{{ @BASE }}/po-kegiatan/pilih{{ !@bisa_pilih_divisi ? '?jenis=opti' : (@divisi == 'sertifikasi' || @divisi == 'pengujian' || @divisi == 'kalibrasi' ? '?jenis=' . @divisi : (@divisi ? '?jenis=opti&divisi=' . @divisi : '')) }}" class="btn btn-primary shadow-sm">
+                <a href="{{ @BASE }}/po-kegiatan/pilih{{ !@bisa_pilih_divisi ? '?jenis=opti' : (@divisi == 'sertifikasi' || @divisi == 'pengujian' || @divisi == 'kalibrasi' || @divisi == 'pendampingan_teknis' ? '?jenis=' . @divisi : (@divisi ? '?jenis=opti&divisi=' . @divisi : '')) }}" class="btn btn-primary shadow-sm">
                     <i class="bi bi-plus-lg me-1"></i> Tambah PO Baru
                 </a>
             </check>
@@ -19,6 +19,8 @@
     /* Daftar PO: gaya tabel disamakan dengan Daftar Order (header bg-light, kolom Judul Kegiatan & Klien, pill Divisi).
        Nomor PO / Nomor Order tidak boleh terpotong di tengah. */
     .po-idx-table td:nth-child(2) { white-space: nowrap; }
+    /* Dua nomor order atau lebih (mis. PO Pendampingan): turun baris di dalam kolom, tidak menabrak kolom Nomor PO */
+    .po-idx-table td:nth-child(2) .po-no-wrap { white-space: normal; overflow-wrap: anywhere; }
     .po-idx-table td:nth-child(3) .fw-bold { word-break: normal !important; overflow-wrap: normal; white-space: nowrap; }
     .po-idx-table td:nth-child(4), .po-idx-table th:nth-child(4) { min-width: 240px; }
     .po-idx-table td:last-child .btn, .po-idx-table td:last-child a { white-space: nowrap; }
@@ -498,8 +500,8 @@
                                 <tr class="{{ @p.belum_dibaca && @tab_aktif != 'berjalan' ? 'po-unread' : '' }}">
                                     <td class="text-center text-muted small">{{ @p.no_urut }}</td>
                                     <td>
-                                        <div class="fw-bold text-primary small font-monospace">{{ @p.nomor_order ?: '-' }}</div>
-                                        <check if="{{ @p.nomor_permintaan }}"><div class="text-muted font-monospace" style="font-size: 0.72rem;">{{ @p.nomor_permintaan }}</div></check>
+                                        <div class="fw-bold text-primary small font-monospace po-no-wrap">{{ @p.nomor_order ?: '-' }}</div>
+                                        <check if="{{ @p.nomor_permintaan }}"><div class="text-muted font-monospace po-no-wrap" style="font-size: 0.72rem;">{{ @p.nomor_permintaan }}</div></check>
                                         <check if="{{ @p.tanggal_order }}"><div class="text-muted" style="font-size: 0.75rem;"><i class="bi bi-calendar3 me-1"></i>{{ @p.tanggal_order }}</div></check>
                                         <check if="{{ @p.punya_info_order }}">
                                             <div class="mt-1" style="font-size: 0.72rem;">
@@ -511,10 +513,10 @@
                                         </check>
                                     </td>
                                     <td>
-                                        <check if="{{ @p.url_lihat && @p.layanan == 'kalibrasi' }}">
-                                            <a href="{{ @p.url_lihat }}" data-po-kal="{{ @p.po_id }}" data-lihat="{{ @p.url_lihat }}" data-nomor="{{ @p.nomor_po }}" data-order="{{ @p.nomor_order }}" data-mitra="{{ @p.nama_mitra }}" data-status="{{ @p.po_status }}" data-edit="{{ @p.hanya_lihat ? '' : @p.url_edit }}" class="fw-bold text-primary small font-monospace text-decoration-none d-block" style="word-break: break-all;" title="{{ @p.nomor_po }}">{{ @p.nomor_po ?: '(belum bernomor)' }}</a>
+                                        <check if="{{ @p.url_lihat && (@p.layanan == 'kalibrasi' || @p.layanan == 'pendampingan_teknis') }}">
+                                            <a href="{{ @p.url_lihat }}" data-po-kal="{{ @p.po_id }}" data-layanan="{{ @p.layanan }}" data-lihat="{{ @p.url_lihat }}" data-nomor="{{ @p.nomor_po }}" data-order="{{ @p.nomor_order }}" data-mitra="{{ @p.nama_mitra }}" data-judul="{{ @p.judul_kegiatan }}" data-tgl="{{ @p.tanggal_po }}" data-status="{{ @p.po_status }}" data-edit="{{ @p.hanya_lihat ? '' : @p.url_edit }}" class="fw-bold text-primary small font-monospace text-decoration-none d-block" style="word-break: break-all;" title="{{ @p.nomor_po }}">{{ @p.nomor_po ?: '(belum bernomor)' }}</a>
                                         </check>
-                                        <check if="{{ @p.url_lihat && @p.layanan != 'kalibrasi' }}">
+                                        <check if="{{ @p.url_lihat && @p.layanan != 'kalibrasi' && @p.layanan != 'pendampingan_teknis' }}">
                                             <a href="{{ @p.url_lihat }}" class="fw-bold text-primary small font-monospace text-decoration-none d-block" style="word-break: break-all;" title="{{ @p.nomor_po }}">{{ @p.nomor_po ?: '(belum bernomor)' }}</a>
                                         </check>
                                         <check if="{{ !@p.url_lihat }}">
@@ -613,10 +615,10 @@
                                             <check if="{{ @p.url_lihat && @p.layanan == 'sertifikasi' && (@p.hanya_lihat || (@p.aksi_mode != 'review' && @p.aksi_mode != 'lihat')) }}">
                                                 <button type="button" class="btn btn-sm btn-primary btn-lihat-geser py-1 px-2" title="Lihat PO (buka panel)" data-po-kal="{{ @p.po_id }}" data-layanan="sertifikasi" data-lihat="{{ @p.url_lihat }}" data-nomor="{{ @p.nomor_po }}" data-order="{{ @p.nomor_order }}" data-mitra="{{ @p.nama_mitra }}" data-status="{{ @p.po_status }}" data-edit="{{ @p.hanya_lihat ? '' : @p.url_edit }}"><i class="bi bi-eye"></i><span class="lihat-lbl">Lihat</span></button>
                                             </check>
-                                            <check if="{{ @p.url_lihat && @p.layanan == 'kalibrasi' }}">
-                                                <button type="button" class="btn btn-sm btn-primary btn-lihat-geser py-1 px-2" title="Lihat PO (buka panel)" data-po-kal="{{ @p.po_id }}" data-layanan="kalibrasi" data-lihat="{{ @p.url_lihat }}" data-nomor="{{ @p.nomor_po }}" data-order="{{ @p.nomor_order }}" data-mitra="{{ @p.nama_mitra }}" data-status="{{ @p.po_status }}" data-edit="{{ @p.hanya_lihat ? '' : @p.url_edit }}"><i class="bi bi-eye"></i><span class="lihat-lbl">Lihat</span></button>
+                                            <check if="{{ @p.url_lihat && (@p.layanan == 'kalibrasi' || @p.layanan == 'pendampingan_teknis') }}">
+                                                <button type="button" class="btn btn-sm btn-primary btn-lihat-geser py-1 px-2" title="Lihat PO (buka panel)" data-po-kal="{{ @p.po_id }}" data-layanan="{{ @p.layanan }}" data-lihat="{{ @p.url_lihat }}" data-nomor="{{ @p.nomor_po }}" data-order="{{ @p.nomor_order }}" data-mitra="{{ @p.nama_mitra }}" data-judul="{{ @p.judul_kegiatan }}" data-tgl="{{ @p.tanggal_po }}" data-status="{{ @p.po_status }}" data-edit="{{ @p.hanya_lihat ? '' : @p.url_edit }}"><i class="bi bi-eye"></i><span class="lihat-lbl">Lihat</span></button>
                                             </check>
-                                            <check if="{{ @p.url_lihat && @p.layanan != 'pengujian' && @p.layanan != 'sertifikasi' && @p.layanan != 'kalibrasi' }}">
+                                            <check if="{{ @p.url_lihat && @p.layanan != 'pengujian' && @p.layanan != 'sertifikasi' && @p.layanan != 'kalibrasi' && @p.layanan != 'pendampingan_teknis' }}">
                                                 <a href="{{ @p.url_lihat }}" class="btn btn-sm btn-primary btn-lihat-geser py-1 px-2" title="Lihat Pratinjau PO"><i class="bi bi-eye"></i><span class="lihat-lbl">Lihat</span></a>
                                             </check>
                                             <check if="{{ !@p.hanya_lihat && @p.url_edit && @p.po_status == 'draft' }}">
@@ -640,8 +642,8 @@
                                 <tr class="{{ @p.belum_dibaca && @tab_aktif != 'berjalan' ? 'po-unread' : '' }}">
                                     <td class="text-center text-muted small">{{ @p.no_urut }}</td>
                                     <td>
-                                        <div class="fw-bold text-primary small font-monospace">{{ @p.nomor_order ?: '-' }}</div>
-                                        <check if="{{ @p.nomor_permintaan }}"><div class="text-muted font-monospace" style="font-size: 0.72rem;">{{ @p.nomor_permintaan }}</div></check>
+                                        <div class="fw-bold text-primary small font-monospace po-no-wrap">{{ @p.nomor_order ?: '-' }}</div>
+                                        <check if="{{ @p.nomor_permintaan }}"><div class="text-muted font-monospace po-no-wrap" style="font-size: 0.72rem;">{{ @p.nomor_permintaan }}</div></check>
                                         <check if="{{ @p.tanggal_order }}"><div class="text-muted" style="font-size: 0.75rem;"><i class="bi bi-calendar3 me-1"></i>{{ @p.tanggal_order }}</div></check>
                                         <check if="{{ @p.punya_info_order }}">
                                             <div class="mt-1" style="font-size: 0.72rem;">
@@ -1461,6 +1463,33 @@
     #kalSheet .kal-tools { display: flex; gap: 8px; flex-shrink: 0; }
     #kalSheet .kal-ibtn { border: 1px solid #e2e8f0; background: #fff; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; color: #64748b; font-size: 16px; flex-shrink: 0; }
     #kalSheet .kal-ibtn:hover { color: #334155; border-color: #334155; }
+    /* ===== Kepala slide PO Pendampingan Teknis: disamakan dengan slide review Daftar PO (tombol bulat, X berputar, info dan alur bisa disembunyikan) ===== */
+    #kalSheet .kal-sub2, #kalSheet .kal-meta, #kalSheet .kal-stepper, #kalSheet #kalInfo { display: none; }
+    #kalSheet.kal-pp .kal-shh { align-items: flex-start; }
+    #kalSheet.kal-pp .kal-sub2:not(:empty) { display: block; font-size: .85rem; font-weight: 600; margin-top: 3px; color: #0f172a; }
+    #kalSheet.kal-pp .kal-meta:not(:empty) { display: block; font-size: .75rem; color: #64748b; margin-top: 3px; }
+    #kalSheet.kal-pp .kal-sub2, #kalSheet.kal-pp .kal-meta { max-height: 120px; overflow: hidden; transition: max-height .25s ease, opacity .2s ease, margin .25s ease; }
+    #kalSheet.kal-pp .kal-ibtn { width: 34px; height: 34px; border-radius: 50%; border: 0; background: #f1f5f9; color: #0f172a; font-size: 15px; transition: transform .3s cubic-bezier(.3,.8,.3,1), background .2s, color .2s; }
+    #kalSheet.kal-pp .kal-ibtn:hover { background: #e2e8f0; color: #0f172a; border-color: transparent; }
+    #kalSheet.kal-pp #kalInfo { display: grid; }
+    #kalSheet.kal-pp #kalX:hover { transform: rotate(90deg); }
+    #kalSheet.kal-pp #kalX:active { transform: rotate(90deg) scale(.92); }
+    #kalSheet.kal-pp #kalWide:hover { transform: scale(1.1); }
+    #kalSheet.kal-pp #kalWide:active, #kalSheet.kal-pp #kalInfo:active { transform: scale(.92); }
+    #kalSheet.kal-pp .kal-stepper:not(:empty) { display: block; background: #fff; padding: 12px 18px 14px; border-bottom: 1px solid #e2e8f0; max-height: 220px; overflow: hidden; transition: max-height .25s ease, padding .25s ease, opacity .2s ease, border-width .25s ease; }
+    #kalSheet.kal-pp.cmp .kal-sub2, #kalSheet.kal-pp.cmp .kal-meta { max-height: 0; opacity: 0; margin-top: 0; }
+    #kalSheet.kal-pp.cmp .kal-stepper { max-height: 0; padding-top: 0; padding-bottom: 0; opacity: 0; border-bottom-width: 0; }
+    #kalSheet .kal-steps { display: flex; align-items: center; }
+    #kalSheet .kal-step { display: flex; align-items: center; gap: 7px; font-size: .75rem; font-weight: 600; color: #94a3b8; white-space: nowrap; }
+    #kalSheet .kal-step .n { width: 22px; height: 22px; border-radius: 50%; background: #e2e8f0; color: #64748b; display: grid; place-items: center; font-size: .7rem; font-weight: 700; flex-shrink: 0; }
+    #kalSheet .kal-step.done { color: #0f172a; }
+    #kalSheet .kal-step.done .n { background: #1e293b; color: #fff; }
+    #kalSheet .kal-step.cur { color: #0f172a; }
+    #kalSheet .kal-step.cur .n { background: #334155; color: #fff; box-shadow: 0 0 0 4px rgba(51,65,85,.15); }
+    #kalSheet .kal-sline { flex: 1; height: 2px; background: #e2e8f0; margin: 0 8px; min-width: 14px; }
+    #kalSheet .kal-sline.done { background: #1e293b; }
+    #kalSheet .kal-stepnote { margin-top: 9px; font-size: .72rem; color: #64748b; }
+    @media (max-width: 767.98px) { #kalSheet .kal-step .lb { display: none; } #kalSheet .kal-step.cur .lb { display: inline; } }
     #kalSheet .kal-tabs { display: flex; gap: 4px; background: #fff; padding: 0 12px; border-bottom: 1px solid #e2e8f0; }
     #kalSheet .kal-tab { border: 0; background: transparent; padding: 10px 14px; font-weight: 600; font-size: .85rem; color: #64748b; border-bottom: 2px solid transparent; transition: color .2s, border-color .2s; }
     #kalSheet .kal-tab:hover { color: #0f172a; }
@@ -1604,12 +1633,16 @@
         <div class="grow">
             <div class="t1"><h2 id="kalNo">-</h2><span class="kal-pill" id="kalPill"></span></div>
             <div class="kal-sub" id="kalSub" hidden></div>
+            <div class="kal-sub2" id="kalSub2"></div>
+            <div class="kal-meta" id="kalMeta"></div>
         </div>
         <div class="kal-tools">
+            <button type="button" class="kal-ibtn" id="kalInfo" aria-label="Sembunyikan info dan alur" aria-pressed="false" title="Sembunyikan info dan alur"><i class="bi bi-chevron-up"></i></button>
             <button type="button" class="kal-ibtn" id="kalWide" aria-label="Lebarkan panel" aria-pressed="false" title="Lebarkan panel (sembunyikan sidebar)"><i class="bi bi-arrows-angle-expand"></i></button>
             <button type="button" class="kal-ibtn" id="kalX" aria-label="Tutup"><i class="bi bi-x-lg"></i></button>
         </div>
     </div>
+    <div class="kal-stepper" id="kalStepper"></div>
     <div class="kal-tabs" role="tablist">
         <button type="button" class="kal-tab on" data-kt="dok" role="tab">Dokumen PO</button>
         <button type="button" class="kal-tab" data-kt="berkas" role="tab" id="kalTabBerkas">Berkas</button>
@@ -1900,6 +1933,38 @@
             })
             .catch(function (err) { brk.innerHTML = '<div class="kal-kosong" style="color:#b91c1c">' + esc(err.message) + '</div>'; });
     }
+    // Kepala slide PO Pendampingan Teknis (sama dengan slide review Daftar PO): mitra - judul, order + tanggal, dan alur singkat PO
+    var ppCmp = false;
+    try { ppCmp = localStorage.getItem('siloptiShCmp') === '1'; } catch (e) {}
+    function ppTampilan() {
+        var bi = document.getElementById('kalInfo');
+        sheet.classList.toggle('cmp', ppCmp);
+        bi.innerHTML = '<i class="bi ' + (ppCmp ? 'bi-chevron-down' : 'bi-chevron-up') + '"></i>';
+        bi.title = ppCmp ? 'Tampilkan info dan alur' : 'Sembunyikan info dan alur';
+        bi.setAttribute('aria-label', bi.title); bi.setAttribute('aria-pressed', ppCmp ? 'true' : 'false');
+    }
+    function kepalaPp(b, pp) {
+        sheet.classList.toggle('kal-pp', pp);
+        var s2 = document.getElementById('kalSub2'), mt = document.getElementById('kalMeta'), sp = document.getElementById('kalStepper');
+        if (!pp) { s2.textContent = ''; mt.textContent = ''; sp.innerHTML = ''; sheet.classList.remove('cmp'); return; }
+        document.getElementById('kalSub').hidden = true;
+        s2.textContent = [b.getAttribute('data-mitra'), b.getAttribute('data-judul')].filter(function (x) { return x && x !== '-'; }).join(' - ');
+        var od = b.getAttribute('data-order'), tg = b.getAttribute('data-tgl');
+        mt.innerHTML = [od && od !== '-' ? 'Order <b>' + esc(od) + '</b>' : '', tg && tg !== '-' ? esc(tg) : ''].filter(Boolean).join(' &middot; ');
+        var st = b.getAttribute('data-status') || 'draft';
+        if (st === 'draft' || st === '') { sp.innerHTML = ''; }   // draft belum masuk alur review
+        else {
+            var langkah = ['Dikirim', 'Review Ketua Tim', 'Verifikasi Tim Mitra', 'Verifikasi PPK BLU', 'Disetujui'];
+            var c = st === 'disetujui' ? 6 : (st === 'disetujui_mitra' ? 4 : 2), h = '<div class="kal-steps">';
+            langkah.forEach(function (nm, i) {
+                var n = i + 1, cls = n < c ? 'done' : (n === c ? 'cur' : '');
+                h += '<div class="kal-step ' + cls + '"><span class="n">' + (n < c ? '<i class="bi bi-check-lg"></i>' : n) + '</span><span class="lb">' + nm + '</span></div>';
+                if (i < langkah.length - 1) { h += '<div class="kal-sline' + (n < c ? ' done' : '') + '"></div>'; }
+            });
+            sp.innerHTML = h + '</div><div class="kal-stepnote">' + (st === 'disetujui' ? 'PO sudah disetujui dan aktif.' : 'Setelah disetujui Ketua Tim, PO diteruskan ke Tim Mitra, lalu PPK BLU.') + '</div>';
+        }
+        ppTampilan();
+    }
     function buka(b) {
         LAY = b.getAttribute('data-layanan') || 'kalibrasi';
         POID = b.getAttribute('data-po-kal') || '';
@@ -1910,6 +1975,7 @@
         document.getElementById('kalNo').textContent = b.getAttribute('data-nomor') || '(belum bernomor)';
         var sub = [b.getAttribute('data-order'), b.getAttribute('data-mitra')].filter(function (x) { return x && x !== '-'; }).join(' • ');
         var se = document.getElementById('kalSub'); se.textContent = sub; se.hidden = !sub;
+        kepalaPp(b, LAY === 'pendampingan_teknis');
         var st = b.getAttribute('data-status') || 'draft', pp = PILL[st] || ['draft', 'bi-file-earmark', st];
         var pl = document.getElementById('kalPill'); pl.className = 'kal-pill ' + pp[0]; pl.innerHTML = '<i class="bi ' + pp[1] + '"></i>' + esc(pp[2]);
         var ed = b.getAttribute('data-edit') || '', draft = (st === 'draft' || st === '') && ed;
@@ -1917,12 +1983,13 @@
         document.getElementById('kalUnduh').hidden = (st === 'draft' || st === '');   // PO draft belum bisa diunduh
         if (draft) { document.getElementById('kalEdit').setAttribute('href', ed); }
         urlBerkas = u.replace(/\/lihat(\?.*)?$/, '/berkas'); berkasMuat = false; brk.innerHTML = '';
-        urlAlur = BASE_PO + '/petunjuk-operasional/' + LAY + '/' + POID + '/alur'; alurMuat = false; alr.innerHTML = '';
-        urlCetak = BASE_PO + '/petunjuk-operasional/' + LAY + '/' + POID + '/cetak';
+        var SLUG = (LAY === 'pendampingan_teknis') ? 'pendampingan' : LAY;   // alamat rute PO Pendampingan memakai 'pendampingan'
+        urlAlur = BASE_PO + '/petunjuk-operasional/' + SLUG + '/' + POID + '/alur'; alurMuat = false; alr.innerHTML = '';
+        urlCetak = BASE_PO + '/petunjuk-operasional/' + SLUG + '/' + POID + '/cetak';
         document.getElementById('kalTabBerkas').hidden = LAY !== 'kalibrasi';   // berkas hanya tersedia untuk Kalibrasi
         document.getElementById('kalUnduh').hidden = document.getElementById('kalUnduh').hidden || LAY === 'sertifikasi';
         kFloat.hidden = LAY === 'sertifikasi';   // halaman lihat Sertifikasi punya bilah zoom dan tombol PDF sendiri
-        kFzm.hidden = LAY !== 'kalibrasi';
+        kFzm.hidden = (LAY !== 'kalibrasi' && LAY !== 'pendampingan_teknis');
         pilihTab('dok');
         document.getElementById('kalZl').textContent = '100%';
         clearTimeout(timer);
@@ -1987,6 +2054,7 @@
     document.getElementById('kalFvBack').addEventListener('click', tutupFv);
     scrim.addEventListener('click', tutup);
     document.getElementById('kalX').addEventListener('click', tutup);
+    document.getElementById('kalInfo').addEventListener('click', function () { ppCmp = !ppCmp; try { localStorage.setItem('siloptiShCmp', ppCmp ? '1' : '0'); } catch (e) {} ppTampilan(); });
     document.getElementById('kalWide').addEventListener('click', function () { var w = sheet.classList.toggle('wide'); this.setAttribute('aria-pressed', w ? 'true' : 'false'); });
     sheet.querySelector('.kal-tabs').addEventListener('click', function (e) { var t = e.target.closest('[data-kt]'); if (t) { pilihTab(t.getAttribute('data-kt')); } });
     sheet.querySelector('.kal-fzm').addEventListener('click', function (e) { var z = e.target.closest('[data-kz]'); if (z) { kirim({ kalCmd: 'zoom', k: z.getAttribute('data-kz') }); } });

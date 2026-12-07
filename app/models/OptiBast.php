@@ -262,12 +262,13 @@ class OptiBast extends \DB\SQL\Mapper {
      * Draf BAST otomatis (dari PKS) dan antrean Humas
      * ============================================================ */
 
-    /** PKS selesai milik order ini (via PO kegiatan), atau null. */
+    /** PKS selesai milik order ini, atau null. */
     public static function ambilPks($db, $orderId) {
         try {
             \PoSchema::pastikan($db);
+            \PksKontrakController::pastikanSkema($db);
             $r = $db->exec(
-                "SELECT k.* FROM pks_kontrak k JOIN po_kegiatan p ON p.id = k.po_id WHERE p.order_id = ?" . \PoSchema::bukanSertifikasi('p') . " AND k.status = 'selesai' ORDER BY k.id DESC LIMIT 1",
+                "SELECT k.* FROM pks_kontrak k WHERE k.order_id = ? AND k.status = 'selesai' ORDER BY k.id DESC LIMIT 1",
                 array(1 => (int) $orderId)
             );
             return !empty($r) ? $r[0] : null;
@@ -296,7 +297,7 @@ class OptiBast extends \DB\SQL\Mapper {
             \PoSchema::pastikan($db);
             \OrderLayanan::ensureColumns($db);
             $r = $db->exec('SELECT po_ttd_file, kontrak_dibuat_at FROM po_kegiatan WHERE order_id = ?' . \PoSchema::bukanSertifikasi('') . ' ORDER BY id DESC LIMIT 1', array(1 => (int) $orderId));
-            if (empty($r) || empty($r[0]['kontrak_dibuat_at'])) { return false; }
+            if ((empty($r) || empty($r[0]['kontrak_dibuat_at'])) && !self::ambilPks($db, $orderId)) { return false; }   // PKS selesai (per order) atau penanda lama di PO
             $o = $db->exec('SELECT laporan_akhir_selesai_at FROM order_layanan WHERE id = ? LIMIT 1', array(1 => (int) $orderId));
             return !empty($o[0]['laporan_akhir_selesai_at']);
         } catch (\Throwable $e) {
@@ -541,4 +542,4 @@ class OptiBast extends \DB\SQL\Mapper {
         $this->erase();
         return true;
     }
-}
+}

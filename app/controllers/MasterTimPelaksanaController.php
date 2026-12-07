@@ -200,14 +200,20 @@ class MasterTimPelaksanaController extends Controller {
 
     protected function dataTim() {
         $lock = $this->layananTerkunci();
-        $sql = "SELECT id, id_user, layanan, id_jabatan, aktif, sumber FROM po_tim_pelaksana WHERE deleted_at IS NULL";
+        // 'off' = pegawainya tidak aktif di Data Pengguna (tb_arsipuser.status bukan 1). Barisnya tetap tampil (abu-abu), tidak bisa diubah.
+        // [PENTING] status itu tinyint: jangan dibandingkan dengan teks ('aktif'), karena MySQL membaca teks itu sebagai 0 sehingga status 0 ikut lolos.
+        $sql = "SELECT id, id_user, layanan, id_jabatan, aktif, sumber,
+                       (CASE WHEN EXISTS (SELECT 1 FROM tb_arsipuser u WHERE u.id_user = po_tim_pelaksana.id_user AND u.status = 1) THEN 0 ELSE 1 END) AS off
+                  FROM po_tim_pelaksana
+                 WHERE deleted_at IS NULL";
         $par = [];
         if ($lock) { $sql .= " AND layanan = ?"; $par[1] = $lock; }
         $sql .= " ORDER BY id ASC";
         $out = [];
         foreach ($this->db->exec($sql, $par) as $r) {
             $out[] = ['id' => (int) $r['id'], 'peg' => (int) $r['id_user'], 'lay' => $r['layanan'],
-                      'jab' => (int) $r['id_jabatan'], 'aktif' => (int) $r['aktif'], 'sumber' => (string) $r['sumber']];
+                      'jab' => (int) $r['id_jabatan'], 'aktif' => (int) $r['aktif'], 'sumber' => (string) $r['sumber'],
+                      'off' => (int) $r['off']];
         }
         return $out;
     }
@@ -230,7 +236,7 @@ class MasterTimPelaksanaController extends Controller {
         $out = [];
         // 's' = status pegawai (1 = aktif). Semua pegawai tetap dikirim supaya nama anggota lama tetap terbaca di tabel,
         // tetapi pilihan pegawai (dropdown & daftar centang) hanya menampilkan yang status = 1.
-        foreach ($this->db->exec("SELECT id_user, nama_user, (CASE WHEN status = 1 OR status = '1' OR status = 'aktif' THEN 1 ELSE 0 END) AS s FROM tb_arsipuser ORDER BY nama_user ASC") as $r) {
+        foreach ($this->db->exec("SELECT id_user, nama_user, (CASE WHEN status = 1 THEN 1 ELSE 0 END) AS s FROM tb_arsipuser ORDER BY nama_user ASC") as $r) {
             $out[] = ['id' => (int) $r['id_user'], 'n' => (string) $r['nama_user'], 's' => (int) $r['s']];
         }
         return $out;
@@ -271,8 +277,13 @@ class MasterTimPelaksanaController extends Controller {
                 'cari'      => $this->kecil($nama),
                 'lay'       => $t['lay'],
                 'layanan'   => isset(self::$LAYANAN[$t['lay']]) ? self::$LAYANAN[$t['lay']] : $t['lay'],
-                'aktif'     => (int) $t['aktif'],
+                // pegawai nonaktif di Data Pengguna dianggap nonaktif di tampilan (masuk tab Nonaktif), tapi tidak bisa diubah / dihapus
+                'aktif'     => $t['off'] ? 0 : (int) $t['aktif'],
+                'off'       => (int) $t['off'],
                 'sumber'    => $t['sumber'],
+                'judul_ck'  => $t['off'] ? 'Pegawai nonaktif di Data Pengguna' : ($t['aktif'] ? 'Nonaktifkan dulu untuk memilih' : ''),
+                'judul_hps' => $t['off'] ? 'Pegawai nonaktif di Data Pengguna' : ($t['aktif'] ? 'Nonaktifkan dulu untuk menghapus' : 'Hapus'),
+                'kunci_hps' => ($t['off'] || $t['aktif']) ? 1 : 0,
             ];
         }
         return $out;
@@ -309,7 +320,11 @@ class MasterTimPelaksanaController extends Controller {
                 'ketua_tim_lingkungan' => 'lingkungan', 'tim_kerja_lingkungan' => 'lingkungan',
             ];
             $dipakai = [];
-            $tandai = function ($uid, $roleKey) use (&$dipakai, $kunci) {
+            // Pegawai berstatus tidak aktif (status 0) tidak ikut dimasukkan ke Tim Pelaksana.
+            $nonaktif = [];
+            foreach ($db->exec("SELECT id_user FROM tb_arsipuser WHERE status IS NULL OR status <> 1") as $x) { $nonaktif[(int) $x['id_user']] = 1; }
+            $tandai = function ($uid, $roleKey) use (&$dipakai, $kunci, $nonaktif) {
+                if (isset($nonaktif[(int) $uid])) { return; }
                 $roleKey = \PenggunaController::normalizeRoleKey((string) $roleKey);
                 if (isset($kunci[$roleKey])) { $dipakai[(int) $uid . '|' . $kunci[$roleKey]] = 1; }
             };
@@ -363,7 +378,7 @@ class MasterTimPelaksanaController extends Controller {
                    FROM po_tim_pelaksana t
                    JOIN tb_arsipuser u ON u.id_user = t.id_user
                   WHERE t.layanan = ? AND t.aktif = 1
-                    AND (u.status = 1 OR u.status = '1' OR u.status = 'aktif')
+                    AND u.status = 1
                   ORDER BY u.nama_user ASC", [1 => $d]);
         } catch (\Exception $e) {
             return [];
@@ -462,7 +477,7 @@ class MasterTimPelaksanaController extends Controller {
         $ids = array_keys($sudahPeg);
         $in = implode(',', array_fill(0, count($ids), '?'));
         $par = []; foreach ($ids as $i => $v) { $par[$i + 1] = $v; }
-        $ada = $this->db->exec("SELECT id_user FROM tb_arsipuser WHERE id_user IN ($in) AND (status = 1 OR status = '1' OR status = 'aktif')", $par);
+        $ada = $this->db->exec("SELECT id_user FROM tb_arsipuser WHERE id_user IN ($in) AND status = 1", $par);
         if (count($ada) !== count($ids)) { $this->keluarkanJson(['ok' => false, 'pesan' => 'Ada pegawai yang tidak ditemukan atau tidak aktif.'], 422); }
         $dobel = $this->db->exec("SELECT id_user FROM po_tim_pelaksana WHERE layanan = ? AND deleted_at IS NULL AND id_user IN ($in)", array_merge([1 => $lay], array_combine(range(2, count($ids) + 1), $ids)));
         if (count($dobel)) { $this->keluarkanJson(['ok' => false, 'pesan' => 'Ada pegawai yang sudah terdaftar di layanan ini.'], 422); }
@@ -499,6 +514,9 @@ class MasterTimPelaksanaController extends Controller {
         // anggota yang masih aktif tidak boleh dihapus: nonaktifkan dulu
         foreach ($ids as $id) {
             $id = (int) $id;
+            if (isset($milik[$id]) && !empty($milik[$id]['off'])) {
+                $this->keluarkanJson(['ok' => false, 'pesan' => 'Pegawai ini nonaktif di Data Pengguna, jadi tidak bisa diubah dari sini.'], 422);
+            }
             if (isset($milik[$id]) && (int) $milik[$id]['aktif'] === 1) {
                 $this->keluarkanJson(['ok' => false, 'pesan' => 'Anggota masih aktif. Nonaktifkan dulu sebelum dihapus.'], 422);
             }
@@ -520,8 +538,9 @@ class MasterTimPelaksanaController extends Controller {
         $this->pastikanSkema();
         $id = (int) $params['id'];
         $milik = [];
-        foreach ($this->dataTim() as $t) { $milik[$t['id']] = 1; }
+        foreach ($this->dataTim() as $t) { $milik[$t['id']] = $t; }
         if (!isset($milik[$id])) { $this->keluarkanJson(['ok' => false, 'pesan' => 'Anggota tidak ditemukan.'], 404); }
+        if (!empty($milik[$id]['off'])) { $this->keluarkanJson(['ok' => false, 'pesan' => 'Pegawai ini nonaktif di Data Pengguna, jadi tidak bisa diubah dari sini.'], 422); }
         $a = ((int) $f3->get('POST.aktif')) ? 1 : 0;
         // dinonaktifkan manual oleh Ketua Tim -> sinkron dari Data Pengguna tidak akan mengaktifkannya lagi
         $this->db->exec("UPDATE po_tim_pelaksana SET aktif = ?, nonaktif_oleh = " . ($a ? "NULL" : "'manual'") . ", updated_at = NOW() WHERE id = ? AND deleted_at IS NULL", [1 => $a, 2 => $id]);

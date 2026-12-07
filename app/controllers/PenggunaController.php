@@ -158,7 +158,7 @@ class PenggunaController extends Controller {
                 'badge_style' => '',
                 'icon' => 'bi-person-workspace',
                 'category' => 'teknis',
-                'desc' => 'Kepala Laboratorium pemeriksa & pemberi catatan review PO layanan Lingkungan',
+                'desc' => 'Kepala Laboratorium Lingkungan (tidak ikut review PO; review PO Lingkungan dilakukan Ketua Tim)',
                 'layanan' => 'lingkungan',
                 'role_map' => 'kepala_lab_lingkungan',
                 'akses_opti' => 1,

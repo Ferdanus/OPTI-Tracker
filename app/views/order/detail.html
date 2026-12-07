@@ -2131,7 +2131,7 @@
         <!-- Ringkasan Progres Order (1-11 Tahap) -->
         <set doneTahapCount="{{ (@stepper[1].state=='done'?1:0) + (@stepper[2].state=='done'?1:0) + (@stepper[3].state=='done'?1:0) + (@stepper[4].state=='done'?1:0) + (@stepper[5].state=='done'?1:0) + (@stepper[6].state=='done'?1:0) + (@stepper[7].state=='done'?1:0) + (@stepper[8].state=='done'?1:0) + (@stepper[10].state=='done'?1:0) + (@stepper[11].state=='done'?1:0) + (@stepper[9].state=='done'?1:0) }}" />
         <set progresOrderPct="{{ round((@doneTahapCount / 11) * 100) }}" />
-        <set activeStageInfo="{{ @doneTahapCount >= 11 ? 'Semua Tahap Selesai' : (@stepper[3].state=='rejected' ? 'Ditolak (Tahap 3: Kaji Kelayakan)' : (@stepper[2].state=='current' ? 'Tahap 2: Form Pelayanan' : (@stepper[3].state=='current' ? 'Tahap 3: Kaji Kelayakan' : (@stepper[4].state=='current' ? 'Tahap 4: Proposal Teknis' : (@stepper[5].state=='current' ? 'Tahap 5: Surat Penawaran' : (@stepper[6].state=='current' ? 'Tahap 6: Pembayaran' : (@stepper[7].state=='current' ? 'Tahap 7: Aktivasi SPM' : (@stepper[8].state=='current' ? 'Tahap 8: PO Kegiatan' : (@stepper[10].state=='current' ? 'Tahap 9: Kontrak PKS' : (@stepper[11].state=='current' ? 'Tahap 10: Laporan Akhir' : (@stepper[9].state=='current' ? 'Tahap 11: BAST' : 'Menunggu Proses'))))))))))) }}" />
+        <set activeStageInfo="{{ @doneTahapCount >= 11 ? 'Semua Tahap Selesai' : (@stepper[3].state=='rejected' ? 'Ditolak (Tahap 3: Kaji Kelayakan)' : (@stepper[2].state=='current' ? 'Tahap 2: Form Pelayanan' : (@stepper[3].state=='current' ? 'Tahap 3: Kaji Kelayakan' : (@stepper[4].state=='current' ? 'Tahap 4: Proposal Teknis' : (@stepper[5].state=='current' ? 'Tahap 5: Surat Penawaran' : (@stepper[6].state=='current' ? 'Tahap 7: Pembayaran' : (@stepper[7].state=='current' ? 'Tahap 8: Aktivasi SPM' : (@stepper[8].state=='current' ? 'Tahap 9: PO Kegiatan' : (@stepper[10].state=='current' ? 'Tahap 6: Kontrak PKS' : (@stepper[11].state=='current' ? 'Tahap 10: Laporan Akhir' : (@stepper[9].state=='current' ? 'Tahap 11: BAST' : 'Menunggu Proses'))))))))))) }}" />
         <set activeStageTarget="{{ @stepper[2].state=='current' ? 2 : (@stepper[3].state=='current'||@stepper[3].state=='rejected' ? 3 : (@stepper[4].state=='current' ? 4 : (@stepper[5].state=='current' ? 5 : (@stepper[6].state=='current' ? 6 : (@stepper[7].state=='current' ? 7 : (@stepper[8].state=='current' ? 8 : (@stepper[10].state=='current' ? 10 : (@stepper[11].state=='current' ? 11 : (@stepper[9].state=='current' ? 9 : @active_step))))))))) }}" />
         <style>
             @keyframes siloptiPulseDot {
@@ -2617,11 +2617,31 @@
                     </div>
                 </button>
             </li>
-            <!-- Tahap 6 -->
+            <!-- Tahap 6: Kontrak PKS (nomor internal 10) -->
+            <li class="stage-nav-item" role="presentation">
+                <button class="stage-nav-btn {{ @active_step == 10 ? 'active' : '' }} {{ !@kontrak_panel.akses ? 'disabled' : '' }}" id="tab-stage-10" {{ @kontrak_panel.akses ? 'data-bs-toggle="pill" data-bs-target="#pane-stage-10"' : 'disabled' }} type="button" role="tab" aria-controls="pane-stage-10" aria-selected="{{ @active_step == 10 ? 'true' : 'false' }}">
+                    <div class="stage-nav-title-row">
+                        <span class="stage-nav-badge">6</span>
+                        <span class="stage-nav-text">Kontrak PKS</span>
+                    </div>
+                    <div class="stage-nav-status-row">
+                        <check if="{{ @stepper[10].state == 'done' }}">
+                            <true><span class="badge bg-success text-white stage-status-badge"><i class="bi bi-check2 me-0.5"></i>Selesai</span></true>
+                            <false>
+                                <check if="{{ @stepper[10].state == 'current' }}">
+                                    <true><span class="badge stage-status-badge stage-badge-aktif">Aktif</span></true>
+                                    <false><span class="badge bg-light text-muted stage-status-badge">Menunggu</span></false>
+                                </check>
+                            </false>
+                        </check>
+                    </div>
+                </button>
+            </li>
+            <!-- Tahap 7: Pembayaran (nomor internal 6) -->
             <li class="stage-nav-item" role="presentation">
                 <button class="stage-nav-btn {{ @active_step == 6 ? 'active' : '' }} {{ 6 > @max_accessible_step ? 'disabled' : '' }}" id="tab-stage-6" {{ 6 <= @max_accessible_step ? 'data-bs-toggle="pill" data-bs-target="#pane-stage-6"' : 'disabled' }} type="button" role="tab" aria-controls="pane-stage-6" aria-selected="{{ @active_step == 6 ? 'true' : 'false' }}">
                     <div class="stage-nav-title-row">
-                        <span class="stage-nav-badge">6</span>
+                        <span class="stage-nav-badge">7</span>
                         <span class="stage-nav-text">Pembayaran</span>
                     </div>
                     <div class="stage-nav-status-row">
@@ -2649,11 +2669,11 @@
                     </div>
                 </button>
             </li>
-            <!-- Tahap 7 -->
+            <!-- Tahap 8: Aktivasi SPM (nomor internal 7) -->
             <li class="stage-nav-item" role="presentation">
                 <button class="stage-nav-btn {{ @active_step == 7 ? 'active' : '' }} {{ 7 > @max_accessible_step ? 'disabled' : '' }}" id="tab-stage-7" {{ 7 <= @max_accessible_step ? 'data-bs-toggle="pill" data-bs-target="#pane-stage-7"' : 'disabled' }} type="button" role="tab" aria-controls="pane-stage-7" aria-selected="{{ @active_step == 7 ? 'true' : 'false' }}">
                     <div class="stage-nav-title-row">
-                        <span class="stage-nav-badge">7</span>
+                        <span class="stage-nav-badge">8</span>
                         <span class="stage-nav-text">Aktivasi SPM</span>
                     </div>
                     <div class="stage-nav-status-row">
@@ -2676,11 +2696,11 @@
                     </div>
                 </button>
             </li>
-            <!-- Tahap 8 -->
+            <!-- Tahap 9: PO Kegiatan (nomor internal 8) -->
             <li class="stage-nav-item" role="presentation">
                 <button class="stage-nav-btn {{ @active_step == 8 ? 'active' : '' }} {{ 8 > @max_accessible_step ? 'disabled' : '' }}" id="tab-stage-8" {{ 8 <= @max_accessible_step ? 'data-bs-toggle="pill" data-bs-target="#pane-stage-8"' : 'disabled' }} type="button" role="tab" aria-controls="pane-stage-8" aria-selected="{{ @active_step == 8 ? 'true' : 'false' }}">
                     <div class="stage-nav-title-row">
-                        <span class="stage-nav-badge">8</span>
+                        <span class="stage-nav-badge">9</span>
                         <span class="stage-nav-text">PO Kegiatan</span>
                     </div>
                     <div class="stage-nav-status-row">
@@ -2702,26 +2722,6 @@
                                             </false>
                                         </check>
                                     </false>
-                                </check>
-                            </false>
-                        </check>
-                    </div>
-                </button>
-            </li>
-            <!-- Tahap 9: Kontrak PKS (nomor internal 10) -->
-            <li class="stage-nav-item" role="presentation">
-                <button class="stage-nav-btn {{ @active_step == 10 ? 'active' : '' }} {{ !@kontrak_panel.akses ? 'disabled' : '' }}" id="tab-stage-10" {{ @kontrak_panel.akses ? 'data-bs-toggle="pill" data-bs-target="#pane-stage-10"' : 'disabled' }} type="button" role="tab" aria-controls="pane-stage-10" aria-selected="{{ @active_step == 10 ? 'true' : 'false' }}">
-                    <div class="stage-nav-title-row">
-                        <span class="stage-nav-badge">9</span>
-                        <span class="stage-nav-text">Kontrak PKS</span>
-                    </div>
-                    <div class="stage-nav-status-row">
-                        <check if="{{ @stepper[10].state == 'done' }}">
-                            <true><span class="badge bg-success text-white stage-status-badge"><i class="bi bi-check2 me-0.5"></i>Selesai</span></true>
-                            <false>
-                                <check if="{{ @stepper[10].state == 'current' }}">
-                                    <true><span class="badge stage-status-badge stage-badge-aktif">Aktif</span></true>
-                                    <false><span class="badge bg-light text-muted stage-status-badge">Menunggu</span></false>
                                 </check>
                             </false>
                         </check>
@@ -5220,7 +5220,7 @@
                 <div class="system-section-header">
                     <div>
                         <h6 class="m-0 fw-bold text-dark d-flex align-items-center gap-2 font-display">
-                            <span class="badge bg-primary-subtle text-primary rounded-pill px-2 py-0.5 small fw-bold">6</span>
+                            <span class="badge bg-primary-subtle text-primary rounded-pill px-2 py-0.5 small fw-bold">7</span>
                             <i class="bi bi-receipt-cutoff text-primary fs-5"></i> Bukti Pembayaran Pelanggan (Tim Keuangan)
                         </h6>
                         <div class="d-none align-items-center flex-wrap gap-2 text-muted small mt-1" style="font-size: 0.72rem; line-height: 1.4; column-gap: 16px; row-gap: 4px;">
@@ -5528,7 +5528,7 @@
                                             <i class="bi bi-shield-check text-success fs-5 me-1.5"></i>
                                             <check if="{{ !empty(@riwayat_bayar) }}">
                                                 <true><span>Pembayaran ini ditambahkan ke riwayat. Order menjadi <strong>Lunas</strong> saat total pembayaran sama dengan tagihan.</span></true>
-                                                <false><span>Konfirmasi pembayaran akan menandai order <strong>Lunas</strong> dan membuka <strong>Tahap 7 (Penerimaan Sampel &amp; SPM)</strong>.</span></false>
+                                                <false><span>Konfirmasi pembayaran akan menandai order <strong>Lunas</strong> dan membuka <strong>Tahap 8 (Penerimaan Sampel &amp; SPM)</strong>.</span></false>
                                             </check>
                                         </div>
                                         <div class="d-flex align-items-center gap-2">
@@ -5823,7 +5823,7 @@
                 <div class="system-section-header">
                     <div>
                         <h6 class="m-0 fw-bold text-dark d-flex align-items-center gap-2 font-display">
-                            <span class="badge bg-primary-subtle text-primary rounded-pill px-2 py-0.5 small fw-bold">7</span>
+                            <span class="badge bg-primary-subtle text-primary rounded-pill px-2 py-0.5 small fw-bold">8</span>
                             <i class="bi bi-stopwatch text-primary fs-5"></i> Aktivasi Titik Awal Pengerjaan &amp; Jadwal SPM <span class="badge bg-light text-secondary border font-monospace" style="font-size: 0.75rem;" data-bs-toggle="tooltip" title="Standar Pelayanan Minimal: Batas waktu resmi penyelesaian kegiatan / pengujian">SPM</span>
                         </h6>
                         <div class="d-none align-items-center flex-wrap gap-2 text-muted small mt-1" style="font-size: 0.72rem; line-height: 1.4; column-gap: 16px; row-gap: 4px;">
@@ -6128,7 +6128,7 @@
                                     </check>
                                     <button type="button" class="btn btn-primary btn-sm px-3.5 py-1.5 fw-semibold shadow-xs d-inline-flex align-items-center gap-1.5" onclick="switchStage(8, true)" style="font-size: 0.82rem;">
                                         <check if="{{ !@order.po_id && empty(@po_kegiatan) }}">
-                                            <span>Lanjut ke Tahap 8: Terbitkan PO</span>
+                                            <span>Lanjut ke Tahap 9: Terbitkan PO</span>
                                         </check>
                                         <check if="{{ @order.po_id || !empty(@po_kegiatan) }}">
                                             <span>Lihat PO Kegiatan</span>
@@ -6270,7 +6270,7 @@
                     <check if="{{ @penawaran && @penawaran.status_respon_klien == 'deal' && !@bayar_tuntas }}">
                         <div class="p-3 text-center text-muted bg-light rounded-3 small">
                             <i class="bi bi-lock-fill text-secondary opacity-50 me-1"></i>
-                            Titik awal pengerjaan dan pengerjaan kegiatan akan aktif setelah <strong>Tim Keuangan memverifikasi pelunasan pembayaran</strong> (atau Surat Kesanggupan Bayar terverifikasi) pada <strong>Tahap 6</strong>.
+                            Titik awal pengerjaan dan pengerjaan kegiatan akan aktif setelah <strong>Tim Keuangan memverifikasi pelunasan pembayaran</strong> (atau Surat Kesanggupan Bayar terverifikasi) pada <strong>Tahap 7</strong>.
                         </div>
                     </check>
                 </div>
@@ -6286,7 +6286,7 @@
                 <div class="system-section-header">
                     <div>
                         <h6 class="m-0 fw-bold text-dark d-flex align-items-center gap-2 font-display">
-                            <span class="badge bg-primary-subtle text-primary rounded-pill px-2 py-0.5 small fw-bold">8</span>
+                            <span class="badge bg-primary-subtle text-primary rounded-pill px-2 py-0.5 small fw-bold">9</span>
                             <i class="bi bi-file-earmark-check text-primary fs-5"></i> Petunjuk Operasional (PO) Kegiatan
                         </h6>
                         <div class="d-none align-items-center flex-wrap gap-2 text-muted small mt-1" style="font-size: 0.72rem; line-height: 1.4; column-gap: 16px; row-gap: 4px;">
@@ -7103,7 +7103,7 @@
                     <div class="system-section-header">
                         <div>
                             <h6 class="m-0 fw-bold text-dark d-flex align-items-center gap-2 font-display">
-                                <span class="badge bg-primary-subtle text-primary rounded-pill px-2 py-0.5 small fw-bold">9</span>
+                                <span class="badge bg-primary-subtle text-primary rounded-pill px-2 py-0.5 small fw-bold">6</span>
                                 <i class="bi bi-file-earmark-text text-primary fs-5"></i> Perjanjian Kerja Sama (PKS)
                             </h6>
                         </div>
@@ -7112,7 +7112,7 @@
                             <false>
                                 <check if="{{ @kontrak_panel.akses }}">
                                     <true><span class="badge bg-light text-secondary border"><i class="bi bi-hourglass-split me-1"></i> Menunggu Humas</span></true>
-                                    <false><span class="badge bg-light text-secondary border"><i class="bi bi-lock-fill me-1"></i> Terkunci (Menunggu Tim Mitra)</span></false>
+                                    <false><span class="badge bg-light text-secondary border"><i class="bi bi-lock-fill me-1"></i> Terkunci (Menunggu Penawaran Deal)</span></false>
                                 </check>
                             </false>
                         </check>
@@ -7121,7 +7121,7 @@
                         <check if="{{ !@kontrak_panel.akses }}">
                             <div class="p-3 text-center text-muted bg-light rounded-3 small">
                                 <i class="bi bi-lock-fill text-secondary opacity-50 me-1"></i>
-                                PKS dibuat Humas setelah PO <strong>diverifikasi Tim Mitra</strong> pada <strong>Tahap 8</strong>.
+                                PKS dibuat Humas setelah Surat Penawaran berstatus <strong>DEAL</strong> pada <strong>Tahap 5</strong>. Pembuatan PKS berjalan bersamaan dengan pembayaran klien.
                             </div>
                         </check>
                         <check if="{{ @kontrak_panel.akses }}">
@@ -7153,7 +7153,7 @@
                             </style>
                             <div id="ktAlur" data-alur="{{ @kontrak_panel.alur_json }}"></div>
                             <script>
-/* ---- Alur waktu PKS: didisposisi -> dibuka Humas -> PKS dibuat (dipakai Detail Order Tahap 9 dan slide Lihat PKS) ---- */
+/* ---- Alur waktu PKS: didisposisi -> dibuka Humas -> PKS dibuat (dipakai Detail Order Tahap 6 dan slide Lihat PKS) ---- */
 function pksAlurHtml(w) {
     var BL = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
     function p2(n) { return (n < 10 ? '0' : '') + n; }
@@ -7190,12 +7190,12 @@ function pksAlurHtml(w) {
                         <check if="{{ @kontrak_panel.ada }}">
                             <true>
                                 <include href="order/_kartu_dokumen_css.html" />
-                                <div class="kt-doc" id="ktDoc" data-po="{{ @kontrak_panel.po_id }}" data-nomor="{{ @kontrak_panel.nomor }}" data-mitra="{{ @order.nama_perusahaan }}" data-layanan="{{ @order.jenis_layanan_opti }}" data-at="{{ @kontrak_panel.at }}" data-unduh="{{ @kontrak_panel.unduh ? 1 : 0 }}" data-berkas="{{ @kontrak_panel.boleh ? 1 : 0 }}">
+                                <div class="kt-doc" id="ktDoc" data-po="{{ @kontrak_panel.po_id }}" data-order="{{ @kontrak_panel.order_id }}" data-nomor="{{ @kontrak_panel.nomor }}" data-mitra="{{ @order.nama_perusahaan }}" data-layanan="{{ @order.jenis_layanan_opti }}" data-at="{{ @kontrak_panel.at }}" data-unduh="{{ @kontrak_panel.unduh ? 1 : 0 }}" data-berkas="{{ @kontrak_panel.boleh ? 1 : 0 }}">
                                     <check if="{{ @kontrak_panel.lihat }}">
                                         <true>
                                             <div class="kt-th" id="ktTh" data-kt-lihat role="button" tabindex="0" aria-label="Lihat PKS" title="Lihat PKS">
                                                 <div class="kt-th-mock" aria-hidden="true"><div class="lg"><i></i><i></i></div><div class="t"></div><div class="n"></div><div class="l"></div><div class="l"></div><div class="l"></div><div class="l"></div><div class="l s"></div><div class="l"></div><div class="l"></div><div class="l"></div><div class="l"></div><div class="l s"></div><div class="l"></div><div class="l"></div><div class="l"></div></div>
-                                                <iframe id="ktThFrame" data-src="{{ @BASE }}/kontrak/{{ @kontrak_panel.po_id }}/form?embed=1&amp;lihat=1" title="Miniatur halaman 1 PKS" tabindex="-1" aria-hidden="true"></iframe>
+                                                <iframe id="ktThFrame" data-src="{{ @kontrak_panel.thumb_url }}" title="Miniatur halaman 1 PKS" tabindex="-1" aria-hidden="true"></iframe>
                                             </div>
                                         </true>
                                         <false>
@@ -7272,9 +7272,6 @@ function pksAlurHtml(w) {
                                                         </false>
                                                     </check>
                                                 </div>
-                                                <check if="{{ !@kontrak_panel.po_aktif }}">
-                                                    <div class="kp-st" style="margin-top:3px;">PKS boleh disimpan sebagai draf. PO baru berstatus <b>PO Aktif</b> setelah PPK BLU ACC dan PO TTD di-upload.</div>
-                                                </check>
                                             </div>
                                         </div>
                                         <script>
@@ -7424,7 +7421,7 @@ function pksAlurHtml(w) {
                         <check if="{{ !@po_bast_terbuka }}">
                             <div class="p-3 text-center text-muted bg-light rounded-3 small">
                                 <i class="bi bi-lock-fill text-secondary opacity-50 me-1"></i>
-                                Berita Acara Serah Terima (BAST) disiapkan otomatis setelah <strong>PKS selesai dibuat Humas</strong> pada <strong>Tahap 9 (PKS)</strong> dan order diselesaikan lewat <strong>Laporan Akhir</strong> pada <strong>Tahap 10</strong>.
+                                Berita Acara Serah Terima (BAST) disiapkan otomatis setelah <strong>PKS selesai dibuat Humas</strong> pada <strong>Tahap 6 (PKS)</strong> dan order diselesaikan lewat <strong>Laporan Akhir</strong> pada <strong>Tahap 10</strong>.
                             </div>
                         </check>
                     </check>
@@ -8666,7 +8663,7 @@ function validateModalTunjukPic() {
                             </repeat>
                         </select>
                         <small class="text-muted d-block mt-1" style="font-size: 0.76rem;">
-                            Setelah ditetapkan, yang bersangkutan menerima pemberitahuan dan form PO langsung tersedia di Tahap 8.
+                            Setelah ditetapkan, yang bersangkutan menerima pemberitahuan dan form PO langsung tersedia di Tahap 9.
                         </small>
                     </div>
                 </div>
@@ -9355,7 +9352,7 @@ function lihatPoOpti(poId, state) {
         .catch(function () { body.innerHTML = '<div class="text-center text-danger py-5">Gagal memuat data PO.</div>'; });
 }
 (function () {
-    // Form PO di Tahap 8 -- sama seperti halaman Buat PO: seluruh halaman yang di-scroll, bingkai (bar biru + form) tetap menempel
+    // Form PO di Tahap 9 -- sama seperti halaman Buat PO: seluruh halaman yang di-scroll, bingkai (bar biru + form) tetap menempel
     // di layar, isi form ikut bergerak, dan panel preview ketahan (sticky) tanpa terpotong.
     // elemen form dicari ulang lewat window.poPasangForm() setiap kali Tahap 8 diperbarui tanpa memuat ulang halaman
     var track = null, wrap = null, fr = null, btn = null;
@@ -13036,7 +13033,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     if (btnSimpanDisp) {
         btnSimpanDisp.addEventListener('click', function () {
-            var pesan = 'Konfirmasi pembayaran / kesanggupan bayar akan disimpan dan order ini akan langsung diteruskan ke <strong>Ketua Tim ' + labelDivisi() + '</strong> untuk lanjut ke Tahap 7 (Aktivasi SPM).';
+            var pesan = 'Konfirmasi pembayaran / kesanggupan bayar akan disimpan dan order ini akan langsung diteruskan ke <strong>Ketua Tim ' + labelDivisi() + '</strong> untuk lanjut ke Tahap 8 (Aktivasi SPM).';
             if (typeof Swal !== 'undefined') {
                 Swal.fire({
                     icon: 'question',
@@ -13054,7 +13051,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     }
                 });
             } else {
-                if (confirm('Kirim ke Ketua Tim ' + labelDivisi() + ' untuk lanjut ke Tahap 7?')) {
+                if (confirm('Kirim ke Ketua Tim ' + labelDivisi() + ' untuk lanjut ke Tahap 8?')) {
                     if (inputDisp) inputDisp.value = '1';
                     submitFormDenganValidasi();
                 }
@@ -13095,7 +13092,7 @@ document.addEventListener('DOMContentLoaded', function () {
             Swal.fire({
                 icon: 'question',
                 title: 'Kirim ke Ketua Tim ' + labelDivisi() + '?',
-                text: 'Draf Kesanggupan Bayar akan dikonfirmasi dan order dilanjutkan ke Tahap 7 (Aktivasi SPM).',
+                text: 'Draf Kesanggupan Bayar akan dikonfirmasi dan order dilanjutkan ke Tahap 8 (Aktivasi SPM).',
                 showCancelButton: true,
                 confirmButtonText: '<i class="bi bi-send-check me-1"></i> Ya, Kirim &amp; Disposisi',
                 cancelButtonText: 'Batal',
@@ -13108,7 +13105,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 }
             });
         } else {
-            if (confirm('Kirim ke Ketua Tim ' + labelDivisi() + ' untuk lanjut ke Tahap 7?')) {
+            if (confirm('Kirim ke Ketua Tim ' + labelDivisi() + ' untuk lanjut ke Tahap 8?')) {
                 if (typeof triggerStageRead === 'function') triggerStageRead(6);
                 form.submit();
             }
@@ -14359,4 +14356,4 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 });
-</script>
+</script>

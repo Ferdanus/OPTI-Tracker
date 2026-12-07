@@ -1,6 +1,6 @@
 <!--
     app/views/kontrak/index.html
-    Index kontrak (PKS): PO yang sudah disetujui dan didisposisikan ke Humas.
+    Index kontrak (PKS): order yang Surat Penawarannya sudah DEAL (masuk antrean Humas sebelum PO terbit).
     Susunan meniru Daftar PO Humas: judul, kartu angka (klik = pindah tab), kartu filter, tab pil, tabel, pager.
     Fragment (dirender di dalam layout lewat $this->render()). Class berawalan "dpk-", id berawalan "dpk".
     Data dari PksKontrakController::index(). Tab Selesai: tombol Lihat membuka slide (Tampilan PKS + Berkas, unduh Word / PDF / Cetak).
@@ -103,6 +103,62 @@
     .btn-reset-filter:focus-visible { outline: 0; box-shadow: 0 0 0 3px rgba(220,38,38,.18); }
     .btn-reset-filter i { font-size: 1.05rem; }
     .filter-tabs-wrapper { padding: 12px 16px; background: #fff; border-bottom: 1px solid #e2e8f0; }
+    /* Tab Perlu Tindakan sebagai menu pilihan (Review / Ajuan Perbaikan / Menunggu Tanda Tangan...) */
+    .po-dd { position: relative; display: inline-flex; }
+    .po-dd-sub { font-weight: 500; opacity: .85; }
+    .po-dd-caret { font-size: .68rem; transition: transform .18s ease; }
+    .po-dd.open .po-dd-caret { transform: rotate(180deg); }
+    .po-dd-menu { display: none; position: fixed; z-index: 1060; min-width: 250px; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 14px 32px rgba(15,23,42,.16); padding: 6px; }
+    .po-dd.open .po-dd-menu { display: block; }
+    .po-dd-menu::before { content: ''; position: absolute; left: 0; right: 0; top: -8px; height: 8px; }
+    .po-dd.open .po-dd-menu { animation: poDdTurun .16s ease-out; transform-origin: top left; }
+    @keyframes poDdTurun { from { opacity: 0; transform: translateY(-6px) scale(.98); } to { opacity: 1; transform: none; } }
+    @media (prefers-reduced-motion: reduce) { .po-dd.open .po-dd-menu { animation: none; } }
+    .po-dd-item { display: flex; align-items: center; gap: .5rem; padding: .5rem .75rem; border-radius: 8px; font-size: .82rem; font-weight: 600; color: #0f172a; text-decoration: none; white-space: nowrap; }
+    .po-dd-item:hover { background: #f8fafc; color: #0f172a; }
+    .po-dd-item > i.bi:first-child { width: 1.15em; text-align: center; flex: 0 0 auto; font-size: .95em; opacity: .75; }
+    .po-dd-item.active > i.bi:first-child { opacity: 1; }
+    .po-dd-sep { height: 1px; background: #e2e8f0; margin: 4px 6px; }
+    .po-dd-item .count-chip { margin-left: auto; }
+    .po-dd-item.active { background: #eef2f6; font-weight: 700; }
+    .po-dd-item .count-chip { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 9999px; font-size: .72rem; font-weight: 700; background-color: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; }
+    .po-dd-item.active .count-chip { background-color: var(--color-primary, #334155); border-color: var(--color-primary, #334155); color: #fff; }
+    .po-dd-item { border: 0; background: none; width: 100%; text-align: left; font-family: inherit; cursor: pointer; }
+    .po-dd-item.active { background: #f1f5f9; }
+    .po-dd-btn { cursor: pointer; }
+
+    /* Dokumen PKS yang sudah ditandatangani: chip di Keterangan + modal periksa (sama dengan Daftar BAST Humas) */
+    .dpk-ttd { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; font-size: .72rem; font-weight: 600; padding: 3px 9px; border-radius: 999px; border: 1px solid #e2e8f0; background: #f8fafc; color: #475569; text-decoration: none; }
+    .dpk-ttd > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .dpk-ttd.ok { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
+    .dpk-ttd.ok:hover { background: #d1fae5; color: #047857; }
+    .dpk-ttd.kosong { background: #f8fafc; border: 1px dashed #cbd5e1; color: #94a3b8; }
+    .ttd-bk { position: fixed; inset: 0; background: rgba(15,23,42,.5); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 2000; }
+    .ttd-md { background: #fff; border-radius: 16px; box-shadow: 0 24px 60px rgba(15,23,42,.35); width: 100%; max-width: 960px; max-height: calc(100vh - 32px); display: flex; flex-direction: column; overflow: hidden; }
+    .ttd-mh { padding: 14px 18px; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .ttd-mh h3 { margin: 0; font-size: 1rem; font-weight: 700; } .ttd-mh p { margin: 2px 0 0; color: #64748b; font-size: .78rem; }
+    .ttd-mh .ttd-x { background: none; border: 0; font-size: 1.5rem; line-height: 1; cursor: pointer; color: #64748b; padding: 0 4px; }
+    .ttd-mb { padding: 16px 18px; overflow: auto; flex: 1; }
+    .ttd-mf { padding: 12px 18px; border-top: 1px solid #e2e8f0; display: flex; gap: 8px; justify-content: flex-end; align-items: center; background: #f8fafc; flex-wrap: wrap; }
+    .ttd-mf .ttd-sp { flex: 1; font-size: .74rem; color: #64748b; min-width: 150px; }
+    .ttd-two { display: grid; grid-template-columns: 1.5fr 1fr; gap: 18px; }
+    @media (max-width: 760px) { .ttd-two { grid-template-columns: 1fr; } }
+    .ttd-pv { border: 1px solid #e2e8f0; border-radius: 10px; background: #e2e8f0; overflow: hidden; position: relative; }
+    .ttd-pv iframe { width: 100%; height: 440px; border: 0; display: block; position: relative; z-index: 1; background: transparent; }
+    .ttd-pv .ttd-fb { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: #64748b; font-size: .78rem; text-align: center; padding: 20px; }
+    .ttd-dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; font-size: .82rem; margin: 0 0 14px; }
+    .ttd-dl dt { color: #64748b; font-weight: 400; } .ttd-dl dd { margin: 0; font-weight: 600; word-break: break-word; }
+    .ttd-ok { border: 1px solid #bbf7d0; background: #f0fdf4; border-radius: 10px; padding: 10px 12px; font-size: .78rem; margin-bottom: 12px; }
+    .ttd-ok b { display: block; color: #166534; margin-bottom: 3px; }
+    .ttd-ok code { background: #e2e8f0; padding: 2px 7px; border-radius: 6px; font-size: .76rem; color: #0f172a; word-break: break-all; }
+    .ttd-wn { border: 1px solid #fde68a; background: #fffbeb; color: #92400e; border-radius: 10px; padding: 9px 12px; font-size: .78rem; margin-bottom: 12px; }
+    .ttd-er { border: 1px solid #fecaca; background: #fef2f2; color: #991b1b; border-radius: 10px; padding: 10px 12px; font-size: .82rem; margin-bottom: 12px; }
+    .ttd-prog { height: 5px; border-radius: 99px; background: #e2e8f0; overflow: hidden; width: 100%; } .ttd-prog i { display: block; height: 100%; width: 40%; background: #334155; animation: ttdJalan 1s ease-in-out infinite alternate; }
+    @keyframes ttdJalan { from { margin-left: 0; } to { margin-left: 60%; } }
+    .ttd-b { display: inline-flex; align-items: center; gap: 6px; font-size: .8rem; font-weight: 600; padding: .4rem .8rem; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff; color: #1e293b; cursor: pointer; }
+    .ttd-b:hover { border-color: #94a3b8; }
+    .ttd-b.pri { background: #334155; border-color: #334155; color: #fff; }
+    .ttd-b:disabled { opacity: .45; cursor: not-allowed; }
     /* tombol Periode setinggi dan segaya select filter lain (.sel-a) */
     .dpk-btn-per.dpk-sa { height: 38px; min-height: 38px; align-self: auto; border-radius: 10px; border-color: #e2e8f0; padding-right: 12px; }
     .dpk-btn-per.dpk-sa:hover { border-color: #cbd5e1; }
@@ -125,6 +181,7 @@
     .dpk-sub { font-size: .75rem; color: var(--dpk-muted); }
     /* Penanda sudah/belum dibuka Humas (sama dengan Daftar PO) */
     .dpk-table tbody tr.dpk-unread td { background: #f8fafc; font-weight: 700; }
+    .dpk-table tbody tr.dpk-unread td.dpk-ket, .dpk-table tbody tr.dpk-unread td.dpk-stat { font-weight: 400; }   /* Status Alur dan Keterangan tetap sama dengan Daftar Order (tidak ikut menebal pada baris belum dibuka) */
     /* Penanda "belum dibuka": titik di pojok kanan atas tombol aksi utama (sama dengan Daftar PO) */
     .dpk-table tr.dpk-unread > td:last-child .btn-primary { position: relative; }
     .dpk-table tr.dpk-unread > td:last-child .btn-primary::after { content: ''; position: absolute; top: -5px; right: -5px; width: 11px; height: 11px; border-radius: 50%; background: #2563eb; box-shadow: 0 0 0 2px #f8fafc; animation: dpkUnreadPulse 1.6s ease-out 1; pointer-events: none; }
@@ -631,11 +688,12 @@
         var CSRF = '{{ @csrf_token }}';
         var DATA = {{ @daftar_kontrak_json | raw }};
         var tab = {{ @tab_awal_json | raw }};
+        var LIHAT = {{ @mode_lihat_json | raw }};   // Ketua Tim / Tim Mitra: hanya lihat (tanpa Buat, Edit, atau Upload)
         var PESAN_AWAL = {{ @pesan_awal_json | raw }};
         var BULAN_PENDEK = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Ags','Sep','Okt','Nov','Des'];
         var BULAN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
-        var TAB_LABEL = { semua: 'Semua', baru: 'Perlu Tindakan', draft: 'Draft', selesai: 'Selesai' };
-        var TAB_IKON = { semua: 'bi-list-ul', baru: 'bi-exclamation-circle', draft: 'bi-pencil-square', selesai: 'bi-check2-circle' };
+        var TAB_LABEL = { berjalan: 'Sedang Berjalan', tindakan: 'Perlu Tindakan', selesai: 'PKS Selesai', semua: 'Semua' };
+        var TAB_IKON = { berjalan: 'bi-hourglass-split', tindakan: 'bi-exclamation-circle', selesai: 'bi-patch-check', semua: 'bi-list-ul' };
         var PER = 100000;   // semua baris dirender; halaman diatur pager atas dan bawah tabel milik layout (sama dengan Daftar PO)
         var NOW = new Date();
         var BLN0 = NOW.getMonth() + 1, THN0 = NOW.getFullYear();
@@ -660,14 +718,14 @@
             var ujung = sel || now, mulai2 = buka || disp;
             var merah = !terbuka && !!w.lacak;                   // belum dibuka (hanya bila pelacakan baca tersedia)
             var a = '<div class="pal-row">' +
-                '<div class="pal-st done"><div class="pal-dot">&#10003;</div><b>Didisposisi ke Humas</b><span>' + tj(disp) + '</span><span>Diverifikasi Tim Mitra</span></div>';
+                '<div class="pal-st done"><div class="pal-dot">&#10003;</div><b>Masuk Humas</b><span>' + tj(disp) + '</span><span>Penawaran deal</span></div>';
             a += '<div class="pal-ln ' + (terbuka ? 'done' : (merah ? 'bad run' : 'run')) + '">' +
                 (terbuka ? (buka ? '<em>' + lama(disp, buka) + '</em>' : '') : '<em>' + (merah ? 'belum dibuka ' : '') + lama(disp, now) + (merah ? '' : ' &middot; berjalan') + '</em>') + '</div>';
             a += '<div class="pal-st ' + (terbuka ? 'done' : (merah ? 'bad' : 'wait')) + '"><div class="pal-dot">' + (terbuka ? '&#10003;' : '2') + '</div><b>Dibuka Humas</b>' +
                 '<span>' + (buka ? tj(buka) : '') + '</span>' + (merah ? '<span class="sx">Belum dibuka</span>' : '') + '</div>';
             a += '<div class="pal-ln ' + (sel ? 'done' : (terbuka ? 'run' : '')) + '">' + (terbuka ? '<em>' + lama(mulai2, ujung) + (sel ? '' : ' &middot; berjalan') + '</em>' : '') + '</div>';
             a += '<div class="pal-st ' + (sel ? 'done' : (terbuka ? 'cur' : 'wait')) + '"><div class="pal-dot">' + (sel ? '&#10003;' : '3') + '</div><b>PKS dibuat</b><span>' + (sel ? tj(sel) : (terbuka ? 'Sedang diisi' : 'Menunggu')) + '</span></div></div>';
-            a += '<div class="pal-tot"><span>' + (sel ? 'Waktu pengerjaan Humas (sejak didisposisi sampai PKS dibuat)' : 'Sudah berjalan sejak didisposisi') + '</span><b>' + lama(disp, ujung) + '</b></div>';
+            a += '<div class="pal-tot"><span>' + (sel ? 'Waktu pengerjaan Humas (sejak penawaran deal sampai PKS dibuat)' : 'Sudah berjalan sejak penawaran deal') + '</span><b>' + lama(disp, ujung) + '</b></div>';
             return a;
         }
         function pksAlurData(p) { return { disp: p.masuk_at, buka: p.baca_at, selesai: p.selesai_waktu, draft: p.status === 'draft', lacak: !!p.baca_lacak }; }
@@ -678,10 +736,16 @@
         function namaLayanan(p) { return p.divisi || '-'; }
 
         /* ---------- filter ---------- */
-        /* Periode hanya berlaku untuk kontrak Selesai (tanggal selesai). Baru dan Draft selalu tampil semua supaya tidak ada yang tersembunyi. */
+        /* Tab PKS: sama seperti Daftar PO. Ada tindakan Humas (belum dibuat / draf) = Perlu Tindakan; tidak ada tindakan = Sedang Berjalan selama ordernya berjalan, PKS Selesai kalau ordernya sudah selesai. */
+        function grup(p) {
+            if (LIHAT) { return p.order_selesai ? 'selesai' : 'berjalan'; }   // tidak ada tindakan: Sedang Berjalan atau PKS Selesai
+            if (p.status === 'baru' || p.status === 'draft') { return 'tindakan'; }
+            return p.order_selesai ? 'selesai' : 'berjalan';
+        }
+        /* Periode hanya berlaku untuk PKS Selesai (tanggal PKS dibuat). Perlu Tindakan dan Sedang Berjalan selalu tampil semua supaya tidak ada yang tersembunyi. */
         function idxBulan(y, m) { return y * 12 + m; }
         function lolosPeriode(p) {
-            if (p.status !== 'selesai' || S.mode === 'semua') { return true; }
+            if (grup(p) !== 'selesai' || S.mode === 'semua') { return true; }
             var t = String(p.selesai_at || p.disposisi || ''), y = +t.slice(0, 4), m = +t.slice(5, 7), i = idxBulan(y, m);
             if (S.mode === 'bulan') { return i === idxBulan(S.thn, S.bln); }
             return i >= idxBulan(S.dt, S.db) && i <= idxBulan(S.st, S.sb);
@@ -696,7 +760,11 @@
             r.sort(function (a, b) { return a.disposisi < b.disposisi ? 1 : (a.disposisi > b.disposisi ? -1 : 0); });
             return r;
         }
-        function jml(d, k) { return k === 'semua' ? d.length : d.filter(function (p) { return p.status === k; }).length; }
+        function jml(d, k) {
+            if (k === 'semua') { return d.length; }
+            if (k === 'baru' || k === 'draft') { return d.filter(function (p) { return p.status === k; }).length; }   // isi menu Perlu Tindakan
+            return d.filter(function (p) { return grup(p) === k; }).length;
+        }
         function periodeDefault() { return S.mode === 'bulan' && S.bln === BLN0 && S.thn === THN0; }
         function filterAktif() { return !!(S.q || S.lay || !periodeDefault()); }
         function labelPeriode() {
@@ -726,7 +794,7 @@
             function tt(d) { return d.getDate() + ' ' + BULAN_PENDEK[d.getMonth()] + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
             var a = dj(p.masuk_at); if (!a) { return ''; }
             var z = dj(p.selesai_waktu), now = new Date();
-            return '<div class="text-muted" style="font-size:.69rem;line-height:1.25;margin-top:3px;">Didisposisi ' + tt(a) + '</div>' +
+            return '<div class="text-muted" style="font-size:.69rem;line-height:1.25;margin-top:3px;">Penawaran deal ' + tt(a) + '</div>' +
                 (z ? '<div class="text-muted" style="font-size:.69rem;line-height:1.25;">Dibuat ' + tt(z) + '</div>' : '') +
                 '<div class="text-dark fw-semibold" style="font-size:.69rem;line-height:1.25;">' + (z ? 'Pengerjaan ' + lm(a, z) : 'Berjalan ' + lm(a, now)) + '</div>';
         }
@@ -745,12 +813,31 @@
                 rinci = (p.total > 0) ? ('Terisi ' + p.terisi + ' dari ' + p.total + ' isian wajib') : 'Humas belum menyelesaikan PKS';
             } else {
                 judul = 'Menunggu PKS dibuat';
-                rinci = p.masuk_at ? ('PO masuk Humas ' + tglJam(p.masuk_at)) : 'PO sudah diverifikasi Tim Mitra';
+                rinci = p.masuk_at ? ('Penawaran deal ' + tglJam(p.masuk_at)) : 'Penawaran sudah deal';
                 if (p.baca_lacak) { tanda = p.baca_at ? sudah('Dibuka Humas ' + tglJam(p.baca_at)) : belum('Belum dibuka Humas'); }
             }
             h += '<div class="text-dark fw-semibold" style="font-size:.74rem;line-height:1.25;">' + judul + '</div>';
             if (rinci || tanda) { h += '<div class="text-muted" style="font-size:.69rem;line-height:1.25;margin-top:1px;">' + rinci + (rinci && tanda ? ' &middot; ' : '') + tanda + '</div>'; }
             return h;
+        }
+        /* Tab Perlu Tindakan: Keterangan fokus ke tugas Humas (status PKS, kapan penawaran deal, sudah dibuka atau belum),
+           ditambah satu baris kecil posisi order (judul status dari Daftar Order) */
+        function ketTindakanHtml(p) {
+            var q = {}; for (var k in p) { if (Object.prototype.hasOwnProperty.call(p, k)) { q[k] = p[k]; } }
+            q.ket_pelaksana = '';   // tanpa baris "Pelaksana: ..." (urusan PO, bukan PKS)
+            var h = ketHtml(q);
+            var pos = p.ket_sub || p.ket_aksi || '';
+            if (pos) {
+                h += '<div class="text-muted" style="font-size:.69rem;line-height:1.25;margin-top:4px;padding-top:3px;border-top:1px dashed #e2e8f0;">' +
+                     '<span style="display:inline-block;font-size:.58rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:1px 6px;border-radius:6px;background:#e2e8f0;color:#334155;margin-right:4px;">Order</span>' + esc(pos) + '</div>';
+            }
+            return h;
+        }
+        /* Dokumen PKS yang sudah ditandatangani: nama file (klik = buka) atau "Belum ditandatangani" */
+        function ttdChip(p) {
+            return p.url_pks_ttd
+                ? '<a class="dpk-ttd ok" href="' + esc(p.url_pks_ttd) + '" target="_blank" rel="noopener" title="Buka dokumen PKS yang sudah ditandatangani"><i class="bi bi-file-earmark-pdf"></i><span>' + esc(p.pks_ttd_nama || 'PKS ditandatangani.pdf') + '</span></a>'
+                : '<span class="dpk-ttd kosong"><i class="bi bi-paperclip"></i><span>Belum ditandatangani</span></span>';
         }
         /* Tab Draft: Keterangan disalin persis dari kolom Keterangan Daftar Order (pelaksana, judul status, rincian + penanda dibaca) */
         function ketOrderHtml(p) {
@@ -762,6 +849,7 @@
                 h += '<div class="text-muted mt-0.5" style="font-size: 0.69rem; line-height: 1.25;">' + esc(p.ket_detail) +
                     (p.ket_baca ? ' &middot; <span class="' + (p.ket_baca_status === 'belum' ? 'text-warning-emphasis fw-bold' : 'text-success fw-semibold') + '">' + esc(p.ket_baca) + '</span>' : '') + '</div>';
             }
+            if (p.status === 'selesai') { h += '<div style="margin-top:5px;">' + ttdChip(p) + '</div>'; }
             return h;
         }
         /* Status Alur: disalin dari kolom Status Alur Daftar Order (tahap order saat ini); tanpa data order kembali ke pil PKS */
@@ -792,20 +880,23 @@
         /* kotak "Status PO di Humas" saat tombol Aksi disorot sudah dihapus (permintaan Kaa); tombol ditampilkan apa adanya */
         function tipAksi(p, tombol) { return tombol; }
         function aksiHtml(p) {
-            var form = BASE + '/pks/' + p.id + '/form';
+            var form = BASE + '/pks/o/' + p.id + '/form';
             // Gaya sama dengan kolom Aksi Daftar Order: tombol utama berlabel (selalu tampak), lalu tombol ikon kecil dengan tooltip (title). Tidak ada label yang bergeser.
             var utama = function (ikon, label, judul, attr) { return '<' + (attr.indexOf('href=') === 0 ? 'a ' : 'button type="button" ') + attr + ' class="btn btn-sm btn-primary py-1 px-2 d-inline-flex align-items-center gap-1 shadow-sm" title="' + judul + '" aria-label="' + judul + '"><i class="bi ' + ikon + '"></i> <span>' + label + '</span></' + (attr.indexOf('href=') === 0 ? 'a' : 'button') + '>'; };
-            var ikonLihat = '<button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2" data-po-lihat="' + p.id + '" title="Lihat PO" aria-label="Lihat PO"><i class="bi bi-eye"></i></button>';
+            var tLihat = p.po_id ? 'Lihat PO' : 'Lihat Order dan Surat Penawaran';
+            var ikonLihat = '<button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2" data-po-lihat="' + p.id + '" title="' + tLihat + '" aria-label="' + tLihat + '"><i class="bi bi-eye"></i></button>';
             // Slot kosong (placeholder tak terlihat) menjaga susunan tombol tetap sejajar antar baris
             var kosong = '<span class="btn btn-sm btn-outline-secondary py-1 px-2 invisible" aria-hidden="true"><i class="bi bi-box-arrow-up-right"></i></span>';
             var detail = '';   // tombol Detail order dihapus dari Daftar PKS (permintaan Kaa)
+            if (LIHAT) { return '<div class="dpk-acts">' + utama('bi-eye', 'Lihat PKS', 'Lihat PKS', 'data-lihat="' + p.id + '"') + '</div>'; }   // hanya lihat
             if (p.status === 'draft') {   // draf: tombol depan Edit PKS (ke form), ikon mata = Lihat PKS (Lihat PO ada di tab Berkas slide), lalu detail order
                 var ikonPks = '<button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2" data-lihat="' + p.id + '" title="Lihat PKS" aria-label="Lihat PKS"><i class="bi bi-eye"></i></button>';
                 return '<div class="dpk-acts">' + utama('bi-pencil-square', 'Edit PKS', 'Edit PKS', 'href="' + form + '"') + ikonPks + detail + '</div>';
             }
             if (p.status === 'selesai') {   // selesai: tombol depan Lihat PKS (ikon mata, buka slide), ikon pensil = Edit PKS (ke form), lalu detail order
                 var ikonEdit = '<a class="btn btn-sm btn-outline-secondary py-1 px-2" href="' + form + '" title="Edit PKS" aria-label="Edit PKS"><i class="bi bi-pencil-square"></i></a>';
-                return '<div class="dpk-acts">' + utama('bi-eye', 'Lihat PKS', 'Lihat PKS', 'data-lihat="' + p.id + '"') + ikonEdit + detail + '</div>';
+                var ikonUnggah = '<button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2" data-ttd="' + p.id + '" title="' + (p.url_pks_ttd ? 'Ganti dokumen ditandatangani' : 'Unggah dokumen ditandatangani') + '" aria-label="Unggah dokumen ditandatangani"><i class="bi bi-cloud-upload"></i></button>';
+                return '<div class="dpk-acts">' + utama('bi-eye', 'Lihat PKS', 'Lihat PKS', 'data-lihat="' + p.id + '"') + ikonUnggah + ikonEdit + detail + '</div>';
             }
             // PKS baru (belum ada draf): langsung ke form Buat PKS. Ikon mata = slide PO, ikon panah = detail order.
             if (p.status !== 'draft') { return '<div class="dpk-acts">' + utama('bi-file-earmark-plus', 'Buat PKS', 'Buat PKS', 'href="' + form + '"') + ikonLihat + detail + '</div>'; }
@@ -813,11 +904,11 @@
         }
         /* Humas membuka Lihat PO: server mencatat tanggal baca (dipakai Map Kendali). Sekali per PO; gagal mencatat tidak mengganggu. */
         function catatBaca(p) {
-            if (!p.baca_lacak || p.baca_at || p._bacaKirim) { return; }
+            if (LIHAT || !p.baca_lacak || p.baca_at || p._bacaKirim) { return; }
             p._bacaKirim = true;
             var b = new URLSearchParams();
             b.append('csrf_token', CSRF);
-            fetch(BASE + '/pks/' + p.id + '/baca', { method: 'POST', body: b, credentials: 'same-origin', headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
+            fetch(BASE + '/pks/o/' + p.id + '/baca', { method: 'POST', body: b, credentials: 'same-origin', headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
                 .then(function (r) { return r.json(); })
                 .then(function (j) { if (j && j.ok && j.waktu) { p.baca_at = j.waktu; render(); } else { p._bacaKirim = false; } })
                 .catch(function () { p._bacaKirim = false; });
@@ -887,6 +978,10 @@
             var p = cariKontrak(id);
             if (!p) { return; }
             catatBaca(p);
+            if (!p.po_id) {   // PKS dibuat sebelum PO terbit: yang dilihat adalah order (surat penawaran, berkas deal) di halaman Detail Order
+                window.open(p.url_detail || (BASE + '/order/' + p.order_id), '_blank', 'noopener');
+                return;
+            }
             if (document.getElementById('poPanelFr')) { return; }
             poPanelData = p;
             var sc = document.body.classList.contains('sidebar-collapsed') ? '&sc=1' : '';
@@ -894,7 +989,7 @@
             var f = document.createElement('iframe');
             f.id = 'poPanelFr'; f.title = 'Panel PO'; f.setAttribute('allowtransparency', 'true');
             f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:1080;background:transparent;color-scheme:normal;';
-            f.src = BASE + '/po-kegiatan/daftar?embed=1&lihat=1&ro=1&buka=' + encodeURIComponent(p.id) + sc + '&ph=1';
+            f.src = BASE + '/po-kegiatan/daftar?embed=1&lihat=1&ro=1&buka=' + encodeURIComponent(p.po_id) + sc + '&ph=1';
             document.body.appendChild(f);
             // slide tidak kunjung siap (gagal dimuat): pakai slide cadangan
             poPanelTimer = setTimeout(function () { poPanelLepas(); bukaPoSlideLama(p); }, 12000);
@@ -915,15 +1010,15 @@
         });
         function bukaPoSlideLama(p) {
             if (!p || !window.PoSlide) { return; }
-            var form = BASE + '/pks/' + p.id + '/form', draft = (p.status === 'draft');
+            var form = BASE + '/pks/o/' + p.id + '/form', draft = (p.status === 'draft');
             var chrome = null;
             if (p.status !== 'selesai') {   // tampilan ala Daftar PO: badge, info, alur, dan dock tombol aksi
                 chrome = {
                     pill: draft ? 'Draf PKS' : 'Menunggu PKS', unduhLabel: 'Unduh PO',
-                    meta: 'Divisi <b>' + esc(namaLayanan(p)) + '</b>' + (p.masuk_at ? ' &middot; PO masuk Humas ' + esc(tglJam(p.masuk_at)) : '') + (p.baca_at ? ' &middot; Dibuka Humas ' + esc(tglJam(p.baca_at)) : ''),
-                    steps: ['Disetujui Ketua Tim', 'Verifikasi Tim Mitra', 'Verifikasi PPK BLU', 'Buat PKS (Humas)'], c: 4,
-                    note: draft ? 'Draf PKS sudah disimpan. Humas menyelesaikan PKS.' : 'PO sudah disetujui dan ditandatangani. Humas membuat PKS.',
-                    dock: { hint: '<i class="bi bi-hourglass-split"></i> ' + (draft ? 'Draf PKS sudah disimpan. <b>Lanjutkan</b> untuk menyelesaikannya.' : 'PO sudah lengkap. <b>Buat PKS</b> untuk melanjutkan.'), label: draft ? 'Lanjutkan PKS' : 'Buat PKS', icon: draft ? 'bi-pencil' : 'bi-file-earmark-plus', href: form }
+                    meta: 'Divisi <b>' + esc(namaLayanan(p)) + '</b>' + (p.masuk_at ? ' &middot; Penawaran deal ' + esc(tglJam(p.masuk_at)) : '') + (p.baca_at ? ' &middot; Dibuka Humas ' + esc(tglJam(p.baca_at)) : ''),
+                    steps: ['Penawaran terbit', 'Klien deal', 'Buat PKS (Humas)'], c: 3,
+                    note: draft ? 'Draf PKS sudah disimpan. Humas menyelesaikan PKS.' : 'Penawaran sudah deal. Humas membuat PKS.',
+                    dock: { hint: '<i class="bi bi-hourglass-split"></i> ' + (draft ? 'Draf PKS sudah disimpan. <b>Lanjutkan</b> untuk menyelesaikannya.' : 'Penawaran sudah deal. <b>Buat PKS</b> untuk melanjutkan.'), label: draft ? 'Lanjutkan PKS' : 'Buat PKS', icon: draft ? 'bi-pencil' : 'bi-file-earmark-plus', href: form }
                 };
             }
             window.PoSlide.buka({
@@ -951,36 +1046,46 @@
             setTimeout(function () { el.textContent = ke; }, 650);
         }
         function gambarTab(d) {
-            $('dpkTabs').innerHTML = ['semua', 'baru', 'draft', 'selesai'].map(function (k) {
-                return '<button type="button" class="po-tab filter-tab-pill' + (tab === k ? ' active' : '') + '" data-tab="' + k + '">' + (k === 'baru' && d.some(belumDibuka) ? '<span class="dpk-dot" title="Ada yang belum dibuka" style="margin-right:0"></span>' : '') + '<i class="bi ' + TAB_IKON[k] + '"></i>' + TAB_LABEL[k] +
-                    ' <span class="count-chip' + (k === 'baru' && jml(d, 'baru') > 0 ? ' chip-danger' : '') + '">' + jml(d, k) + '</span></button>';
+            /* Perlu Tindakan = menu turun (sama seperti Daftar PO): Semua / Belum Dibuat / Draft */
+            var SUB = { tindakan: 'Semua', baru: 'Belum Dibuat', draft: 'Draft' };
+            var dd = (tab === 'tindakan' || tab === 'baru' || tab === 'draft');
+            var chip = function (n, bahaya) { return '<span class="count-chip' + (bahaya && n > 0 ? ' chip-danger' : '') + '">' + n + '</span>'; };
+            var item = function (k, ikon, label) { return '<button type="button" role="menuitem" class="po-tab po-dd-item' + (tab === k ? ' active' : '') + '" data-tab="' + k + '"><i class="bi ' + ikon + '"></i>' + label + ' ' + chip(jml(d, k), false) + '</button>'; };
+            $('dpkTabs').innerHTML = (LIHAT ? ['berjalan', 'selesai', 'semua'] : ['berjalan', 'tindakan', 'selesai', 'semua']).map(function (k) {
+                if (k === 'tindakan') {
+                    return '<div class="po-dd"><button type="button" aria-haspopup="menu" aria-expanded="false" class="po-tab filter-tab-pill po-dd-btn' + (dd ? ' active' : '') + '" data-tab="tindakan">' + (d.some(belumDibuka) ? '<span class="dpk-dot" title="Ada yang belum dibuka" style="margin-right:0"></span>' : '') + '<i class="bi ' + TAB_IKON[k] + '"></i>' + TAB_LABEL[k] +
+                        ' ' + chip(jml(d, k), true) + ' <span class="po-dd-sub">' + (dd ? '· ' + SUB[tab] : '') + '</span><i class="bi bi-chevron-down po-dd-caret"></i></button>' +
+                        '<div class="po-dd-menu" role="menu" aria-label="Jenis tindakan">' + item('tindakan', 'bi-list-ul', 'Semua') + '<div class="po-dd-sep" role="separator"></div>' +
+                        item('baru', 'bi-inbox', 'Belum Dibuat') + item('draft', 'bi-pencil-square', 'Draft') + '</div></div>';
+                }
+                return '<button type="button" class="po-tab filter-tab-pill' + (tab === k ? ' active' : '') + '" data-tab="' + k + '"><i class="bi ' + TAB_IKON[k] + '"></i>' + TAB_LABEL[k] + ' ' + chip(jml(d, k), false) + '</button>';
             }).join('');
         }
         function gambarDaftar(d) {
             // Tab Semua: order TERBARU di atas (menurut nomor urut order); tab lain tetap menurut tanggal disposisi
-            var rs = tab === 'semua' ? d.slice().sort(function (a, b) { return ((b.order_id || 0) - (a.order_id || 0)) || ((b.id || 0) - (a.id || 0)); }) : d.filter(function (p) { return p.status === tab; });
+            var rs = tab === 'semua' ? d.slice().sort(function (a, b) { return ((b.order_id || 0) - (a.order_id || 0)) || ((b.id || 0) - (a.id || 0)); }) : d.filter(function (p) { return (tab === 'baru' || tab === 'draft') ? p.status === tab : grup(p) === tab; });
             var hal = Math.max(1, Math.ceil(rs.length / PER));
             if (S.hal > hal) { S.hal = hal; }
             var mulai = (S.hal - 1) * PER, pg = rs.slice(mulai, mulai + PER);
 
             if (!rs.length) {
                 var polos = !filterAktif() && DATA.length === 0;
-                var pesan = polos ? 'Belum ada PO yang didisposisikan ke Humas.' : ((tab === 'baru' && !filterAktif()) ? 'Semua PO sudah dibuatkan PKS.' : 'Tidak ada PKS yang cocok dengan filter ini.');
+                var pesan = polos ? (LIHAT ? 'Belum ada PKS yang selesai dibuat Humas.' : 'Belum ada order dengan penawaran deal.') : ((tab === 'tindakan' && !filterAktif()) ? 'Tidak ada PKS yang perlu ditindaklanjuti.' : ((tab === 'baru' && !filterAktif()) ? 'Semua PO sudah dibuatkan PKS.' : ((tab === 'draft' && !filterAktif()) ? 'Tidak ada draf PKS.' : 'Tidak ada PKS yang cocok dengan filter ini.')));
                 $('dpkList').innerHTML = '<div class="dpk-empty"><i class="bi bi-inbox"></i>' + pesan + '</div>';
                 return;
             }
 
-            var alur = (tab !== 'baru');   // tab Perlu Tindakan: kolom Status Alur & Keterangan tidak ditampilkan
-            var punyaStatus = (tab !== 'baru' && tab !== 'draft');   // tab Draft: tanpa kolom Status Alur, Keterangan disalin dari Daftar Order
-            var tabel = '<div class="dpk-desk dpk-tw"><table class="table table-hover align-middle mb-0 dpk-table"><thead class="bg-light"><tr><th class="dpk-c" style="width:44px;">No</th><th style="width:155px;">No. &amp; Tgl Order</th><th style="width:170px;">No. PKS</th><th style="min-width:260px;">Judul Kegiatan &amp; Klien</th><th class="dpk-c" style="width:110px;">Divisi OPTI</th><th style="width:150px;text-align:right;">Estimasi Biaya</th>' + (alur ? (punyaStatus ? '<th class="dpk-c" style="width:150px;">Status Alur</th>' : '') + '<th style="min-width:190px;">Keterangan</th>' : '') + '<th class="dpk-c" style="width:220px;">Aksi</th></tr></thead><tbody>' +
+            var alur = true;   // kolom Keterangan tampil di semua tab
+            var punyaStatus = (tab !== 'tindakan' && tab !== 'baru' && tab !== 'draft');   // tab Perlu Tindakan: tanpa kolom Status Alur; Keterangan fokus ke PKS
+            var tabel = '<div class="dpk-desk dpk-tw"><table class="table table-hover align-middle mb-0 dpk-table"><thead class="bg-light"><tr><th class="dpk-c" style="width:44px;min-width:44px;">No</th><th style="width:155px;min-width:155px;">No. &amp; Tgl Order</th><th style="width:190px;min-width:190px;">No. PKS</th><th style="min-width:260px;">Judul Kegiatan &amp; Klien</th><th class="dpk-c" style="width:110px;min-width:110px;">Divisi OPTI</th><th style="width:150px;min-width:150px;text-align:right;">Estimasi Biaya</th>' + (alur ? (punyaStatus ? '<th class="dpk-c" style="width:150px;">Status Alur</th>' : '') + '<th style="min-width:190px;">Keterangan</th>' : '') + '<th class="dpk-c" style="width:220px;">Aksi</th></tr></thead><tbody>' +
                 pg.map(function (p, i) {
                     return '<tr class="' + (belumDibuka(p) ? 'dpk-unread po-unread' : '') + '"><td class="dpk-c dpk-sub">' + (mulai + i + 1) + '</td>' +
                         '<td>' + orderCell(p) + '</td>' +
-                        '<td>' + poCell(p) + (alur ? waktuPksHtml(p) : bacaHtml(p)) + '</td>' +
+                        '<td>' + poCell(p) + (((tab === 'tindakan' || tab === 'baru') && p.status === 'baru') ? bacaHtml(p) : waktuPksHtml(p)) + '</td>' +
                         '<td>' + judulCell(p) + '</td>' +
                         '<td class="dpk-c"><span class="badge rounded-pill bg-light text-dark border px-2 py-1 fw-semibold text-nowrap" style="font-size:.75rem;">' + esc(namaLayanan(p) || 'Belum Ditentukan') + '</span></td>' +
                         '<td style="white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;">' + biayaCell(p) + '</td>' +
-                        (alur ? (punyaStatus ? '<td class="dpk-c">' + pillOrderHtml(p) + '</td>' : '') + '<td>' + ketOrderHtml(p) + '</td>' : '') + '<td class="dpk-c">' + aksiHtml(p) + '</td></tr>';
+                        (alur ? (punyaStatus ? '<td class="dpk-c dpk-stat">' + pillOrderHtml(p) + '</td>' : '') + '<td class="dpk-ket">' + (tab === 'tindakan' ? ketTindakanHtml(p) : ketOrderHtml(p)) + '</td>' : '') + '<td class="dpk-c">' + aksiHtml(p) + '</td></tr>';
                 }).join('') + '</tbody></table></div>';
             var kartu = '<div class="dpk-mob">' + pg.map(function (p) {
                 return '<div class="dpk-pcard">' + (p.order ? '<div class="dpk-sub" style="margin-bottom:2px;">' + esc(p.order) + (p.tanggal_order ? ' &middot; ' + esc(p.tanggal_order) : '') + '</div>' : '') + nomorKontrakHtml(p) + '<span class="dpk-tag">' + esc(namaLayanan(p)) + '</span>' +
@@ -1064,7 +1169,7 @@
         /* ---------- Unduh Word / PDF: lewat fetch supaya kegagalan tampil sebagai pesan, bukan halaman error ---------- */
         function unduhBerkas(id, fmt) {
             var pdf = fmt === 'pdf';
-            return fetch(BASE + '/pks/' + id + '/' + (pdf ? 'pdf' : 'unduh'), { credentials: 'same-origin' }).then(function (r) {
+            return fetch(BASE + '/pks/o/' + id + '/' + (pdf ? 'pdf' : 'unduh'), { credentials: 'same-origin' }).then(function (r) {
                 if (pdf && r.status === 501) { var e = new Error('PDF otomatis belum tersedia'); e.kode = 'tanpa_pdf'; throw e; }
                 var tipe = r.headers.get('Content-Type') || '';
                 if (!r.ok || tipe.indexOf(pdf ? 'pdf' : 'wordprocessingml') === -1) {
@@ -1267,8 +1372,12 @@
                 $('dpkBerkasList').innerHTML = '<div class="dpk-bk-info"><i class="bi bi-folder2-open" style="font-size:26px"></i>Berkas order untuk PO Sertifikasi dilihat di modul Sertifikasi.</div>';
                 return;
             }
+            if (!p.po_id) {
+                $('dpkBerkasList').innerHTML = '<div class="dpk-bk-info"><i class="bi bi-folder2-open" style="font-size:26px"></i>PO untuk order ini belum diterbitkan. Berkas order (surat penawaran, bukti persetujuan) dibuka dari halaman Detail Order.</div>';
+                return;
+            }
             $('dpkBerkasList').innerHTML = '<div class="dpk-bk-load"><span class="dpk-spin"></span>Memuat berkas PO...</div>';
-            fetch(BASE + '/po-humas/' + p.id + '/berkas', { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+            fetch(BASE + '/po-humas/' + p.po_id + '/berkas', { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
                 .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
                 .then(function (x) {
                     if (no !== berkasSeq) { return; }
@@ -1305,15 +1414,17 @@
             $('dpkSlK').textContent = draf ? 'Draf PKS' : 'PKS selesai';
             $('dpkSlNo').textContent = p.nomor_pks || (draf ? 'Draf PKS' : '');
             $('dpkSlSub').textContent = p.mitra + (!draf && p.selesai_at ? ' · Selesai ' + tglPendek(p.selesai_at) : '');
-            $('dpkSlLanjut').href = BASE + '/pks/' + p.id + '/form';   // Edit PKS (draf maupun selesai): tombol di dock bawah slide
+            $('dpkSlLanjut').href = BASE + '/pks/o/' + p.id + '/form';   // Edit PKS (draf maupun selesai): tombol di dock bawah slide
             $('dpkSlLanjut').classList.toggle('pri', draf);            // draf: Edit PKS jadi tombol utama; selesai: Unduh yang utama
             $('dpkDockHint').textContent = draf ? 'Draf PKS belum selesai. Lanjutkan pengisian lewat Edit PKS.' : 'Ada yang perlu diperbaiki? Gunakan Edit PKS.';
+            $('dpkSlLanjut').hidden = LIHAT;   // hanya lihat: tanpa tombol Edit PKS
+            if (LIHAT) { $('dpkDockHint').textContent = 'Anda hanya bisa melihat dan mengunduh PKS ini.'; }
             var ft = $('dpkSl').querySelector('.dpk-sl-foot'); if (ft) { ft.style.display = draf ? 'none' : ''; }   // draf belum bisa diunduh
             $('dpkSlAlur').innerHTML = pksAlurHtml(pksAlurData(p));   // alur waktu: didisposisi > dibuka > dibuat
             gambarBerkas(p);
             tutupMenu();
             $('dpkSlLoad').classList.remove('off');
-            $('dpkSlFrame').src = BASE + '/pks/' + p.id + '/form?embed=1&lihat=1';
+            $('dpkSlFrame').src = BASE + '/pks/o/' + p.id + '/form?embed=1&lihat=1';
             $('dpkSl').classList.add('on'); $('dpkSl').setAttribute('aria-hidden', 'false');
             $('dpkScrim').classList.add('on');
             document.body.style.overflow = 'hidden';
@@ -1485,6 +1596,56 @@
             toastTimer = setTimeout(function () { t.classList.remove('show'); }, galat ? 7000 : 4200);
         }
 
+        /* ---------- Unggah PKS yang sudah ditandatangani (PDF) ---------- */
+        var TTD_MAKS = 30 * 1024 * 1024, ttdUrl = null;
+        function namaTtd(pt) {   /* sama dengan server: pks_PT_Nama_Perusahaan.pdf */
+            var m = String(pt || '').trim().match(/^(PT|CV)\.?\s+(.*)$/i), d = m ? m[1].toUpperCase() + ' ' : '';
+            var s = (d + (m ? m[2] : String(pt || '')).trim()).replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+            return 'pks_' + (s || 'dokumen').slice(0, 100) + '.pdf';
+        }
+        function ukuranTtd(b) { return b >= 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
+        function cariPks(id) { for (var i = 0; i < DATA.length; i++) { if (String(DATA[i].id) === String(id)) { return DATA[i]; } } return null; }
+        function tutupTtd() { if (ttdUrl) { URL.revokeObjectURL(ttdUrl); ttdUrl = null; } var m = $('dpkTtdMod'); if (m && m.parentNode) { m.parentNode.removeChild(m); } }
+        function pilihTtd(id) {
+            var inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.pdf,application/pdf';
+            inp.onchange = function () { if (inp.files && inp.files[0]) { periksaTtd(id, inp.files[0]); } };
+            inp.click();
+        }
+        function periksaTtd(id, file) {
+            var r = cariPks(id); if (!r) { return; }
+            tutupTtd();
+            var pdf = /\.pdf$/i.test(file.name) || file.type === 'application/pdf';
+            var galat = !pdf ? 'Berkas harus berformat PDF. Yang kamu pilih: ' + file.name + '.' : (file.size > TTD_MAKS ? 'Ukuran berkas ' + ukuranTtd(file.size) + ' melebihi batas 30 MB.' : '');
+            ttdUrl = galat ? null : URL.createObjectURL(file);
+            var baru = namaTtd(r.mitra), noPks = r.nomor_pks || '-';
+            var info = '<dl class="ttd-dl"><dt>Perusahaan</dt><dd>' + esc(r.mitra || '-') + '</dd><dt>Nomor PKS</dt><dd>' + esc(noPks) + '</dd><dt>Berkas dipilih</dt><dd>' + esc(file.name) + ' (' + ukuranTtd(file.size) + ')</dd></dl>';
+            var timpa = r.url_pks_ttd ? '<div class="ttd-wn">PKS ini sudah punya dokumen ditandatangani (<b>' + esc(r.pks_ttd_nama || 'file sebelumnya') + '</b>). Kalau disimpan, dokumen lama akan diganti.</div>' : '';
+            var simpanSbg = '<div class="ttd-ok"><b>Akan disimpan sebagai</b><code>' + esc(baru) + '</code></div>';
+            var kiri = galat ? '<div class="ttd-er">' + esc(galat) + '</div>' : '<div class="ttd-pv"><div class="ttd-fb"><b>Pratinjau PDF</b><span>' + esc(file.name) + '</span></div><iframe title="Pratinjau dokumen" src="' + ttdUrl + '#toolbar=0"></iframe></div>';
+            var el = document.createElement('div'); el.id = 'dpkTtdMod'; el.className = 'ttd-bk';
+            el.innerHTML = '<div class="ttd-md" role="dialog" aria-modal="true" aria-label="Periksa dokumen ditandatangani"><div class="ttd-mh"><div><h3>Periksa dokumen ditandatangani</h3><p>Cek dulu sebelum disimpan ke PKS ' + esc(noPks) + '</p></div><button type="button" class="ttd-x" data-t aria-label="Tutup">&times;</button></div>' +
+                '<div class="ttd-mb"><div class="ttd-two"><div>' + kiri + '</div><div>' + info + timpa + (galat ? '' : simpanSbg) + '</div></div></div>' +
+                '<div class="ttd-mf"><span class="ttd-sp" data-sp>Setelah disimpan, nama file mengikuti nama perusahaan.</span><button type="button" class="ttd-b" data-t>Batal</button><button type="button" class="ttd-b" data-ulang>Pilih ulang</button><button type="button" class="ttd-b pri" data-simpan' + (galat ? ' disabled' : '') + '>Simpan</button></div></div>';
+            document.body.appendChild(el);
+            el.addEventListener('click', function (e) {
+                if (e.target === el || e.target.closest('[data-t]')) { tutupTtd(); return; }
+                if (e.target.closest('[data-ulang]')) { tutupTtd(); pilihTtd(id); return; }
+                var sv = e.target.closest('[data-simpan]');
+                if (!sv || sv.disabled) { return; }
+                sv.disabled = true; sv.textContent = 'Menyimpan...';
+                var sp = el.querySelector('[data-sp]'); sp.innerHTML = '<div class="ttd-prog"><i></i></div>';
+                var fd = new FormData(); fd.append('csrf_token', CSRF); fd.append('file_pks', file);
+                fetch(BASE + '/pks/o/' + r.id + '/ttd', { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+                    .then(function (res) { return res.json().catch(function () { return { ok: false, pesan: 'Respons server tidak terbaca (kode ' + res.status + ').' }; }); })
+                    .then(function (j) {
+                        if (j && j.ok) { r.pks_ttd_lacak = true; r.pks_ttd_nama = j.file; r.url_pks_ttd = j.url; r.pks_ttd_at = j.waktu || ''; tutupTtd(); render(); toast('Tersimpan sebagai ' + j.file); }
+                        else { sv.disabled = false; sv.textContent = 'Simpan'; sp.innerHTML = '<span style="color:#b91c1c;font-weight:600;">' + esc((j && j.pesan) || 'Gagal menyimpan dokumen.') + '</span>'; }
+                    })
+                    .catch(function () { sv.disabled = false; sv.textContent = 'Simpan'; sp.innerHTML = '<span style="color:#b91c1c;font-weight:600;">Gagal terhubung ke server. Coba lagi.</span>'; });
+            });
+        }
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('dpkTtdMod')) { tutupTtd(); } });
+
         function reset() {
             S.q = ''; S.lay = ''; S.mode = 'bulan'; S.bln = BLN0; S.thn = THN0; S.db = BLN0; S.dt = THN0; S.sb = BLN0; S.st = THN0; S.hal = 1;
             $('dpkCari').value = ''; $('dpkLay').value = '';
@@ -1500,6 +1661,7 @@
             if (!e.target.closest('#dpkPerWrap')) { bukaPer(false); }
             if (e.target.closest('#dpkPerBtn')) { bukaPer($('dpkPerPanel').hidden); return; }
             if ((el = e.target.closest('[data-pm]'))) { S.mode = el.getAttribute('data-pm'); S.hal = 1; render(); return; }
+            if ((el = e.target.closest('[data-ttd]'))) { pilihTtd(el.getAttribute('data-ttd')); return; }
             if ((el = e.target.closest('[data-tab]'))) { tab = el.getAttribute('data-tab'); S.hal = 1; render(); return; }
             if ((el = e.target.closest('button[data-kartu]'))) { tab = el.getAttribute('data-kartu'); S.hal = 1; render(); return; }
             if ((el = e.target.closest('.dpk-jump-go'))) { lompatHalaman(el.closest('.dpk-jump')); return; }
@@ -1556,8 +1718,66 @@
 
         terapkanKertas();
         isiFilter();
-        if (!/[?&]tab=/.test(window.location.search) && jml(dasar(), 'baru') === 0) { tab = 'semua'; }   // tidak ada kontrak baru yang perlu diproses: langsung buka tab Semua
+        if (LIHAT && (tab === 'tindakan' || tab === 'baru' || tab === 'draft')) { tab = 'berjalan'; }
+        if (!/[?&]tab=/.test(window.location.search) && jml(dasar(), 'tindakan') === 0) { tab = 'berjalan'; }   // tidak ada tindakan: langsung buka tab Sedang Berjalan (sama seperti Daftar PO)
         render();
         if (PESAN_AWAL) { toast(PESAN_AWAL); }
+    })();
+    </script>
+    <script>
+    (function () {
+        /* Menu "Perlu Tindakan" (sama dengan Daftar PO): di perangkat dengan kursor, menu turun sendiri saat kursor diarahkan ke tab; klik tab = pindah ke "Semua".
+           Di layar sentuh klik tab membuka / menutup menu. Memilih salah satu pindah ke tab itu. */
+        var bisaHover = !!(window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches);
+        var tmTutup = null, tahan = false;
+        function tutup() {
+            clearTimeout(tmTutup);
+            Array.prototype.forEach.call(document.querySelectorAll('.po-dd.open'), function (d) {
+                d.classList.remove('open');
+                var b = d.querySelector('.po-dd-btn'); if (b) { b.setAttribute('aria-expanded', 'false'); }
+            });
+        }
+        function buka(d) {
+            var b = d.querySelector('.po-dd-btn'), m = d.querySelector('.po-dd-menu');
+            if (!b || !m) { return; }
+            var r = b.getBoundingClientRect();
+            m.style.top = (r.bottom + 4) + 'px'; m.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 258)) + 'px';
+            d.classList.add('open'); b.setAttribute('aria-expanded', 'true');
+            m.style.left = Math.max(8, Math.min(r.left, window.innerWidth - Math.max(m.offsetWidth, 250) - 8)) + 'px';
+        }
+        document.addEventListener('mouseover', function (e) {
+            if (!bisaHover || tahan) { return; }
+            var d = e.target.closest ? e.target.closest('.po-dd') : null;
+            if (!d) { return; }
+            clearTimeout(tmTutup);
+            if (!d.classList.contains('open')) { tutup(); buka(d); }
+        });
+        document.addEventListener('mouseout', function (e) {
+            if (!bisaHover) { return; }
+            var d = e.target.closest ? e.target.closest('.po-dd.open') : null;
+            if (d && !(e.relatedTarget && d.contains(e.relatedTarget))) {
+                clearTimeout(tmTutup);
+                tmTutup = setTimeout(tutup, 180);
+            }
+        });
+        document.addEventListener('mousemove', function (e) {
+            if (tahan && !(e.target.closest && e.target.closest('.po-dd'))) { tahan = false; }
+        });
+        document.addEventListener('click', function (e) {
+            var b = e.target.closest ? e.target.closest('.po-dd-btn') : null;
+            if (b) {
+                if (bisaHover) { tutup(); tahan = true; return; }   // kursor: klik tab = ke "Semua"
+                e.preventDefault(); e.stopPropagation();            // layar sentuh: klik membuka / menutup menu
+                var d = b.closest('.po-dd'), terbuka = d.classList.contains('open');
+                tutup();
+                if (!terbuka) { buka(d); }
+                return;
+            }
+            if (e.target.closest && e.target.closest('.po-dd-item')) { tahan = true; setTimeout(tutup, 0); return; }
+            if (!(e.target.closest && e.target.closest('.po-dd-menu'))) { tutup(); }
+        }, true);
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { tutup(); } });
+        window.addEventListener('resize', tutup);
+        window.addEventListener('scroll', tutup, true);
     })();
     </script>

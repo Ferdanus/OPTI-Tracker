@@ -60,31 +60,36 @@ class BerkasAkhir
             $hasil[] = $pd;
         }
 
-        // ---- 1. Kontrak (PKS) buatan Humas
+        // ---- 1. Kontrak (PKS) buatan Humas. PKS per order (dibuat sesudah Surat Penawaran DEAL, bisa sebelum PO); penanda lama di PO tetap dibaca.
         $po = ($poId > 0) ? self::baris($db, 'SELECT kontrak_dibuat_at, kontrak_nomor, kontrak_dibuat_oleh_nama FROM po_kegiatan WHERE id = ? LIMIT 1', array(1 => $poId)) : array();
-        $pks = self::baru('pks', 'Kontrak (PKS)', 'bi-journal-text', 'primary', 'Perjanjian Kerja Sama yang dibuat Humas dari PO ini', 'Belum Dibuat');
-        $tglPks = self::tglOk(isset($po['kontrak_dibuat_at']) ? $po['kontrak_dibuat_at'] : '');
-        if ($tglPks !== '' && $poId > 0) {
+        $kp = array();
+        if ($orderId > 0) {
+            try { \PksKontrakController::pastikanSkema($db); } catch (\Throwable $e) {}
+            $kp = self::baris($db, "SELECT nomor_pks, selesai_at, updated_at FROM pks_kontrak WHERE order_id = ? AND status = 'selesai' ORDER BY id DESC LIMIT 1", array(1 => $orderId));
+        }
+        $pks = self::baru('pks', 'Kontrak (PKS)', 'bi-journal-text', 'primary', 'Perjanjian Kerja Sama yang dibuat Humas setelah penawaran deal', 'Belum Dibuat');
+        $tglPks = !empty($kp) ? self::tglOk(!empty($kp['selesai_at']) ? $kp['selesai_at'] : (isset($kp['updated_at']) ? $kp['updated_at'] : '')) : self::tglOk(isset($po['kontrak_dibuat_at']) ? $po['kontrak_dibuat_at'] : '');
+        if ($tglPks !== '' && ($orderId > 0 || $poId > 0)) {
             $pks['ada'] = true;
-            $pks['url'] = ($urlPks !== '') ? $urlPks : ($base . '/pks/' . $poId . '/form?lihat=1');
+            $pks['url'] = ($urlPks !== '') ? $urlPks : ($orderId > 0 ? ($base . '/pks/o/' . $orderId . '/form?lihat=1') : ($base . '/pks/' . $poId . '/form?lihat=1'));
             $pks['url_unduh'] = ($urlPks !== '' && substr($urlPks, -6) === '/unduh') ? $urlPks : null;
-            $pks['nomor'] = (string) (isset($po['kontrak_nomor']) ? $po['kontrak_nomor'] : '');
+            $pks['nomor'] = (string) (!empty($kp['nomor_pks']) ? $kp['nomor_pks'] : (isset($po['kontrak_nomor']) ? $po['kontrak_nomor'] : ''));
             $pks['tanggal'] = $tglPks;
-            $pks['pengirim'] = (string) (isset($po['kontrak_dibuat_oleh_nama']) ? $po['kontrak_dibuat_oleh_nama'] : '');
+            $pks['pengirim'] = (string) (isset($po['kontrak_dibuat_oleh_nama']) && $po['kontrak_dibuat_oleh_nama'] !== '' ? $po['kontrak_dibuat_oleh_nama'] : 'Humas');
             $pks['badge'] = 'PKS Telah Dibuat';
             $pks['ket'] = 'Perjanjian Kerja Sama telah dibuat Humas dan siap dilihat.';
         } else {
-            $pks['ket'] = 'Kontrak (PKS) dibuat Humas setelah PO diverifikasi Tim Mitra.';
+            $pks['ket'] = 'Kontrak (PKS) dibuat Humas setelah penawaran deal.';
         }
         $hasil[] = $pks;
 
-        // ---- 2. PKS bertanda tangan (diunggah Tim Mitra)
-        $kt = ($poId > 0) ? self::baris($db, 'SELECT pks_ttd_file, pks_ttd_nama_file, pks_ttd_at, pks_ttd_oleh_nama FROM pks_kontrak WHERE po_id = ? LIMIT 1', array(1 => $poId)) : array();
+        // ---- 2. PKS bertanda tangan (diunggah Tim Mitra / Humas)
+        $kt = ($orderId > 0) ? self::baris($db, 'SELECT pks_ttd_file, pks_ttd_nama_file, pks_ttd_at, pks_ttd_oleh_nama FROM pks_kontrak WHERE order_id = ? ORDER BY (status = \'selesai\') DESC, id DESC LIMIT 1', array(1 => $orderId)) : array();
         $ttd = self::baru('pks_ttd', 'PKS Bertanda Tangan Mitra', 'bi-pen-fill', 'success', 'PKS yang sudah ditandatangani klien, diunggah Tim Mitra', 'Belum Diunggah');
         if (!empty($kt['pks_ttd_file']) && $bolehTtd) {
             $ttd['ada'] = true;
-            $ttd['url'] = $base . '/pks-mitra/' . $poId . '/ttd';
-            $ttd['url_unduh'] = $base . '/pks-mitra/' . $poId . '/ttd?unduh=1';
+            $ttd['url'] = $base . '/pks-mitra/o/' . $orderId . '/ttd';
+            $ttd['url_unduh'] = $base . '/pks-mitra/o/' . $orderId . '/ttd?unduh=1';
             $ttd['file_name'] = (string) $kt['pks_ttd_nama_file'];
             $ttd['tanggal'] = self::tglOk(isset($kt['pks_ttd_at']) ? $kt['pks_ttd_at'] : '');
             $ttd['pengirim'] = (string) (isset($kt['pks_ttd_oleh_nama']) ? $kt['pks_ttd_oleh_nama'] : '');
@@ -96,7 +101,7 @@ class BerkasAkhir
         $hasil[] = $ttd;
 
         // ---- 3. Laporan Akhir (PDF)
-        $o = ($orderId > 0) ? self::baris($db, 'SELECT laporan_akhir_file, laporan_akhir_nama, laporan_akhir_selesai_at, laporan_akhir_selesai_oleh FROM order_layanan WHERE id = ? LIMIT 1', array(1 => $orderId)) : array();
+        $o = ($orderId > 0) ? self::baris($db, 'SELECT laporan_akhir_file, laporan_akhir_nama, laporan_akhir_selesai_at, laporan_akhir_selesai_oleh, laporan_akhir_ttd_file, laporan_akhir_ttd_nama, laporan_akhir_ttd_at, laporan_akhir_ttd_oleh FROM order_layanan WHERE id = ? LIMIT 1', array(1 => $orderId)) : array();
         $la = self::baru('laporan_akhir', 'Laporan Akhir', 'bi-journal-check', 'amber', 'Laporan hasil pekerjaan (PDF) yang diunggah Ketua Tim / Ketua Pelaksana', 'Belum Diunggah');
         $laFile = trim((string) (isset($o['laporan_akhir_file']) ? $o['laporan_akhir_file'] : ''));
         $laPath = dirname(__DIR__, 2) . '/storage/laporan_akhir/' . $laFile;
@@ -113,6 +118,24 @@ class BerkasAkhir
             $la['ket'] = 'Laporan akhir belum diunggah (wajib diunggah sebelum order bisa diselesaikan).';
         }
         $hasil[] = $la;
+
+        // ---- 3b. Laporan Akhir yang sudah ditandatangani (menyusul, PDF)
+        $laT = self::baru('laporan_akhir_ttd', 'Laporan Akhir (sudah TTD)', 'bi-pen', 'amber', 'Laporan akhir yang sudah ditandatangani (PDF), diunggah menyusul setelah order selesai', 'Belum Diunggah');
+        $laTFile = trim((string) (isset($o['laporan_akhir_ttd_file']) ? $o['laporan_akhir_ttd_file'] : ''));
+        $laTPath = dirname(__DIR__, 2) . '/storage/laporan_akhir/' . $laTFile;
+        if ($laTFile !== '' && basename($laTFile) === $laTFile && is_file($laTPath)) {
+            $laT['ada'] = true;
+            $laT['url'] = $base . '/order/' . $orderId . '/laporan-akhir/ttd';
+            $laT['url_unduh'] = $laT['url'] . '?unduh=1';
+            $laT['file_name'] = (string) (!empty($o['laporan_akhir_ttd_nama']) ? $o['laporan_akhir_ttd_nama'] : $laTFile);
+            $laT['tanggal'] = self::tglOk(isset($o['laporan_akhir_ttd_at']) ? $o['laporan_akhir_ttd_at'] : '');
+            $laT['pengirim'] = (string) (isset($o['laporan_akhir_ttd_oleh']) ? $o['laporan_akhir_ttd_oleh'] : '');
+            $laT['badge'] = 'Sudah di TTD';
+            $laT['ket'] = 'Laporan akhir yang sudah ditandatangani telah diunggah.';
+        } else {
+            $laT['ket'] = 'Laporan akhir yang sudah ditandatangani belum diunggah (boleh menyusul).';
+        }
+        $hasil[] = $laT;
 
         // ---- 4. BAST (Word, tersedia setelah diterbitkan)
         $b = ($orderId > 0) ? self::baris($db, 'SELECT nomor_bast, tanggal_bast, status_bast FROM opti_bast WHERE order_id = ? ORDER BY id DESC LIMIT 1', array(1 => $orderId)) : array();

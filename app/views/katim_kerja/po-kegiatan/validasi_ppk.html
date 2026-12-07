@@ -813,7 +813,7 @@
         <div class="card border-0 shadow-sm overflow-hidden mb-4">
             <div class="filter-tabs-wrapper">
                 <div class="d-flex align-items-center gap-2 flex-wrap" id="rvwTabs">
-                    <button type="button" class="po-tab filter-tab-pill" data-tab="semua"><i class="bi bi-list-ul"></i>Semua <span class="count-chip" id="countSemua">0</span></button>
+                    <button type="button" class="po-tab filter-tab-pill" data-tab="berjalan"><i class="bi bi-hourglass-split"></i>Sedang Berjalan <span class="count-chip" id="countBerjalan">0</span></button>
                     <div class="rvw-dd" id="rvwDd">
                         <button type="button" class="po-tab filter-tab-pill active rvw-dd-btn" data-tab="perlu" aria-haspopup="menu" aria-expanded="false"><span class="rvw-dot sm" id="dotPerlu" hidden></span><i class="bi bi-exclamation-circle"></i>Perlu Tindakan <span class="count-chip chip-danger" id="countPerlu">0</span> <span class="rvw-dd-sub" id="rvwDdSub" hidden></span><i class="bi bi-chevron-down rvw-dd-caret"></i></button>
                         <div class="rvw-dd-menu" role="menu" aria-label="Jenis tindakan">
@@ -823,9 +823,9 @@
                             <button type="button" role="menuitem" class="rvw-dd-item" data-sub="aju"><i class="bi bi-pencil-square"></i>Ajuan Perbaikan <span class="count-chip" id="countSubAju">0</span></button>
                         </div>
                     </div>
-                    <button type="button" class="po-tab filter-tab-pill" data-tab="berjalan"><i class="bi bi-hourglass-split"></i>Sedang Berjalan <span class="count-chip" id="countBerjalan">0</span></button>
                     <button type="button" class="po-tab filter-tab-pill" data-tab="aktif"><i class="bi bi-check2-circle"></i>PO Aktif <span class="count-chip" id="countAktif">0</span></button>
                     <button type="button" class="po-tab filter-tab-pill" data-tab="selesai"><i class="bi bi-patch-check"></i>PO Selesai <span class="count-chip" id="countSelesai">0</span></button>
+                    <button type="button" class="po-tab filter-tab-pill" data-tab="semua"><i class="bi bi-list-ul"></i>Semua <span class="count-chip" id="countSemua">0</span></button>
                 </div>
             </div>
             <div id="rvwList"></div>
@@ -2469,7 +2469,7 @@
         tab = 'perlu';
         isiOpsiFilter();
         renderAll();
-        if (!SOLO && !dasarTab('perlu').length) { pilihTab('semua'); }   // tidak ada yang perlu ditindak: langsung buka tab Semua
+        if (!SOLO && !dasarTab('perlu').length) { pilihTab('berjalan'); }   // tidak ada yang perlu ditindak: langsung buka tab Sedang Berjalan (sama seperti Daftar PO role lain)
         if (SOLO) {
             if (SOLO_ID && rowOf(SOLO_ID)) { openSheet(SOLO_ID); (function () { var o = window.__poPh; if (o && o.tunda) { o.kirim = function () { kabariInduk('siap'); }; if (o.sudah) { o.kirim(); } else { setTimeout(window.__poDokSiap, 10000); } } else { kabariInduk('siap'); } })(); }
             else { kabariInduk('tutup'); }

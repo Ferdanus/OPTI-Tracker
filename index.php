@@ -149,6 +149,10 @@ $f3->route('POST /order/@id/laporan-akhir/unggah', 'LaporanAkhirController->ungg
 $f3->route('POST /order/@id/laporan-akhir/hapus', 'LaporanAkhirController->hapus');
 $f3->route('POST /order/@id/laporan-akhir/selesai', 'LaporanAkhirController->selesai');
 $f3->route('GET /order/@id/laporan-akhir', 'LaporanAkhirController->lihat');
+// Laporan akhir yang sudah ditandatangani (menyusul setelah laporan belum TTD diunggah)
+$f3->route('POST /order/@id/laporan-akhir/ttd/unggah', 'LaporanAkhirController->unggahTtd');
+$f3->route('POST /order/@id/laporan-akhir/ttd/hapus', 'LaporanAkhirController->hapusTtd');
+$f3->route('GET /order/@id/laporan-akhir/ttd', 'LaporanAkhirController->lihatTtd');
 // ===== LAPORAN AKHIR (selesai) =====
 
 $f3->route('GET /dashboard', 'DashboardOptiController->index');
@@ -520,14 +524,7 @@ $f3->route('POST /po-kegiatan/@id/catatan/@nid', 'PoReviewController->catatanAks
 $f3->route('POST /po-kegiatan/@id/minta-revisi', 'PoReviewController->mintaRevisi');
 $f3->route('POST /po-kegiatan/@id/kirim-revisi', 'PoReviewController->kirimRevisi');
 $f3->route('POST /po-kegiatan/@id/setujui', 'PoReviewController->setujui');
-$f3->route('POST /po-kegiatan/@id/libatkan-pjt', 'PoReviewController->libatkanPjt');   // Ketua Tim melibatkan PJT Lingkungan
-$f3->route('POST /po-kegiatan/@id/tarik-pjt', 'PoReviewController->tarikPjt');
-$f3->route('POST /po-kegiatan/@id/pjt-acc', 'PoReviewController->pjtAcc');   // PJT: ACC
-$f3->route('POST /po-kegiatan/@id/pjt-masukan', 'PoReviewController->pjtMasukan');
-$f3->route('POST /po-kegiatan/@id/pjt-catatan', 'PoReviewController->pjtCatatanTambah');   // PJT: tambah catatan per bagian (draf)
-$f3->route('POST /po-kegiatan/@id/pjt-catatan/@nid', 'PoReviewController->pjtCatatanHapus');   // PJT: hapus draf catatannya   // PJT: kirim masukan ke Ketua Tim
 $f3->route('GET /po-kegiatan/@id/baseline', 'PoReviewController->baseline');   // salinan PO terakhir yang ditinjau pengguna (tanda merah perubahan)
-$f3->route('POST /po-kegiatan/@id/pjt-tinjau', 'PoReviewController->tinjauPjt');   // Ketua Tim: masukan PJT sudah ditinjau
 $f3->route('POST /po-kegiatan/@id/buka-kembali', 'PoReviewController->bukaKembali');
 $f3->route('GET /po-kegiatan/@id/po-ttd', 'PoReviewController->lihatPoTtd');   // tab PO TTD di slide Ketua Tim / Ketua Pelaksana
 $f3->route('GET /po-kegiatan/@id/po-ttd-mitra', 'PoValidasiMitraController->lihatPoTtd');   // tab PO TTD di slide Tim Mitra
@@ -587,6 +584,14 @@ $f3->route('GET /petunjuk-operasional/sertifikasi/@id/lihat', 'petunjuk_operasio
 $f3->route('POST /petunjuk-operasional/sertifikasi/@id/baca', 'petunjuk_operasional\PoSertifikasiController->baca');
 $f3->route('POST /petunjuk-operasional/sertifikasi/@id/update', 'petunjuk_operasional\PoSertifikasiController->update');
 $f3->route('GET /petunjuk-operasional/pendampingan/create', 'petunjuk_operasional\PoPendampinganController->create');
+$f3->route('POST /petunjuk-operasional/pendampingan/simpan', 'petunjuk_operasional\PoPendampinganController->simpan');
+$f3->route('GET /petunjuk-operasional/pendampingan/@id/edit', 'petunjuk_operasional\PoPendampinganController->edit');
+$f3->route('GET /petunjuk-operasional/pendampingan/@id/lihat', 'petunjuk_operasional\PoPendampinganController->lihat');
+$f3->route('POST /petunjuk-operasional/pendampingan/@id/update', 'petunjuk_operasional\PoPendampinganController->update');
+$f3->route('GET /petunjuk-operasional/pendampingan/surat-keluar', 'petunjuk_operasional\PoPendampinganController->daftarSurat');          // arsip surat keluar sekretariat yang belum diklaim (JSON)
+$f3->route('POST /petunjuk-operasional/pendampingan/surat-keluar/klaim', 'petunjuk_operasional\PoPendampinganController->klaimSurat');     // klaim surat penawaran untuk satu order pendampingan
+$f3->route('POST /petunjuk-operasional/pendampingan/surat-keluar/batal', 'petunjuk_operasional\PoPendampinganController->batalKlaimSurat'); // batal klaim
+$f3->route('GET /petunjuk-operasional/pendampingan/order', 'petunjuk_operasional\PoPendampinganController->daftarOrder');   // daftar order pendampingan (tb_arsip_pelatihan) untuk modal pilih order (JSON)
 $f3->route('GET /petunjuk-operasional/konsultasi/create', 'petunjuk_operasional\PoKonsultasiController->create');
 $f3->route('GET /petunjuk-operasional/inspeksi/create', 'petunjuk_operasional\PoInspeksiController->create');
 $f3->route('GET /petunjuk-operasional/uji-profisiensi/create', 'petunjuk_operasional\PoUjiProfisiensiController->create');
@@ -677,6 +682,7 @@ $f3->route('POST /push/unsubscribe', 'PushController->unsubscribe');
 $f3->route('GET /pks',               'PksKontrakController->index');
 $f3->route('GET /pks/@id/form',      'PksKontrakController->form');
 $f3->route('GET /pks/@id/po-ttd',    'PksKontrakController->poTtd');       // slide "Lihat PO": PO bertanda tangan milik kontrak ini
+$f3->route('POST /pks/@id/ttd',      'PksKontrakController->unggahTtd');   // Humas mengunggah PKS yang sudah ditandatangani (PDF) dari daftar PKS
 $f3->route('POST /pks/@id/baca',     'PksKontrakController->baca');        // Humas membuka "Lihat PO" di daftar PKS: catat waktu baca (dipakai Map Kendali)
 $f3->route('GET /pks/@id/cek-nomor', 'PksKontrakController->cekNomor');   // cek bentrok nomor urut (urut + bulan + tahun) saat mengetik
 $f3->route('POST /pks/@id/simpan',   'PksKontrakController->simpan');
@@ -685,6 +691,18 @@ $f3->route('GET /pks/@id/unduh',     'PksKontrakController->unduh');
 $f3->route('GET /pks/@id/pdf',       'PksKontrakController->pdf');
 $f3->route('GET /pks/@id/logo',      'PksKontrakController->logo');
 $f3->route('POST /pks/@id/logo-link', 'PksKontrakController->logoLink');   // ambil logo klien dari link gambar
+// Rute BARU: @id = id ORDER (PKS dibuat sesudah Surat Penawaran DEAL, sebelum PO). Rute lama di atas (@id = id PO) tetap jalan untuk tautan di halaman PO.
+$f3->route('GET /pks/o/@id/form',      'PksKontrakController->form');
+$f3->route('GET /pks/o/@id/po-ttd',    'PksKontrakController->poTtd');       // slide "Lihat PO": PO bertanda tangan milik kontrak ini
+$f3->route('POST /pks/o/@id/ttd',      'PksKontrakController->unggahTtd');   // Humas mengunggah PKS yang sudah ditandatangani (PDF) dari daftar PKS
+$f3->route('POST /pks/o/@id/baca',     'PksKontrakController->baca');        // Humas membuka "Lihat PO" di daftar PKS: catat waktu baca (dipakai Map Kendali)
+$f3->route('GET /pks/o/@id/cek-nomor', 'PksKontrakController->cekNomor');   // cek bentrok nomor urut (urut + bulan + tahun) saat mengetik
+$f3->route('POST /pks/o/@id/simpan',   'PksKontrakController->simpan');
+$f3->route('POST /pks/o/@id/selesai',  'PksKontrakController->selesai');
+$f3->route('GET /pks/o/@id/unduh',     'PksKontrakController->unduh');
+$f3->route('GET /pks/o/@id/pdf',       'PksKontrakController->pdf');
+$f3->route('GET /pks/o/@id/logo',      'PksKontrakController->logo');
+$f3->route('POST /pks/o/@id/logo-link', 'PksKontrakController->logoLink');   // ambil logo klien dari link gambar
 
 // pks-mitra (menu PKS untuk Tim Mitra: lihat/cetak PKS dari Humas, upload PKS bertanda tangan klien)
 $f3->route('GET /pks-mitra',                'PksMitraController->index');
@@ -692,6 +710,10 @@ $f3->route('POST /pks-mitra/@id/baca',      'PksMitraController->baca');      //
 $f3->route('POST /pks-mitra/@id/cetak',     'PksMitraController->cetak');     // PKS dicetak / diunduh (sekali)
 $f3->route('POST /pks-mitra/@id/upload',    'PksMitraController->upload');    // PKS bertanda tangan klien (PDF, atau foto digabung jadi PDF)
 $f3->route('GET /pks-mitra/@id/ttd',        'PksMitraController->ttd');       // buka / unduh PKS bertanda tangan
+$f3->route('POST /pks-mitra/o/@id/baca',    'PksMitraController->baca');      // rute baru: @id = id ORDER
+$f3->route('POST /pks-mitra/o/@id/cetak',   'PksMitraController->cetak');
+$f3->route('POST /pks-mitra/o/@id/upload',  'PksMitraController->upload');
+$f3->route('GET /pks-mitra/o/@id/ttd',      'PksMitraController->ttd');
 
 // Alamat lama /kontrak diarahkan ke /pks (query string ikut dibawa: ?tab=..., ?pesan=...).
 // Hanya rute milik halaman PKS; rute KontrakController lama (/kontrak/tambah, /kontrak/@id/edit, dst.) tidak disentuh.

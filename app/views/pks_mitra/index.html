@@ -275,7 +275,7 @@
         if (jenis === 'baca' && r.baca) { return Promise.resolve(); }
         if (jenis === 'cetak' && r.cetak) { return Promise.resolve(); }
         var fd = new FormData(); fd.append('csrf_token', CSRF);
-        return fetch(BASE + '/pks-mitra/' + id + '/' + jenis, { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+        return fetch(BASE + '/pks-mitra/o/' + id + '/' + jenis, { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
             .then(function (x) { return x.json(); })
             .then(function (j) {
                 if (!j || !j.ok) { return; }
@@ -377,7 +377,7 @@
         var fd = new FormData(); fd.append('csrf_token', CSRF);
         berkas.forEach(function (f) { fd.append('file_pks_ttd[]', f, f.name); });
         var xhr = new XMLHttpRequest();
-        xhr.open('POST', BASE + '/pks-mitra/' + r.id + '/upload');
+        xhr.open('POST', BASE + '/pks-mitra/o/' + r.id + '/upload');
         xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
         xhr.upload.onprogress = function (e) {
             if (!e.lengthComputable) { return; }

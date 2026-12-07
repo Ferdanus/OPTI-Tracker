@@ -12,7 +12,7 @@
  *   mitra_dibaca_at / mitra_dibaca_oleh_nama   : Tim Mitra pertama kali membuka PKS
  *   mitra_cetak_at  / mitra_cetak_oleh_nama    : Tim Mitra pertama kali mencetak / mengunduh PKS
  *   pks_ttd_file / pks_ttd_nama_file / pks_ttd_asal / pks_ttd_at / pks_ttd_oleh_id / pks_ttd_oleh_nama : PKS bertanda tangan
- * File PKS bertanda tangan ada di storage/pks_ttd (di luar folder publik) dan dibuka lewat GET /pks-mitra/@id/ttd.
+ * File PKS bertanda tangan ada di storage/pks_ttd (di luar folder publik) dan dibuka lewat GET /pks-mitra/o/@id/ttd (@id = id order; rute lama dengan id PO tetap jalan).
  *
  * Dokumen PKS-nya sendiri (tampilan, Word, PDF) dibuka lewat route /pks/@id/... milik PksKontrakController (baca-saja untuk Tim Mitra).
  * Kompatibel PHP 7.2.
@@ -73,7 +73,7 @@ class PksMitraController extends Controller {
     /** POST /pks-mitra/@id/baca : PKS dibuka Tim Mitra (sekali). */
     public function baca($f3, $params) {
         $this->izinkan(true);
-        $poId = (int) $params['id'];
+        $poId = $this->idOrder($params);
         $k = $this->ambilPks($poId);
         if (!$k) { $this->json(['ok' => false, 'pesan' => 'PKS tidak ditemukan atau belum selesai dibuat Humas.'], 404); }
         $this->tandai($poId, false);
@@ -83,7 +83,7 @@ class PksMitraController extends Controller {
     /** POST /pks-mitra/@id/cetak : PKS dicetak / diunduh Tim Mitra (sekali; sekaligus dihitung sudah dibuka). */
     public function cetak($f3, $params) {
         $this->izinkan(true);
-        $poId = (int) $params['id'];
+        $poId = $this->idOrder($params);
         $k = $this->ambilPks($poId);
         if (!$k) { $this->json(['ok' => false, 'pesan' => 'PKS tidak ditemukan atau belum selesai dibuat Humas.'], 404); }
         $this->tandai($poId, true);
@@ -93,7 +93,7 @@ class PksMitraController extends Controller {
     /** POST /pks-mitra/@id/upload : PKS bertanda tangan klien (file_pks_ttd[] : satu PDF, atau 1-10 foto JPG/PNG). Balasan JSON. */
     public function upload($f3, $params) {
         $this->izinkan(true);
-        $poId = (int) $params['id'];
+        $poId = $this->idOrder($params);
         $k = $this->ambilPks($poId);
         if (!$k) { $this->json(['ok' => false, 'pesan' => 'PKS tidak ditemukan atau belum selesai dibuat Humas.'], 404); }
         $ordIdPks = (int) ($k['order_id'] ?? 0);
@@ -186,8 +186,8 @@ class PksMitraController extends Controller {
         $this->db->exec(
             'UPDATE pks_kontrak SET pks_ttd_file = ?, pks_ttd_nama_file = ?, pks_ttd_asal = ?, pks_ttd_at = NOW(), pks_ttd_oleh_id = ?, pks_ttd_oleh_nama = ?,
                     mitra_dibaca_at = COALESCE(mitra_dibaca_at, NOW()), mitra_dibaca_oleh_nama = COALESCE(mitra_dibaca_oleh_nama, ?), updated_at = updated_at
-              WHERE po_id = ?',
-            [1 => $disimpan, 2 => $namaTampil, 3 => $asal, 4 => $uid, 5 => $unama, 6 => $unama, 7 => $poId]
+              WHERE id = ?',
+            [1 => $disimpan, 2 => $namaTampil, 3 => $asal, 4 => $uid, 5 => $unama, 6 => $unama, 7 => (int) $k['pks_id']]
         );
         if ($sudahAda && $lama !== $disimpan && basename($lama) === $lama) { @unlink($dir . $lama); }
 
@@ -208,9 +208,9 @@ class PksMitraController extends Controller {
             $f3->error(403, 'Anda tidak punya akses ke PKS bertanda tangan.');
             return;
         }
-        $poId = (int) $params['id'];
-        try { self::pastikanKolom($this->db); } catch (\Throwable $e) {}
-        $r = $this->db->exec('SELECT pks_ttd_file, pks_ttd_nama_file, nomor_pks FROM pks_kontrak WHERE po_id = ? LIMIT 1', [1 => $poId]);
+        $poId = $this->idOrder($params);
+        try { self::pastikanKolom($this->db); \PksKontrakController::pastikanSkema($this->db); } catch (\Throwable $e) {}
+        $r = $this->db->exec('SELECT pks_ttd_file, pks_ttd_nama_file, nomor_pks FROM pks_kontrak WHERE order_id = ? ORDER BY (status = \'selesai\') DESC, id DESC LIMIT 1', [1 => $poId]);
         $nama = !empty($r) ? (string) $r[0]['pks_ttd_file'] : '';
         $path = $this->dirTtd() . $nama;
         if ($nama === '' || basename($nama) !== $nama || !is_file($path)) {
@@ -243,7 +243,7 @@ class PksMitraController extends Controller {
     public static function kabariMitraPksBaru($db, array $po, $nomorPks, $oleh = 'Humas') {
         try {
             $orderId = (int) (isset($po['order_id']) ? $po['order_id'] : 0);
-            $pesan = 'PKS ' . $nomorPks . ' (PO ' . (isset($po['nomor_po']) ? $po['nomor_po'] : '-')
+            $pesan = 'PKS ' . $nomorPks . ' (Order ' . (!empty($po['label_order']) ? $po['label_order'] : (!empty($po['nomor_po']) ? $po['nomor_po'] : '-'))
                    . ') siap. Silakan proses TTD klien & upload.';
             \NotificationService::send($db, [
                 'order_id'        => $orderId,
@@ -330,37 +330,52 @@ class PksMitraController extends Controller {
      * HELPER
      * ============================================================ */
 
-    /** SELECT dasar: PKS yang sudah selesai dibuat Humas, lengkap dengan PO, order, dan mitra. */
+    /** SELECT dasar: PKS yang sudah selesai dibuat Humas, lengkap dengan order dan mitra (PO terakhir order ikut bila sudah ada). */
     protected static function sqlDaftar() {
-        return "SELECT k.po_id, k.nomor_pks, k.status, k.selesai_at, k.updated_at, k.judul AS k_judul, k.biaya AS k_biaya, k.perusahaan,
+        return "SELECT k.id AS pks_id, k.po_id, k.order_id, k.nomor_pks, k.status, k.selesai_at, k.updated_at, k.judul AS k_judul, k.biaya AS k_biaya, k.perusahaan,
                        k.mitra_dibaca_at, k.mitra_dibaca_oleh_nama, k.mitra_cetak_at, k.mitra_cetak_oleh_nama,
                        k.pks_ttd_file, k.pks_ttd_nama_file, k.pks_ttd_asal, k.pks_ttd_at, k.pks_ttd_oleh_nama,
                        p.nomor_po, p.judul_kegiatan AS po_judul,
-                       o.id AS order_id, o.jenis_layanan_opti, o.judul_kegiatan AS order_judul,
+                       COALESCE(NULLIF(o.nomor_order, ''), NULLIF(o.nomor_permintaan, ''), CONCAT('#', o.id)) AS nomor_order_tampil,
+                       o.jenis_layanan_opti, o.judul_kegiatan AS order_judul,
                        c.nmcustomer, c.pt_cv
                   FROM pks_kontrak k
-                  JOIN po_kegiatan p ON p.id = k.po_id
-                  JOIN order_layanan o ON o.id = p.order_id
+                  JOIN order_layanan o ON o.id = k.order_id
                   JOIN tb_customer c ON c.id_customer = o.id_customer
+                  LEFT JOIN po_kegiatan p ON p.id = (SELECT p2.id FROM po_kegiatan p2 WHERE p2.order_id = o.id ORDER BY p2.id DESC LIMIT 1)
                  WHERE k.status = 'selesai'";
     }
 
-    /** Satu PKS selesai (baris lengkap seperti sqlDaftar), atau null. */
-    protected function ambilPks($poId) {
-        if ($poId <= 0) { return null; }
+    /** Satu PKS selesai (baris lengkap seperti sqlDaftar), atau null. $orderId = id order. */
+    protected function ambilPks($orderId) {
+        if ($orderId <= 0) { return null; }
         try {
             if (!self::pastikanKolom($this->db)) { return null; }
-            $rows = $this->db->exec(self::sqlDaftar() . ' AND k.po_id = ? LIMIT 1', [1 => (int) $poId]);
+            \PksKontrakController::pastikanSkema($this->db);
+            $rows = $this->db->exec(self::sqlDaftar() . ' AND k.order_id = ? ORDER BY k.id DESC LIMIT 1', [1 => (int) $orderId]);
         } catch (\Throwable $e) {
             return null;
         }
         return !empty($rows) ? $rows[0] : null;
     }
 
+    /** Id order dari parameter rute: /pks-mitra/o/@id/... = id order; rute lama /pks-mitra/@id/... = id PO (diubah ke id order-nya). */
+    protected function idOrder($params) {
+        $id = (int) (isset($params['id']) ? $params['id'] : 0);
+        if ($id <= 0) { return 0; }
+        if (strpos((string) $this->f3->get('PATH'), '/pks-mitra/o/') === 0) { return $id; }
+        try {
+            $r = $this->db->exec('SELECT order_id FROM po_kegiatan WHERE id = ? LIMIT 1', [1 => $id]);
+            return !empty($r) ? (int) $r[0]['order_id'] : 0;
+        } catch (\Throwable $e) {
+            return 0;
+        }
+    }
+
     /** Baris DB -> data untuk halaman. */
     protected function susunBaris(array $r) {
         $base = (string) $this->f3->get('BASE');
-        $poId = (int) $r['po_id'];
+        $poId = (int) $r['order_id'];   // id baris = id ORDER
         $sudahTtd = !empty($r['pks_ttd_file']);
         $judul = trim(html_entity_decode(strip_tags((string) $r['k_judul']), ENT_QUOTES, 'UTF-8'));
         if ($judul === '') { $judul = trim((string) $r['po_judul']); }
@@ -370,9 +385,10 @@ class PksMitraController extends Controller {
         $mitra = ($badan !== '') ? $badan . ' ' . $bersih : $bersih;
         return [
             'id'         => $poId,
+            'po_id'      => (int) ($r['po_id'] ?? 0),
             'order_id'   => (int) $r['order_id'],
             'nomor_pks'  => (string) $r['nomor_pks'],
-            'nomor_po'   => (string) $r['nomor_po'],
+            'nomor_po'   => (string) $r['nomor_order_tampil'],   // nomor order (PO belum tentu ada saat PKS dibuat)
             'mitra'      => $mitra,
             'layanan'    => (string) $r['jenis_layanan_opti'],
             'layanan_label' => ucwords(str_replace('_', ' ', (string) $r['jenis_layanan_opti'])),
@@ -389,8 +405,8 @@ class PksMitraController extends Controller {
             'ttd_oleh'   => $sudahTtd ? (string) $r['pks_ttd_oleh_nama'] : '',
             'ttd_asal'   => $sudahTtd ? (string) $r['pks_ttd_asal'] : '',
             'info_ttd'   => $sudahTtd ? self::infoTtd($r) : '',
-            'url_ttd'    => $sudahTtd ? $base . '/pks-mitra/' . $poId . '/ttd?v=' . (int) strtotime((string) $r['pks_ttd_at']) : '',
-            'url_ttd_unduh' => $sudahTtd ? $base . '/pks-mitra/' . $poId . '/ttd?unduh=1' : '',
+            'url_ttd'    => $sudahTtd ? $base . '/pks-mitra/o/' . $poId . '/ttd?v=' . (int) strtotime((string) $r['pks_ttd_at']) : '',
+            'url_ttd_unduh' => $sudahTtd ? $base . '/pks-mitra/o/' . $poId . '/ttd?unduh=1' : '',
             'url_detail' => !empty($r['order_id']) ? $base . '/order/' . (int) $r['order_id'] : '',
         ];
     }
@@ -419,12 +435,12 @@ class PksMitraController extends Controller {
         $unama = $this->namaUser();
         try {
             $this->db->exec(
-                'UPDATE pks_kontrak SET mitra_dibaca_at = COALESCE(mitra_dibaca_at, NOW()), mitra_dibaca_oleh_nama = COALESCE(mitra_dibaca_oleh_nama, ?), updated_at = updated_at WHERE po_id = ?',
+                'UPDATE pks_kontrak SET mitra_dibaca_at = COALESCE(mitra_dibaca_at, NOW()), mitra_dibaca_oleh_nama = COALESCE(mitra_dibaca_oleh_nama, ?), updated_at = updated_at WHERE order_id = ?',
                 [1 => $unama, 2 => (int) $poId]
             );
             if ($cetak) {
                 $this->db->exec(
-                    'UPDATE pks_kontrak SET mitra_cetak_at = COALESCE(mitra_cetak_at, NOW()), mitra_cetak_oleh_nama = COALESCE(mitra_cetak_oleh_nama, ?), updated_at = updated_at WHERE po_id = ?',
+                    'UPDATE pks_kontrak SET mitra_cetak_at = COALESCE(mitra_cetak_at, NOW()), mitra_cetak_oleh_nama = COALESCE(mitra_cetak_oleh_nama, ?), updated_at = updated_at WHERE order_id = ?',
                     [1 => $unama, 2 => (int) $poId]
                 );
             }
@@ -450,8 +466,10 @@ class PksMitraController extends Controller {
             // abaikan
         }
         try {
-            \PoReviewController::catatRiwayatOrder($this->db, (int) $k['po_id'], (int) $this->getUserId(),
-                'Tim Mitra ' . ($diganti ? 'mengganti' : 'meng-upload') . ' PKS bertanda tangan klien (' . $k['nomor_pks'] . ').', 'pks_ttd_mitra');
+            if (!empty($k['po_id'])) {
+                \PoReviewController::catatRiwayatOrder($this->db, (int) $k['po_id'], (int) $this->getUserId(),
+                    'Tim Mitra ' . ($diganti ? 'mengganti' : 'meng-upload') . ' PKS bertanda tangan klien (' . $k['nomor_pks'] . ').', 'pks_ttd_mitra');
+            }
         } catch (\Throwable $e) {
             // abaikan
         }
@@ -462,22 +480,22 @@ class PksMitraController extends Controller {
         try {
             $judul = $diganti ? 'PKS Bertanda Tangan Diperbarui' : 'PKS Bertanda Tangan Sudah Di-upload';
             $pesan = 'Tim Mitra (' . $oleh . ') ' . ($diganti ? 'memperbarui' : 'meng-upload') . ' PKS bertanda tangan klien No. ' . $k['nomor_pks']
-                   . ' (' . (string) $k['nomor_po'] . '). Klien sudah menandatangani PKS.';
+                   . ' (Order ' . (string) $k['nomor_order_tampil'] . '). Klien sudah menandatangani PKS.';
             // Humas: bell per peran, push per pengguna
             \NotificationService::send($this->db, [
                 'order_id'        => (int) $k['order_id'],
-                'po_id'           => (int) $k['po_id'],
+                'po_id'           => (int) ($k['po_id'] ?? 0),
                 'target_role'     => 'humas',
                 'target_layanan'  => 'semua',
                 'judul'           => $judul,
                 'pesan'           => $pesan,
                 'tipe'            => 'success',
                 'icon'            => 'bi-patch-check',
-                'link_url'        => '/pks?tab=selesai',
+                'link_url'        => '/pks?tab=berjalan',
                 'created_by'      => $this->getUserId(),
                 'created_by_name' => $oleh,
             ]);
-            \PoReviewController::kabari($this->db, self::idPeran($this->db, ['humas']), $judul, $pesan, '/pks?tab=selesai', false);
+            \PoReviewController::kabari($this->db, self::idPeran($this->db, ['humas']), $judul, $pesan, '/pks?tab=berjalan', false);
             // Ketua Tim divisi + Ketua Pelaksana: bell + push
             $o = $this->db->exec('SELECT ketua_pelaksana_id, jenis_layanan_opti FROM order_layanan WHERE id = ? LIMIT 1', [1 => (int) $k['order_id']]);
             $o = !empty($o) ? $o[0] : [];

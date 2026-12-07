@@ -208,6 +208,24 @@
     #cardLaporanAkhir .lad-bast.tunggu i { background:#b45309; }
 </style>
 
+<style>
+    /* Dua upload bertahap: langkah 1 laporan belum TTD (wajib, penanda akhir order), langkah 2 laporan sudah TTD (menyusul, tidak menahan order) */
+    #cardLaporanAkhir .lsp-st { display:flex; gap:14px; }
+    #cardLaporanAkhir .lsp-rail { display:flex; flex-direction:column; align-items:center; }
+    #cardLaporanAkhir .lsp-dot { width:30px; height:30px; border-radius:50%; display:grid; place-items:center; font-weight:700; font-size:.82rem; background:#1e293b; color:#fff; flex:none; }
+    #cardLaporanAkhir .lsp-dot.ok { background:#198754; } #cardLaporanAkhir .lsp-dot.off { background:#e5e7eb; color:#94a3b8; }
+    #cardLaporanAkhir .lsp-dot.wait { background:#fff; color:#b45309; border:2px dashed #b45309; }
+    #cardLaporanAkhir .lsp-line { width:2px; flex:1; background:#cbd5e1; margin:4px 0; min-height:14px; } #cardLaporanAkhir .lsp-line.ok { background:#198754; }
+    #cardLaporanAkhir .lsp-cont { flex:1; min-width:0; padding-bottom:20px; } #cardLaporanAkhir .lsp-st:last-child .lsp-cont { padding-bottom:0; }
+    #cardLaporanAkhir .lsp-ttl { display:flex; gap:8px; align-items:center; flex-wrap:wrap; min-height:30px; margin-bottom:2px; }
+    #cardLaporanAkhir .lsp-ttl b { font-size:.95rem; color:#0f172a; }
+    #cardLaporanAkhir .lsp-sub { font-size:.8rem; color:#64748b; margin:0 0 8px; line-height:1.5; }
+    #cardLaporanAkhir .lsp-kunci { cursor:not-allowed; background:#f1f5f9; border-color:#cbd5e1; color:#94a3b8; }
+    #cardLaporanAkhir .lsp-kunci:hover { background:#f1f5f9; border-color:#cbd5e1; }
+    #cardLaporanAkhir .lsp-info { display:flex; gap:9px; align-items:flex-start; border-radius:10px; padding:10px 12px; font-size:.8rem; line-height:1.5; margin-top:10px; background:#fffbeb; border:1px solid #fde68a; color:#78350f; }
+    #cardLaporanAkhir .lsp-acts { display:flex; gap:6px; flex-wrap:wrap; margin-left:auto; }
+</style>
+
 <div class="system-section-card mb-3" id="cardLaporanAkhir" data-la="{{ @laporan_akhir.json }}">
     <div class="system-section-header">
         <div>
@@ -272,7 +290,7 @@
     try { S = JSON.parse(kartu.getAttribute('data-la') || '{}'); } catch (e) { S = {}; }
     var BASE = '{{ @BASE }}', CSRF = '{{ @csrf_token }}';
     var URL_ORDER = BASE + '/order/' + S.id + '?tahap=11';
-    var modal = null, up = 0, pct = 0, pesan = '', sedangKirim = false;
+    var modal = null, up = 0, pct = 0, pesan = '', sedangKirim = false, tujuan = 'laporan';   // tujuan: 'laporan' (belum TTD) | 'ttd' (sudah TTD)
     var elBody = document.getElementById('laBody'), elStatus = document.getElementById('laStatus'), elRoot = document.getElementById('laModalRoot'), inp = document.getElementById('laInput');
     var CEK = '<svg viewBox="0 0 24 24" fill="none" stroke="#198754" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg>';
 
@@ -324,6 +342,37 @@
                '<div class="la-bright"><div><div class="la-nm2">' + esc(S.nama) + (up === 2 ? '<span class="la-tick">&#10003;</span>' : '') + '</div><small class="text-muted">' + ukuran(S.ukuran) + ' &middot; PDF</small></div>' +
                langkah + '<div class="kt-acts">' + tombol + '</div></div></div>';
     }
+    // ---------- langkah 2: laporan akhir yang sudah ditandatangani (menyusul, tidak menahan order) ----------
+    function ttdIsi() {
+        var T = S.ttd || {};
+        if (!S.ada) {
+            return '<div class="la-drop lsp-kunci"><i class="bi bi-lock"></i><div><b>Upload Laporan Akhir sudah TTD (PDF)</b>Aktif setelah laporan belum TTD diunggah.</div></div>';
+        }
+        if (T.ada) {
+            var aksi = '<a class="btn btn-sm btn-outline-dark rounded-pill px-3" href="' + esc(S.url.ttd_lihat) + '" target="_blank" rel="noopener"><i class="bi bi-eye me-1"></i>Lihat</a>' +
+                       '<a class="btn btn-sm btn-outline-dark rounded-pill px-3" href="' + esc(S.url.ttd_lihat) + '?unduh=1" data-no-loader="true"><i class="bi bi-download me-1"></i>Unduh</a>';
+            if (S.boleh) { aksi += '<button type="button" class="btn btn-sm btn-outline-dark rounded-pill px-3" data-a="ganti-ttd"><i class="bi bi-arrow-left-right me-1"></i>Ganti</button><button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3" data-a="hapus-ttd"><i class="bi bi-trash3 me-1"></i>Hapus</button>'; }
+            return '<div class="la-file"><div class="la-pdf">PDF</div><div class="la-fn"><div class="nm">' + esc(T.nama) + '</div><small>' + ukuran(T.ukuran) + ' &middot; diunggah ' + esc(T.at) + (T.oleh ? ' oleh ' + esc(T.oleh) : '') + '</small></div><div class="lsp-acts">' + aksi + '</div></div>';
+        }
+        if (S.boleh) {
+            return '<div class="la-drop" id="laDropTtd" data-a="pilih-ttd"><span class="la-arr">&#8593;</span><div><b>Upload Laporan Akhir sudah TTD (PDF)</b>Klik atau seret file ke sini, nanti diperiksa dulu sebelum diupload. Tidak menahan order, boleh menyusul.</div></div>' +
+                   '<div class="lsp-info"><i class="bi bi-hourglass-split"></i><span>Menunggu tanda tangan. Unggah laporan yang sudah ditandatangani begitu sudah ada.</span></div>';
+        }
+        return '<div class="lsp-info" style="margin-top:0"><i class="bi bi-hourglass-split"></i><span>Menunggu Ketua Pelaksana atau Ketua Tim mengunggah laporan akhir yang sudah ditandatangani.</span></div>';
+    }
+    function langkahDua(isi1) {
+        var T = S.ttd || {};
+        var dot1 = S.ada ? '<div class="lsp-dot ok"><i class="bi bi-check-lg"></i></div>' : '<div class="lsp-dot">1</div>';
+        var dot2 = T.ada ? '<div class="lsp-dot ok"><i class="bi bi-check-lg"></i></div>' : (S.ada ? '<div class="lsp-dot wait"><i class="bi bi-pen"></i></div>' : '<div class="lsp-dot off">2</div>');
+        return '<div class="lsp">' +
+            '<div class="lsp-st"><div class="lsp-rail">' + dot1 + '<div class="lsp-line' + (S.ada ? ' ok' : '') + '"></div></div><div class="lsp-cont">' +
+                '<div class="lsp-ttl"><b>Laporan Akhir belum TTD</b><span class="badge bg-danger-subtle text-danger border border-danger-subtle fw-semibold">Wajib</span></div>' +
+                '<p class="lsp-sub">Penanda akhir order. ' + (S.selesai ? 'Order sudah diselesaikan.' : 'Setelah file ini diunggah, order diselesaikan.') + '</p>' + isi1 + '</div></div>' +
+            '<div class="lsp-st"><div class="lsp-rail">' + dot2 + '</div><div class="lsp-cont">' +
+                '<div class="lsp-ttl"><b>Laporan Akhir sudah TTD</b><span class="badge bg-light text-secondary border fw-semibold">Menyusul</span></div>' +
+                '<p class="lsp-sub">Unggah setelah laporan ditandatangani. Tidak menahan order, boleh sebelum maupun sesudah order selesai.</p>' + ttdIsi() + '</div></div>' +
+            '</div>';
+    }
     function render() {
         var h = '', st = '';
         if (!S.akses) {
@@ -344,7 +393,7 @@
             } else if (S.boleh && !S.bast) {
                 acts += '<button type="button" class="kt-btn" data-a="pilih"><i class="bi bi-upload"></i>Unggah laporan</button>';
             }
-            h = '<div class="la-body"><div class="kt-doc lad-doc">' + thumb +
+            h = '<div class="la-body">' + langkahDua('<div class="kt-doc lad-doc">' + thumb +
                 '<div style="min-width:0;"><h5 class="kt-doc-st"><span class="ck"><i class="bi bi-check-lg"></i></span>Order selesai</h5>' +
                 '<p class="lad-sub">' + (S.ada ? 'Laporan akhir tersimpan.' : 'Diselesaikan tanpa laporan akhir (order lama, sebelum laporan akhir diwajibkan).') + '</p>' +
                 '<div class="kt-grid">' +
@@ -354,17 +403,17 @@
                     '<div><small>BAST (Tahap 11)</small><span>' + bastTxt + '</span></div>' +
                 '</div>' +
                 (acts ? '<div class="kt-acts">' + acts + '</div>' : '') +
-                '</div></div></div>';
+                '</div></div>') + '</div>';
         } else if (!S.boleh) {
             st = '<span class="badge bg-light text-secondary border"><i class="bi bi-hourglass-split me-1"></i> Menunggu Ketua Pelaksana / Ketua Tim</span>';
-            h = '<div class="la-body"><div class="la-kunci" style="text-align:left"><i class="bi bi-hourglass-split me-1"></i>Pengujian berjalan. Ketua Pelaksana atau Ketua Tim dapat meng-upload laporan akhir (wajib) lalu menekan <strong>Selesai</strong>.</div>' +
-                (S.ada ? '<div class="mt-3">' + chip(false) + '</div>' : '') + '</div>';
+            h = '<div class="la-body">' + langkahDua('<div class="la-kunci" style="text-align:left"><i class="bi bi-hourglass-split me-1"></i>Pengujian berjalan. Ketua Pelaksana atau Ketua Tim dapat meng-upload laporan akhir (wajib) lalu menekan <strong>Selesai</strong>.</div>' +
+                (S.ada ? '<div class="mt-3">' + chip(false) + '</div>' : '')) + '</div>';
         } else {
             st = '<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle"><i class="bi bi-hourglass-split me-1"></i> Menunggu penyelesaian</span>';
             var area = S.ada
                 ? chip(true)
                 : '<div class="la-drop" id="laDrop" data-a="pilih"><span class="la-arr">&#8593;</span><div><b>Upload Laporan Akhir (PDF)</b>Klik atau seret file ke sini, nanti diperiksa dulu sebelum diupload. Wajib diunggah sebelum order bisa diselesaikan.</div></div>';
-            h = '<div class="la-body">' + (pesan ? '<div class="la-pesan">' + esc(pesan) + '</div>' : '') + area + '</div>' +
+            h = '<div class="la-body">' + (pesan ? '<div class="la-pesan">' + esc(pesan) + '</div>' : '') + langkahDua(area) + '</div>' +
                 '<div class="la-foot"><span class="la-ht">' + (up === 1 ? 'Menunggu unggahan selesai&hellip;' : (S.ada ? 'Periksa file, lalu tekan Selesai.' : 'Upload laporan akhir dulu, baru order bisa diselesaikan.')) + '</span><span class="la-sp"></span>' +
                 '<button type="button" class="btn btn-dark fw-semibold px-3" data-a="selesai"' + ((up === 1 || !S.ada) ? ' disabled' : '') + (S.ada ? '' : ' title="Upload laporan akhir dulu"') + '>Selesai</button></div>';
         }
@@ -375,7 +424,13 @@
         if (d) {
             ['dragenter', 'dragover'].forEach(function (n) { d.addEventListener(n, function (e) { e.preventDefault(); d.classList.add('la-drag'); }); });
             ['dragleave', 'drop'].forEach(function (n) { d.addEventListener(n, function (e) { e.preventDefault(); d.classList.remove('la-drag'); }); });
-            d.addEventListener('drop', function (e) { var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (f) { periksa(f); } });
+            d.addEventListener('drop', function (e) { var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (f) { tujuan = 'laporan'; periksa(f); } });
+        }
+        var dt = document.getElementById('laDropTtd');
+        if (dt) {
+            ['dragenter', 'dragover'].forEach(function (n) { dt.addEventListener(n, function (e) { e.preventDefault(); dt.classList.add('la-drag'); }); });
+            ['dragleave', 'drop'].forEach(function (n) { dt.addEventListener(n, function (e) { e.preventDefault(); dt.classList.remove('la-drag'); }); });
+            dt.addEventListener('drop', function (e) { var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (f) { tujuan = 'ttd'; periksa(f); } });
         }
     }
 
@@ -408,6 +463,7 @@
         if (file.size > 31457280) { return 'Ukuran file terlalu besar (' + ukuran(file.size) + '). Maksimal 30 MB.'; }
         return '';
     }
+    function jenisTxt() { return tujuan === 'ttd' ? ' \u00b7 Sudah TTD' : ''; }
     function pmErr(m) { var e = document.getElementById('laPmErr'); if (!e) { return; } e.textContent = m || ''; e.hidden = !m; }
     function periksa(file) {
         if (sedangKirim) { return; }
@@ -426,12 +482,12 @@
         var ov = document.getElementById('laOv');
         if (ov && document.getElementById('laPmNm')) {
             document.getElementById('laPmNm').textContent = file.name;
-            document.getElementById('laPmMt').textContent = ukuran(file.size) + ' \u00b7 PDF';
+            document.getElementById('laPmMt').textContent = ukuran(file.size) + ' \u00b7 PDF' + jenisTxt();
             pmErr('');
         } else {
             modal = true;
             elRoot.innerHTML = '<div class="la-ov" id="laOv"><div class="la-pm" role="dialog" aria-modal="true" aria-labelledby="laPmNm">' +
-                '<div class="la-pm-hd"><div class="la-pm-t"><div class="la-pm-nm" id="laPmNm" title="' + esc(file.name) + '">' + esc(file.name) + '</div><div class="la-pm-mt" id="laPmMt">' + ukuran(file.size) + ' &middot; PDF</div></div>' +
+                '<div class="la-pm-hd"><div class="la-pm-t"><div class="la-pm-nm" id="laPmNm" title="' + esc(file.name) + '">' + esc(file.name) + '</div><div class="la-pm-mt" id="laPmMt">' + ukuran(file.size) + ' &middot; PDF' + jenisTxt().replace('\u00b7', '&middot;') + '</div></div>' +
                 '<div class="la-pm-acts"><div class="la-pm-zm" role="group" aria-label="Zoom"><button type="button" data-p="out" aria-label="Perkecil">&minus;</button><button type="button" class="zl" id="laPmZl" data-p="reset" title="Kembali ke 100%">100%</button><button type="button" data-p="in" aria-label="Perbesar">+</button></div>' +
                 '<button type="button" class="btn btn-outline-dark fw-semibold" data-p="ganti"><i class="bi bi-arrow-left-right me-1"></i>Ganti file</button>' +
                 '<button type="button" class="btn btn-dark fw-semibold la-upb" id="laPmUp" data-p="up"><i class="bi bi-upload me-1"></i><span>Upload</span></button>' +
@@ -486,7 +542,7 @@
         try { if (!pdfjsLib.GlobalWorkerOptions.workerSrc) { pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'; } } catch (e) {}
         pdfjsLib.getDocument({ data: P.buf.slice(0) }).promise.then(function (pdf) {
             if (PM !== P || t !== P.tok) { return; }
-            var mt = document.getElementById('laPmMt'); if (mt) { mt.textContent = ukuran(P.file.size) + ' \u00b7 PDF \u00b7 ' + pdf.numPages + ' halaman'; }
+            var mt = document.getElementById('laPmMt'); if (mt) { mt.textContent = ukuran(P.file.size) + ' \u00b7 PDF' + jenisTxt() + ' \u00b7 ' + pdf.numPages + ' halaman'; }
             var ps = []; for (var i = 1; i <= pdf.numPages; i++) { ps.push(pdf.getPage(i)); }
             return Promise.all(ps).then(function (pages) {
                 if (PM !== P || t !== P.tok) { return; }
@@ -504,12 +560,13 @@
         var f = PM.file, b = document.getElementById('laPmUp');
         function kunci(on) { document.querySelectorAll('#laOv button').forEach(function (x) { x.disabled = on; }); }
         function label(tx) { var s2 = b.querySelector('span'); if (s2) { s2.textContent = tx; } }
+        var kTtd = (tujuan === 'ttd');
         sedangKirim = true; kunci(true); pmErr(''); label('Mengunggah 0%');
         var fd = new FormData();
         fd.append('csrf_token', CSRF);
         fd.append('file_laporan', f, f.name);
         var x = new XMLHttpRequest();
-        x.open('POST', S.url.unggah);
+        x.open('POST', kTtd ? S.url.ttd_unggah : S.url.unggah);
         x.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
         x.upload.onprogress = function (e) {
             if (!e.lengthComputable) { return; }
@@ -525,6 +582,13 @@
         x.onload = function () {
             var r = null; try { r = JSON.parse(x.responseText); } catch (e) {}
             if (!(r && r.success)) { gagal((r && r.message) ? r.message : 'Gagal meng-upload file. Coba lagi.'); return; }
+            if (kTtd) {
+                // laporan TTD menyusul: tidak menyelesaikan order dan tidak pindah halaman, cukup perbarui kartu
+                S.ttd = { ada: true, nama: r.nama || f.name, ukuran: r.ukuran || f.size, at: r.at || '', oleh: r.oleh || '', awal_at: (S.ttd && S.ttd.awal_at) || '' };
+                sedangKirim = false; PM = null;
+                tutup(function () { render(); suksesTtd(); });
+                return;
+            }
             thumbUrl = ''; S.ada = true; S.nama = r.nama || f.name; S.ukuran = r.ukuran || f.size;
             if (S.selesai) { berhasilSemua(null); return; }
             b.style.setProperty('--p', '100%'); label('Menyelesaikan order...');
@@ -733,6 +797,16 @@
         dlg('<div class="la-big">!</div><h5>Hapus file laporan akhir?</h5><p>File <b style="word-break:break-word">' + esc(S.nama) + '</b> akan dihapus dari sistem.</p>' +
             '<div class="la-dfoot"><button type="button" class="btn btn-outline-dark fw-semibold" data-d="batal">Batal</button><button type="button" class="btn btn-dark fw-semibold" data-d="hapusya">Ya, hapus</button></div>');
     }
+    function dialogHapusTtd() {
+        var T = S.ttd || {};
+        dlg('<div class="la-big">!</div><h5>Hapus laporan akhir yang sudah TTD?</h5><p>File <b style="word-break:break-word">' + esc(T.nama) + '</b> akan dihapus dari sistem. Laporan belum TTD dan status order tidak berubah.</p>' +
+            '<div class="la-dfoot"><button type="button" class="btn btn-outline-dark fw-semibold" data-d="batal">Batal</button><button type="button" class="btn btn-dark fw-semibold" data-d="hapusttdya">Ya, hapus</button></div>');
+    }
+    function suksesTtd() {
+        if (window.Swal && Swal.fire) {
+            Swal.fire({ icon: 'success', title: 'Berhasil Diunggah', text: 'Laporan akhir yang sudah ditandatangani tersimpan.', timer: 2200, timerProgressBar: true, showConfirmButton: false, customClass: { popup: 'la-swal' } });
+        }
+    }
     function dialogGalat(m) {
         dlg('<div class="la-big">!</div><h5>Belum berhasil</h5><p>' + esc(m) + '</p><div class="la-dfoot"><button type="button" class="btn btn-dark fw-semibold" data-d="batal">Tutup</button></div>');
     }
@@ -773,6 +847,10 @@
             var k = d.getAttribute('data-d');
             if (k === 'batal') { tutup(); }
             else if (k === 'ya') { d.disabled = true; selesaikan(); }
+            else if (k === 'hapusttdya') {
+                d.disabled = true;
+                post(S.url.ttd_hapus, function () { S.ttd = { ada: false, nama: '', ukuran: 0, at: '', oleh: '', awal_at: (S.ttd && S.ttd.awal_at) || '' }; tutup(render); }, function (m) { tutup(function () { dialogGalat(m); }); });
+            }
             else if (k === 'hapusya') {
                 d.disabled = true;
                 post(S.url.hapus, function () { thumbUrl = ''; S.ada = false; S.nama = ''; S.ukuran = 0; up = 0; pesan = ''; tutup(render); }, function (m) { tutup(function () { dialogGalat(m); }); });
@@ -801,7 +879,9 @@
         if (!a) { return; }
         var k2 = a.getAttribute('data-a');
         if (k2 === 'lihat') { if (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1) { return; } e.preventDefault(); slBuka(); }
-        else if (k2 === 'pilih' || k2 === 'ganti') { inp.click(); }
+        else if (k2 === 'pilih' || k2 === 'ganti') { tujuan = 'laporan'; inp.click(); }
+        else if (k2 === 'pilih-ttd' || k2 === 'ganti-ttd') { tujuan = 'ttd'; inp.click(); }
+        else if (k2 === 'hapus-ttd') { dialogHapusTtd(); }
         else if (k2 === 'selesai') { if (S.ada) { dialogSelesai(); } }
         else if (k2 === 'hapus') { dialogHapus(); }
     });

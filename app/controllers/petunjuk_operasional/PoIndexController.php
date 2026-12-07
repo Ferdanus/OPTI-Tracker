@@ -62,12 +62,16 @@ class PoIndexController extends PoSertifikasiController {
         if ($this->isRoleSertifikasi()) {
             return 'sertifikasi';
         }
+        // Tim PO Pendampingan Teknis otomatis terkunci ke layanan 'pendampingan_teknis'
+        if ($this->isTimPendampingan()) {
+            return 'pendampingan_teknis';
+        }
         return null;
     }
 
-    /** Superadmin (semua layanan), Tim Kerja Pengujian (Pengujian), Tim Kerja & Ketua Tim Sertifikasi (Sertifikasi). */
+    /** Superadmin (semua layanan), Tim Kerja Pengujian (Pengujian), Tim Kerja & Ketua Tim Sertifikasi (Sertifikasi), Tim PO Pendampingan Teknis (Pendampingan Teknis). */
     protected function izinAkses() {
-        return $this->isSuperadmin() || $this->getUserRole() === 'tim_kerja_pengujian' || $this->isRoleSertifikasi();
+        return $this->isSuperadmin() || $this->getUserRole() === 'tim_kerja_pengujian' || $this->isRoleSertifikasi() || $this->isTimPendampingan();
     }
 
     protected function intBetween($v, $min, $max, $default) {
@@ -277,20 +281,41 @@ class PoIndexController extends PoSertifikasiController {
     protected function petakanBarisDaftar(array $rows, $noAwal, array $semuaLayanan, $f3) {
         $daftar = [];
         $no = (int) $noAwal;
-        // PO Kalibrasi: nomor order order kalibrasi disimpan di po_kegiatan.order_nomor (satu query untuk semua baris halaman ini)
+        // PO Kalibrasi & Pendampingan Teknis: nomor order disimpan di po_kegiatan.order_nomor (satu query untuk semua baris halaman ini)
         $nomorOrderKal = [];
         $idKal = [];
-        foreach ($rows as $r) { if ((string) $r['layanan'] === 'kalibrasi') { $idKal[] = (int) $r['id']; } }
+        foreach ($rows as $r) { if (in_array((string) $r['layanan'], ['kalibrasi', 'pendampingan_teknis'], true)) { $idKal[] = (int) $r['id']; } }
         if ($idKal) {
             try {
                 $rk = $this->db->exec('SELECT id, order_nomor FROM po_kegiatan WHERE id IN (' . implode(',', $idKal) . ')');
                 foreach ($rk as $x) { $nomorOrderKal[(int) $x['id']] = trim((string) $x['order_nomor']); }
             } catch (\Throwable $e) { /* kolom order_nomor belum ada (belum ada PO Kalibrasi tersimpan): dikosongkan */ }
         }
+        // PO Pendampingan Teknis: Estimasi Biaya = Total Penerimaan di Rencana Anggaran Biaya (po_kegiatan.rab -> masuk[]), hitungan sama dengan form
+        $totalPenPp = [];
+        $idPp = [];
+        foreach ($rows as $r) { if ((string) $r['layanan'] === 'pendampingan_teknis') { $idPp[] = (int) $r['id']; } }
+        if ($idPp) {
+            try {
+                foreach ($this->db->exec('SELECT id, rab FROM po_kegiatan WHERE id IN (' . implode(',', $idPp) . ')') as $x) {
+                    $rab = json_decode((string) ($x['rab'] ?? ''), true);
+                    $tot = 0.0;
+                    if (is_array($rab) && !empty($rab['masuk']) && is_array($rab['masuk'])) {
+                        foreach ($rab['masuk'] as $m) {
+                            if (!is_array($m)) { continue; }
+                            $tarif = (float) ($m['tarif'] ?? 0);
+                            if ($tarif > 0) { $tot += round(((float) ($m['qty'] ?? 0) ?: 1) * ((float) ($m['hari'] ?? 0) ?: 1) * $tarif); }
+                            else { $tot += round((float) ($m['jumlah'] ?? 0)); }
+                        }
+                    }
+                    $totalPenPp[(int) $x['id']] = $tot;
+                }
+            } catch (\Throwable $e) { /* kolom rab belum ada: Estimasi Biaya dikosongkan */ }
+        }
         foreach ($rows as $r) {
             $slug = (string) $r['layanan'];
             $order = trim((string) ($r['nomor_order'] ?? ''));
-            if ($order === '' && $slug === 'kalibrasi') { $order = isset($nomorOrderKal[(int) $r['id']]) ? $nomorOrderKal[(int) $r['id']] : ''; }
+            if ($order === '' && in_array($slug, ['kalibrasi', 'pendampingan_teknis'], true)) { $order = isset($nomorOrderKal[(int) $r['id']]) ? $nomorOrderKal[(int) $r['id']] : ''; }
             if ($order === '') { $order = trim((string) ($r['no_id_order'] ?? '')); }
             if ($order === '') { $order = trim((string) ($r['nomor_surat'] ?? '')); } // Pengujian: nomor surat permintaan (order dari tb_arsipsurat)
             // PO Pengujian untuk banyak order: kolom No. Order = jumlah order, Mitra = teks yang diisi di form PO
@@ -324,6 +349,8 @@ class PoIndexController extends PoSertifikasiController {
                 $tD = $tD ?: $sah($r['created_at'] ?? '');
                 if ($tD) { $labelTgl = 'Dibuat ' . date('d/m/Y', $tD); }
             }
+            $nilaiK = (isset($r['total_nilai_kontrak']) && $r['total_nilai_kontrak'] !== null && $r['total_nilai_kontrak'] !== '') ? (float) $r['total_nilai_kontrak'] : null;
+            if ($slug === 'pendampingan_teknis' && !empty($totalPenPp[(int) $r['id']])) { $nilaiK = (float) $totalPenPp[(int) $r['id']]; }
             $daftar[] = [
                 'no_urut'       => ++$no,
                 'po_id'         => (int) $r['id'],
@@ -337,15 +364,15 @@ class PoIndexController extends PoSertifikasiController {
                 'layanan_label' => $semuaLayanan[$slug] ?? ucfirst(str_replace('_', ' ', $slug)),
                 'nomor_order'   => $order,
                 // nilai kontrak & total terbayar (hanya order Sertifikasi yang punya angkanya; lainnya null)
-                'nilai_kontrak' => (isset($r['total_nilai_kontrak']) && $r['total_nilai_kontrak'] !== null && $r['total_nilai_kontrak'] !== '') ? (float) $r['total_nilai_kontrak'] : null,
+                'nilai_kontrak' => $nilaiK,
                 'terbayar'      => (isset($r['total_bayar_kontrak']) && $r['total_bayar_kontrak'] !== null && $r['total_bayar_kontrak'] !== '') ? (float) $r['total_bayar_kontrak'] : null,
                 // mitra dari order (tb_customer); PO tanpa order (Pengujian lama): nama perusahaan yang diisi di form PO
                 'mitra'         => ($banyakOrder > 1 && trim((string) ($r['nama_perusahaan'] ?? '')) !== '') ? trim((string) $r['nama_perusahaan'])
                                     : (($r['nmcustomer'] ?? '') !== '' || ($r['pt_cv'] ?? '') !== ''
                                     ? \Customer::formatNamaPerusahaan($r['pt_cv'] ?? '', $r['nmcustomer'] ?? '') : trim((string) ($r['nama_perusahaan'] ?? ''))),
                 // baru layanan sertifikasi & pengujian yang punya form simpan/edit; layanan lain menyusul
-                'url_edit'      => (!$this->isKetuaSertifikasi() && in_array($slug, [\PoSchema::SERTIFIKASI, \PoPengujian::LAYANAN, 'kalibrasi'], true)) ? $f3->get('BASE') . '/petunjuk-operasional/' . $slug . '/' . (int) $r['id'] . '/edit' : '',
-                'url_lihat'     => in_array($slug, [\PoSchema::SERTIFIKASI, \PoPengujian::LAYANAN, 'kalibrasi'], true) ? $f3->get('BASE') . '/petunjuk-operasional/' . $slug . '/' . (int) $r['id'] . '/lihat' : '',
+                'url_edit'      => (!$this->isKetuaSertifikasi() && in_array($slug, [\PoSchema::SERTIFIKASI, \PoPengujian::LAYANAN, 'kalibrasi', 'pendampingan_teknis'], true)) ? $f3->get('BASE') . '/petunjuk-operasional/' . ($slug === 'pendampingan_teknis' ? 'pendampingan' : $slug) . '/' . (int) $r['id'] . '/edit' : '',
+                'url_lihat'     => in_array($slug, [\PoSchema::SERTIFIKASI, \PoPengujian::LAYANAN, 'kalibrasi', 'pendampingan_teknis'], true) ? $f3->get('BASE') . '/petunjuk-operasional/' . ($slug === 'pendampingan_teknis' ? 'pendampingan' : $slug) . '/' . (int) $r['id'] . '/lihat' : '',
             ];
         }
         return $daftar;
@@ -816,7 +843,7 @@ class PoIndexController extends PoSertifikasiController {
         $this->requireAuth();
         $slug = (string) ($params['layanan'] ?? '');
         $id = (int) ($params['id'] ?? 0);
-        $peta = [\PoSchema::SERTIFIKASI => \PoSchema::SERTIFIKASI, \PoPengujian::LAYANAN => \PoPengujian::LAYANAN, 'kalibrasi' => 'kalibrasi'];
+        $peta = [\PoSchema::SERTIFIKASI => \PoSchema::SERTIFIKASI, \PoPengujian::LAYANAN => \PoPengujian::LAYANAN, 'kalibrasi' => 'kalibrasi', 'pendampingan' => 'pendampingan_teknis'];
         if ($id <= 0 || !isset($peta[$slug])) { $this->json(['ok' => false, 'pesan' => 'Alur PO tidak ditemukan.'], 404); return; }
         if ($slug === \PoSchema::SERTIFIKASI && $this->terlarangRoleLayananLain()) { $this->json(['ok' => false, 'pesan' => 'Tidak berhak melihat alur PO ini.'], 403); return; }
         try {

@@ -2,9 +2,9 @@
 /**
  * PksKontrakController
  *
- * Kontrak (PKS) yang disusun dari PO yang sudah disetujui dan didisposisikan ke Humas.
- *   /pks                      index: daftar PO disposisi (semua divisi) (tab Perlu dibuat / Draft / Selesai) + Unduh Word (tab Selesai)
- *   /pks/@id/form            form + pratinjau live (@id = id PO)
+ * Kontrak (PKS) disusun Humas begitu Surat Penawaran sebuah order berstatus DEAL (sebelum PO terbit). Satu order = satu PKS (pks_kontrak.order_id).
+ *   /pks                      index: daftar order deal (semua divisi) (tab Perlu Tindakan / Sedang Berjalan / PKS Selesai / Semua) + Unduh Word (tab Selesai)
+ *   /pks/o/@id/form          form + pratinjau live (@id = id ORDER). Rute lama /pks/@id/... (@id = id PO) tetap jalan: id PO diubah ke id order-nya.
  *   POST /pks/@id/simpan  simpan draft            (multipart: field form + logo + hapus_logo)
  *   POST /pks/@id/selesai validasi lengkap lalu tandai selesai
  *   /pks/@id/unduh           unduh .docx dari template (hanya kontrak selesai)
@@ -87,24 +87,37 @@ class PksKontrakController extends Controller {
 
     /** GET /pks */
     public function index($f3) {
-        $this->izinkan();
+        $this->izinkanIndex();
+        $lihat = $this->modeLihat();
 
         $errorMessage = null;
         $rows = [];
         $kontrak = [];
         try {
-            $rows = $this->db->exec($this->sqlPoDisposisi() . " ORDER BY COALESCE(p.tervalidasi_mitra_at, p.disposisi_humas_at, p.disetujui_at, p.updated_at) DESC");
+            $rows = $this->db->exec($this->sqlOrderPks() . " ORDER BY tgl_disposisi DESC");
             try { \PksMitraController::pastikanKolom($this->db); } catch (\Throwable $e) {}   // kolom PKS bertanda tangan (menu PKS Mitra)
-            foreach ($this->db->exec("SELECT * FROM pks_kontrak") as $k) {
-                $kontrak[(int) $k['po_id']] = $k;
+            foreach ($this->db->exec("SELECT * FROM pks_kontrak ORDER BY id ASC") as $k) {
+                $oid = (int) $k['order_id'];
+                if (isset($kontrak[$oid]) && (string) $kontrak[$oid]['status'] === 'selesai' && (string) $k['status'] !== 'selesai') { continue; }   // order dengan >1 PKS (PKS lama per PO): yang selesai diutamakan
+                $kontrak[$oid] = $k;
             }
         } catch (\Exception $e) {
             $errorMessage = 'Gagal memuat daftar PKS: ' . $e->getMessage() . ' (sudah menjalankan migration_pks_kontrak.sql?)';
         }
 
+        if ($lihat) {
+            // Ketua Tim dan Tim Mitra: hanya PKS yang sudah dibuat Humas. Ketua Tim juga dibatasi ke divisinya sendiri.
+            $divisi = $this->isKetuaTim() ? strtolower(trim((string) $this->getDivisiKetuaTim())) : '';
+            $rows = array_values(array_filter($rows, function ($r) use ($kontrak, $divisi) {
+                $kk = isset($kontrak[(int) $r['order_id']]) ? $kontrak[(int) $r['order_id']] : null;
+                if (!$kk || (string) $kk['status'] !== 'selesai') { return false; }
+                return $divisi === '' || strtolower((string) $r['jenis_layanan_opti']) === $divisi;
+            }));
+        }
+
         $daftar = [];
         foreach ($rows as $r) {
-            $id = (int) $r['po_id'];
+            $id = (int) $r['order_id'];
             $k = isset($kontrak[$id]) ? $kontrak[$id] : null;
             $status = $k ? $k['status'] : 'baru';
 
@@ -120,14 +133,15 @@ class PksKontrakController extends Controller {
                 }
             }
 
-            $ekstra = ['selesai_at' => '', 'selesai_waktu' => '', 'file_word' => '', 'logo_url' => '', 'logo_kb' => 0, 'pks_ttd_lacak' => false, 'pks_ttd_at' => '', 'url_pks_ttd' => ''];
+            $ekstra = ['selesai_at' => '', 'selesai_waktu' => '', 'file_word' => '', 'logo_url' => '', 'logo_kb' => 0, 'pks_ttd_lacak' => false, 'pks_ttd_at' => '', 'url_pks_ttd' => '', 'pks_ttd_nama' => ''];
             if ($k && $k['status'] === 'selesai') {
                 // PKS bertanda tangan klien (di-upload Tim Mitra). Kolomnya dibuat otomatis oleh PksMitraController::pastikanKolom.
                 if (array_key_exists('pks_ttd_file', $k)) {
                     $ekstra['pks_ttd_lacak'] = true;
                     if ((string) $k['pks_ttd_file'] !== '') {
                         $ekstra['pks_ttd_at'] = (string) $k['pks_ttd_at'];
-                        $ekstra['url_pks_ttd'] = $f3->get('BASE') . '/pks-mitra/' . $id . '/ttd';
+                        $ekstra['pks_ttd_nama'] = array_key_exists('pks_ttd_nama_file', $k) ? (string) $k['pks_ttd_nama_file'] : '';
+                        $ekstra['url_pks_ttd'] = $f3->get('BASE') . '/pks-mitra/o/' . $id . '/ttd';
                     }
                 }
                 $ekstra['selesai_at'] = substr((string) $k['selesai_at'], 0, 10);
@@ -136,7 +150,7 @@ class PksKontrakController extends Controller {
                 if (!empty($k['logo_file'])) {
                     $pl = $this->dirLogo() . '/' . basename((string) $k['logo_file']);
                     if (is_file($pl)) {
-                        $ekstra['logo_url'] = $f3->get('BASE') . '/pks/' . $id . '/logo?v=' . (int) strtotime((string) $k['updated_at']);
+                        $ekstra['logo_url'] = $f3->get('BASE') . '/pks/o/' . $id . '/logo?v=' . (int) strtotime((string) $k['updated_at']);
                         $ekstra['logo_kb'] = max(1, (int) round(filesize($pl) / 1024));
                     }
                 }
@@ -144,7 +158,9 @@ class PksKontrakController extends Controller {
 
             $daftar[] = [
                 'id'        => $id,
-                'nomor'     => (string) $r['nomor_po'],
+                'nomor'     => (string) $r['nomor_order_tampil'],   // nomor order (PO belum ada saat PKS dibuat)
+                'po_id'     => (int) ($r['po_id'] ?? 0),
+                'nomor_po'  => (string) ($r['nomor_po'] ?? ''),
                 'divisi'    => ucwords(str_replace('_', ' ', (string) $r['jenis_layanan_opti'])),
                 'layanan'   => (string) $r['jenis_layanan_opti'],
                 'mitra'     => $this->formatMitra($r['nmcustomer'], $r['pt_cv']),
@@ -159,12 +175,12 @@ class PksKontrakController extends Controller {
                 'baca_at'   => $this->bacaValid($r),
                 'order_id'  => (int) ($r['order_id'] ?? 0),
                 'url_detail' => !empty($r['order_id']) ? ($f3->get('BASE') . '/order/' . (int) $r['order_id']) : '',
-                'url_po'    => !empty($r['po_ttd_file']) ? ($f3->get('BASE') . '/pks/' . $id . '/po-ttd') : '',
+                'url_po'    => !empty($r['po_ttd_file']) ? ($f3->get('BASE') . '/pks/o/' . $id . '/po-ttd') : '',
                 'riwayat_po' => self::riwayatPo($r),
-                'url_dok'   => $f3->get('BASE') . '/po-kegiatan/' . $id . '/cetak',
-                'url_dok_unduh' => $f3->get('BASE') . '/po-kegiatan/' . $id . '/unduh',
+                'url_dok'   => !empty($r['po_id']) ? ($f3->get('BASE') . '/po-kegiatan/' . (int) $r['po_id'] . '/cetak') : '',
+                'url_dok_unduh' => !empty($r['po_id']) ? ($f3->get('BASE') . '/po-kegiatan/' . (int) $r['po_id'] . '/unduh') : '',
                 'info_ttd'  => self::infoTtd($r),
-                'masuk_at'  => (string) ($r['tervalidasi_mitra_at'] ?? ''),
+                'masuk_at'  => (string) ($r['tgl_disposisi'] ?? ''),   // saat penawaran DEAL (PKS masuk Humas)
             ] + $ekstra;
         }
         $daftar = $this->perkayaInfoOrder($daftar);   // kolom No. & Tgl Order, saluran, durasi, estimasi biaya: sama dengan Daftar PO / Daftar Order
@@ -172,20 +188,106 @@ class PksKontrakController extends Controller {
         $tab = (string) $f3->get('GET.tab');
         $pesan = (string) $f3->get('GET.pesan');
         $f3->set('daftar_kontrak_json', json_encode($daftar, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP));
-        $f3->set('tab_awal_json', json_encode(in_array($tab, ['baru', 'draft', 'selesai'], true) ? $tab : 'baru'));
+        $tabBoleh = $lihat ? ['berjalan', 'selesai', 'semua'] : ['tindakan', 'baru', 'draft', 'berjalan', 'selesai', 'semua'];
+        $f3->set('tab_awal_json', json_encode(in_array($tab, $tabBoleh, true) ? $tab : ($lihat ? 'berjalan' : 'tindakan')));
+        $f3->set('mode_lihat_json', $lihat ? 'true' : 'false');
         $f3->set('pesan_awal_json', json_encode($pesan === 'selesai' ? 'PKS ditandai selesai. Klik Lihat untuk membuka, mengunduh, atau mencetaknya.' : '', JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP));
         $f3->set('error_message', $errorMessage);
 
         $this->render('kontrak/index.html', 'Perjanjian Kerja Sama (PKS)', 'kontrak');
     }
 
+    /**
+     * POST /pks/@id/ttd : Humas / Admin PKS / Superadmin mengunggah PKS yang sudah ditandatangani (PDF) dari daftar PKS.
+     * Disimpan di tempat dan kolom yang sama dengan upload Tim Mitra (storage/pks_ttd, kolom pks_ttd_*), jadi keduanya saling menggantikan
+     * dan dibuka lewat GET /pks-mitra/@id/ttd. Nama tampil: pks_PT_Nama_Perusahaan.pdf. Hanya PDF, maksimal sama dengan upload Tim Mitra.
+     */
+    public function unggahTtd($f3, $params) {
+        $this->izinkan(true);
+        $poId = $this->idOrder($params);
+        try { \PksMitraController::pastikanKolom($this->db); } catch (\Throwable $e) {}
+        $k = $this->ambilKontrak($poId);
+        if (!$k || (string) $k['status'] !== 'selesai') {
+            $this->keluarkanJson(['ok' => false, 'pesan' => 'PKS belum selesai dibuat, jadi belum bisa diunggah dokumen ditandatangani.'], 409);
+        }
+        $po = $this->ambilOrder($poId);
+        $orderId = $po ? (int) ($po['order_id'] ?? 0) : 0;
+        if ($orderId > 0) {
+            $ordRow = $this->db->exec('SELECT status FROM order_layanan WHERE id = ? LIMIT 1', [1 => $orderId]);
+            if (!empty($ordRow[0]) && strtolower(trim((string) ($ordRow[0]['status'] ?? ''))) === 'selesai' && !$this->canEditSubmittedData(true, $orderId)) {
+                $this->keluarkanJson(['ok' => false, 'pesan' => 'Order sudah selesai dan terkunci. File PKS bertanda tangan tidak dapat diubah tanpa izin Superadmin.'], 423);
+            }
+        }
+
+        $maks = \PksMitraController::TTD_MAKS_BYTE;
+        $file = isset($_FILES['file_pks']) && is_array($_FILES['file_pks']) ? $_FILES['file_pks'] : null;
+        if (!$file) {
+            $lebih = isset($_SERVER['CONTENT_LENGTH']) ? (int) $_SERVER['CONTENT_LENGTH'] : 0;
+            $this->keluarkanJson(['ok' => false, 'pesan' => ($lebih > 0 ? 'Ukuran file terlalu besar untuk dikirim. Pilih file yang lebih kecil.' : 'Pilih file PKS yang sudah ditandatangani terlebih dahulu.')], $lebih > 0 ? 413 : 422);
+        }
+        if ($file['error'] === UPLOAD_ERR_INI_SIZE || $file['error'] === UPLOAD_ERR_FORM_SIZE || $file['size'] > $maks) {
+            $this->keluarkanJson(['ok' => false, 'pesan' => 'Ukuran file maksimal ' . (int) ($maks / 1048576) . ' MB. Pilih file yang lebih kecil.'], 422);
+        }
+        if ($file['error'] !== UPLOAD_ERR_OK || $file['size'] <= 0 || !is_uploaded_file($file['tmp_name'])) {
+            $this->keluarkanJson(['ok' => false, 'pesan' => 'Terjadi kesalahan saat mengunggah file. Coba lagi.'], 422);
+        }
+        $kepala = (string) @file_get_contents($file['tmp_name'], false, null, 0, 5);
+        if (strtolower(pathinfo((string) $file['name'], PATHINFO_EXTENSION)) !== 'pdf' || strpos($kepala, '%PDF') !== 0) {
+            $this->keluarkanJson(['ok' => false, 'pesan' => 'Berkas harus berformat PDF.'], 422);
+        }
+
+        $dir = dirname(__DIR__, 2) . '/storage/pks_ttd/';
+        if (!is_dir($dir)) { @mkdir($dir, 0755, true); }
+        $disimpan = bin2hex(random_bytes(12)) . '.pdf';
+        if (!move_uploaded_file($file['tmp_name'], $dir . $disimpan)) {
+            $this->keluarkanJson(['ok' => false, 'pesan' => 'Gagal menyimpan file ke server.'], 500);
+        }
+
+        $perusahaan = trim((string) ($k['perusahaan'] ?? ''));
+        if ($perusahaan === '' && $po) { $perusahaan = (string) $this->formatMitra($po['nmcustomer'], $po['pt_cv']); }
+        $nama = self::namaBerkasTtd($perusahaan);
+        $lama = (string) ($k['pks_ttd_file'] ?? '');
+        $unama = !empty($_SESSION['nama_lengkap']) ? (string) $_SESSION['nama_lengkap'] : (!empty($_SESSION['nama_user']) ? (string) $_SESSION['nama_user'] : 'Humas');
+        $this->db->exec(
+            'UPDATE pks_kontrak SET pks_ttd_file = ?, pks_ttd_nama_file = ?, pks_ttd_asal = ?, pks_ttd_at = NOW(), pks_ttd_oleh_id = ?, pks_ttd_oleh_nama = ?, updated_at = updated_at WHERE order_id = ?',
+            [1 => $disimpan, 2 => $nama, 3 => 'Humas', 4 => (int) $this->getUserId(), 5 => $unama, 6 => $poId]
+        );
+        if ($lama !== '' && $lama !== $disimpan && basename($lama) === $lama) { @unlink($dir . $lama); }
+        if ($orderId > 0) {
+            try { $this->logActivity($orderId, 'kontrak_pks', 'unggah_ttd_pks', ($lama !== '' ? 'Mengganti' : 'Mengunggah') . ' PKS yang sudah ditandatangani (' . $nama . ')'); } catch (\Throwable $e) {}
+        }
+        $this->keluarkanJson(['ok' => true, 'file' => $nama, 'url' => $f3->get('BASE') . '/pks-mitra/o/' . $poId . '/ttd', 'waktu' => date('Y-m-d H:i:s'), 'pesan' => 'PKS yang sudah ditandatangani tersimpan.']);
+    }
+
+    /** Nama tampil PKS ditandatangani: pks_PT_Nama_Perusahaan.pdf (awalan PT/CV dipertahankan). */
+    protected static function namaBerkasTtd($perusahaan) {
+        $p = trim((string) $perusahaan); $depan = ''; $isi = $p;
+        if (preg_match('/^(PT|CV)\.?\s+(.*)$/i', $p, $m)) { $depan = strtoupper($m[1]) . ' '; $isi = trim($m[2]); }
+        $s = trim((string) preg_replace('/[^A-Za-z0-9]+/', '_', $depan . $isi), '_');
+        if ($s === '') { $s = 'dokumen'; }
+        return 'pks_' . substr($s, 0, 100) . '.pdf';
+    }
+
+    /** Peran yang hanya boleh MELIHAT daftar PKS (Ketua Tim dan Tim Mitra): tanpa membuat, mengubah, atau mengunggah. */
+    protected function modeLihat() {
+        if ($this->isSuperadmin() || in_array((string) $this->getUserRole(), self::ROLE_BOLEH, true)) { return false; }
+        return $this->isTimMitra() || $this->isKetuaTim();
+    }
+
+    /** Daftar PKS: Humas / Admin PKS / Superadmin (penuh) serta Ketua Tim dan Tim Mitra (hanya lihat). */
+    protected function izinkanIndex() {
+        $this->requireAuth();
+        if ($this->modeLihat()) { return; }
+        $this->izinkan();
+    }
+
     /** GET /pks/@id/form */
     public function form($f3, $params) {
-        $poId = (int) $params['id'];
+        $poId = $this->idOrder($params);
         $this->izinkanBaca($poId, true);
-        $po = $this->ambilPo($poId);
+        $po = $this->ambilOrder($poId);
         if (!$po) {
-            $f3->error(404, 'PO tidak ditemukan, atau belum diverifikasi (di-ACC) Tim Mitra.');
+            $f3->error(404, 'Order tidak ditemukan, atau Surat Penawarannya belum DEAL.');
             return;
         }
 
@@ -204,10 +306,11 @@ class PksKontrakController extends Controller {
             'po' => [
                 'id'        => $poId,
                 'order_id'  => (int) $po['order_id'],
-                'nomor'     => (string) $po['nomor_po'],
+                'nomor'     => (string) $po['nomor_order_tampil'],
                 'divisi'    => ucfirst((string) $po['jenis_layanan_opti']),
                 'disposisi' => substr((string) $po['tgl_disposisi'], 0, 10),
                 'mitra'     => $db['perusahaan'],
+                'nomor_sp'  => trim((string) (isset($po['sp_nomor_surat']) ? $po['sp_nomor_surat'] : '')),   // nomor surat penawaran yang deal
             ],
             'db'      => $db,
             'pejabat' => $pejabat,
@@ -215,7 +318,7 @@ class PksKontrakController extends Controller {
             'vals'    => $vals,
             'status'  => $k ? $k['status'] : 'baru',
             'nomorPks' => $this->nomorTerbit($k),
-            'logoUrl' => ($k && !empty($k['logo_file'])) ? $f3->get('BASE') . '/pks/' . $poId . '/logo?v=' . (int) strtotime((string) $k['updated_at']) : '',
+            'logoUrl' => ($k && !empty($k['logo_file'])) ? $f3->get('BASE') . '/pks/o/' . $poId . '/logo?v=' . (int) strtotime((string) $k['updated_at']) : '',
         ];
 
         $f3->set('kontrak_json', json_encode($data, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP));
@@ -226,7 +329,7 @@ class PksKontrakController extends Controller {
             echo \Template::instance()->render('kontrak/form.html');
             return;
         }
-        $this->render('kontrak/form.html', 'PKS untuk ' . $po['nomor_po'], 'kontrak');
+        $this->render('kontrak/form.html', 'PKS untuk ' . $po['nomor_order_tampil'], 'kontrak');
     }
 
     /* ============================================================
@@ -235,20 +338,20 @@ class PksKontrakController extends Controller {
 
     /** POST /pks/@id/simpan */
     public function simpan($f3, $params) {
-        $this->prosesSimpan($f3, (int) $params['id'], false);
+        $this->prosesSimpan($f3, $this->idOrder($params), false);
     }
 
     /** POST /pks/@id/selesai */
     public function selesai($f3, $params) {
-        $this->prosesSimpan($f3, (int) $params['id'], true);
+        $this->prosesSimpan($f3, $this->idOrder($params), true);
     }
 
     protected function prosesSimpan($f3, $poId, $final) {
         $this->izinkan(true);
 
-        $po = $this->ambilPo($poId);
+        $po = $this->ambilOrder($poId);
         if (!$po) {
-            $this->keluarkanJson(['ok' => false, 'pesan' => 'PO tidak ditemukan atau belum diverifikasi (di-ACC) Tim Mitra.'], 404);
+            $this->keluarkanJson(['ok' => false, 'pesan' => 'Order tidak ditemukan atau Surat Penawarannya belum DEAL.'], 404);
         }
 
         $orderIdKontrak = (int) ($po['order_id'] ?? 0);
@@ -347,10 +450,10 @@ class PksKontrakController extends Controller {
                     $set[] = '`' . $nama . '` = ?';
                     $p[$i++] = $nilai[$idx];
                 }
-                $p[$i++] = $poId;
-                $this->db->exec("UPDATE pks_kontrak SET " . implode(', ', $set) . " WHERE po_id = ?", $p);
+                $p[$i++] = (int) $lama['id'];
+                $this->db->exec("UPDATE pks_kontrak SET " . implode(', ', $set) . " WHERE id = ?", $p);
             } else {
-                $kolom[] = 'po_id';       $nilai[] = $poId;
+                $kolom[] = 'order_id';    $nilai[] = $poId;   // PKS per order; po_id dibiarkan kosong (PO terbit setelah PKS)
                 $kolom[] = 'created_by';  $nilai[] = $uid;
                 $ph = [];
                 $p = [];
@@ -373,12 +476,12 @@ class PksKontrakController extends Controller {
         // Alur order (Riwayat Aktivitas di Detail Order): hanya saat kontrak diselesaikan, atau diselesaikan ulang setelah diperbarui.
         if ($final) {
             $this->catatAlur($po, ($lama && $lama['status'] === 'selesai') ? 'perbarui_kontrak' : 'selesai_kontrak', $nomorPks);
-            $this->tandaiKontrakDiPo($po, $poId, $nomorPks);
+            $this->tandaiKontrakDiPo($po, $poId, $nomorPks, !($lama && $lama['status'] === 'selesai'));
         } elseif ($lama && $lama['status'] === 'selesai') {
-            // Jika kontrak sebelumnya sudah selesai lalu dikembalikan menjadi draft, reset penanda kontrak di po_kegiatan
+            // Jika kontrak sebelumnya sudah selesai lalu dikembalikan menjadi draft, reset penanda kontrak di po_kegiatan (semua PO order ini)
             try {
                 $this->db->exec(
-                    "UPDATE po_kegiatan SET kontrak_dibuat_at = NULL, kontrak_dibuat_oleh = NULL, kontrak_dibuat_oleh_nama = NULL, kontrak_nomor = NULL WHERE id = ?",
+                    "UPDATE po_kegiatan SET kontrak_dibuat_at = NULL, kontrak_dibuat_oleh = NULL, kontrak_dibuat_oleh_nama = NULL, kontrak_nomor = NULL WHERE order_id = ?",
                     [1 => $poId]
                 );
             } catch (\Throwable $eResetK) {}
@@ -389,13 +492,13 @@ class PksKontrakController extends Controller {
             'status'    => $status,
             'nomor_pks' => $nomorPks,
             'nomor_terbit' => ($nomorTerbit !== '' || $idNomorLama !== null),
-            'logoUrl'   => $logoFile ? $f3->get('BASE') . '/pks/' . $poId . '/logo?v=' . time() : '',
+            'logoUrl'   => $logoFile ? $f3->get('BASE') . '/pks/o/' . $poId . '/logo?v=' . time() : '',
         ]);
     }
 
     /** GET /pks/@id/unduh */
     public function unduh($f3, $params) {
-        $poId = (int) $params['id'];
+        $poId = $this->idOrder($params);
         $this->izinkanBaca($poId, false, true);
         $k = $this->ambilKontrak($poId);
         if (!$k || $k['status'] !== 'selesai') {
@@ -424,7 +527,7 @@ class PksKontrakController extends Controller {
 
     /** GET /pks/@id/pdf : Word -> PDF lewat LibreOffice (kalau terpasang). Kalau tidak ada, balas 501 supaya halaman memakai dialog cetak browser. */
     public function pdf($f3, $params) {
-        $poId = (int) $params['id'];
+        $poId = $this->idOrder($params);
         $this->izinkanBaca($poId, false, true);
         $k = $this->ambilKontrak($poId);
         if (!$k || $k['status'] !== 'selesai') {
@@ -535,7 +638,7 @@ class PksKontrakController extends Controller {
         $orderId = (int) (isset($po['order_id']) ? $po['order_id'] : 0);
         if ($orderId <= 0) { return; }
         $teks = ($aksi === 'perbarui_kontrak' ? 'Memperbarui' : 'Menyelesaikan') . ' Perjanjian Kerja Sama (PKS) No. ' . $nomorPks;
-        if (!empty($po['nomor_po'])) { $teks .= ' untuk PO ' . $po['nomor_po']; }
+        if (!empty($po['nomor_order_tampil'])) { $teks .= ' untuk Order ' . $po['nomor_order_tampil']; }
         try {
             $this->logActivity($orderId, 'kontrak_pks', $aksi, $teks);
         } catch (\Throwable $e) {
@@ -544,53 +647,54 @@ class PksKontrakController extends Controller {
     }
 
     /**
-     * Kontrak selesai -> tandai di PO (po_kegiatan.kontrak_dibuat_at) supaya BAST (Tahap 11) di Detail Order bisa terbuka setelah Laporan Akhir selesai.
-     * Sama dengan tombol "Tandai kontrak dibuat" di Daftar PO Humas. Hanya menandai sekali; kontrak yang dibuka lagi hanya memperbarui nomornya.
+     * Kontrak selesai: catat riwayat, kabari Ketua Tim + Tim Mitra, dan siapkan draf BAST. Dipanggil sekali per PKS ($pertama); kontrak yang dibuka lagi
+     * hanya memperbarui nomornya. Penanda lama po_kegiatan.kontrak_dibuat_at ikut diisi untuk semua PO order ini (dibaca modul PO / BAST yang belum pindah).
      * Gagal menandai tidak boleh menggagalkan penyimpanan kontrak.
      */
-    protected function tandaiKontrakDiPo($po, $poId, $nomorPks) {
+    protected function tandaiKontrakDiPo($po, $orderId, $nomorPks, $pertama = true) {
         try {
-            $r = $this->db->exec("SELECT kontrak_dibuat_at, kontrak_nomor FROM po_kegiatan WHERE id = ? LIMIT 1", [1 => (int) $poId]);
-            if (empty($r)) { return; }
             $uid = (int) $this->getUserId();
             $unama = isset($_SESSION['nama_lengkap']) ? (string) $_SESSION['nama_lengkap'] : 'Humas';
-            if (empty($r[0]['kontrak_dibuat_at'])) {
+            try {
                 $this->db->exec(
-                    "UPDATE po_kegiatan SET kontrak_nomor = ?, kontrak_dibuat_at = NOW(), kontrak_dibuat_oleh_id = ?, kontrak_dibuat_oleh_nama = ? WHERE id = ? AND kontrak_dibuat_at IS NULL",
-                    [1 => (string) $nomorPks, 2 => $uid, 3 => $unama, 4 => (int) $poId]
+                    "UPDATE po_kegiatan SET kontrak_nomor = ?, kontrak_dibuat_at = COALESCE(kontrak_dibuat_at, NOW()), kontrak_dibuat_oleh_id = COALESCE(kontrak_dibuat_oleh_id, ?), kontrak_dibuat_oleh_nama = COALESCE(kontrak_dibuat_oleh_nama, ?) WHERE order_id = ?",
+                    [1 => (string) $nomorPks, 2 => $uid, 3 => $unama, 4 => (int) $orderId]
                 );
-                try {
-                    \PoReviewController::catatRiwayatOrder($this->db, (int) $poId, $uid, 'Humas membuat PKS (' . $nomorPks . '). BAST (Tahap 11) terbuka setelah Laporan Akhir selesai.', 'kontrak_humas');
-                    $o = $this->db->exec("SELECT nomor_order, ketua_pelaksana_id, jenis_layanan_opti FROM order_layanan WHERE id = ? LIMIT 1", [1 => (int) $po['order_id']]);
-                    $o = !empty($o) ? $o[0] : [];
-                    $div = (string) (isset($o['jenis_layanan_opti']) ? $o['jenis_layanan_opti'] : '');
-                    $katim = \ArsipUser::getKatimMap($this->db, ['selulosa', 'lingkungan']);
-                    $penerima = [isset($katim[$div]) ? (int) $katim[$div] : 0];   // "PKS Sudah Dibuat" hanya untuk Ketua Tim divisi (bukan Ketua Pelaksana)
-                    \PoReviewController::kabari(
-                        $this->db, $penerima, 'PKS Sudah Dibuat',
-                        'Humas sudah membuat PKS untuk PO ' . $po['nomor_po'] . ' (Order #' . (isset($o['nomor_order']) ? $o['nomor_order'] : '-') . '). BAST (Tahap 11) terbuka setelah Laporan Akhir selesai.',
-                        '/order/' . (int) $po['order_id']
-                    );
-                } catch (\Throwable $e) {
-                    // riwayat dan notifikasi bersifat pelengkap
-                }
-                // Tim Mitra: ada PKS baru untuk dicetak, diserahkan ke klien, lalu di-upload setelah ditandatangani (menu PKS Mitra)
-                \PksMitraController::kabariMitraPksBaru($this->db, ['order_id' => (int) $po['order_id'], 'po_id' => (int) $poId, 'nomor_po' => isset($po['nomor_po']) ? $po['nomor_po'] : ''], $nomorPks, $unama);
-                // BAST otomatis: kalau PO bertanda tangan dan Laporan Akhir sudah selesai, draf BAST langsung dibuat dari PKS ini (Ketua Tim diberi tahu)
-                try { \OptiBast::siapkanDraf($this->db, (int) $po['order_id'], $uid, $unama); } catch (\Throwable $e) {}
-            } elseif ((string) $r[0]['kontrak_nomor'] !== (string) $nomorPks) {
-                $this->db->exec("UPDATE po_kegiatan SET kontrak_nomor = ? WHERE id = ?", [1 => (string) $nomorPks, 2 => (int) $poId]);
+            } catch (\Throwable $e) {
+                // kolom kontrak di PO belum ada
             }
+            if (!$pertama) { return; }
+            $label = (string) (isset($po['nomor_order_tampil']) ? $po['nomor_order_tampil'] : $orderId);
+            try {
+                if (!empty($po['po_id'])) {
+                    \PoReviewController::catatRiwayatOrder($this->db, (int) $po['po_id'], $uid, 'Humas membuat PKS (' . $nomorPks . ').', 'kontrak_humas');
+                }
+                $div = (string) (isset($po['jenis_layanan_opti']) ? $po['jenis_layanan_opti'] : '');
+                $katim = \ArsipUser::getKatimMap($this->db, ['selulosa', 'lingkungan']);
+                $penerima = [isset($katim[$div]) ? (int) $katim[$div] : 0];   // "PKS Sudah Dibuat" hanya untuk Ketua Tim divisi (bukan Ketua Pelaksana)
+                \PoReviewController::kabari(
+                    $this->db, $penerima, 'PKS Sudah Dibuat',
+                    'Humas sudah membuat PKS (' . $nomorPks . ') untuk Order ' . $label . '.',
+                    '/order/' . (int) $orderId
+                );
+            } catch (\Throwable $e) {
+                // riwayat dan notifikasi bersifat pelengkap
+            }
+            // Tim Mitra: ada PKS baru untuk dicetak, diserahkan ke klien, lalu di-upload setelah ditandatangani (menu PKS Mitra)
+            \PksMitraController::kabariMitraPksBaru($this->db, ['order_id' => (int) $orderId, 'po_id' => (int) (isset($po['po_id']) ? $po['po_id'] : 0), 'nomor_po' => '', 'label_order' => $label], $nomorPks, $unama);
+            // BAST otomatis: kalau Laporan Akhir sudah selesai, draf BAST langsung dibuat dari PKS ini (Ketua Tim diberi tahu)
+            try { \OptiBast::siapkanDraf($this->db, (int) $orderId, $uid, $unama); } catch (\Throwable $e) {}
         } catch (\Throwable $e) {
-            // abaikan: kolom kontrak di PO belum ada, atau PO tidak ditemukan
+            // abaikan
         }
     }
 
     /** GET /pks/@id/logo */
     public function logo($f3, $params) {
-        $this->izinkanBaca((int) $params['id'], false, (string) $f3->get('GET.unduh') === '1');   // tampil: semua user; ?unduh=1: hanya yang boleh mengunduh
+        $oid = $this->idOrder($params);
+        $this->izinkanBaca($oid, false, (string) $f3->get('GET.unduh') === '1');   // tampil: semua user; ?unduh=1: hanya yang boleh mengunduh
 
-        $k = $this->ambilKontrak((int) $params['id']);
+        $k = $this->ambilKontrak($oid);
         if (!$k || empty($k['logo_file'])) {
             $f3->error(404);
             return;
@@ -615,22 +719,33 @@ class PksKontrakController extends Controller {
      * DATA PO -> NILAI AWAL
      * ============================================================ */
 
-    /** SELECT dasar: PO yang sudah di-ACC (diverifikasi) Tim Mitra = didisposisikan ke Humas. Humas baru bisa membuat PKS sejak saat itu. PKS yang sudah ada tetap tampil. */
-    protected function sqlPoDisposisi() {
-        return "SELECT p.id AS po_id, p.nomor_po, p.status_review,
-                       COALESCE(p.tervalidasi_mitra_at, p.disposisi_humas_at, p.disetujui_at, p.updated_at) AS tgl_disposisi,
-                       p.judul_kegiatan AS po_judul,
-                       p.ruang_lingkup, p.jadwal_mulai, p.jadwal_selesai,
-                       " . ($this->kolomBaca() ? "p.po_ttd_at, p.po_ttd_file, p.po_ttd_asal, p.po_ttd_oleh_nama, p.tervalidasi_mitra_at, p.validasi_keuangan_at, p.kontrak_dibuat_at, p.kontrak_dibuat_oleh_nama, p.kontrak_dibaca_at, p.kontrak_dibaca_oleh_nama," : "") . "
-                       o.id AS order_id, o.id_customer, o.status AS order_status, o.jenis_layanan_opti, o.judul_kegiatan AS order_judul, o.estimasi_biaya,
-                       c.nmcustomer, c.pt_cv,
-                       (SELECT sp.nominal_penawaran FROM tb_surat_penawaran sp
-                         WHERE sp.order_id = o.id AND sp.status_respon_klien = 'deal'
-                         ORDER BY sp.id DESC LIMIT 1) AS nominal_penawaran
-                FROM po_kegiatan p
-                JOIN order_layanan o ON o.id = p.order_id
+    /**
+     * SELECT dasar: order yang berhak punya PKS = Surat Penawaran-nya sudah DEAL (bukan draf), divisi Selulosa / Lingkungan.
+     * Order yang sudah punya PKS, atau punya PO yang sudah diverifikasi Tim Mitra (alur lama), tetap tampil.
+     * Satu baris per order. PO terakhir order (kalau sudah ada) ikut sebagai kolom po_*.
+     */
+    protected function sqlOrderPks() {
+        self::pastikanSkema($this->db);
+        $kolomPo = $this->kolomBaca()
+            ? "pp.po_ttd_at, pp.po_ttd_file, pp.po_ttd_asal, pp.po_ttd_oleh_nama, pp.tervalidasi_mitra_at, pp.validasi_keuangan_at, pp.kontrak_dibuat_oleh_nama, pp.kontrak_dibaca_at, pp.kontrak_dibaca_oleh_nama,"
+            : "";
+        return "SELECT o.id AS order_id, o.id_customer, o.status AS order_status, o.jenis_layanan_opti, o.judul_kegiatan AS order_judul, o.estimasi_biaya,
+                       COALESCE(NULLIF(o.nomor_order, ''), NULLIF(o.nomor_permintaan, ''), CONCAT('#', o.id)) AS nomor_order_tampil,
+                       pp.id AS po_id, pp.nomor_po, pp.status_review, pp.judul_kegiatan AS po_judul, pp.ruang_lingkup AS po_ruang_lingkup, pp.jadwal_mulai, pp.jadwal_selesai,
+                       " . $kolomPo . "
+                       sp.ruang_lingkup AS sp_ruang_lingkup, sp.jadwal_pelaksanaan AS sp_jadwal, sp.disetujui_klien_at AS deal_at, sp.nominal_penawaran, sp.nomor_surat AS sp_nomor_surat,
+                       COALESCE(sp.disetujui_klien_at, sp.updated_at, pp.tervalidasi_mitra_at) AS tgl_disposisi,
+                       (SELECT kx.selesai_at FROM pks_kontrak kx WHERE kx.order_id = o.id AND kx.status = 'selesai' ORDER BY kx.id DESC LIMIT 1) AS kontrak_dibuat_at,
+                       dd.dibaca_at AS pks_dibaca_at, dd.dibaca_oleh_nama AS pks_dibaca_oleh_nama,
+                       c.nmcustomer, c.pt_cv
+                FROM order_layanan o
                 JOIN tb_customer c ON c.id_customer = o.id_customer
-                WHERE (p.tervalidasi_mitra_at IS NOT NULL OR EXISTS (SELECT 1 FROM pks_kontrak kk WHERE kk.po_id = p.id))";
+                LEFT JOIN tb_surat_penawaran sp ON sp.id = (SELECT s2.id FROM tb_surat_penawaran s2 WHERE s2.order_id = o.id AND s2.status_respon_klien = 'deal' ORDER BY s2.id DESC LIMIT 1)
+                LEFT JOIN po_kegiatan pp ON pp.id = (SELECT p2.id FROM po_kegiatan p2 WHERE p2.order_id = o.id" . \PoSchema::bukanSertifikasi('p2') . " ORDER BY p2.id DESC LIMIT 1)
+                LEFT JOIN pks_dibaca dd ON dd.order_id = o.id
+                WHERE ((sp.id IS NOT NULL AND COALESCE(sp.status, '') <> 'draft' AND o.jenis_layanan_opti IN ('selulosa', 'lingkungan'))
+                       OR EXISTS (SELECT 1 FROM pks_kontrak kk WHERE kk.order_id = o.id)
+                       OR EXISTS (SELECT 1 FROM po_kegiatan px WHERE px.order_id = o.id AND px.tervalidasi_mitra_at IS NOT NULL))";
     }
 
     /**
@@ -661,7 +776,8 @@ class PksKontrakController extends Controller {
             if ($w === '') { return; }
             $rows[] = array('ts' => $ts, 'judul' => $judul, 'waktu' => $w, 'oleh' => $oleh, 'ikon' => $ikon);
         };
-        $tambah('PO diverifikasi Tim Mitra (PKS bisa dibuat)', 'tervalidasi_mitra_at', '', 'bi-patch-check');
+        $tambah('Penawaran DEAL (PKS bisa dibuat)', 'deal_at', '', 'bi-check2-circle');
+        $tambah('PO diverifikasi Tim Mitra', 'tervalidasi_mitra_at', '', 'bi-patch-check');
         $tambah('PO disetujui PPK BLU', 'validasi_keuangan_at', '', 'bi-patch-check');
         $tambah('PO bertanda tangan di-upload', 'po_ttd_at', (string) ($r['po_ttd_oleh_nama'] ?? ''), 'bi-pen');
         // dibuka sebelum PO diverifikasi Tim Mitra tidak dihitung
@@ -678,7 +794,9 @@ class PksKontrakController extends Controller {
     /** GET /pks/@id/po-ttd -- PO bertanda tangan untuk slide "Lihat PO" (?unduh=1 untuk mengunduh). Hak akses sama dengan modul Kontrak. */
     public function poTtd($f3, $params) {
         $this->izinkan();
-        \PoSchema::kirimPoTtd($f3, $this->db, (int) $params['id']);
+        $r = $this->ambilOrder($this->idOrder($params));
+        if (!$r || empty($r['po_id'])) { $f3->error(404, 'PO untuk order ini belum diterbitkan.'); return; }
+        \PoSchema::kirimPoTtd($f3, $this->db, (int) $r['po_id']);
     }
 
     /**
@@ -686,10 +804,12 @@ class PksKontrakController extends Controller {
      * Persen = kolom wajib yang sudah terisi / seluruh kolom wajib. Belum ada draft = 0%.
      * @return array ['persen'=>int, 'terisi'=>int, 'total'=>int, 'draft'=>bool]
      */
-    public static function progresPengisian($db, $poId) {
+    public static function progresPengisian($db, $orderId) {
+        $poId = (int) $orderId;   // id ORDER (PKS kini per order)
         $total = 0; $terisi = 0; $draft = false;
         try {
-            $rows = $db->exec("SELECT * FROM pks_kontrak WHERE po_id = ? LIMIT 1", [1 => (int) $poId]);
+            self::pastikanSkema($db);
+            $rows = $db->exec("SELECT * FROM pks_kontrak WHERE order_id = ? ORDER BY (status = 'selesai') DESC, id DESC LIMIT 1", [1 => (int) $poId]);
             $k = !empty($rows) ? $rows[0] : null;
             foreach (self::FIELDS as $fid => $def) {
                 if (!$def[3]) { continue; }
@@ -729,12 +849,17 @@ class PksKontrakController extends Controller {
      */
     protected function perkayaInfoOrder(array $hasil) {
         $info = [];
+        $orderSelesai = [];   // order yang masuk tab Selesai di Daftar Order (tuntas dan lunas): menentukan PKS Selesai vs Sedang Berjalan
         try {
             $ids = [];
             foreach ($hasil as $h) { if (!empty($h['order_id'])) { $ids[] = (int) $h['order_id']; } }
             if ($ids) {
                 $model = new \OrderLayanan($this->db);
-                foreach ($model->allWithRelasi('', '', '', 'all', 'semua', 'all', array_values(array_unique($ids))) as $ro) { $info[(int) $ro['id']] = $ro; }
+                $idsU = array_values(array_unique($ids));
+                foreach ($model->allWithRelasi('', '', '', 'all', 'semua', 'all', $idsU) as $ro) { $info[(int) $ro['id']] = $ro; }
+                try {
+                    foreach ($model->allWithRelasi('', '', '', 'all', 'selesai', 'all', $idsU) as $ro) { $orderSelesai[(int) $ro['id']] = true; }
+                } catch (\Throwable $e) { $orderSelesai = []; }
             }
         } catch (\Throwable $e) { $info = []; }
         $petaMedia = [
@@ -748,6 +873,7 @@ class PksKontrakController extends Controller {
             $bayar = $ro ? (float) ($ro['total_terbayar'] ?? 0) : 0.0;
             $lunas = $ro ? !empty($ro['bayar_lunas']) : false;
             $h['punya_info_order'] = $ro !== null;
+            $h['order_selesai']    = isset($orderSelesai[(int) ($h['order_id'] ?? 0)]);   // true = order sudah selesai (tab PKS Selesai)
             $h['order']            = $ro ? (string) ($ro['nomor_order'] ?? '') : '';
             $h['ket_pelaksana']    = $ro ? (string) ($ro['keterangan_pelaksana'] ?? '') : '';   // baris "Pelaksana: ..." di kolom Keterangan, sama dengan Daftar Order
             $h['ket_aksi'] = $ro ? (string) ($ro['keterangan_aksi'] ?? '') : '';
@@ -776,7 +902,9 @@ class PksKontrakController extends Controller {
 
     /** Waktu Humas pertama kali membuka antrean kontrak ini. Dibuka sebelum PO diverifikasi Tim Mitra tidak dihitung. Kosong = belum dibuka. */
     protected function bacaValid(array $r) {
-        $b = isset($r['kontrak_dibaca_at']) ? trim((string) $r['kontrak_dibaca_at']) : '';
+        $n = isset($r['pks_dibaca_at']) ? trim((string) $r['pks_dibaca_at']) : '';
+        if ($n !== '' && strpos($n, '0000') !== 0 && strtotime($n)) { return date('Y-m-d H:i:s', strtotime($n)); }   // dicatat per order (alur baru)
+        $b = isset($r['kontrak_dibaca_at']) ? trim((string) $r['kontrak_dibaca_at']) : '';   // PKS lama: dicatat di PO
         if ($b === '' || strpos($b, '0000') === 0 || !strtotime($b)) { return ''; }
         $t = isset($r['tervalidasi_mitra_at']) ? trim((string) $r['tervalidasi_mitra_at']) : '';
         if ($t !== '' && strtotime($t) && strtotime($b) < strtotime($t)) { return ''; }
@@ -784,15 +912,21 @@ class PksKontrakController extends Controller {
     }
 
     /** Catat Humas membuka form kontrak (sekali; dibuka lagi setelah PO diunggah ulang dihitung baru). Gagal mencatat tidak boleh menggagalkan halaman. */
-    protected function catatDibuka($poId) {
-        $this->catatBacaMapKendali($poId);
+    protected function catatDibuka($orderId) {
+        $this->catatBacaMapKendali($orderId);
+        $nama = isset($_SESSION['nama_lengkap']) ? (string) $_SESSION['nama_lengkap'] : 'Humas';
+        try {
+            self::pastikanSkema($this->db);
+            $this->db->exec("INSERT INTO pks_dibaca (order_id, dibaca_at, dibaca_oleh_nama) VALUES (?, NOW(), ?) ON DUPLICATE KEY UPDATE order_id = order_id", [1 => (int) $orderId, 2 => $nama]);
+        } catch (\Throwable $e) {
+            // abaikan
+        }
         if (!$this->kolomBaca()) { return; }
         try {
-            $nama = isset($_SESSION['nama_lengkap']) ? (string) $_SESSION['nama_lengkap'] : 'Humas';
             $this->db->exec(
                 "UPDATE po_kegiatan SET kontrak_dibaca_at = NOW(), kontrak_dibaca_oleh_nama = ?
-                  WHERE id = ? AND (kontrak_dibaca_at IS NULL OR (tervalidasi_mitra_at IS NOT NULL AND kontrak_dibaca_at < tervalidasi_mitra_at))",
-                [1 => $nama, 2 => (int) $poId]
+                  WHERE order_id = ? AND (kontrak_dibaca_at IS NULL OR (tervalidasi_mitra_at IS NOT NULL AND kontrak_dibaca_at < tervalidasi_mitra_at))",
+                [1 => $nama, 2 => (int) $orderId]
             );
         } catch (\Throwable $e) {
             // abaikan
@@ -810,7 +944,7 @@ class PksKontrakController extends Controller {
         try {
             $this->db->exec(
                 "UPDATE po_kegiatan SET humas_dibaca_at = NOW()
-                  WHERE id = ? AND status_review = 'disetujui' AND tervalidasi_mitra_at IS NOT NULL
+                  WHERE order_id = ? AND status_review = 'disetujui' AND tervalidasi_mitra_at IS NOT NULL
                     AND (humas_dibaca_at IS NULL OR humas_dibaca_at < tervalidasi_mitra_at)",
                 [1 => (int) $poId]
             );
@@ -819,18 +953,18 @@ class PksKontrakController extends Controller {
         }
     }
 
-    /** POST /pks/@id/baca -- Humas membuka "Lihat PO" di daftar PKS: catat waktu baca. Mengembalikan waktu baca yang berlaku ('' bila tidak dicatat). */
+    /** POST /pks/@id/baca -- Humas membuka antrean PKS (tombol lihat) di daftar PKS: catat waktu baca. Mengembalikan waktu baca yang berlaku ('' bila tidak dicatat). */
     public function baca($f3, $params) {
         $this->izinkan(true);
-        $poId = (int) $params['id'];
-        $po = $this->ambilPo($poId);
+        $poId = $this->idOrder($params);
+        $po = $this->ambilOrder($poId);
         if (!$po) {
-            $this->keluarkanJson(['ok' => false, 'pesan' => 'PO tidak ditemukan atau belum diverifikasi (di-ACC) Tim Mitra.'], 404);
+            $this->keluarkanJson(['ok' => false, 'pesan' => 'Order tidak ditemukan atau Surat Penawarannya belum DEAL.'], 404);
         }
         if (in_array((string) $this->getUserRole(), ['humas', 'admin_kontrak'], true)) { $this->catatDibuka($poId); }
         $waktu = '';
         try {
-            $r = $this->ambilPo($poId);
+            $r = $this->ambilOrder($poId);
             $waktu = $r ? $this->bacaValid($r) : '';
         } catch (\Throwable $e) {
             $waktu = '';
@@ -838,23 +972,111 @@ class PksKontrakController extends Controller {
         $this->keluarkanJson(['ok' => true, 'waktu' => $waktu]);
     }
 
-    protected function ambilPo($poId) {
-        if ($poId <= 0) { return null; }
+    /** Baris order (SELECT sqlOrderPks) yang berhak punya PKS, atau null. */
+    protected function ambilOrder($orderId) {
+        if ($orderId <= 0) { return null; }
         try {
-            $rows = $this->db->exec($this->sqlPoDisposisi() . " AND p.id = ? LIMIT 1", [1 => $poId]);
+            $rows = $this->db->exec($this->sqlOrderPks() . " AND o.id = ? LIMIT 1", [1 => $orderId]);
         } catch (\Exception $e) {
             return null;
         }
         return !empty($rows) ? $rows[0] : null;
     }
 
-    protected function ambilKontrak($poId) {
+    protected function ambilKontrak($orderId) {
         try {
-            $rows = $this->db->exec("SELECT * FROM pks_kontrak WHERE po_id = ? LIMIT 1", [1 => (int) $poId]);
+            self::pastikanSkema($this->db);
+            $rows = $this->db->exec("SELECT * FROM pks_kontrak WHERE order_id = ? ORDER BY (status = 'selesai') DESC, id DESC LIMIT 1", [1 => (int) $orderId]);
         } catch (\Exception $e) {
             return null;
         }
         return !empty($rows) ? $rows[0] : null;
+    }
+
+    /**
+     * Id order dari parameter rute. Rute baru /pks/o/@id/... membawa id ORDER. Rute lama /pks/@id/... membawa id PO (dipakai tautan di halaman PO):
+     * id PO itu diubah ke id order-nya. 0 bila tidak ditemukan.
+     */
+    protected function idOrder($params) {
+        $id = (int) (isset($params['id']) ? $params['id'] : 0);
+        if ($id <= 0) { return 0; }
+        if (strpos((string) $this->f3->get('PATH'), '/pks/o/') === 0) { return $id; }
+        try {
+            $r = $this->db->exec("SELECT order_id FROM po_kegiatan WHERE id = ? LIMIT 1", [1 => $id]);
+            return !empty($r) ? (int) $r[0]['order_id'] : 0;
+        } catch (\Throwable $e) {
+            return 0;
+        }
+    }
+
+    /**
+     * Penawaran sebuah order baru saja DEAL -> Humas diberi tahu bahwa PKS-nya siap dibuat (lonceng + push). Hanya divisi Selulosa / Lingkungan.
+     * Dipanggil dari SuratPenawaran::updateResponKlien. Pelengkap: gagal tidak boleh menggagalkan perubahan status penawaran.
+     */
+    public static function kabariHumasDeal($db, $orderId) {
+        try {
+            $o = $db->exec("SELECT o.id, o.jenis_layanan_opti, o.nomor_order, o.nomor_permintaan, c.nmcustomer, c.pt_cv
+                              FROM order_layanan o JOIN tb_customer c ON c.id_customer = o.id_customer WHERE o.id = ? LIMIT 1", [1 => (int) $orderId]);
+            if (empty($o)) { return; }
+            $o = $o[0];
+            if (!in_array((string) $o['jenis_layanan_opti'], ['selulosa', 'lingkungan'], true)) { return; }
+            $bersih = trim((string) preg_replace('/^((PT|CV|UD)\.?\s+)+/i', '', (string) $o['nmcustomer']));
+            $badan = trim((string) $o['pt_cv']);
+            $mitra = ($badan !== '') ? $badan . ' ' . $bersih : $bersih;
+            $no = trim((string) $o['nomor_order']) !== '' ? $o['nomor_order'] : (trim((string) $o['nomor_permintaan']) !== '' ? $o['nomor_permintaan'] : ('#' . $o['id']));
+            $judul = 'PKS Baru Siap Dibuat';
+            $pesan = 'Penawaran Order ' . $no . ' (' . $mitra . ') sudah DEAL. PKS siap dibuat.';
+            \NotificationService::send($db, [
+                'order_id'        => (int) $orderId,
+                'target_role'     => 'humas',
+                'target_layanan'  => 'semua',
+                'judul'           => $judul,
+                'pesan'           => $pesan,
+                'tipe'            => 'primary',
+                'icon'            => 'bi-file-earmark-ruled',
+                'link_url'        => '/pks?tab=tindakan',
+                'created_by'      => isset($_SESSION['user_id']) ? (int) $_SESSION['user_id'] : null,
+                'created_by_name' => isset($_SESSION['nama_lengkap']) ? (string) $_SESSION['nama_lengkap'] : 'Tim Mitra',
+            ]);
+            \PoReviewController::kabari($db, \PksMitraController::idPeran($db, ['humas']), $judul, $pesan, '/pks?tab=tindakan', false);
+        } catch (\Throwable $e) {
+            error_log('[PKS] kabariHumasDeal gagal: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Skema PKS per order: kolom pks_kontrak.order_id (po_id boleh kosong, karena PKS dibuat sebelum PO), isi order_id dari PO untuk PKS lama,
+     * dan tabel penanda "dibuka Humas" per order. Dijalankan otomatis (sekali per permintaan), tidak perlu SQL manual.
+     */
+    public static function pastikanSkema($db) {
+        static $siap = null;
+        if ($siap !== null) { return $siap; }
+        $siap = false;
+        try {
+            $kol = [];
+            foreach ((array) $db->exec('SHOW COLUMNS FROM pks_kontrak') as $c) { $kol[$c['Field']] = $c; }
+            if (!isset($kol['order_id'])) {
+                $db->exec('ALTER TABLE pks_kontrak ADD COLUMN `order_id` INT UNSIGNED NULL AFTER `po_id`');
+                try { $db->exec('ALTER TABLE pks_kontrak ADD KEY `idx_pks_order` (`order_id`)'); } catch (\Throwable $e) {}
+            }
+            if (isset($kol['po_id']) && strtoupper((string) $kol['po_id']['Null']) === 'NO') {
+                $db->exec('ALTER TABLE pks_kontrak MODIFY `po_id` INT UNSIGNED NULL');
+            }
+            $perlu = $db->exec('SELECT 1 AS x FROM pks_kontrak WHERE order_id IS NULL AND po_id IS NOT NULL LIMIT 1');
+            if (!empty($perlu)) {
+                $db->exec('UPDATE pks_kontrak k JOIN po_kegiatan p ON p.id = k.po_id SET k.order_id = p.order_id, k.updated_at = k.updated_at WHERE k.order_id IS NULL AND k.po_id IS NOT NULL');
+            }
+            $db->exec("CREATE TABLE IF NOT EXISTS `pks_dibaca` (
+                `order_id` INT UNSIGNED NOT NULL,
+                `dibaca_at` DATETIME NOT NULL,
+                `dibaca_oleh_nama` VARCHAR(150) NOT NULL DEFAULT '',
+                PRIMARY KEY (`order_id`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+            $siap = true;
+        } catch (\Throwable $e) {
+            error_log('[PKS] pastikanSkema gagal: ' . $e->getMessage());
+        }
+        return $siap;
     }
 
     protected function pilihJudul(array $r) {
@@ -865,6 +1087,20 @@ class PksKontrakController extends Controller {
     protected function pilihBiaya(array $r) {
         $b = !empty($r['nominal_penawaran']) ? (float) $r['nominal_penawaran'] : (float) $r['estimasi_biaya'];
         return (int) round($b);
+    }
+
+    /**
+     * Ruang lingkup dari proposal order (opti_proposal_riset, proposal terbaru), sama dengan sumber ruang lingkup di form PO.
+     * Dibaca dalam query terpisah: kalau tabel/kolomnya belum ada di database, hasilnya kosong dan form PKS tetap terbuka.
+     */
+    protected function ruangLingkupProposal($orderId) {
+        if ($orderId <= 0) { return ''; }
+        try {
+            $r = $this->db->exec("SELECT ruang_lingkup FROM opti_proposal_riset WHERE order_id = ? ORDER BY id DESC LIMIT 1", [1 => $orderId]);
+        } catch (\Throwable $e) {
+            return '';
+        }
+        return !empty($r) ? trim((string) ($r[0]['ruang_lingkup'] ?? '')) : '';
     }
 
     /** Nilai yang diambil dari PO/database (isian "biru" di form). */
@@ -889,9 +1125,9 @@ class PksKontrakController extends Controller {
             'alamatPerusahaan' => $alamat,
             'alamatNotif'      => $alamat,
             'judul'            => $this->pilihJudul($po),
-            'ruangLingkup'     => $this->ekstrakRuangLingkup($po['ruang_lingkup']),
-            'mulai'            => $this->tanggalValid(substr((string) $po['jadwal_mulai'], 0, 10)),
-            'selesai'          => $this->tanggalValid(substr((string) $po['jadwal_selesai'], 0, 10)),
+            'ruangLingkup'     => $this->ekstrakRuangLingkup($this->ruangLingkupProposal((int) ($po['order_id'] ?? 0))),   // dari proposal order (sama seperti pembuatan PO); kosong bila proposal belum punya ruang lingkup
+            'mulai'            => $this->tanggalValid(substr((string) ($po['jadwal_mulai'] ?? ''), 0, 10)),   // dari PO bila sudah ada, kalau tidak diisi Humas
+            'selesai'          => $this->tanggalValid(substr((string) ($po['jadwal_selesai'] ?? ''), 0, 10)),
             'biaya'            => $this->pilihBiaya($po),
             'upNama'           => $this->pertama($cust, ['contactperson_opti', 'contactperson', 'nama_pribadi']),
             'telepon'          => preg_replace('/\D+/', '', (string) $this->pertama($cust, ['nohpcontactperson_opti', 'nohpcontactperson', 'notelpcustomer'])),
@@ -919,7 +1155,7 @@ class PksKontrakController extends Controller {
     protected function daftarPejabat() {
         try {
             $sumber = $this->dbSekretariat ?: $this->db;
-            $rows = $sumber->exec("SELECT id_penandatangan, jabatan, nama FROM mst_penandatangan_lhu WHERE showhide = 'show' ORDER BY id_penandatangan DESC");
+            $rows = $sumber->exec("SELECT id_penandatangan, jabatan, nama, nip FROM mst_penandatangan_lhu WHERE showhide = 'show' ORDER BY id_penandatangan DESC");
         } catch (\Throwable $e) {
             return [];
         }
@@ -934,7 +1170,7 @@ class PksKontrakController extends Controller {
             $kunci = strtolower($nama . '|' . $jab);
             if (isset($lihat[$kunci])) { continue; }
             $lihat[$kunci] = true;
-            $hasil[] = ['id' => (int) $r['id_penandatangan'], 'nama' => $nama, 'jabatan' => $jab];
+            $hasil[] = ['id' => (int) $r['id_penandatangan'], 'nama' => $nama, 'jabatan' => $jab, 'nip' => trim((string) (isset($r['nip']) ? $r['nip'] : ''))];
         }
         return $hasil;
     }
@@ -1049,11 +1285,11 @@ class PksKontrakController extends Controller {
         foreach (preg_split('/\R/u', $deskripsi) as $b) {
             $b = trim($b);
             $tp = 'n';
-            if (preg_match('/^(\d+\.|[a-z]\.|[A-Z]\.|[-\x{2022}])\s*/u', $b, $mm)) {
+            if (preg_match('/^(\d+\.|\d+\)|[a-z]\.|[a-z]\)|[A-Z]\.|[-\x{2022}])\s*/u', $b, $mm)) {
                 $m0 = mb_substr($mm[1], 0, 1, 'UTF-8');
-                if (preg_match('/^[a-z]$/', $m0)) { $tp = 'a'; }
+                if (preg_match('/^[a-z]$/', $m0) || preg_match('/^\d+\)$/', $mm[1])) { $tp = 'a'; }
                 elseif ($m0 === '-' || $m0 === "\u{2022}") { $tp = 'b'; }
-                $b = trim((string) preg_replace('/^(\d+\.|[a-zA-Z]\.|[-\x{2022}])\s*/u', '', $b));
+                $b = trim((string) preg_replace('/^(\d+\.|\d+\)|[a-zA-Z]\.|[a-z]\)|[-\x{2022}])\s*/u', '', $b));
             }
             if ($b !== '') { $baris[] = [$b, $tp]; if ($tp !== 'n') { $adaSub = true; } }
         }
@@ -1173,10 +1409,10 @@ class PksKontrakController extends Controller {
         return dirname(__DIR__, 2) . '/storage/templates/' . $berkas;
     }
 
-    /** Divisi order milik sebuah PO (untuk memilih template). */
-    protected function divisiPo($poId) {
+    /** Divisi sebuah order (untuk memilih template). */
+    protected function divisiPo($orderId) {
         try {
-            $r = $this->db->exec("SELECT o.jenis_layanan_opti FROM po_kegiatan p JOIN order_layanan o ON o.id = p.order_id WHERE p.id = ? LIMIT 1", [1 => (int) $poId]);
+            $r = $this->db->exec("SELECT jenis_layanan_opti FROM order_layanan WHERE id = ? LIMIT 1", [1 => (int) $orderId]);
             return !empty($r) ? (string) $r[0]['jenis_layanan_opti'] : '';
         } catch (\Exception $e) {
             return '';
@@ -1228,8 +1464,8 @@ class PksKontrakController extends Controller {
      */
     public function logoLink($f3, $params) {
         $this->izinkan(true);
-        if (!$this->ambilPo((int) $params['id'])) {
-            $this->keluarkanJson(['ok' => false, 'pesan' => 'PO tidak ditemukan atau belum diverifikasi (di-ACC) Tim Mitra.'], 404);
+        if (!$this->ambilOrder($this->idOrder($params))) {
+            $this->keluarkanJson(['ok' => false, 'pesan' => 'Order tidak ditemukan atau Surat Penawarannya belum DEAL.'], 404);
         }
         $url = isset($_POST['url']) ? trim((string) $_POST['url']) : '';
         $h = $this->unduhGambarDariLink($url);
@@ -1431,7 +1667,7 @@ class PksKontrakController extends Controller {
     protected function cariBentrok($urut, $bulan, $tahun, $kecualiId = null) {
         try {
             $r = $this->db->exec(
-                'SELECT n.id, n.detail_nomor, (SELECT p.nomor_po FROM pks_kontrak k JOIN po_kegiatan p ON p.id = k.po_id WHERE k.id_nomor_urut = n.id LIMIT 1) AS nomor_po
+                'SELECT n.id, n.detail_nomor, (SELECT COALESCE(NULLIF(o.nomor_order, \'\'), NULLIF(o.nomor_permintaan, \'\'), CONCAT(\'#\', o.id)) FROM pks_kontrak k JOIN order_layanan o ON o.id = k.order_id WHERE k.id_nomor_urut = n.id LIMIT 1) AS nomor_po
                    FROM pks_nomor_urut n WHERE n.nomor_urut = ? AND n.tahun = ? AND n.id <> ? LIMIT 1',
                 [1 => (int) $urut, 2 => (int) $tahun, 3 => (int) $kecualiId]
             );
@@ -1448,9 +1684,33 @@ class PksKontrakController extends Controller {
         return empty($r) ? null : $r[0];
     }
 
+    /**
+     * Patokan nomor urut (hanya teks, tidak menyaran angka: nomor PKS juga dipakai di luar sistem / offline, jadi celah belum tentu kosong).
+     * Isinya nomor terbesar di sistem pada tahun itu, beserta order-nya bila ada.
+     *
+     * @return string  mis. "Nomor terbesar di sistem tahun 2026: 13 (Order ORD-202610-0012)." ('' bila tidak bisa dihitung)
+     */
+    protected function teksSaranUrut($tahun, $kecualiId = null) {
+        try {
+            $r = $this->db->exec(
+                'SELECT n.nomor_urut, (SELECT COALESCE(NULLIF(o.nomor_order, \'\'), NULLIF(o.nomor_permintaan, \'\'), CONCAT(\'#\', o.id)) FROM pks_kontrak k JOIN order_layanan o ON o.id = k.order_id WHERE k.id_nomor_urut = n.id LIMIT 1) AS nomor_po
+                   FROM pks_nomor_urut n WHERE n.tahun = ? AND n.id <> ? ORDER BY n.nomor_urut DESC LIMIT 1',
+                [1 => (int) $tahun, 2 => (int) $kecualiId]
+            );
+        } catch (\Throwable $e) {
+            try {
+                $r = $this->db->exec('SELECT nomor_urut, NULL AS nomor_po FROM pks_nomor_urut WHERE tahun = ? AND id <> ? ORDER BY nomor_urut DESC LIMIT 1', [1 => (int) $tahun, 2 => (int) $kecualiId]);
+            } catch (\Throwable $e2) {
+                return '';
+            }
+        }
+        if (empty($r)) { return ''; }
+        return 'Nomor terbesar di sistem silopti tahun ' . (int) $tahun . ': ' . (int) $r[0]['nomor_urut'] . (!empty($r[0]['nomor_po']) ? ' (Order ' . $r[0]['nomor_po'] . ')' : '') . '.';
+    }
+
     protected function pesanBentrok(array $b, $urut, $bulan, $tahun) {
         return 'Nomor urut ' . (int) $urut . ' sudah dipakai di tahun ' . (int) $tahun . ' (' . $b['detail_nomor'] .
-            (!empty($b['nomor_po']) ? ', PO ' . $b['nomor_po'] : '') . '). Isi ulang nomor.';
+            (!empty($b['nomor_po']) ? ', Order ' . $b['nomor_po'] : '') . '). Isi ulang nomor.';
     }
 
     /**
@@ -1522,7 +1782,7 @@ class PksKontrakController extends Controller {
     /** GET /pks/@id/cek-nomor?urut=12 : apakah urut ini bentrok (urut + tahun sama) pada tanggal perjanjian kontrak ini. */
     public function cekNomor($f3, $params) {
         $this->izinkan(true);
-        $poId = (int) $params['id'];
+        $poId = $this->idOrder($params);
         $lama = $this->ambilKontrak($poId);
         $tgl  = $this->tanggalOtomatis($lama);
         $ts   = strtotime($tgl) ?: time();
@@ -1538,6 +1798,7 @@ class PksKontrakController extends Controller {
         $this->keluarkanJson([
             'ok' => true, 'bentrok' => (bool) $b, 'nomor' => $this->detailNomor($urut, $bulan, $tahun),
             'pesan' => $b ? $this->pesanBentrok($b, $urut, $bulan, $tahun) : '',
+            'saran' => $b ? $this->teksSaranUrut($tahun, ($lama && !empty($lama['id_nomor_urut'])) ? (int) $lama['id_nomor_urut'] : null) : '',
         ]);
     }
 
@@ -1573,6 +1834,7 @@ class PksKontrakController extends Controller {
             'tanggal_angka'       => $d ? $d->format('d-m-Y') : '',
             'ttd_nama'            => $bersih($v['ttdNama']),
             'ttd_jabatan'         => $bersih($v['ttdJabatan']),
+            '_hapus_baris'        => array_values(array_filter(['whatsapp', 'email'], function ($k) use ($v) { return trim((string) $v[$k]) === ''; })),   // WhatsApp / Email Pihak Pertama kosong: barisnya tidak ikut tampil di Word
             '_hapus_ket_jika_kosong' => ['nomor_pihak_pertama' => '    (Nomor Pihak Pertama)'],   // teks keterangan di template yang ikut dibuang bila nilainya kosong
             'alamat_perusahaan'   => $v['alamatPerusahaan'],
             'kepala_nama'         => $v['kepalaNama'],
@@ -1647,7 +1909,8 @@ class PksKontrakController extends Controller {
      * Menyimpan / menyelesaikan PKS tetap hanya untuk Humas, Admin PKS, dan Superadmin (lihat izinkan()).
      * $halamanForm = true untuk GET /pks/@id/form.
      */
-    protected function izinkanBaca($poId, $halamanForm = false, $unduh = false) {
+    protected function izinkanBaca($orderId, $halamanForm = false, $unduh = false) {
+        $poId = $orderId;
         $this->requireAuth();
         if ($this->isSuperadmin() || in_array((string) $this->getUserRole(), self::ROLE_BOLEH, true)) { return; }   // Humas / Admin PKS: akses penuh seperti sebelumnya
         $k = $this->ambilKontrak((int) $poId);
@@ -1679,4 +1942,4 @@ class PksKontrakController extends Controller {
         echo json_encode($data, JSON_UNESCAPED_UNICODE);
         exit;
     }
-}
+}
