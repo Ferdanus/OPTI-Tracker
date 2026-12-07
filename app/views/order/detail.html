@@ -7355,6 +7355,69 @@ function pksAlurHtml(w) {
                                                 </div>
                                             </check>
                                         </div>
+                                        <check if="{{ @kontrak_panel.boleh_upload }}">
+                                            <style>
+                                                .kt-ttd { margin-top:12px; padding:10px 12px; border:1px dashed #cbd5e1; border-radius:10px; background:#f8fafc; display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; }
+                                                .kt-ttd .st { flex:1 1 220px; min-width:0; font-size:.8rem; color:#475569; line-height:1.35; }
+                                                .kt-ttd .st b { color:#0f172a; display:block; font-size:.82rem; }
+                                                .kt-ttd .st a { color:#1d4ed8; text-decoration:none; word-break:break-all; }
+                                                .kt-ttd .st .er { color:#b91c1c; font-weight:600; }
+                                                .kt-ttd .st .ok { color:#15803d; font-weight:600; }
+                                                .kt-ttd .bt { display:flex; gap:6px; flex-wrap:wrap; }
+                                            </style>
+                                            <div class="kt-ttd" id="ktTtd" data-url="{{ @BASE }}/pks/o/{{ @kontrak_panel.order_id }}/ttd" data-csrf="{{ @csrf_token }}" data-link="{{ @BASE }}/pks-mitra/o/{{ @kontrak_panel.order_id }}/ttd">
+                                                <div class="st" id="ktTtdSt">
+                                                    <check if="{{ @kontrak_panel.ttd_nama }}">
+                                                        <true><b><i class="bi bi-pen-fill me-1"></i>PKS bertanda tangan sudah diunggah</b><a href="{{ @kontrak_panel.ttd_url }}" target="_blank" rel="noopener">{{ @kontrak_panel.ttd_nama }}</a> &middot; {{ @kontrak_panel.ttd_at }} &middot; {{ @kontrak_panel.ttd_oleh }}</true>
+                                                        <false><b><i class="bi bi-pen me-1"></i>PKS bertanda tangan</b>Belum diunggah. Upload PKS yang sudah ditandatangani klien (PDF, maksimal 30 MB).</false>
+                                                    </check>
+                                                </div>
+                                                <div class="bt">
+                                                    <input type="file" id="ktTtdFile" accept=".pdf,application/pdf" hidden>
+                                                    <button type="button" class="kt-btn" id="ktTtdPilih"><i class="bi bi-upload"></i><span>{{ @kontrak_panel.ttd_nama ? 'Ganti PKS bertanda tangan' : 'Upload PKS bertanda tangan' }}</span></button>
+                                                    <button type="button" class="kt-btn pri" id="ktTtdSimpan" hidden><i class="bi bi-check2"></i>Simpan</button>
+                                                    <button type="button" class="kt-btn" id="ktTtdBatal" hidden>Batal</button>
+                                                </div>
+                                            </div>
+                                            <script>
+                                            (function () {
+                                                var box = document.getElementById('ktTtd'); if (!box) { return; }
+                                                var st = document.getElementById('ktTtdSt'), inp = document.getElementById('ktTtdFile'), bP = document.getElementById('ktTtdPilih'), bS = document.getElementById('ktTtdSimpan'), bB = document.getElementById('ktTtdBatal');
+                                                var MAKS = 30 * 1048576, awal = st.innerHTML, file = null, sibuk = false;
+                                                function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+                                                function ukuran(b) { return b >= 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
+                                                function reset() { file = null; inp.value = ''; bS.hidden = true; bB.hidden = true; bP.hidden = false; bS.disabled = false; }
+                                                bP.addEventListener('click', function () { inp.click(); });
+                                                inp.addEventListener('change', function () {
+                                                    var f = inp.files && inp.files[0]; if (!f) { return; }
+                                                    var pdf = /\.pdf$/i.test(f.name) || f.type === 'application/pdf';
+                                                    if (!pdf) { st.innerHTML = '<span class="er">Berkas harus berformat PDF.</span> Yang dipilih: ' + esc(f.name); reset(); return; }
+                                                    if (f.size > MAKS) { st.innerHTML = '<span class="er">Ukuran ' + ukuran(f.size) + ' melebihi batas 30 MB.</span>'; reset(); return; }
+                                                    file = f; st.innerHTML = '<b>Siap disimpan</b>' + esc(f.name) + ' (' + ukuran(f.size) + ')' + (box.querySelector('a') ? '<br><span class="er">Dokumen yang sudah ada akan diganti.</span>' : '');
+                                                    bP.hidden = true; bS.hidden = false; bB.hidden = false;
+                                                });
+                                                bB.addEventListener('click', function () { if (sibuk) { return; } st.innerHTML = awal; reset(); });
+                                                bS.addEventListener('click', function () {
+                                                    if (!file || sibuk) { return; }
+                                                    sibuk = true; bS.disabled = true; bB.hidden = true; st.innerHTML = '<b>Menyimpan...</b>' + esc(file.name);
+                                                    var fd = new FormData(); fd.append('csrf_token', box.getAttribute('data-csrf')); fd.append('file_pks', file);
+                                                    fetch(box.getAttribute('data-url'), { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+                                                        .then(function (res) { return res.json().catch(function () { return { ok: false, pesan: 'Respons server tidak terbaca (kode ' + res.status + ').' }; }); })
+                                                        .then(function (j) {
+                                                            sibuk = false;
+                                                            if (j && j.ok) {
+                                                                var w = new Date(); var tgl = w.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) + ', ' + w.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace('.', ':');
+                                                                st.innerHTML = '<b><i class="bi bi-pen-fill me-1"></i>PKS bertanda tangan sudah diunggah</b><a href="' + esc(j.url || box.getAttribute('data-link')) + '" target="_blank" rel="noopener">' + esc(j.file) + '</a> &middot; ' + esc(tgl) + ' &middot; <span class="ok">Tersimpan</span>';
+                                                                awal = st.innerHTML; reset(); bP.querySelector('span').textContent = 'Ganti PKS bertanda tangan';
+                                                            } else {
+                                                                st.innerHTML = '<span class="er">' + esc((j && j.pesan) || 'Gagal menyimpan dokumen.') + '</span>'; bS.disabled = false; bB.hidden = false;
+                                                            }
+                                                        })
+                                                        .catch(function () { sibuk = false; st.innerHTML = '<span class="er">Gagal terhubung ke server. Coba lagi.</span>'; bS.disabled = false; bB.hidden = false; });
+                                                });
+                                            })();
+                                            </script>
+                                        </check>
                                         <check if="{{ @kontrak_panel.boleh }}">
                                             <a class="kt-menu-link" href="{{ @BASE }}/kontrak?tab=selesai"><i class="bi bi-box-arrow-up-right"></i>Buka di menu PKS</a>
                                         </check>
@@ -8800,7 +8863,7 @@ function srcPanelPo(poId, jenis, sc, tambah) {
     // 'lihat1ro' / 'lihat2ro' = slide Daftar PO baca-saja untuk PO yang bukan tanggung jawab pengguna (mis. divisi lain); 2 = dengan catatan revisi
     var ro = /^lihat([12])ro$/.exec(jenis);
     if (ro) { return '{{ @BASE }}/po-kegiatan/daftar?embed=1&lihat=' + ro[1] + '&ro=1&buka=' + encodeURIComponent(poId) + sc + (tambah || ''); }
-    var u = (jenis === 'humas' ? '{{ @BASE }}/po-humas?embed=1&buka=' : (jenis === 'mitra' ? '{{ @BASE }}/po-kegiatan/validasi-mitra?embed=1&buka=' : (jenis === 'ppk' ? '{{ @BASE }}/po-ppk?embed=1&buka=' : (jenis === 'ppk_lihat' ? '{{ @BASE }}/po-ppk?embed=1&lihat=1&buka=' : (jenis === 'revisi' ? '{{ @BASE }}/po-revisi-ppk?embed=1&buka=' : '{{ @BASE }}/po-kegiatan/daftar?embed=1&buka=')))));
+    var u = (jenis === 'humas' ? '{{ @BASE }}/po-humas?embed=1&buka=' : (jenis === 'mitra' ? '{{ @BASE }}/po-kegiatan/validasi-mitra?embed=1&buka=' : (jenis === 'kabalai' ? '{{ @BASE }}/po-kabalai?embed=1&buka=' : (jenis === 'kabalai_lihat' ? '{{ @BASE }}/po-kabalai?embed=1&lihat=1&buka=' : (jenis === 'ppk' ? '{{ @BASE }}/po-ppk?embed=1&buka=' : (jenis === 'ppk_lihat' ? '{{ @BASE }}/po-ppk?embed=1&lihat=1&buka=' : (jenis === 'revisi' ? '{{ @BASE }}/po-revisi-ppk?embed=1&buka=' : '{{ @BASE }}/po-kegiatan/daftar?embed=1&buka=')))))));
     return u + encodeURIComponent(poId) + sc + (tambah || '');
 }
 // Penanda memuat berbentuk slide (muncul dari kanan, spinner di DALAM slide), bukan lapisan gelap dengan spinner di luar slide
@@ -9447,6 +9510,8 @@ window.addEventListener('message', function (e) {
 <script>
 var PO_ROLE = '{{ @user_role }}';
 function lihatPoOpti(poId, state) {
+    // Kepala Balai: slide baca-saja Daftar PO Kepala Balai
+    if (PO_ROLE === 'kepala_balai') { bukaPanelPo(poId, 'kabalai_lihat'); return; }
     // Semua peran yang boleh membaca PO: slide baca-saja yang sama dengan Daftar PO (bukan modal). Peran lain memakai slide Lihat PO Tahap 9 (modal pratinjau hanya cadangan bila slide tidak tersedia).
     if (['superadmin', 'ketua_tim', 'tim_kerja', 'humas', 'admin_kontrak', 'ppk', 'ppk_blu', 'pejabat', 'keuangan', 'ketua_tim_keuangan', 'sekretaris', 'tim_mitra', 'tim_mitra_industri', 'ketua_tim_mitra', 'admin_order'].indexOf(PO_ROLE) !== -1) {
         var sudahAktif = ['aktif', 'verif_humas', 'verif_mitra', 'verif_ppk'].indexOf(state) !== -1;

@@ -884,6 +884,7 @@
         if (ps === 'ketupel_kerja') { return { key: 'revisi', teks: 'Revisi PPK BLU dikerjakan', oleh: 'Ketua Pelaksana', cls: 'rose' }; }
         if (ps === 'katim_review') { return { key: 'revisi', teks: 'Review hasil revisi PPK BLU', oleh: 'Ketua Tim', cls: 'rose' }; }
         if (!p.mitra_valid_at) { return { key: 'mitra', teks: 'Verifikasi Tim Mitra', oleh: 'Tim Mitra', cls: 'blue', baca: p.mitra_baca_at, nama: 'Tim Mitra' }; }
+        if (ps === 'kabalai' && !p.ppk_valid_at) { return { key: 'kabalai', teks: 'Verifikasi Kepala Balai', oleh: 'Kepala Balai', cls: 'blue' }; }
         if (!p.ppk_valid_at) { return { key: 'ppk', teks: 'Verifikasi PPK BLU', oleh: 'PPK BLU', cls: 'blue', baca: p.ppk_baca_at, nama: 'PPK BLU' }; }
         // disetujui PPK BLU = PO Aktif; PO bertanda tangan opsional (tidak lagi ada status Menunggu Tanda Tangan)
         if (!p.kontrak_at) { return { key: 'kontrak', teks: 'PO Aktif', oleh: 'Menunggu PKS', cls: 'emerald' }; }
@@ -922,9 +923,12 @@
         return d ? '<span class="badge badge-pill-primary rounded-pill">' + esc(DIVISI_LABEL[d] || d) + '</span>' : '<span class="badge bg-light text-secondary border">Belum Ditentukan</span>';
     }
     function syncBadge() {
-        var n = unreadCount(), el = $('notifPoHumas'), a = document.querySelector('a[href$="/po-humas"]');
-        if (el) { el.textContent = n; el.style.display = n > 0 ? '' : 'none'; }
+        var n = unreadCount(), a = document.querySelector('a[href$="/po-humas"]');
         if (a) { a.classList.toggle('hm-has-unread', n > 0); }
+        // Angka badge merah sidebar = angka tab Perlu Tindakan (tanpa filter pencarian), ikut berubah langsung saat PO diverifikasi / dibuka
+        var m = dataTab('baru').length, el = $('notifPoHumas');
+        if (!el && a && m > 0) { el = document.createElement('span'); el.id = 'notifPoHumas'; el.className = 'badge rounded-pill ms-auto sidebar-notif-badge'; el.style.cssText = 'font-size: 0.68rem; padding: 0.25em 0.6em; background-color: #e11d48; color: #ffffff;'; a.appendChild(el); }
+        if (el) { el.textContent = m; el.style.display = m > 0 ? '' : 'none'; }
     }
 
     /* ---------- Daftar ---------- */

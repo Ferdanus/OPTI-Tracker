@@ -408,7 +408,7 @@
                     <div class="rk-kiri">
                         <div class="rk-calh">
                             <button type="button" class="rk-nav" id="rkPrev" aria-label="Bulan sebelumnya"><i class="bi bi-chevron-left"></i></button>
-                            <strong id="rkBulanTeks"></strong>
+                            <div class="rk-pick"><select id="rkSelBulan" class="form-select form-select-sm" aria-label="Pilih bulan"></select><select id="rkSelTahun" class="form-select form-select-sm" aria-label="Pilih tahun"></select><button type="button" class="rk-nav rk-now" id="rkNow" title="Kembali ke bulan ini" aria-label="Kembali ke bulan ini"><i class="bi bi-arrow-clockwise"></i></button></div>
                             <button type="button" class="rk-nav" id="rkNext" aria-label="Bulan berikutnya"><i class="bi bi-chevron-right"></i></button>
                         </div>
                         <div class="rk-cal" id="rkKalender"></div>
@@ -434,7 +434,14 @@
 .rk-split > div { min-width: 0; }
 .rk-kiri { border-right: 1px solid #e2e8f0; padding-bottom: 8px; }
 .rk-calh { display: flex; align-items: center; justify-content: space-between; padding: 16px 18px 6px; }
-.rk-calh strong { font-size: 1rem; color: #0f172a; }
+.rk-pick { display: flex; align-items: center; gap: 8px; }
+.rk-pick .form-select { width: auto; font-weight: 700; color: #0f172a; border-color: #cbd5e1; cursor: pointer; padding-right: 2.4rem !important; background-position: right .8rem center; }
+.rk-pick #rkSelBulan { min-width: 9.5rem; }
+.rk-pick #rkSelTahun { min-width: 6.5rem; }
+.rk-now { position: relative; }
+.rk-now.away::after { content: ""; position: absolute; top: 4px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: #2563eb; }
+.rk-now:disabled { opacity: .4; cursor: default; }
+.rk-now:disabled:hover { background: #fff; }
 .rk-nav { width: 32px; height: 32px; display: grid; place-items: center; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; color: #475569; cursor: pointer; transition: background .15s; }
 .rk-nav:hover { background: #f1f5f9; }
 .rk-cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; padding: 8px 18px 10px; }
@@ -1258,7 +1265,17 @@ function renderRekap() {
     if (rkPilih && !perTanggal[rkPilih]) rkPilih = '';
 
     var y = rkBulan[0], m = rkBulan[1];
-    document.getElementById('rkBulanTeks').textContent = BULAN_INDO[m + 1] + ' ' + y;
+    // Filter bulan & tahun: pilih langsung tanpa mengklik panah berkali-kali (bulan yang ada pengesahannya diberi titik)
+    var thnAda = {}, blnAda = {};
+    Object.keys(perTanggal).forEach(function (k) { var yy = +k.substr(0, 4); thnAda[yy] = 1; if (yy === y) { blnAda[+k.substr(5, 2)] = 1; } });
+    thnAda[new Date().getFullYear()] = 1; thnAda[y] = 1;
+    var daftarThn = Object.keys(thnAda).map(Number).sort(function (a, b) { return a - b; });
+    document.getElementById('rkSelBulan').innerHTML = BULAN_INDO.slice(1).map(function (nm, ix) {
+        return '<option value="' + ix + '"' + (ix === m ? ' selected' : '') + '>' + nm + (blnAda[ix + 1] ? ' \u2022' : '') + '</option>';
+    }).join('');
+    document.getElementById('rkSelTahun').innerHTML = daftarThn.map(function (th) {
+        return '<option value="' + th + '"' + (th === y ? ' selected' : '') + '>' + th + '</option>';
+    }).join('');
     var jmlHari = new Date(y, m + 1, 0).getDate();
     var geser = (new Date(y, m, 1).getDay() + 6) % 7;
     var sel = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map(function (x) { return '<div class="rk-dn">' + x + '</div>'; }).join('') + new Array(geser + 1).join('<div></div>');
@@ -1294,6 +1311,12 @@ function renderRekap() {
     document.querySelectorAll('#rkKalender .rk-day.has').forEach(function (b) {
         b.onclick = function () { rkPilih = (rkPilih === b.dataset.rk) ? '' : b.dataset.rk; renderRekap(); updateTotalRekap(); };
     });
+    document.getElementById('rkSelBulan').onchange = function () { rkBulan[1] = parseInt(this.value, 10); renderRekap(); };
+    document.getElementById('rkSelTahun').onchange = function () { rkBulan[0] = parseInt(this.value, 10); renderRekap(); };
+    var rkSkr = (y === new Date().getFullYear() && m === new Date().getMonth());
+    var rkTombolNow = document.getElementById('rkNow');
+    rkTombolNow.disabled = rkSkr; rkTombolNow.classList.toggle('away', !rkSkr);
+    rkTombolNow.onclick = function () { var d = new Date(); rkBulan[0] = d.getFullYear(); rkBulan[1] = d.getMonth(); renderRekap(); };
     document.getElementById('rkPrev').onclick = function () { rkBulan[1]--; if (rkBulan[1] < 0) { rkBulan[1] = 11; rkBulan[0]--; } renderRekap(); };
     document.getElementById('rkNext').onclick = function () { rkBulan[1]++; if (rkBulan[1] > 11) { rkBulan[1] = 0; rkBulan[0]++; } renderRekap(); };
     return list.length;

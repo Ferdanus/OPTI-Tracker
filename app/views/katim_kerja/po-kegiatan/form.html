@@ -78,10 +78,10 @@
 
 /* Form Controls Polish */
 .po-label {
-    font-size: 0.785rem;
+    font-size: 0.85rem;
     font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
+    text-transform: none;
+    letter-spacing: 0;
     color: #475569;
     margin-bottom: 0.45rem;
     display: block;
@@ -431,10 +431,10 @@
 .tim-pk-opt.on .tim-pk-chk { background: #1e293b; border-color: #1e293b; }
 .po-table thead th {
     background: #f8fafc;
-    font-size: 0.76rem;
+    font-size: 0.82rem;
     font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.4px;
+    text-transform: none;
+    letter-spacing: 0;
     color: #64748b;
     border-bottom: 1px solid #e2e8f0;
     padding: 0.65rem 0.75rem;
@@ -454,6 +454,7 @@
     border-color: #ef4444 !important;
     background-color: #fef2f2 !important;
 }
+td.isian-salah { background-color: #fef2f2 !important; box-shadow: inset 0 0 0 1.5px #ef4444; }
 .wajib-error-msg {
     color: #ef4444;
     font-size: 0.75rem;
@@ -544,9 +545,9 @@ body .po-editor-wrap { transition: border-color .35s ease, box-shadow .35s ease;
     white-space: nowrap;
     background: #f8fafc;
     color: #475569;
-    font-size: 0.75rem;
-    text-transform: uppercase;
-    letter-spacing: 0.3px;
+    font-size: 0.8rem;
+    text-transform: none;
+    letter-spacing: 0;
     padding: 6px 4px;
     border-bottom: 1px solid #e2e8f0;
 }
@@ -883,6 +884,7 @@ input[type=number] {
 .po-info-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
 .po-info-grid > .po-info-judul { grid-column: 1 / -1; }
 .po-info-grid > div { min-width: 0; }
+.po-info-grid.po-info-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @container poinfo (min-width: 960px) {
     .po-info-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr); }
     .po-info-grid > .po-info-judul { grid-column: auto; }
@@ -1094,6 +1096,10 @@ html.silopti-embed.pa-pin { overflow: hidden !important; scroll-behavior: auto !
 .rabxl-drop.over { border-color: #1e293b; background: #eef2f7; }
 .rabxl-drop b { display: block; margin-bottom: 2px; font-size: .9rem; }
 .rabxl-drop span.t { font-size: .78rem; color: #64748b; display: block; margin-bottom: 10px; }
+.rabxl-tpl { margin-top: 14px; padding-top: 12px; border-top: 1px dashed #cbd5e1; font-size: .78rem; color: #64748b; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 8px; }
+.rabxl-tpl > span { width: 100%; }
+.rabxl-tpl a { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border: 1px solid #cbd5e1; border-radius: 999px; background: #fff; color: #0f172a; font-weight: 600; text-decoration: none; }
+.rabxl-tpl a:hover { border-color: #1e293b; background: #f8fafc; color: #0f172a; }
 .rabxl-file { display: flex; align-items: center; gap: 12px; border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px 14px; background: #f8fafc; flex-wrap: wrap; margin-bottom: 12px; }
 .rabxl-file .xl { width: 38px; height: 38px; border-radius: 9px; background: #16a34a; color: #fff; display: grid; place-items: center; font-weight: 800; font-size: .72rem; flex: none; }
 .rabxl-file .nm { font-weight: 700; font-size: .88rem; word-break: break-all; }
@@ -1466,7 +1472,7 @@ table.rabxl-doctbl tr[data-r] { cursor: pointer; } table.rabxl-doctbl tr[data-r]
         </div>
         <div class="po-card-body">
             <div class="po-info-wrap">
-            <div class="po-info-grid">
+            <div class="po-info-grid po-info-2">
                 <div class="po-info-nomor">
                     <div class="d-flex align-items-center mb-2" style="min-height: 32px;">
                         <label class="po-label mb-0">Nomor PO</label>
@@ -1493,38 +1499,63 @@ table.rabxl-doctbl tr[data-r] { cursor: pointer; } table.rabxl-doctbl tr[data-r]
                         <div class="form-text">Dibuat {{ date('d/m/Y', strtotime(@po.created_at)) }}</div>
                     </check>
                 </div>
-                <div class="po-info-judul">
-                    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2" style="min-height: 32px;">
-                        <label class="po-label mb-0">Judul Kegiatan <span class="text-danger">*</span></label>
-                        <div class="d-flex align-items-center gap-2">
-                            <check if="{{ @proposal_terkait }}">
-                                <button type="button"
-                                    class="btn btn-outline-primary btn-sm text-nowrap px-2.5 py-1 rounded-pill shadow-xs d-inline-flex align-items-center gap-1.5 btn-preview-pdf"
-                                    style="font-size: 0.75rem; font-weight: 600;"
-                                    data-preview-pdf="{{ @proposal_terkait.url }}"
-                                    data-title="Berkas Proposal"
-                                    data-subtitle="{{ @order.nomor_order }}"
-                                    title="Buka Proposal">
-                                    <i class="bi bi-file-earmark-pdf text-danger"></i> <span>Lihat Proposal</span>
-                                </button>
-                            </check>
-                            <check if="{{ @surat_masuk_terkait }}">
-                                <span id="badgeJudulSuratMasuk" class="badge rounded-pill d-none" style="font-size: 0.75rem; padding: 0.35rem 0.75rem;"></span>
-                                <button type="button"
-                                    class="btn btn-outline-primary btn-sm text-nowrap px-2.5 py-1 rounded-pill shadow-xs d-inline-flex align-items-center gap-1.5 btn-preview-pdf"
-                                    style="font-size: 0.75rem; font-weight: 600;"
-                                    data-preview-pdf="{{ @BASE }}/surat-masuk/{{ @order.id_surat_masuk }}/pdf"
-                                    data-title="Berkas Surat Masuk"
-                                    data-subtitle="{{ @order.nomor_order }}"
-                                    title="Buka PDF Asli Surat Masuk">
-                                    <i class="bi bi-file-earmark-pdf text-danger"></i> <span>Lihat Surat Masuk</span>
-                                </button>
-                            </check>
-                        </div>
-                    </div>
-                    <input type="text" name="judul_kegiatan" id="inputJudulKegiatan" class="form-control po-control" value="{{ @judul_form_awal }}" data-judul-asli-surat="{{ @judul_asli_form }}" data-sumber-judul="{{ @sumber_judul_form }}" required data-wajib="1" placeholder="Masukkan judul kegiatan operasional">
+            </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ======================================================== -->
+    <!-- INFORMASI PO (bagian yang perlu diisi: judul + perihal) -->
+    <!-- ======================================================== -->
+    <div class="po-card" data-pt="perlu">
+        <div class="po-card-header">
+            <div class="d-flex align-items-center">
+                <span class="po-step-badge">1</span>
+                <div>
+                    <h6 class="m-0 fw-bold text-dark">Informasi Utama PO</h6>
+                    <span class="text-muted small">Nomor berkas dan perihal pekerjaan operasional</span>
                 </div>
             </div>
+        </div>
+        <div class="po-card-body">
+            <div class="mb-3">
+                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2" style="min-height: 32px;">
+                    <label class="po-label mb-0">Judul Kegiatan <span class="text-danger">*</span></label>
+                    <div class="d-flex align-items-center gap-2">
+                        <check if="{{ @proposal_terkait }}">
+                            <button type="button"
+                                class="btn btn-outline-primary btn-sm text-nowrap px-2.5 py-1 rounded-pill shadow-xs d-inline-flex align-items-center gap-1.5 btn-preview-pdf"
+                                style="font-size: 0.75rem; font-weight: 600;"
+                                data-preview-pdf="{{ @proposal_terkait.url }}"
+                                data-title="Berkas Proposal"
+                                data-subtitle="{{ @order.nomor_order }}"
+                                title="Buka Proposal">
+                                <i class="bi bi-file-earmark-pdf text-danger"></i> <span>Lihat Proposal</span>
+                            </button>
+                        </check>
+                        <check if="{{ @surat_masuk_terkait }}">
+                            <span id="badgeJudulSuratMasuk" class="badge rounded-pill d-none" style="font-size: 0.75rem; padding: 0.35rem 0.75rem;"></span>
+                            <button type="button"
+                                class="btn btn-outline-primary btn-sm text-nowrap px-2.5 py-1 rounded-pill shadow-xs d-inline-flex align-items-center gap-1.5 btn-preview-pdf"
+                                style="font-size: 0.75rem; font-weight: 600;"
+                                data-preview-pdf="{{ @BASE }}/surat-masuk/{{ @order.id_surat_masuk }}/pdf"
+                                data-title="Berkas Surat Masuk"
+                                data-subtitle="{{ @order.nomor_order }}"
+                                title="Buka PDF Asli Surat Masuk">
+                                <i class="bi bi-file-earmark-pdf text-danger"></i> <span>Lihat Surat Masuk</span>
+                            </button>
+                        </check>
+                    </div>
+                </div>
+                <input type="text" name="judul_kegiatan" id="inputJudulKegiatan" class="form-control po-control" value="{{ @judul_form_awal }}" data-judul-asli-surat="{{ @judul_asli_form }}" data-sumber-judul="{{ @sumber_judul_form }}" required data-wajib="1" placeholder="Masukkan judul kegiatan operasional">
+            </div>
+            <div>
+                    <label class="po-label">Perihal / Tentang <span class="text-danger">*</span></label>
+                    <input type="text" id="dasarTentang" name="dasar_tentang" class="form-control po-control" placeholder="Otomatis dari Judul Kegiatan. Bisa diubah." data-wajib="1">
+                    <div class="form-text d-flex align-items-center justify-content-between gap-2" style="font-size:.75rem;">
+                        <span id="infoTentangJudul">Otomatis dari Judul Kegiatan, masih bisa diubah.</span>
+                        <button type="button" id="btnTentangSamaJudul" class="btn btn-link btn-sm p-0 d-none" style="font-size:.75rem;text-decoration:none;"><i class="bi bi-arrow-counterclockwise"></i> Samakan dengan judul</button>
+                    </div>
             </div>
         </div>
     </div>
@@ -1615,14 +1646,6 @@ table.rabxl-doctbl tr[data-r] { cursor: pointer; } table.rabxl-doctbl tr[data-r]
                         </false>
                     </check>
                 </div>
-                <div class="col-md-8">
-                    <label class="po-label">Perihal / Tentang <span class="text-danger">*</span></label>
-                    <input type="text" id="dasarTentang" name="dasar_tentang" class="form-control po-control" placeholder="Otomatis dari Judul Kegiatan. Bisa diubah." data-wajib="1">
-                    <div class="form-text d-flex align-items-center justify-content-between gap-2" style="font-size:.75rem;">
-                        <span id="infoTentangJudul">Otomatis dari Judul Kegiatan, masih bisa diubah.</span>
-                        <button type="button" id="btnTentangSamaJudul" class="btn btn-link btn-sm p-0 d-none" style="font-size:.75rem;text-decoration:none;"><i class="bi bi-arrow-counterclockwise"></i> Samakan dengan judul</button>
-                    </div>
-                </div>
             </div>
 
             <!-- Info Pembayaran Otomatis (Clean Horizontal Banner) -->
@@ -1642,7 +1665,7 @@ table.rabxl-doctbl tr[data-r] { cursor: pointer; } table.rabxl-doctbl tr[data-r]
             <!-- Preview Dasar Otomatis (Clean Document Preview Card) -->
             <div>
                 <div class="d-flex align-items-center justify-content-between mb-2">
-                    <label class="po-label mb-0 text-muted d-flex align-items-center" style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.5px;">
+                    <label class="po-label mb-0 text-muted d-flex align-items-center" style="font-size: 0.8rem; letter-spacing: 0;">
                         <i class="bi bi-file-earmark-text text-primary" style="margin-right: 8px; font-size: 0.95rem;"></i> Preview Redaksi Dasar PO
                     </label>
                     <span class="badge bg-light text-muted border rounded-pill px-2.5 py-1" style="font-size: 0.7rem;">Live Generated</span>
@@ -1717,7 +1740,7 @@ table.rabxl-doctbl tr[data-r] { cursor: pointer; } table.rabxl-doctbl tr[data-r]
         <div class="po-card-body">
             <div class="mb-3">
                 <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
-                    <label class="po-label mb-0">Penjelasan Ruang Lingkup <span class="text-muted fw-normal text-none">(opsional)</span></label>
+                    <label class="po-label mb-0">Penjelasan Ruang Lingkup <span class="text-danger">*</span></label>
                     <check if="{{ @ruang_lingkup_proposal }}">
                         <span id="badgeRuangLingkupProposal" class="badge rounded-pill d-none" data-rl-proposal="{{ @ruang_lingkup_proposal }}" style="font-size: 0.75rem; padding: 0.35rem 0.75rem;"></span>
                     </check>
@@ -1743,7 +1766,7 @@ table.rabxl-doctbl tr[data-r] { cursor: pointer; } table.rabxl-doctbl tr[data-r]
                         </div>
                     </div>
                     <div class="po-editor-content" contenteditable="true" data-placeholder="Contoh: Ruang lingkup kerjasama meliputi Audit Survailen SNI 6519:2016 produk Kertas Dasar..."></div>
-                    <textarea name="ruang_lingkup_deskripsi" id="ruangLingkupDeskripsi" class="d-none"></textarea>
+                    <textarea name="ruang_lingkup_deskripsi" id="ruangLingkupDeskripsi" class="d-none" data-wajib="1"></textarea>
                 </div>
             </div>
 
@@ -1812,7 +1835,7 @@ table.rabxl-doctbl tr[data-r] { cursor: pointer; } table.rabxl-doctbl tr[data-r]
                 <div class="d-flex align-items-center">
                     <span class="po-step-badge">{{ @nomor_metoda }}</span>
                     <div>
-                        <h6 class="m-0 fw-bold text-dark">Metoda Uji</h6>
+                        <h6 class="m-0 fw-bold text-dark">Metoda Uji <span class="text-muted fw-normal small">(opsional)</span></h6>
                        
                     </div>
                 </div>
@@ -1839,7 +1862,7 @@ table.rabxl-doctbl tr[data-r] { cursor: pointer; } table.rabxl-doctbl tr[data-r]
                         </div>
                     </div>
                     <div class="po-editor-content" contenteditable="true" data-placeholder="Contoh:&#10;1. Preparasi sampel&#10;2. Pengujian menggunakan SNI 06-6989.11-2019"></div>
-                    <textarea name="metoda" id="metodaDeskripsi" class="d-none" data-wajib="1"></textarea>
+                    <textarea name="metoda" id="metodaDeskripsi" class="d-none"></textarea>
                 </div>
             </div>
         </div>
@@ -1887,7 +1910,7 @@ table.rabxl-doctbl tr[data-r] { cursor: pointer; } table.rabxl-doctbl tr[data-r]
     
                 <div class="mb-4">
                     <div class="d-flex justify-content-between align-items-center mb-2">
-                        <label class="po-label mb-0">4.2 Bahan Penolong dan Bahan Kimia</label>
+                        <label class="po-label mb-0">4.2 Bahan Penolong dan Bahan Kimia <span class="text-danger">*</span></label>
                         <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 shadow-xs d-inline-flex align-items-center gap-1.5" id="btnTambahBahanKimia">
                             <i class="bi bi-plus-lg"></i> <span>Tambah Bahan</span>
                         </button>
@@ -1953,7 +1976,7 @@ table.rabxl-doctbl tr[data-r] { cursor: pointer; } table.rabxl-doctbl tr[data-r]
     <!-- ======================================================== -->
     <!-- ALAMAT (opsional) -->
     <!-- ======================================================== -->
-    <div class="po-card">
+    <div class="po-card" data-pt="perlu">
         <div class="po-card-header">
             <div class="d-flex align-items-center">
                 <span class="po-step-badge"><i class="bi bi-geo-alt"></i></span>
@@ -1976,7 +1999,7 @@ table.rabxl-doctbl tr[data-r] { cursor: pointer; } table.rabxl-doctbl tr[data-r]
     <div class="po-card">
         <div class="po-card-header">
             <div class="d-flex align-items-center">
-                <span class="po-step-badge">4</span>
+                <span class="po-step-badge">{{ @nomor_tim ?: 4 }}</span>
                 <div>
                     <h6 class="m-0 fw-bold text-dark">Tim Pelaksana</h6>
                   
@@ -2017,7 +2040,7 @@ table.rabxl-doctbl tr[data-r] { cursor: pointer; } table.rabxl-doctbl tr[data-r]
     <div class="po-card">
         <div class="po-card-header">
             <div class="d-flex align-items-center">
-                <span class="po-step-badge">5</span>
+                <span class="po-step-badge">{{ @nomor_rab ?: 5 }}</span>
                 <div>
                     <h6 class="m-0 fw-bold text-dark">Rencana Anggaran Biaya (RAB)</h6>
                     
@@ -2106,7 +2129,7 @@ table.rabxl-doctbl tr[data-r] { cursor: pointer; } table.rabxl-doctbl tr[data-r]
     <div class="po-card" id="poCardJadwal">
         <div class="po-card-header">
             <div class="d-flex align-items-center">
-                <span class="po-step-badge">6</span>
+                <span class="po-step-badge">{{ @nomor_jadwal ?: 6 }}</span>
                 <div>
                     <h6 class="m-0 fw-bold text-dark">Jadwal Pelaksanaan</h6>
                     
@@ -2215,7 +2238,7 @@ table.rabxl-doctbl tr[data-r] { cursor: pointer; } table.rabxl-doctbl tr[data-r]
     <div class="po-card" id="poCardTtd">
         <div class="po-card-header">
             <div class="d-flex align-items-center">
-                <span class="po-step-badge">7</span>
+                <span class="po-step-badge">{{ (@nomor_jadwal ?: 6) + 1 }}</span>
                 <div>
                     <h6 class="m-0 fw-bold text-dark">Penandatanganan</h6>
                     
@@ -3197,7 +3220,7 @@ function adjustTableColumnWidthsModal(editorEl, ta, table, wrap) {
             
             <!-- Quick Presets -->
             <div class="mb-3 p-2.5 rounded-3 bg-light border border-slate-200">
-                <label class="form-label fw-bold text-secondary text-uppercase mb-1.5" style="font-size:0.72rem; letter-spacing:0.5px;">Preset Ukuran Cepat</label>
+                <label class="form-label fw-bold text-secondary mb-1.5" style="font-size:0.8rem; letter-spacing:0;">Preset Ukuran Cepat</label>
                 <div class="d-flex gap-1.5 flex-wrap">
                     <button type="button" class="btn btn-xs btn-outline-primary py-1 px-2.5 rounded-pill swal-width-preset" data-preset="standard" style="font-size:0.75rem;">
                         <i class="bi bi-star-fill text-warning me-1"></i> Standar (No Sempit)
@@ -3217,7 +3240,7 @@ function adjustTableColumnWidthsModal(editorEl, ta, table, wrap) {
             <!-- Live Preview Bar -->
             <div class="mb-3">
                 <div class="d-flex justify-content-between align-items-center mb-1">
-                    <label class="form-label fw-bold text-secondary text-uppercase mb-0" style="font-size:0.72rem; letter-spacing:0.5px;">Preview Proporsi Kolom</label>
+                    <label class="form-label fw-bold text-secondary mb-0" style="font-size:0.8rem; letter-spacing:0;">Preview Proporsi Kolom</label>
                     <span id="swalTotalWidthBadge" class="badge bg-primary text-white" style="font-size:0.7rem;">Total: 100%</span>
                 </div>
                 <div id="swalColPreviewBar" class="d-flex rounded-2 overflow-hidden border border-slate-300" style="height: 24px; background: #e2e8f0;">
@@ -4188,7 +4211,7 @@ function executeEditorCommand(wrap, editorEl, ta, cmd) {
                             <!-- Baris -->
                             <div class="col-6">
                                 <div class="p-3 rounded-3 border h-100 text-center" style="background: #f8fafc; border-color: #e2e8f0 !important;">
-                                    <label class="form-label fw-bold text-dark mb-2.5 d-flex align-items-center justify-content-center gap-1.5" style="font-size: 0.75rem; letter-spacing: 0.3px; text-transform: uppercase;">
+                                    <label class="form-label fw-bold text-dark mb-2.5 d-flex align-items-center justify-content-center gap-1.5" style="font-size: 0.75rem; letter-spacing: 0;">
                                         <i class="bi bi-list text-primary" style="font-size: 0.95rem;"></i> Jumlah Baris
                                     </label>
                                     <div class="d-flex align-items-center justify-content-center gap-1.5">
@@ -4206,7 +4229,7 @@ function executeEditorCommand(wrap, editorEl, ta, cmd) {
                             <!-- Kolom -->
                             <div class="col-6">
                                 <div class="p-3 rounded-3 border h-100 text-center" style="background: #f8fafc; border-color: #e2e8f0 !important;">
-                                    <label class="form-label fw-bold text-dark mb-2.5 d-flex align-items-center justify-content-center gap-1.5" style="font-size: 0.75rem; letter-spacing: 0.3px; text-transform: uppercase;">
+                                    <label class="form-label fw-bold text-dark mb-2.5 d-flex align-items-center justify-content-center gap-1.5" style="font-size: 0.75rem; letter-spacing: 0;">
                                         <i class="bi bi-layout-three-columns text-primary" style="font-size: 0.95rem;"></i> Jumlah Kolom
                                     </label>
                                     <div class="d-flex align-items-center justify-content-center gap-1.5">
@@ -7017,10 +7040,19 @@ function rabXlCatatan() {
         if (pk > 0 && Math.abs(pk - hs.nilai_kontrak) < 1) { oke.push({ t: 'ok', h: 'Nilai Kontrak di Excel <b>' + rupiah(hs.nilai_kontrak) + '</b> sama dengan Nilai Kontrak di form.', w: 'Nilai Kontrak' }); }
         else if (pk > 0) { perlu.push({ t: 'warn', h: 'Nilai Kontrak di Excel <b>' + rupiah(hs.nilai_kontrak) + '</b> beda dengan Nilai Kontrak di form (' + rupiah(pk) + '). Periksa dulu sebelum diterapkan.', w: 'Nilai Kontrak' }); }
     }
-    if (hs.cocok_rekap === true) { oke.push({ t: 'ok', sh: rekapSheet || null, h: 'Total hasil baca <b>' + rupiah(hs.total) + '</b> sama dengan sheet Rekap.', w: 'Pengecekan total' }); }
+    // pengecekan utama: total persen kategori di ringkasan (di bawah Nilai Kontrak) harus 100% = Nilai Kontrak
+    var cr = hs.cek_ringkasan;
+    if (cr) {
+        var psr = Number(cr.persen).toLocaleString('id-ID', { maximumFractionDigits: 2 }) + '%';
+        if (cr.cocok) { oke.push({ t: 'ok', sh: cr.sheet, r: cr.baris, h: 'Total persen kategori di ringkasan <b>' + psr + '</b> (' + rupiah(cr.total) + ') sama dengan Nilai Kontrak.', w: lbl(cr.sheet, cr.baris) }); }
+        else { perlu.push({ t: 'warn', sh: cr.sheet, r: cr.baris, h: 'Total persen kategori di ringkasan <b>' + psr + '</b> (' + rupiah(cr.total) + '), harusnya 100% = Nilai Kontrak ' + rupiah(cr.nilai_kontrak) + '. ' + (cr.selisih > 0 ? 'Lebih ' : 'Kurang ') + rupiah(Math.abs(cr.selisih)) + '.', w: lbl(cr.sheet, cr.baris) }); }
+    }
+    // kalau Excel punya Nilai Kontrak + ringkasan kategori, yang dicek hanya itu; isi rincian tidak dicek
+    if (hs.cek_ringkasan) { /* lewati pengecekan rekap dan rincian */ }
+    else if (hs.cocok_rekap === true) { oke.push({ t: 'ok', sh: rekapSheet || null, h: 'Total hasil baca <b>' + rupiah(hs.total) + '</b> sama dengan sheet Rekap.', w: 'Pengecekan total' }); }
     else if (hs.cocok_rekap === false) { perlu.push({ t: 'warn', sh: rekapSheet || null, h: 'Total hasil baca <b>' + rupiah(hs.total) + '</b> beda dengan sheet Rekap (' + rupiah(hs.total_rekap) + ').', w: 'Pengecekan total' }); }
     (hs.kategori || []).forEach(function (k) {
-        if (k.cocok !== false) return;
+        if (hs.cek_ringkasan || k.cocok !== false) return;
         var pembanding = (k.rekap !== null && k.rekap !== undefined) ? k.rekap : k.total_excel;
         if (pembanding === null || pembanding === undefined) return;
         perlu.push({ t: 'warn', sh: k.sheet, h: e(k.nama) + ': hasil baca <b>' + rupiah(k.total) + '</b>, di Excel tertulis ' + rupiah(pembanding) + '.', w: k.sheet });
@@ -7323,7 +7355,9 @@ function rabXlTerapIsi() {
     var tilesH = '<div class="rabxl-tiles">' +
         '<div class="rabxl-tile"><div class="l">Total RAB</div><div class="v">' + rupiah(hs.total) + '</div><div class="s">' + nKat + ' kategori' + (nItem ? ' · ' + nItem + ' item' : '') + '</div></div>' +
         '<div class="rabxl-tile"><div class="l">Nilai Kontrak</div><div class="v">' + (banding === null ? '-' : rupiah(banding)) + '</div><div class="s">' + ((nk !== null && nk !== undefined) ? 'dari file Excel' : 'dari penerimaan di form') + '</div></div>' +
-        '<div class="rabxl-tile ' + selKls + '"><div class="l">Selisih</div><div class="v">' + (sel === null ? '-' : (Math.abs(sel) < 1 ? 'Seimbang' : (sel > 0 ? '+' : '-') + rupiah(Math.abs(sel)))) + '</div><div class="s">' + (sel === null ? '' : (Math.abs(sel) < 1 ? 'RAB sama dengan Nilai Kontrak' : (sel > 0 ? 'RAB lebih besar dari kontrak' : 'RAB kurang dari kontrak'))) + '</div></div>' +
+        (hs.cek_ringkasan
+            ? '<div class="rabxl-tile ' + (hs.cek_ringkasan.cocok ? 'ok' : 'warn') + '"><div class="l">Total persen kategori</div><div class="v">' + Number(hs.cek_ringkasan.persen).toLocaleString('id-ID', { maximumFractionDigits: 2 }) + '%</div><div class="s">' + (hs.cek_ringkasan.cocok ? 'Sama dengan Nilai Kontrak' : ((hs.cek_ringkasan.selisih > 0 ? 'Lebih ' : 'Kurang ') + rupiah(Math.abs(hs.cek_ringkasan.selisih)) + ' dari Nilai Kontrak')) + '</div></div>'
+            : '<div class="rabxl-tile ' + selKls + '"><div class="l">Selisih</div><div class="v">' + (sel === null ? '-' : (Math.abs(sel) < 1 ? 'Seimbang' : (sel > 0 ? '+' : '-') + rupiah(Math.abs(sel)))) + '</div><div class="s">' + (sel === null ? '' : (Math.abs(sel) < 1 ? 'RAB sama dengan Nilai Kontrak' : (sel > 0 ? 'RAB lebih besar dari kontrak' : 'RAB kurang dari kontrak'))) + '</div></div>') +
         '<div class="rabxl-tile ' + (perlu ? 'bad' : 'ok') + '"><div class="l">Pengecekan</div><div class="v">' + (perlu ? perlu + ' perlu dicek' : 'Semua sesuai') + '</div><div class="s">' + (perlu ? 'buka tombol "perlu dicek" untuk rinciannya' : 'tidak ada catatan') + '</div></div></div>';
     t.innerHTML = tilesH; var t2 = document.getElementById('rabXlTiles2'); if (t2) { t2.innerHTML = tilesH; }
     // --- tab Ringkasan
@@ -7334,7 +7368,7 @@ function rabXlTerapIsi() {
         var itm = 0; r.kegiatan.forEach(function (g) { itm += g.items.length; g.grup.forEach(function (x) { itm += x.items.length; }); });
         h += '<div class="rabxl-kcard' + (rabXl.buka && rabXl.buka[i] ? ' open' : '') + '" data-ki="' + i + '"><div class="kh' + (ada ? '' : ' flat') + '">' + (ada ? '<span class="chev">&#9654;</span>' : '<span class="chev" style="visibility:hidden">&#9654;</span>') +
             '<div class="kn">' + e(k.nama) + '<small>' + (ada ? itm + ' item · ' + r.kegiatan.length + ' kegiatan' : 'Tanpa rincian, dihitung dari persentase Nilai Kontrak') + (r.persen !== '' ? ' · target ' + e(String(r.persen).replace('.', ',')) + '%' : '') + '</small></div>' +
-            (tv !== null ? '<div class="kbar"><div class="bar ' + kls + '"><i style="width:' + Math.min(100, tv ? Math.round(k.total / tv * 100) : 0) + '%"></i></div><div class="bs">' + (Math.abs(diff) < 1 ? 'Sesuai target' : (diff > 0 ? 'Lebih ' : 'Kurang ') + rupiah(Math.abs(diff))) + '</div></div>' : '') +
+            (tv !== null && !hs.cek_ringkasan ? '<div class="kbar"><div class="bar ' + kls + '"><i style="width:' + Math.min(100, tv ? Math.round(k.total / tv * 100) : 0) + '%"></i></div><div class="bs">' + (Math.abs(diff) < 1 ? 'Sesuai target' : (diff > 0 ? 'Lebih ' : 'Kurang ') + rupiah(Math.abs(diff))) + '</div></div>' : '') +
             '<div class="kt">' + rupiah(k.total) + (tv !== null ? '<small>target ' + rupiah(tv) + '</small>' : '') + '</div></div>';
         if (ada) {
             h += '<div class="kb">';
@@ -7595,6 +7629,12 @@ function rabXlHapus() {
     rabXlSetHidden(); rabXlGambar();
     if (typeof hitungRabLive === 'function') { hitungRabLive(); }
 }
+// Tombol unduh template Excel RAB (format RAB PO bertingkat, kosong dan siap diisi; bentuknya pasti terbaca sistem)
+function rabXlTemplateHtml() {
+    var f = 'Template_RAB.xlsx';
+    return '<div class="rabxl-tpl"><span>Belum punya file? Unduh template Excel (format RAB PO bertingkat, kosong, tinggal diisi):</span>' +
+        '<a href="' + RAB_XL_BASE + '/public/template-rab/' + f + '" download="' + f + '" data-no-loader="true" title="Berisi petunjuk pengisian di sheet Petunjuk"><i class="bi bi-file-earmark-excel"></i>Unduh template Excel</a></div>';
+}
 function rabXlGambar() {
     var p = document.getElementById('rabXlPanel'); if (!p) return;
     var box = document.getElementById('rabExcelBox');
@@ -7607,7 +7647,7 @@ function rabXlGambar() {
     if (rabXl.busy) {
         h += '<div class="rabxl-drop"><b>Membaca file...</b><span class="t">Sebentar ya, sistem sedang mengenali sheet dan kolomnya.</span></div>';
     } else if (rabXl.tahap === 'kosong') {
-        h += '<div class="rabxl-drop" id="rabXlDrop"><b>Tarik file Excel RAB ke sini, atau pilih dari komputer</b><span class="t">Format .xlsx, maksimal 5 MB. Bebas format, tidak perlu memakai template.</span><button type="button" class="btn btn-sm btn-dark rounded-pill px-3" id="rabXlPilih">Pilih file Excel</button></div>';
+        h += '<div class="rabxl-drop" id="rabXlDrop"><b>Tarik file Excel RAB ke sini, atau pilih dari komputer</b><span class="t">Format .xlsx, maksimal 5 MB. Boleh pakai Excel sendiri, atau pakai template di bawah supaya pasti terbaca.</span><button type="button" class="btn btn-sm btn-dark rounded-pill px-3" id="rabXlPilih">Pilih file Excel</button>' + rabXlTemplateHtml() + '</div>';
     } else if (rabXl.tahap === 'dibaca' && rabXl.hasil) {
         var hsK = rabXl.hasil, nKatK = (hsK.kategori || []).length;
         h += rabXlFileKartu('<span class="rabxl-tag rekap">Belum diterapkan</span>',
@@ -9364,6 +9404,65 @@ function wajibSelesai(target) {
         if (msg) { msg.classList.remove('show', 'ok', 'leaving'); msg.textContent = 'Kolom ini wajib diisi.'; }
     }, 1450);
 }
+
+// Isian dinamis yang tidak punya kolom data-wajib sendiri: Tim Pelaksana (minimal 1 anggota, nama + jabatan + uraian terisi) dan
+// 4.2 Bahan Penolong dan Bahan Kimia (Selulosa: minimal 1 baris, nama + jumlah + satuan terisi). Mengembalikan elemen tabel yang bermasalah.
+function validasiIsianLain() {
+    var hasil = [], senyap = !!window.POSENYAP;
+    function pesan(host, teks) {
+        if (senyap) { return; }
+        var nx = host.nextElementSibling;
+        var msg = (nx && nx.hasAttribute && nx.hasAttribute('data-isian-lain')) ? nx : null;
+        if (!teks) { if (msg) { msg.classList.remove('show'); } return; }
+        if (!msg) { msg = document.createElement('div'); msg.className = 'wajib-error-msg'; msg.setAttribute('data-isian-lain', '1'); host.insertAdjacentElement('afterend', msg); }
+        msg.textContent = teks; msg.classList.add('show');
+    }
+    function tandai(el, salah) { var td = el && el.closest ? el.closest('td') : null; if (td && !senyap) { td.classList.toggle('isian-salah', !!salah); } }
+    function kosong(v) { return !String(v == null ? '' : v).replace(/ /g, ' ').trim(); }
+
+    // Bahan penolong & bahan kimia (hanya tampil di PO Selulosa)
+    var tbB = document.getElementById('bodyBahanKimia');
+    if (tbB && tbB.offsetParent !== null) {
+        var hostB = tbB.closest('.po-table-wrap') || tbB, barisB = tbB.querySelectorAll('tr'), salahB = false;
+        Array.prototype.forEach.call(barisB, function (tr) {
+            var nm = tr.querySelector('[name="bahan_kimia_nama[]"]'), jm = tr.querySelector('[name="bahan_kimia_jumlah[]"]');
+            var st = tr.querySelector('.sat-cb input[type="text"]') || tr.querySelector('[name="bahan_kimia_satuan[]"]');
+            [nm, jm, st].forEach(function (el) { var k = !el || kosong(el.value); tandai(el, k); if (k) { salahB = true; } });
+        });
+        if (!barisB.length) { pesan(hostB, 'Tambahkan minimal satu bahan penolong atau bahan kimia.'); hasil.push(hostB); }
+        else if (salahB) { pesan(hostB, 'Nama, jumlah, dan satuan setiap bahan wajib diisi (hapus baris yang tidak dipakai).'); hasil.push(hostB); }
+        else { pesan(hostB, ''); }
+    }
+
+    // Tim Pelaksana
+    var tbT = document.getElementById('bodyTim');
+    if (tbT && tbT.offsetParent !== null) {
+        var hostT = tbT.closest('.po-table-wrap') || tbT, barisT = tbT.querySelectorAll('tr:not(.tim-kosong)'), salahT = false;
+        Array.prototype.forEach.call(barisT, function (tr) {
+            var nm = tr.querySelector('[name="tp_nama[]"]'), tg = tr.querySelector('[name="tp_tugas[]"]'), ur = tr.querySelector('[name="tp_uraian[]"]');
+            var ce = ur ? ur.closest('.po-editor-wrap') : null;
+            var vUr = ce && ce.querySelector('.po-editor-content') ? (ce.querySelector('.po-editor-content').innerText || ce.querySelector('.po-editor-content').textContent) : (ur ? ur.value : '');
+            var kN = !nm || kosong(nm.value), kT = !tg || kosong(tg.value), kU = kosong(vUr);
+            tandai(nm, kN); tandai(tg, kT); tandai(ur, kU);
+            if (kN || kT || kU) { salahT = true; }
+        });
+        if (!barisT.length) { pesan(hostT, 'Tambahkan minimal satu anggota Tim Pelaksana.'); hasil.push(hostT); }
+        else if (salahT) { pesan(hostT, 'Nama, jabatan, dan uraian tugas setiap anggota wajib diisi.'); hasil.push(hostT); }
+        else { pesan(hostT, ''); }
+    }
+    return hasil;
+}
+// Merah isian dinamis hilang begitu sudah lengkap (dicek ulang hanya kalau sudah pernah ditandai)
+(function () {
+    function cek() { if (document.querySelector('.isian-salah, [data-isian-lain].show')) { validasiIsianLain(); } }
+    ['input', 'change', 'click'].forEach(function (ev) {
+        document.addEventListener(ev, function (e) {
+            if (!e.target || !e.target.closest || !e.target.closest('#formPo')) { return; }
+            clearTimeout(window.__isianLainTm); window.__isianLainTm = setTimeout(cek, 60);
+        }, true);
+    });
+    setInterval(cek, 1500);
+})();
 function validasiFieldWajib() {
     var invalidFields = [];
 
@@ -9385,7 +9484,9 @@ function validasiFieldWajib() {
         }
     });
 
-    return invalidFields;
+    var semua = invalidFields.concat(validasiIsianLain());
+    semua.sort(function (a, b) { return a === b ? 0 : ((a.compareDocumentPosition(b) & 4) ? -1 : 1); });   // urut sesuai letak di form
+    return semua;
 }
 // Live: begitu kolom yang tadi merah sudah terisi -> hijau sebentar lalu normal; kalau dikosongkan lagi -> merah lagi.
 function wajibLive() {

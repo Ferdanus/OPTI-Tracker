@@ -44,7 +44,10 @@ window.PoTabs = (function () {
         K = { headSel: cfg.headSel || '.po-card-header h6', host: cfg.host, formId: (typeof cfg.formEl === 'string') ? cfg.formEl : '', formEl: (typeof cfg.formEl === 'string') ? null : (cfg.formEl || null), hitung: cfg.hitung || null, sufiks: cfg.sufiks || ' kosong', tab: 'perlu', nOto: 0 };
         var semua = cfg.kartu.filter(Boolean).sort(urut);
         var oto = [], perlu = [];
-        semua.forEach(function (k) { (cocok(judulKartu(k), cfg.oto || []) ? oto : perlu).push(k); });
+        semua.forEach(function (k) {
+            var ov = k.getAttribute('data-pt');   // data-pt="perlu" | "oto" menimpa penggolongan otomatis menurut judul kartu
+            (ov === 'perlu' ? perlu : (ov === 'oto' ? oto : (cocok(judulKartu(k), cfg.oto || []) ? oto : perlu))).push(k);
+        });
         if (!oto.length || !perlu.length) { K = null; return false; }
         K.nOto = oto.length; K.otoEls = oto;
 

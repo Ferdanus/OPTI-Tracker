@@ -963,6 +963,7 @@ class OrderLayanan extends \DB\SQL\Mapper {
                 return $r('Ajuan Perbaikan Menunggu Keputusan PPK BLU', 'PO versi lama tetap berlaku sampai PPK BLU memutuskan', 'ppk', false, null, 'Ajuan: Menunggu PPK BLU', 'blue');
             }
             switch ((string) ($o['pk_ppk_status'] ?? '')) {
+                case 'kabalai':        return $r('Menunggu Verifikasi Kepala Balai', 'PPK BLU sudah memverifikasi', 'kabalai', false, $baca('ppk_dibaca_at', 'Kepala Balai', 'ppk_status_at'), 'Verifikasi Kepala Balai');
                 case 'minta':          return $r('PPK Meminta Revisi', 'Menunggu keputusan Ketua Tim', 'katim', true, $baca('ppk_dibaca_at', 'Ketua Tim'), 'Revisi PPK BLU');
                 case 'katim_kerja':    return $r('Revisi PPK Dikerjakan Ketua Tim', 'Ketua Tim sedang memperbaiki PO', 'katim', true, null, 'Revisi PPK BLU');
                 case 'ketupel_kerja':
@@ -2749,6 +2750,12 @@ class OrderLayanan extends \DB\SQL\Mapper {
                 if ((string) ($r['po_pemegang'] ?? '') === 'ppk') {
                     $isTask = true;
                     $reason = 'PO Kegiatan menunggu verifikasi PPK BLU';
+                    $badge = 'Verifikasi PO';
+                }
+            } elseif ($userRole === 'kepala_balai') {
+                if ((string) ($r['po_pemegang'] ?? '') === 'kabalai') {
+                    $isTask = true;
+                    $reason = 'PO Kegiatan menunggu verifikasi Kepala Balai';
                     $badge = 'Verifikasi PO';
                 }
             }

@@ -184,6 +184,7 @@ $f3->route('GET /data-pengguna', 'PenggunaController->index');
 $f3->route('POST /pengguna/simpan', 'PenggunaController->simpan');
 $f3->route('POST /pengguna/ubah', 'PenggunaController->ubah');
 $f3->route('POST /pengguna/hapus', 'PenggunaController->hapus');
+$f3->route('POST /pengguna/verifikasi-kabalai', 'PenggunaController->verifikasiKabalai');
 
 // ==========================================
 // ROUTE MASTER DATA PIC PENELITI (tb_arsipuser.si_opti)
@@ -310,7 +311,23 @@ $f3->route('POST /po-ppk/@id/catatan/@nid/balas/@bid',   'PoRevisiPpkController-
 $f3->route('POST /po-ppk/@id/catatan/@nid/balas',       'PoRevisiPpkController->catatanBalasPpk'); // PPK BLU membalas catatan miliknya
 $f3->route('POST /po-ppk/@id/minta-revisi',             'PoRevisiPpkController->mintaRevisi');
 $f3->route('POST /po-ppk/@id/validasi',                 'PoRevisiPpkController->validasi');
-$f3->route('POST /po-ppk/@id/catatan-ppk',              'PoRevisiPpkController->simpanCatatanPpk');   // catatan PPK BLU (simpan otomatis, seperti catatan Tim Mitra)
+$f3->route('POST /po-ppk/@id/catatan-ppk',              'PoRevisiPpkController->simpanCatatanPpk');
+
+// ---- Kepala Balai: verifikasi PO sesudah PPK BLU (hanya berlaku bila saklar "Verifikasi PO" di Data Pengguna menyala) ----
+$f3->route('GET /po-kabalai',                           'PoKepalaBalaiController->indexKabalai');
+$f3->route('GET /po-kabalai/data',                      'PoKepalaBalaiController->dataKabalai');
+$f3->route('GET /po-kabalai/@id/detail',                'PoKepalaBalaiController->detailKabalai');
+$f3->route('GET /po-kabalai/@id/berkas',                'PoKepalaBalaiController->berkasKabalai');
+$f3->route('GET /po-kabalai/@id/berkas-bukti/@pid',     'PoKepalaBalaiController->berkasBuktiKabalai');
+$f3->route('GET /po-kabalai/@id/baseline',              'PoKepalaBalaiController->baselineKabalai');
+$f3->route('GET /po-kabalai/@id/po-ttd',                'PoKepalaBalaiController->lihatPoTtdKabalai');
+$f3->route('POST /po-kabalai/@id/catatan',              'PoKepalaBalaiController->catatanTambah');
+$f3->route('POST /po-kabalai/@id/catatan/@nid',         'PoKepalaBalaiController->catatanHapus');
+$f3->route('POST /po-kabalai/@id/catatan/@nid/balas/@bid', 'PoKepalaBalaiController->balasanAksiPpk');
+$f3->route('POST /po-kabalai/@id/catatan/@nid/balas',   'PoKepalaBalaiController->catatanBalasPpk');
+$f3->route('POST /po-kabalai/@id/minta-revisi',         'PoKepalaBalaiController->mintaRevisi');
+$f3->route('POST /po-kabalai/@id/verifikasi',           'PoKepalaBalaiController->verifikasi');
+$f3->route('POST /po-kabalai/@id/kembalikan',           'PoKepalaBalaiController->kembalikan');   // catatan PPK BLU (simpan otomatis, seperti catatan Tim Mitra)
 
 // ---- Ajuan perbaikan PO ke PPK BLU (PO yang sudah disetujui): Ketua Tim / Ketua Pelaksana mengajukan, PPK BLU memutuskan ----
 $f3->route('GET /po-ajuan/status',          'PoAjuanPerbaikanController->status');      // siapa boleh mengajukan + ajuan yang berjalan (untuk tombol di daftar)

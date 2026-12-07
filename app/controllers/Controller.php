@@ -258,13 +258,17 @@ class Controller {
 
             if ($role === 'humas') {
                 // Daftar PO Humas tidak lagi tampil untuk PO OPTI (Humas membaca PO lewat menu PKS, tombol Lihat PO). Menunya hanya muncul
-                // bila ada PO Sertifikasi, karena PO Sertifikasi masih diverifikasi Humas di sana. Badge = PO Sertifikasi yang belum diverifikasi / dibuka Humas.
+                // bila ada PO Sertifikasi, karena PO Sertifikasi masih diverifikasi Humas di sana.
+                // Badge = angka tab "Perlu Tindakan" di Daftar PO Humas: PO Sertifikasi yang belum diverifikasi Humas
+                // + PO OPTI (sudah diverifikasi Tim Mitra) yang belum dibuka Humas sejak masuk.
                 $resHumas = $this->db->exec(
-                    "SELECT COUNT(DISTINCT p.order_id) AS c FROM po_kegiatan p
+                    "SELECT COUNT(*) AS c FROM po_kegiatan p
                       WHERE p.status IN ('terkirim','disetujui_mitra','disetujui') AND p.status_review = 'disetujui'
-                        AND p.layanan IN ('" . \PoSchema::SERTIFIKASI . "', 'kalibrasi')
-                        AND (p.verifikasi_humas_at IS NULL OR p.humas_dibaca_at IS NULL
-                             OR (p.disposisi_humas_at IS NOT NULL AND p.humas_dibaca_at < p.disposisi_humas_at))"
+                        AND (
+                              (p.layanan = '" . \PoSchema::SERTIFIKASI . "' AND p.verifikasi_humas_at IS NULL)
+                           OR (p.tervalidasi_mitra_at IS NOT NULL" . \PoSchema::bukanSertifikasi('p') . "
+                               AND (p.humas_dibaca_at IS NULL OR p.humas_dibaca_at < p.tervalidasi_mitra_at))
+                        )"
                 );
                 $notifPoHumas = (int)($resHumas[0]['c'] ?? 0);
                 $resAdaSert = $this->db->exec("SELECT 1 AS c FROM po_kegiatan p WHERE p.status_review = 'disetujui' AND p.layanan = '" . \PoSchema::SERTIFIKASI . "' LIMIT 1");
