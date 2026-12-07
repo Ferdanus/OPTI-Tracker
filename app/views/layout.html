@@ -2160,25 +2160,13 @@
                     </li>
                 </check>
 
-                <!-- 3a. Daftar Proposal (Tahap 4 OPTI Selulosa) -->
-                <check if="{{ @is_superadmin || ((@is_tim_kerja || @is_ketua_tim) && @user_layanan != 'lingkungan' && @divisi_tim_kerja != 'lingkungan') }}">
+                <!-- 3. Daftar Proposal (Tahap 4 Terpadu OPTI Selulosa & OPTI Lingkungan) -->
+                <check if="{{ @is_superadmin || @is_tim_kerja || @is_ketua_tim || @is_pjt_lingkungan || @is_kepala_lab_lingkungan }}">
                     <li>
-                        <a class="sidebar-link {{ @active_menu == 'proposal' ? 'active' : '' }}" href="{{ @BASE }}/proposal" title="Daftar Proposal (Tahap 4 Selulosa)">
+                        <a class="sidebar-link {{ @active_menu == 'proposal' ? 'active' : '' }}" href="{{ @BASE }}/proposal" title="Daftar Proposal Teknis (Tahap 4)">
                             <i class="bi bi-journal-code"></i> <span>Daftar Proposal</span>
                             <check if="{{ @jumlah_notif_proposal > 0 }}">
                                 <span class="badge rounded-pill ms-auto sidebar-notif-badge" style="font-size: 0.68rem; padding: 0.25em 0.6em; background-color: #e11d48; color: #ffffff;">{{ @jumlah_notif_proposal }}</span>
-                            </check>
-                        </a>
-                    </li>
-                </check>
-
-                <!-- 3b. Daftar Tarif & Parameter (Tahap 4 OPTI Lingkungan) -->
-                <check if="{{ @is_superadmin || @is_pjt_lingkungan || @is_kepala_lab_lingkungan || ((@is_tim_kerja || @is_ketua_tim) && (@user_layanan == 'lingkungan' || @divisi_tim_kerja == 'lingkungan')) }}">
-                    <li>
-                        <a class="sidebar-link {{ @active_menu == 'tarif-parameter' ? 'active' : '' }}" href="{{ @BASE }}/tarif-parameter" title="Daftar Tarif & Parameter (Tahap 4 Lingkungan)">
-                            <i class="bi bi-calculator"></i> <span>Daftar Tarif Parameter</span>
-                            <check if="{{ @jumlah_notif_tarif_parameter > 0 }}">
-                                <span class="badge rounded-pill ms-auto sidebar-notif-badge" style="font-size: 0.68rem; padding: 0.25em 0.6em; background-color: #e11d48; color: #ffffff;">{{ @jumlah_notif_tarif_parameter }}</span>
                             </check>
                         </a>
                     </li>

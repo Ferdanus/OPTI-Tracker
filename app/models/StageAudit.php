@@ -12,7 +12,7 @@ class StageAudit {
             1 => 'Surat Masuk & Profil Pelanggan',
             2 => 'Formulir Permintaan Pelayanan Jasa (F.PJT-08-01/02)',
             3 => 'Kaji Kelayakan Teknis Layanan',
-            4 => 'Proposal Teknis / Parameter Tarif',
+            4 => 'Proposal Teknis',
             5 => 'Surat Penawaran Biaya Resmi',
             6 => 'Konfirmasi Pembayaran & Verifikasi Keuangan',
             7 => 'Aktivasi Titik Awal & Jadwal SPM',
@@ -728,7 +728,7 @@ class StageAudit {
             1 => 'Surat Masuk & Profil Pemohon',
             2 => 'Formulir Permintaan Pelayanan Jasa',
             3 => 'Kaji Kelayakan Teknis',
-            4 => $isLingkungan ? 'Parameter Uji & Rincian Tarif' : 'Proposal Teknis & RAB Selulosa',
+            4 => 'Proposal Teknis',
             5 => 'Surat Penawaran Biaya Resmi',
             6 => 'Konfirmasi Pembayaran & Verifikasi Keuangan',
             7 => 'Aktivasi Titik Awal & Jadwal SPM',
@@ -738,7 +738,7 @@ class StageAudit {
         ];
 
         // Tentukan penanggung jawab tahapan berdasarkan nama divisi layanan / unit kerja sesuai sistem data pengguna
-        $divisiMitra = 'Mitra Industri';
+        $divisiMitra = 'Tim Mitra';
         $divisiOpti = $isLingkungan ? 'OPTI Lingkungan' : 'OPTI Selulosa';
         $divisiKeuangan = 'Keuangan';
         $divisiPengujian = 'Pengujian';
@@ -921,9 +921,9 @@ class StageAudit {
                 $milestones[] = [
                     'urutan'     => 1,
                     'judul'      => 'Surat Permohonan Diterima',
-                    'deskripsi'  => 'Surat permohonan layanan dari pelanggan sudah masuk dan tercatat di sistem.',
-                    'pelaku'     => $pengirim,
-                    'role'       => 'Pemohon / Pelanggan',
+                    'deskripsi'  => 'Surat permohonan layanan dari ' . $pengirim . ' diterima oleh Tim Mitra dan tercatat di sistem.',
+                    'pelaku'     => $klaimOleh,
+                    'role'       => 'Tim Mitra',
                     'waktu'      => $tglSurat,
                     'status'     => 'done'
                 ];
@@ -1084,10 +1084,10 @@ class StageAudit {
                 $isDeal = $isStarted && ((!empty($order['status_penawaran']) && $order['status_penawaran'] === 'deal') || !empty($auditStages[5]['waktu_disetujui']) || $isDone);
                 $milestones[] = [
                     'urutan'     => 3,
-                    'judul'      => 'Penawaran Disetujui Pelanggan (DEAL)',
-                    'deskripsi'  => 'Pelanggan menyetujui penawaran biaya dan bukti persetujuannya sudah diunggah.',
-                    'pelaku'     => $order['nama_perusahaan'] ?: 'Pelanggan',
-                    'role'       => 'Pelanggan',
+                    'judul'      => 'Persetujuan Penawaran (DEAL) Dicatat',
+                    'deskripsi'  => 'Tim Mitra mencatat status DEAL dan mengunggah bukti persetujuan penawaran dari pelanggan.',
+                    'pelaku'     => $pelakuDispKeu ?: $pelakuT5,
+                    'role'       => 'Tim Mitra',
                     'waktu'      => $isDeal ? ($auditStages[5]['waktu_disetujui'] ?: (!empty($order['penawaran_deal_at']) ? $order['penawaran_deal_at'] : null)) : null,
                     'status'     => $isDeal ? 'done' : ($isCurrent ? 'current' : 'waiting')
                 ];
@@ -1120,10 +1120,10 @@ class StageAudit {
                 $hasBayar = $isStarted && (!empty($order['tanggal_bayar']) || !empty($extra['riwayat_bayar']) || $isDone);
                 $milestones[] = [
                     'urutan'     => 2,
-                    'judul'      => 'Bukti Bayar / Kesanggupan Diterima',
-                    'deskripsi'  => 'Bukti pembayaran atau surat kesanggupan bayar dari pelanggan sudah diterima.',
-                    'pelaku'     => $order['nama_perusahaan'] ?: 'Pelanggan',
-                    'role'       => 'Pelanggan',
+                    'judul'      => 'Bukti Bayar / Kesanggupan Diinput',
+                    'deskripsi'  => 'Tim Keuangan menginput bukti pembayaran atau surat kesanggupan bayar dari pelanggan ke sistem.',
+                    'pelaku'     => $pelakuT6,
+                    'role'       => 'Tim Keuangan',
                     'waktu'      => $hasBayar ? (!empty($order['tanggal_bayar']) ? $order['tanggal_bayar'] : (!empty($extra['riwayat_bayar'][0]['tanggal_pembayaran']) ? $extra['riwayat_bayar'][0]['tanggal_pembayaran'] : null)) : null,
                     'status'     => $hasBayar ? 'done' : ($isCurrent ? 'current' : 'waiting')
                 ];

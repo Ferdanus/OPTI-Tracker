@@ -477,14 +477,14 @@
                                         <td class="text-center">
                                             <check if="{{ @row.status_proposal == 'disetujui_ketua' || @row.status_proposal == 'disetujui_pimpinan' || @row.status_proposal == 'disetujui' || @row.status_proposal_biaya == 'siap_penawaran' || @row.status_proposal_biaya == 'disetujui' }}">
                                                 <true>
-                                                    <a href="{{ @BASE }}/order/{{ @row.id }}#cardParameterBiaya" style="background-color: #1e293b; border-color: #1e293b; font-size: 0.78rem;" class="btn btn-sm btn-dark py-1 px-2.5 d-inline-flex align-items-center gap-1 shadow-sm fw-medium" title="{{ @row.jenis_layanan_opti == 'lingkungan' ? 'Lihat Detail Tarif &amp; Parameter' : 'Lihat Detail Proposal' }}">
+                                                    <a href="{{ @BASE }}/order/{{ @row.id }}#cardParameterBiaya" style="background-color: #1e293b; border-color: #1e293b; font-size: 0.78rem;" class="btn btn-sm btn-dark py-1 px-2.5 d-inline-flex align-items-center gap-1 shadow-sm fw-medium" title="Lihat Detail Proposal">
                                                         <i class="bi bi-eye"></i>
                                                         <span>Detail</span>
                                                     </a>
                                                 </true>
                                                 <false>
-                                                    <a href="{{ @BASE }}/order/{{ @row.id }}#cardParameterBiaya" style="background-color: #1e293b; border-color: #1e293b; font-size: 0.78rem;" class="btn btn-sm btn-dark py-1 px-2.5 d-inline-flex align-items-center gap-1 shadow-sm fw-medium" title="{{ @row.jenis_layanan_opti == 'lingkungan' ? 'Buka Tahap 4 Tarif &amp; Parameter di Detail Order' : 'Buka Tahap 4 Proposal di Detail Order' }}">
-                                                        <i class="bi {{ @is_tim_kerja ? 'bi-pencil-fill' : (@row.jenis_layanan_opti == 'lingkungan' ? 'bi-sliders' : 'bi-journal-check') }}"></i>
+                                                    <a href="{{ @BASE }}/order/{{ @row.id }}#cardParameterBiaya" style="background-color: #1e293b; border-color: #1e293b; font-size: 0.78rem;" class="btn btn-sm btn-dark py-1 px-2.5 d-inline-flex align-items-center gap-1 shadow-sm fw-medium" title="Buka Tahap 4 Proposal di Detail Order">
+                                                        <i class="bi {{ @is_tim_kerja ? 'bi-pencil-fill' : 'bi-journal-check' }}"></i>
                                                         <span>{{ @is_tim_kerja ? 'Kerjakan' : 'Kelola' }}</span>
                                                     </a>
                                                 </false>
