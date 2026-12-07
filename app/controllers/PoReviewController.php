@@ -1450,8 +1450,11 @@ class PoReviewController extends Controller {
      * Beri tahu pengguna: lonceng di aplikasi (selalu, kecuali $lonceng = false) + Web Push kalau PushNotifikasi terpasang.
      * $link = halaman tujuan saat notifikasi diklik.
      */
-    public static function kabari($db, array $userIds, $judul, $pesan, $link = '/po-kegiatan/daftar', $lonceng = true) {
-        if ($lonceng) { self::lonceng($db, $userIds, $judul, $pesan, $link); }
+    public static function kabari($db, array $userIds, $judul, $pesan, $link = '/po-kegiatan/daftar', $lonceng = true, $orderId = 0, $poId = 0) {
+        if ((int)$orderId <= 0 && preg_match('#/order/(\d+)#', (string)$link, $mOrd)) {
+            $orderId = (int)$mOrd[1];
+        }
+        if ($lonceng) { self::lonceng($db, $userIds, $judul, $pesan, $link, (int)$orderId, (int)$poId); }
         if (!class_exists('PushNotifikasi')) { return; }
         $base = (string) \Base::instance()->get('BASE');
         $sudah = [];

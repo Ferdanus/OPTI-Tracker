@@ -1751,7 +1751,7 @@
                                 </label>
                                 <div class="input-group input-group-sm">
                                     <span class="input-group-text bg-light text-muted"><i class="bi bi-card-heading"></i></span>
-                                    <input type="text" name="hal" id="input_hal" class="form-control form-control-sm fw-semibold" value="{{ @sp_existing.hal ?: (@default_hal ?: 'Biaya OPTI') }}" required {{ !@can_edit ? 'disabled' : '' }}>
+                                    <input type="text" name="hal" id="input_hal" class="form-control form-control-sm fw-semibold" value="{{ @sp_existing.hal ?: '' }}" placeholder="Contoh: Biaya OPTI / Biaya Pengujian Lingkungan" required {{ !@can_edit ? 'disabled' : '' }}>
                                     <input type="hidden" name="perihal" id="input_perihal" value="{{ @sp_existing.perihal ?: 'Penawaran Layanan Jasa OPTI - ' . @order.judul_kegiatan }}">
                                 </div>
                             </div>
@@ -1783,7 +1783,7 @@
                                 </label>
                                 <div class="input-group input-group-sm">
                                     <span class="input-group-text bg-light text-muted"><i class="bi bi-card-heading"></i></span>
-                                    <input type="text" name="hal" id="input_hal" class="form-control form-control-sm fw-semibold" value="{{ @sp_existing.hal ?: (@sp_existing.perihal && @sp_existing.perihal != @order.judul_kegiatan ? @sp_existing.perihal : (@default_hal ?: 'Biaya Pengujian Lingkungan')) }}" placeholder="Contoh: Biaya Penentuan Daya Biodegradasi" required {{ !@can_edit ? 'disabled' : '' }}>
+                                    <input type="text" name="hal" id="input_hal" class="form-control form-control-sm fw-semibold" value="{{ @sp_existing.hal ?: '' }}" placeholder="Contoh: Biaya Penentuan Daya Biodegradasi" required {{ !@can_edit ? 'disabled' : '' }}>
                                     <input type="hidden" name="perihal" id="input_perihal" value="{{ @sp_existing.perihal ?: ('Penawaran Pengujian Lingkungan - ' . @order.judul_kegiatan) }}">
                                 </div>
                             </div>
@@ -2199,7 +2199,7 @@
                         </div>
                         <check if="{{ @is_locked_deal || (@sp_existing && @sp_existing.status_respon_klien == 'deal') || (@order.status_penawaran == 'deal') }}">
                             <input type="hidden" name="action_status" id="inputActionStatus" value="deal">
-                            <button type="submit" name="action_status" value="draft" formnovalidate class="btn-draft-theme" onclick="document.getElementById('inputActionStatus').value='draft';">
+                            <button type="button" class="btn-draft-theme" onclick="simpanDraftPenawaranAjax(this)">
                                 <i class="bi bi-bookmark-fill"></i> <span>Simpan Draf</span>
                             </button>
                             <button type="button" id="btnSimpanPerubahanDokumen" class="btn-submit-theme" onclick="confirmKirimPenawaran();" {{ (empty(@sumber_lampiran_default) || empty(@is_nomor_surat_lengkap)) ? 'disabled style="opacity: 0.45; cursor: not-allowed;" title="Lengkapi nomor surat penawaran dan tentukan opsi lampiran"' : '' }}>
@@ -2208,7 +2208,7 @@
                         </check>
                         <check if="{{ !@is_locked_deal && (!@sp_existing || @sp_existing.status_respon_klien != 'deal') && (@order.status_penawaran != 'deal') }}">
                             <input type="hidden" name="action_status" id="inputActionStatus" value="nego">
-                            <button type="submit" name="action_status" value="draft" formnovalidate class="btn-draft-theme" onclick="document.getElementById('inputActionStatus').value='draft';">
+                            <button type="button" class="btn-draft-theme" onclick="simpanDraftPenawaranAjax(this)">
                                 <i class="bi bi-bookmark-fill"></i> <span>Simpan Draf</span>
                             </button>
                             <button type="button" id="btnTerbitkanPenawaran" class="btn-submit-theme" onclick="confirmKirimPenawaran();" {{ (empty(@sumber_lampiran_default) || empty(@is_nomor_surat_lengkap)) ? 'disabled style="opacity: 0.45; cursor: not-allowed;" title="Lengkapi nomor surat penawaran dan tentukan opsi lampiran"' : '' }}>
@@ -2568,7 +2568,7 @@
                                     <tr>
                                         <td style="vertical-align: top; white-space: nowrap;">Hal</td>
                                         <td style="vertical-align: top; text-align: center;">:</td>
-                                        <td style="vertical-align: top; word-break: break-word; overflow-wrap: anywhere;"><span id="d_perihal_l" style="display: block; word-break: break-word; overflow-wrap: anywhere;">{{ @sp_existing.hal ?: (@sp_existing.perihal ?: (@default_hal ?: 'Biaya Pengujian Lingkungan')) }}</span></td>
+                                        <td style="vertical-align: top; word-break: break-word; overflow-wrap: anywhere;"><span id="d_perihal_l" style="display: block; word-break: break-word; overflow-wrap: anywhere;">{{ @sp_existing.hal ?: '-' }}</span></td>
                                     </tr>
                                 </table>
                                 <div style="font-size: 10.5px; text-align: right; width: 135px; flex-shrink: 0; white-space: nowrap;" id="d_tanggal_l">Bandung, -</div>
@@ -3428,8 +3428,7 @@ function syncLivePreview() {
 
     // 3. Hal & Lampiran
     var isLingkungan = '{{ @order.jenis_layanan_opti }}' === 'lingkungan';
-    var defaultHal = isLingkungan ? 'Biaya Pengujian Lingkungan' : 'Biaya OPTI';
-    var valHal = (elHal && elHal.value.trim()) ? elHal.value.trim() : ((elPerihal && elPerihal.value.trim()) ? elPerihal.value.trim() : defaultHal);
+    var valHal = (elHal && elHal.value.trim()) ? elHal.value.trim() : '-';
     ['d_sel_hal', 'd_perihal_l'].forEach(function(id) {
         var el = document.getElementById(id);
         if (el) el.textContent = valHal;
@@ -3761,24 +3760,24 @@ document.addEventListener('DOMContentLoaded', function() {
             var checkRevisi = document.getElementById('check_revisi_baru');
             var inputMode = document.getElementById('input_sp_mode');
             var isCurrentModeBaru = (inputMode && inputMode.value === 'baru') || {{ @is_revisi_baru ? 'true' : 'false' }};
+            var currentVal = (inputNomorSurat.value || '').trim();
+            var isCurrentFilled = currentVal !== '' && currentVal.indexOf('...') === -1 && currentVal.indexOf('..') === -1;
+
             if (isCurrentModeBaru) {
-                // Dalam mode surat/revisi baru, nomor otomatis tetap urutan baru
-                if (!isNomorManuallyEdited && inputNomorSurat.dataset.nomorBaru) {
+                // Dalam mode surat/revisi baru, hanya isi placeholder baru jika user belum mengisi nomor resmi
+                if (!isNomorManuallyEdited && !isCurrentFilled && inputNomorSurat.dataset.nomorBaru) {
                     inputNomorSurat.value = inputNomorSurat.dataset.nomorBaru;
                 }
                 if (checkRevisi) checkRevisi.value = '1';
             } else {
-                if (this.value === 'deal' || this.value === 'batal') {
-                    if (!isNomorManuallyEdited) {
-                        inputNomorSurat.value = inputNomorSurat.dataset.nomorLama || inputNomorSurat.dataset.nomorBaru;
-                    }
-                    if (checkRevisi && inputNomorSurat.dataset.nomorLama) checkRevisi.value = '0';
-                } else if (this.value === 'nego') {
-                    if (!isNomorManuallyEdited) {
-                        inputNomorSurat.value = inputNomorSurat.dataset.nomorBaru || inputNomorSurat.dataset.nomorLama;
-                    }
-                    if (checkRevisi && inputNomorSurat.dataset.nomorLama) checkRevisi.value = '1';
+                // Dalam mode edit (termasuk draf), JANGAN pernah menimpa nomor surat yang sudah terisi dengan '...'
+                if (!isNomorManuallyEdited && !isCurrentFilled && inputNomorSurat.dataset.nomorLama) {
+                    inputNomorSurat.value = inputNomorSurat.dataset.nomorLama;
                 }
+                if (checkRevisi) checkRevisi.value = '0';
+            }
+            if (typeof updateSubmitButtonState === 'function') {
+                updateSubmitButtonState();
             }
             syncLivePreview();
         });
@@ -5619,4 +5618,55 @@ window.addEventListener("resize", function() {
     var panel = document.getElementById("previewStickyWrapper");
     if (panel) clampPanelInViewport(panel);
 });
+
+function simpanDraftPenawaranAjax(btn) {
+    var form = document.getElementById("formPenawaranOrder");
+    if (!form) return;
+    var inputStatus = document.getElementById("inputActionStatus");
+    if (inputStatus) inputStatus.value = "draft";
+
+    var spanEl = btn ? btn.querySelector("span") : null;
+    var originalHtml = spanEl ? spanEl.innerHTML : "Simpan Draf";
+    if (btn) btn.disabled = true;
+    if (spanEl) spanEl.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Menyimpan...';
+
+    var formData = new FormData(form);
+    formData.set("action_status", "draft");
+
+    fetch(form.action, {
+        method: "POST",
+        headers: { "X-Requested-With": "XMLHttpRequest" },
+        body: formData
+    })
+    .then(function(res) { return res.json(); })
+    .then(function(data) {
+        if (btn) btn.disabled = false;
+        if (data && data.success) {
+            if (data.nomor_surat) {
+                var elNomor = document.getElementById("input_nomor_surat");
+                if (elNomor) {
+                    elNomor.dataset.nomorLama = data.nomor_surat;
+                }
+            }
+            if (spanEl) spanEl.innerHTML = '<i class="bi bi-check2 text-success me-1"></i>Tersimpan!';
+            setTimeout(function() { if (spanEl) spanEl.innerHTML = originalHtml; }, 2500);
+            if (typeof Swal !== "undefined") {
+                Swal.mixin({ toast: true, position: "top-end", showConfirmButton: false, timer: 2500, timerProgressBar: true })
+                    .fire({ icon: "success", title: data.message || "Draf surat penawaran berhasil disimpan" });
+            }
+        } else {
+            if (spanEl) spanEl.innerHTML = originalHtml;
+            if (typeof Swal !== "undefined") {
+                Swal.fire({ icon: "error", title: "Gagal Menyimpan Draf", text: (data && data.message) ? data.message : "Gagal menyimpan draf." });
+            } else {
+                alert((data && data.message) ? data.message : "Gagal menyimpan draf.");
+            }
+        }
+    })
+    .catch(function() {
+        if (btn) btn.disabled = false;
+        if (spanEl) spanEl.innerHTML = originalHtml;
+        alert("Terjadi kesalahan jaringan saat menyimpan draf.");
+    });
+}
 </script>

@@ -255,6 +255,59 @@ class PksKontrakController extends Controller {
         if ($lama !== '' && $lama !== $disimpan && basename($lama) === $lama) { @unlink($dir . $lama); }
         if ($orderId > 0) {
             try { $this->logActivity($orderId, 'kontrak_pks', 'unggah_ttd_pks', ($lama !== '' ? 'Mengganti' : 'Mengunggah') . ' PKS yang sudah ditandatangani (' . $nama . ')'); } catch (\Throwable $e) {}
+            try {
+                $ordInfo = $this->db->exec("SELECT o.nomor_order, o.nomor_permintaan, o.jenis_layanan_opti, o.ketua_pelaksana_id, c.nmcustomer AS nama_perusahaan FROM order_layanan o LEFT JOIN tb_customer c ON o.id_customer = c.id_customer WHERE o.id = ? LIMIT 1", [1 => $orderId]);
+                $oRow = !empty($ordInfo) ? $ordInfo[0] : [];
+                $ordLbl = \NotificationService::formatOrderLabel($oRow, $orderId);
+                $ptLbl = !empty($oRow['nama_perusahaan']) ? $oRow['nama_perusahaan'] : ($perusahaan ?: 'Klien');
+                $layananPks = strtolower(trim((string)($oRow['jenis_layanan_opti'] ?? 'semua')));
+                $uidCur = (int)$this->getUserId();
+
+                \NotificationService::send($this->db, [
+                    'order_id'        => $orderId,
+                    'target_role'     => 'ketua_tim_mitra',
+                    'target_layanan'  => 'semua',
+                    'judul'           => 'PKS Bertanda Tangan Diunggah',
+                    'pesan'           => "Berkas PKS bertanda tangan untuk order {$ordLbl} ({$ptLbl}) telah diunggah oleh {$unama}.",
+                    'tipe'            => 'success',
+                    'icon'            => 'bi-file-earmark-check-fill',
+                    'link_url'        => "/order/{$orderId}#pane-stage-10",
+                    'created_by'      => $uidCur ?: null,
+                    'created_by_name' => $unama
+                ]);
+
+                if (in_array($layananPks, ['selulosa', 'lingkungan'], true)) {
+                    \NotificationService::send($this->db, [
+                        'order_id'        => $orderId,
+                        'target_role'     => 'ketua_tim',
+                        'target_layanan'  => $layananPks,
+                        'judul'           => 'PKS Bertanda Tangan Diunggah',
+                        'pesan'           => "Berkas PKS bertanda tangan untuk order {$ordLbl} ({$ptLbl}) telah diunggah oleh {$unama}.",
+                        'tipe'            => 'success',
+                        'icon'            => 'bi-file-earmark-check-fill',
+                        'link_url'        => "/order/{$orderId}#pane-stage-10",
+                        'created_by'      => $uidCur ?: null,
+                        'created_by_name' => $unama
+                    ]);
+                }
+
+                $ketupelId = (int)($oRow['ketua_pelaksana_id'] ?? 0);
+                if ($ketupelId > 0 && $ketupelId !== $uidCur) {
+                    \NotificationService::send($this->db, [
+                        'order_id'        => $orderId,
+                        'target_role'     => 'tim_kerja',
+                        'target_user_id'  => $ketupelId,
+                        'target_layanan'  => $layananPks,
+                        'judul'           => 'PKS Bertanda Tangan Diunggah',
+                        'pesan'           => "Berkas PKS bertanda tangan untuk order {$ordLbl} ({$ptLbl}) telah tersedia.",
+                        'tipe'            => 'info',
+                        'icon'            => 'bi-file-earmark-check-fill',
+                        'link_url'        => "/order/{$orderId}#pane-stage-10",
+                        'created_by'      => $uidCur ?: null,
+                        'created_by_name' => $unama
+                    ]);
+                }
+            } catch (\Throwable $eNotifTtd) {}
         }
         $this->keluarkanJson(['ok' => true, 'file' => $nama, 'url' => $f3->get('BASE') . '/pks-mitra/o/' . $poId . '/ttd', 'waktu' => date('Y-m-d H:i:s'), 'pesan' => 'PKS yang sudah ditandatangani tersimpan.']);
     }

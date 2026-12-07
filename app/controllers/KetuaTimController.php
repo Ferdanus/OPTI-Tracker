@@ -286,7 +286,7 @@ unset($o);
                         'judul'           => $isSpmAktif ? 'Tugas Susun PO Kegiatan' : 'Ditunjuk Ketua Pelaksana — Aktivasi SPM',
                         'pesan'           => $isSpmAktif
                             ? "Anda ditunjuk sebagai Ketua Pelaksana PO order {$orderLabel} ({$ptNama}). SPM sudah aktif, silakan susun PO Kegiatan."
-                            : "Anda ditunjuk sebagai Ketua Pelaksana order {$orderLabel} ({$ptNama}). Silakan aktifkan titik awal SPM (Tahap 7) terlebih dahulu sebelum menyusun PO.",
+                            : "Anda ditunjuk sebagai Ketua Pelaksana order {$orderLabel} ({$ptNama}). Silakan aktifkan titik awal SPM (Tahap 8) terlebih dahulu sebelum menyusun PO.",
                         'tipe'            => 'primary',
                         'icon'            => 'bi-person-check-fill',
                         'link_url'        => $isSpmAktif ? "/po-kegiatan/buat?order_id={$orderId}" : "/order/{$orderId}#pane-stage-7",

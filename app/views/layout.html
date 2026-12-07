@@ -5578,6 +5578,11 @@
                 if (el.tagName === 'SELECT' && el.nextElementSibling && el.nextElementSibling.classList.contains('ts-wrapper')) {
                     return el.nextElementSibling.offsetParent !== null;
                 }
+                var visSelector = el.getAttribute('data-visual-target');
+                if (visSelector) {
+                    var visEl = document.querySelector(visSelector);
+                    if (visEl) return visEl.offsetParent !== null || visEl.getBoundingClientRect().width > 0;
+                }
                 if (el.offsetParent !== null) return true;
                 var rect = el.getBoundingClientRect();
                 return rect.width > 0 && rect.height > 0;
@@ -5586,6 +5591,13 @@
             function getVisualTarget(el) {
                 if (el && el.tagName === 'SELECT' && el.nextElementSibling && el.nextElementSibling.classList.contains('ts-wrapper')) {
                     return el.nextElementSibling.querySelector('.ts-control') || el.nextElementSibling;
+                }
+                if (el) {
+                    var visSelector = el.getAttribute('data-visual-target');
+                    if (visSelector) {
+                        var visEl = document.querySelector(visSelector);
+                        if (visEl) return visEl;
+                    }
                 }
                 return el;
             }
@@ -5608,6 +5620,7 @@
                 var bestScore = 0;
                 forms.forEach(function (f) {
                     if (f.closest('.modal') && !f.closest('.modal.show')) return;
+                    if (f.closest('.tab-pane') && !f.closest('.tab-pane.active')) return;
                     if (f.closest('#modalGantiUser')) return;
                     if (!isElementVisible(f)) return;
                     var fields = getTrackedFields(f);

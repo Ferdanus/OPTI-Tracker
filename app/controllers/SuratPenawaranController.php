@@ -92,11 +92,11 @@ class SuratPenawaranController extends Controller
         if ($this->canEditSubmittedData(true, $orderId)) {
             return false;
         }
-        if ($sp !== null && ($sp['status_respon_klien'] ?? '') === 'deal' && !$allowPreDisposisiDeal) {
+        if ($sp !== null && ($sp['status'] ?? '') !== 'draft' && ($sp['status_respon_klien'] ?? '') === 'deal' && !$allowPreDisposisiDeal) {
             return true;
         }
         if ($orderId <= 0) {
-            return $sp !== null && (($sp['status'] ?? '') !== 'draft' || ($sp['status_respon_klien'] ?? '') === 'deal');
+            return $sp !== null && ($sp['status'] ?? '') !== 'draft';
         }
         $orderModel = new \OrderLayanan($this->db);
         $order = $orderModel->getDetail($orderId);
@@ -609,6 +609,7 @@ $daftarPegawai = $arsipUser->find(
             }
         }
         $spModel->syncKeSuratKeluar([
+            'order_id'           => $orderId,
             'nomor_surat'        => $sp->nomor_surat,
             'tanggal_surat'      => $sp->tanggal_surat,
             'perihal'            => $sp->perihal,
@@ -991,18 +992,18 @@ $daftarPegawai = $arsipUser->find(
         if ($order['jenis_layanan_opti'] === 'lingkungan') {
             $f3->set('default_pejabat_nama', 'Dodiet Prasetyo');
             $f3->set('default_jabatan_pejabat', 'Kepala');
-            $f3->set('default_hal', 'Biaya Pengujian Lingkungan');
+            $f3->set('default_hal', '');
             $f3->set('default_lampiran_teks', '1 (satu) lembar');
         } else {
             $f3->set('default_pejabat_nama', 'Dodiet Prasetyo');
             $f3->set('default_jabatan_pejabat', 'Kepala');
-            $f3->set('default_hal', 'Biaya OPTI');
+            $f3->set('default_hal', '');
             $f3->set('default_lampiran_teks', '1 (satu) lembar');
         }
 
         // Pastikan nilai Hal tidak tercemar oleh judul kegiatan dari data lama
         if (!empty($spExisting['hal']) && !empty($order['judul_kegiatan']) && (trim($spExisting['hal']) === trim($order['judul_kegiatan']) || stripos($spExisting['hal'], 'Penawaran Layanan Jasa OPTI') !== false)) {
-            $spExisting['hal'] = ($order['jenis_layanan_opti'] === 'lingkungan') ? 'Biaya Pengujian Lingkungan' : 'Biaya OPTI';
+            $spExisting['hal'] = '';
         }
 
         list($penandatanganList, $jabatanList) = $this->getMasterPenandatanganData();
@@ -1237,16 +1238,28 @@ $daftarPegawai = $arsipUser->find(
             }
         }
 
+        $isAjaxRequest = (strtolower((string)($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '')) === 'xmlhttprequest');
+
         // Proteksi State Guard terpusat:
         // Blokir order berstatus ditolak/batal dan seluruh order yang sudah DEAL / masuk Keuangan / SPM / Selesai.
         if ($this->blockIfOrderTerminated($order, $f3, "/order/{$orderId}#pane-stage-5")) {
             return;
         }
         if ($this->isPenawaranLocked($orderId, $spExisting ?: null)) {
-            $this->setFlashError("Akses Ditolak: Surat Penawaran / order telah DEAL, masuk Keuangan, aktif SPM, atau Selesai dan dikunci. Hubungi Superadmin untuk membuka izin edit.");
+            $lockMsg = "Akses Ditolak: Surat Penawaran / order telah DEAL, masuk Keuangan, aktif SPM, atau Selesai dan dikunci. Hubungi Superadmin untuk membuka izin edit.";
+            if ($isAjaxRequest) {
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode(['success' => false, 'message' => $lockMsg]);
+                exit;
+            }
+            $this->setFlashError($lockMsg);
             $f3->reroute("/order/{$orderId}#pane-stage-5");
             return;
         }
+
+        $orderHasDeal = (($order['status_penawaran'] ?? '') === 'deal')
+            || (!empty($spExisting) && ($spExisting['status'] ?? '') !== 'draft' && ($spExisting['status_respon_klien'] ?? '') === 'deal');
+        $isLockedDeal = $orderHasDeal && !$isRevisiBaru && !empty($spExisting);
 
         $actionStatus = $post['action_status'] ?? '';
 
@@ -1318,6 +1331,47 @@ $daftarPegawai = $arsipUser->find(
             if ($actionStatus !== 'draft') {
                 if (empty($ns) || strpos($ns, '...') !== false || strpos($ns, '..') !== false) {
                     $this->setFlashError("Gagal: Nomor surat penawaran wajib diisi nomor agenda lengkap dari sekretariat (tidak boleh masih mengandung '...').");
+                    $f3->reroute("/order/{$orderId}#pane-stage-5");
+                    return;
+                }
+            }
+            if (!empty($ns) && strpos($ns, '...') === false && strpos($ns, '..') === false) {
+                $dupMsg = '';
+                try {
+                    $dupPenawaran = $this->db->exec(
+                        "SELECT sp.order_id, o.nomor_order, o.nomor_permintaan
+                         FROM tb_surat_penawaran sp
+                         LEFT JOIN order_layanan o ON o.id = sp.order_id
+                         WHERE sp.nomor_surat = ? AND sp.order_id != ?
+                         LIMIT 1",
+                        [1 => $ns, 2 => $orderId]
+                    );
+                    if (!empty($dupPenawaran)) {
+                        $rowDup = $dupPenawaran[0];
+                        $refDup = !empty($rowDup['nomor_order'])
+                            ? $rowDup['nomor_order']
+                            : (!empty($rowDup['nomor_permintaan']) ? $rowDup['nomor_permintaan'] : ('Order #' . (int)$rowDup['order_id']));
+                        $dupMsg = "Gagal: Nomor surat {$ns} sudah digunakan pada {$refDup}. Silakan periksa kembali nomor agenda resmi untuk surat penawaran.";
+                    } else {
+                        $dupSk = $this->db->exec(
+                            "SELECT id_order_klaim FROM sil2020.tb_surat_keluar
+                             WHERE no_surat = ? AND id_order_klaim IS NOT NULL AND id_order_klaim > 0 AND id_order_klaim != ?
+                             LIMIT 1",
+                            [1 => $ns, 2 => $orderId]
+                        );
+                        if (!empty($dupSk)) {
+                            $dupMsg = "Gagal: Nomor surat {$ns} sudah diklaim oleh Order #" . (int)$dupSk[0]['id_order_klaim'] . " di arsip sekretariat.";
+                        }
+                    }
+                } catch (\Throwable $eDup) {}
+
+                if ($dupMsg !== '') {
+                    if (strtolower((string)($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '')) === 'xmlhttprequest') {
+                        header('Content-Type: application/json; charset=utf-8');
+                        echo json_encode(['success' => false, 'message' => $dupMsg]);
+                        exit;
+                    }
+                    $this->setFlashError($dupMsg);
                     $f3->reroute("/order/{$orderId}#pane-stage-5");
                     return;
                 }
@@ -1448,6 +1502,16 @@ $daftarPegawai = $arsipUser->find(
                 }
             } else {
                 $this->logActivity($orderId, 'penawaran', 'simpan_draft_penawaran', "Draf penawaran No. {$hasil['nomor_surat']} (Rp " . number_format($hasil['nominal'], 0, ',', '.') . ")");
+                if (strtolower((string)($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '')) === 'xmlhttprequest') {
+                    header('Content-Type: application/json; charset=utf-8');
+                    echo json_encode([
+                        'success'     => true,
+                        'message'     => "Draf Surat Penawaran Nomor {$hasil['nomor_surat']} berhasil disimpan.",
+                        'nomor_surat' => $hasil['nomor_surat'],
+                        'saved_at'    => date('H:i'),
+                    ]);
+                    exit;
+                }
                 $this->setFlashSuccess(
                     "Draf Surat Penawaran Nomor <strong>{$hasil['nomor_surat']}</strong> berhasil disimpan."
                 );
@@ -1462,6 +1526,11 @@ $daftarPegawai = $arsipUser->find(
             }
             $f3->reroute("/order/{$orderId}");
         } catch (\Exception $e) {
+            if (strtolower((string)($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '')) === 'xmlhttprequest') {
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode(['success' => false, 'message' => 'Gagal menyimpan surat penawaran: ' . $e->getMessage()]);
+                exit;
+            }
             $this->setFlashError('Gagal menerbitkan surat penawaran: ' . $e->getMessage());
             $redirectTarget = (($f3->get('POST.redirect') ?? '') === 'order') ? "/order/{$orderId}" : "/order/{$orderId}/penawaran/buat";
             $f3->reroute($redirectTarget);
@@ -1721,7 +1790,7 @@ $daftarPegawai = $arsipUser->find(
             $ordLblDispK = \NotificationService::formatOrderLabel($order, $orderId);
             $ptDispK = !empty($order['nama_perusahaan']) ? $order['nama_perusahaan'] : 'Klien';
 
-            // Kirim Notifikasi ke Ketua Tim Keuangan (action: proses pembayaran Tahap 6)
+            // Kirim Notifikasi ke Ketua Tim Keuangan (action: proses pembayaran Tahap 7)
             \NotificationService::send($this->db, [
                 'order_id'        => $orderId,
                 'target_role'     => 'ketua_tim_keuangan',
@@ -1734,6 +1803,48 @@ $daftarPegawai = $arsipUser->find(
                 'created_by'      => $userId,
                 'created_by_name' => $userNama
             ]);
+
+            // Kirim Notifikasi ke Humas / Admin Kontrak (action: penyusunan PKS paralel Tahap 6)
+            // Hindari duplikasi jika PksKontrakController::kabariHumasDeal() sudah mengirim notif PKS siap dibuat untuk order ini
+            try {
+                $hasHumasPksNotif = $this->db->exec(
+                    "SELECT id FROM opti_notifikasi WHERE order_id = ? AND target_role = 'humas' AND judul IN ('PKS Baru Siap Dibuat', 'PKS Siap Dibuat (DEAL)') LIMIT 1",
+                    [1 => $orderId]
+                );
+                if (empty($hasHumasPksNotif)) {
+                    \NotificationService::send($this->db, [
+                        'order_id'        => $orderId,
+                        'target_role'     => 'humas',
+                        'target_layanan'  => 'semua',
+                        'judul'           => 'PKS Siap Dibuat (DEAL)',
+                        'pesan'           => "Penawaran Order {$ordLblDispK} ({$ptDispK}) telah DEAL & didisposisikan. Kontrak PKS siap disusun paralel dengan Pembayaran.",
+                        'tipe'            => 'primary',
+                        'icon'            => 'bi-file-earmark-text-fill',
+                        'link_url'        => '/pks?tab=tindakan',
+                        'created_by'      => $userId,
+                        'created_by_name' => $userNama
+                    ]);
+                }
+            } catch (\Throwable $eNotifHumasDisp) {}
+
+            // Kirim Notifikasi Info ke Ketua Tim OPTI divisi terkait (info DEAL & Nomor Order resmi)
+            $layananDispK = strtolower(trim((string)($order['jenis_layanan_opti'] ?? '')));
+            if (in_array($layananDispK, ['selulosa', 'lingkungan'], true)) {
+                try {
+                    \NotificationService::send($this->db, [
+                        'order_id'        => $orderId,
+                        'target_role'     => 'ketua_tim',
+                        'target_layanan'  => $layananDispK,
+                        'judul'           => 'Penawaran DEAL — Nomor Order Terbit',
+                        'pesan'           => "Penawaran {$ordLblDispK} ({$ptDispK}) telah DEAL dan masuk tahap Kontrak PKS & Pembayaran.",
+                        'tipe'            => 'success',
+                        'icon'            => 'bi-handshake',
+                        'link_url'        => "/order/{$orderId}",
+                        'created_by'      => $userId,
+                        'created_by_name' => $userNama
+                    ]);
+                } catch (\Throwable $eNotifKatimDisp) {}
+            }
 
             // Catat StageAudit Tahap 5
             \StageAudit::recordKirim(
@@ -1915,7 +2026,7 @@ $daftarPegawai = $arsipUser->find(
                 'nama'                => $order['pic'] ?? '-',
                 'alamat'              => $order['alamat'] ?? '-',
                 'jenis_layanan'       => $order['jenis_layanan_opti'] ?? 'selulosa',
-                'hal'                 => $isLing ? 'Biaya Pengujian Lingkungan' : 'Biaya OPTI',
+                'hal'                 => '',
                 'perihal'             => 'Penawaran Layanan Jasa OPTI - ' . ($order['judul_kegiatan'] ?? ''),
                 'nominal_penawaran'   => (float)($order['estimasi_biaya'] ?? 0),
                 'tanggal_surat'       => date('Y-m-d'),
@@ -1924,8 +2035,8 @@ $daftarPegawai = $arsipUser->find(
             ];
         }
 
-        if ($sp && (empty($sp['hal']) || (!empty($order['judul_kegiatan']) && trim($sp['hal']) === trim($order['judul_kegiatan'])))) {
-            $sp['hal'] = $isLing ? 'Biaya Pengujian Lingkungan' : 'Biaya OPTI';
+        if ($sp && !empty($order['judul_kegiatan']) && trim((string)($sp['hal'] ?? '')) === trim($order['judul_kegiatan'])) {
+            $sp['hal'] = '';
         }
 
         // Terapkan override dari parameter jika dikirim dari form saat live download/preview

@@ -14,11 +14,12 @@ class StageAudit {
             3 => 'Kaji Kelayakan Teknis Layanan',
             4 => 'Proposal Teknis',
             5 => 'Surat Penawaran Biaya Resmi',
-            6 => 'Konfirmasi Pembayaran & Verifikasi Keuangan',
-            7 => 'Aktivasi Titik Awal & Jadwal SPM',
-            8 => 'Petunjuk Operasional (PO)',
-            9 => 'Kontrak Perjanjian Kerja Sama (PKS)',
-            10 => 'Berita Acara Serah Terima (BAST)'
+            6 => 'Kontrak Perjanjian Kerja Sama (PKS)',
+            7 => 'Konfirmasi Pembayaran & Verifikasi Keuangan',
+            8 => 'Aktivasi Titik Awal & Jadwal SPM',
+            9 => 'Petunjuk Operasional (PO)',
+            10 => 'Laporan Akhir',
+            11 => 'Berita Acara Serah Terima (BAST)'
         ];
     }
 
@@ -418,7 +419,7 @@ class StageAudit {
                     $result[5]['pengirim_role'] = 'Tim Mitra';
                 }
 
-                $isPenawaranDeal = (!empty($extra['penawaran']) && ($extra['penawaran']['status_respon_klien'] ?? '') === 'deal') || (($order['status_penawaran'] ?? '') === 'deal') || (($order['status'] ?? '') === 'penawaran_deal');
+                $isPenawaranDeal = (!empty($extra['penawaran']) && ($extra['penawaran']['status'] ?? '') !== 'draft' && ($extra['penawaran']['status_respon_klien'] ?? '') === 'deal') || (($order['status_penawaran'] ?? '') === 'deal') || (($order['status'] ?? '') === 'penawaran_deal');
                 if (empty($result[5]['waktu_disetujui']) && $isPenawaranDeal) {
                     $tglDeal5 = !empty($extra['penawaran']['disetujui_klien_at']) ? $extra['penawaran']['disetujui_klien_at'] : (!empty($extra['penawaran']['updated_at']) ? $extra['penawaran']['updated_at'] : (!empty($result[5]['waktu_kirim']) ? $result[5]['waktu_kirim'] : date('Y-m-d H:i:s')));
                     self::recordDisetujui($db, $orderId, 5, null, 'Pelanggan / Klien', 'Pelanggan', $tglDeal5);
@@ -509,7 +510,7 @@ class StageAudit {
      * Dapatkan waktu saat tahapan/tugas didisposisikan atau diterima ke antrean user terkait
      * (Sebagai titik awal lama pengerjaan sebelum dikerjakan/diproses oleh user tersebut)
      */
-    public static function getWaktuDisposisiTahap(int $tahap, array $auditStages, array $order, ?array $suratMasuk = null): ?string {
+    public static function getWaktuDisposisiTahap(int $tahap, array $auditStages, array $order, ?array $suratMasuk = null, array $extra = []): ?string {
         switch ($tahap) {
             case 1:
                 // Tahap 1: Surat Masuk diterima ke antrean sistem (Titik awal / Disposisi permohonan)
@@ -580,7 +581,7 @@ class StageAudit {
                 return null;
 
             case 6:
-                // Tahap 6: Pembayaran didisposisikan ke Tim Keuangan (saat penawaran deal dengan klien)
+                // Tahap 6: Kontrak PKS didisposisikan ke Sub Tim Humas setelah Penawaran DEAL (paralel dengan Pembayaran)
                 if (!empty($auditStages[5]['waktu_disetujui'])) {
                     return $auditStages[5]['waktu_disetujui'];
                 }
@@ -590,7 +591,17 @@ class StageAudit {
                 return null;
 
             case 7:
-                // Tahap 7: Aktivasi SPM & Sampel didisposisikan ke Lab/Teknis (saat pembayaran diverifikasi lunas/kesanggupan bayar)
+                // Tahap 7: Pembayaran didisposisikan ke Tim Keuangan (saat penawaran deal dengan klien)
+                if (!empty($auditStages[5]['waktu_disetujui'])) {
+                    return $auditStages[5]['waktu_disetujui'];
+                }
+                if (!empty($order['penawaran_deal_at'])) {
+                    return $order['penawaran_deal_at'];
+                }
+                return null;
+
+            case 8:
+                // Tahap 8: Aktivasi SPM & Sampel didisposisikan ke OPTI (saat pembayaran diverifikasi lunas/SKB)
                 if (!empty($auditStages[6]['waktu_kirim'])) {
                     return $auditStages[6]['waktu_kirim'];
                 }
@@ -599,8 +610,8 @@ class StageAudit {
                 }
                 return null;
 
-            case 8:
-                // Tahap 8: Petunjuk Operasional (PO) didisposisikan ke Ketua Pelaksana (saat titik awal SPM diaktifkan)
+            case 9:
+                // Tahap 9: Petunjuk Operasional (PO) didisposisikan ke Ketua Pelaksana (saat titik awal SPM diaktifkan)
                 if (!empty($auditStages[7]['waktu_kirim'])) {
                     return $auditStages[7]['waktu_kirim'];
                 }
@@ -612,10 +623,16 @@ class StageAudit {
                 }
                 return null;
 
-            case 9:
-                // Tahap 9: Kontrak (PKS) didisposisikan ke Sub Tim Humas setelah PO Kegiatan aktif / ditandatangani
+            case 10:
+                // Tahap 10: Laporan Akhir dimulai setelah PO Kegiatan aktif / ditandatangani
+                if (!empty($extra['po_kegiatan']['po_ttd_at'])) {
+                    return $extra['po_kegiatan']['po_ttd_at'];
+                }
                 if (!empty($order['po_ttd_at'])) {
                     return $order['po_ttd_at'];
+                }
+                if (!empty($extra['po_kegiatan']['validasi_keuangan_at'])) {
+                    return $extra['po_kegiatan']['validasi_keuangan_at'];
                 }
                 if (!empty($auditStages[8]['waktu_kirim'])) {
                     return $auditStages[8]['waktu_kirim'];
@@ -625,13 +642,13 @@ class StageAudit {
                 }
                 return null;
 
-            case 10:
-                // Tahap 10: BAST didisposisikan ke Tim Mitra setelah Kontrak PKS selesai dibuat / pengujian tuntas
+            case 11:
+                // Tahap 11: BAST didisposisikan setelah Laporan Akhir selesai & PKS tersedia
+                if (!empty($order['laporan_akhir_selesai_at'])) {
+                    return $order['laporan_akhir_selesai_at'];
+                }
                 if (!empty($order['kontrak_dibuat_at'])) {
                     return $order['kontrak_dibuat_at'];
-                }
-                if (!empty($extra['po_kegiatan']['kontrak_dibuat_at'])) {
-                    return $extra['po_kegiatan']['kontrak_dibuat_at'];
                 }
                 if (!empty($auditStages[9]['waktu_kirim'])) {
                     return $auditStages[9]['waktu_kirim'];
@@ -730,11 +747,12 @@ class StageAudit {
             3 => 'Kaji Kelayakan Teknis',
             4 => 'Proposal Teknis',
             5 => 'Surat Penawaran Biaya Resmi',
-            6 => 'Konfirmasi Pembayaran & Verifikasi Keuangan',
-            7 => 'Aktivasi Titik Awal & Jadwal SPM',
-            8 => 'Petunjuk Operasional (PO Kegiatan)',
-            9 => 'Kontrak Perjanjian Kerja Sama (PKS)',
-            10 => 'Berita Acara Serah Terima (BAST)'
+            6 => 'Kontrak Perjanjian Kerja Sama (PKS)',
+            7 => 'Konfirmasi Pembayaran & Verifikasi Keuangan',
+            8 => 'Aktivasi Titik Awal & Jadwal SPM',
+            9 => 'Petunjuk Operasional (PO Kegiatan)',
+            10 => 'Laporan Akhir',
+            11 => 'Berita Acara Serah Terima (BAST)'
         ];
 
         // Tentukan penanggung jawab tahapan berdasarkan nama divisi layanan / unit kerja sesuai sistem data pengguna
@@ -750,29 +768,34 @@ class StageAudit {
             3 => $divisiOpti,
             4 => $divisiOpti,
             5 => $divisiMitra,
-            6 => $divisiKeuangan,
-            7 => $divisiOpti,
+            6 => $divisiHumas,
+            7 => $divisiKeuangan,
             8 => $divisiOpti,
-            9 => $divisiHumas,
-            10 => $divisiMitra
+            9 => $divisiOpti,
+            10 => $divisiOpti,
+            11 => $divisiMitra
+        ];
+
+        // Pemetaan urutan tampilan (1..11) ke index internal $stepper & $auditStages
+        $stepperMap = [
+            1 => 1, 2 => 2, 3 => 3, 4 => 4, 5 => 5,
+            6 => 10, // Kontrak PKS
+            7 => 6,  // Pembayaran
+            8 => 7,  // Aktivasi SPM
+            9 => 8,  // PO Kegiatan
+            10 => 11, // Laporan Akhir
+            11 => 9  // BAST
         ];
 
         $now = date('Y-m-d H:i:s');
         $alur = [];
 
-        for ($s = 1; $s <= 10; $s++) {
-            if ($s === 9) {
-                // Di stepper sistem, Kontrak PKS disimpan pada index 10
-                $state = $stepper[10]['state'] ?? 'waiting';
-            } elseif ($s === 10) {
-                // Di stepper sistem, BAST disimpan pada index 9
-                $state = $stepper[9]['state'] ?? 'waiting';
-            } else {
-                $state = $stepper[$s]['state'] ?? 'waiting';
-            }
+        for ($s = 1; $s <= 11; $s++) {
+            $stepIdx = $stepperMap[$s] ?? $s;
+            $state = $stepper[$stepIdx]['state'] ?? 'waiting';
 
             // Waktu disposisi hanya valid jika tahap tersebut sudah dimulai (tidak waiting)
-            $waktuDisposisi = ($state !== 'waiting') ? self::getWaktuDisposisiTahap($s, $auditStages, $order, $suratMasuk) : null;
+            $waktuDisposisi = ($state !== 'waiting') ? self::getWaktuDisposisiTahap($s, $auditStages, $order, $suratMasuk, $extra) : null;
 
             // Waktu selesai diproses (hanya diisi jika tahap sudah selesai / ditolak; saat sedang berjalan tetap null)
             $waktuProses = null;
@@ -792,10 +815,16 @@ class StageAudit {
                 } elseif ($s === 5) {
                     $waktuProses = !empty($auditStages[5]['waktu_disetujui']) ? $auditStages[5]['waktu_disetujui'] : ($auditStages[5]['waktu_kirim'] ?? null);
                 } elseif ($s === 6) {
-                    $waktuProses = $auditStages[6]['waktu_kirim'] ?? null;
+                    // Tahap 6: Kontrak PKS
+                    $waktuProses = !empty($extra['kontrak_panel']['selesai_at'])
+                        ? $extra['kontrak_panel']['selesai_at']
+                        : (!empty($extra['po_kegiatan']['kontrak_dibuat_at']) ? $extra['po_kegiatan']['kontrak_dibuat_at'] : (!empty($order['kontrak_dibuat_at']) ? $order['kontrak_dibuat_at'] : null));
                 } elseif ($s === 7) {
+                    // Tahap 7: Pembayaran (audit stage 6)
+                    $waktuProses = $auditStages[6]['waktu_kirim'] ?? null;
+                } elseif ($s === 8) {
+                    // Tahap 8: Aktivasi SPM (audit stage 7)
                     $waktuProses = $auditStages[7]['waktu_kirim'] ?? null;
-                    // Jika waktu proses tidak ada, atau berakhiran 00:00:00, atau mendahului waktu disposisi
                     if (empty($waktuProses) || strpos($waktuProses, '00:00:00') !== false || (!empty($waktuDisposisi) && strtotime($waktuProses) < strtotime($waktuDisposisi))) {
                         if (!empty($auditStages[7]['updated_at']) && strpos($auditStages[7]['updated_at'], '00:00:00') === false) {
                             $waktuProses = $auditStages[7]['updated_at'];
@@ -803,11 +832,14 @@ class StageAudit {
                             $waktuProses = $auditStages[7]['created_at'];
                         }
                     }
-                } elseif ($s === 8) {
-                    $waktuProses = $auditStages[8]['waktu_kirim'] ?? null;
                 } elseif ($s === 9) {
-                    $waktuProses = !empty($extra['po_kegiatan']['kontrak_dibuat_at']) ? $extra['po_kegiatan']['kontrak_dibuat_at'] : (!empty($order['kontrak_dibuat_at']) ? $order['kontrak_dibuat_at'] : null);
+                    // Tahap 9: PO Kegiatan (audit stage 8)
+                    $waktuProses = $auditStages[8]['waktu_kirim'] ?? null;
                 } elseif ($s === 10) {
+                    // Tahap 10: Laporan Akhir
+                    $waktuProses = !empty($order['laporan_akhir_selesai_at']) ? $order['laporan_akhir_selesai_at'] : (!empty($order['laporan_akhir_at']) ? $order['laporan_akhir_at'] : null);
+                } elseif ($s === 11) {
+                    // Tahap 11: BAST (audit stage 9)
                     $waktuProses = !empty($extra['bast']['created_at']) ? $extra['bast']['created_at'] : (!empty($extra['bast']['tanggal_bast']) ? ($extra['bast']['tanggal_bast'] . ' ' . date('H:i:s')) : ($auditStages[9]['waktu_kirim'] ?? null));
                 }
             }
@@ -828,16 +860,20 @@ class StageAudit {
             // Petugas yang memproses (Selalu prioritaskan personil internal sistem)
             $petugasProses = null;
             if ($s === 1) {
-                // Tahap 1: Surat masuk diklaim / diterima oleh personil Tim Mitra
                 $petugasProses = !empty($order['nama_pengklaim']) ? $order['nama_pengklaim'] : $divisiMitra;
             } elseif ($s === 5) {
-                // Tahap 5: Pembuat surat penawaran biaya resmi
                 $petugasProses = !empty($auditStages[5]['pengirim_nama']) ? $auditStages[5]['pengirim_nama'] : $divisiMitra;
-            } elseif ($s === 9) {
-                // Tahap 9: Pembuat kontrak PKS (Humas)
+            } elseif ($s === 6) {
                 $petugasProses = !empty($extra['po_kegiatan']['kontrak_dibuat_oleh_nama']) ? $extra['po_kegiatan']['kontrak_dibuat_oleh_nama'] : $divisiHumas;
+            } elseif ($s === 7) {
+                $petugasProses = !empty($auditStages[6]['pengirim_nama']) ? $auditStages[6]['pengirim_nama'] : $divisiKeuangan;
+            } elseif ($s === 8) {
+                $petugasProses = !empty($auditStages[7]['pengirim_nama']) ? $auditStages[7]['pengirim_nama'] : $divisiOpti;
+            } elseif ($s === 9) {
+                $petugasProses = !empty($auditStages[8]['pengirim_nama']) ? $auditStages[8]['pengirim_nama'] : $divisiOpti;
             } elseif ($s === 10) {
-                // Tahap 10: Penerbit BAST (Tim Mitra)
+                $petugasProses = !empty($order['laporan_akhir_selesai_oleh']) ? $order['laporan_akhir_selesai_oleh'] : (!empty($order['laporan_akhir_oleh']) ? $order['laporan_akhir_oleh'] : $divisiOpti);
+            } elseif ($s === 11) {
                 $petugasProses = !empty($auditStages[9]['pengirim_nama']) ? $auditStages[9]['pengirim_nama'] : $divisiMitra;
             } else {
                 $petugasProses = !empty($auditStages[$s]['disetujui_nama']) 
@@ -1103,7 +1139,41 @@ class StageAudit {
                 break;
 
             case 6:
-                $pelakuT6 = $isStarted
+                // Tahap 6: Kontrak PKS (paralel setelah Penawaran DEAL)
+                $pelakuHumasT6 = !empty($extra['po_kegiatan']['kontrak_dibuat_oleh_nama']) ? $extra['po_kegiatan']['kontrak_dibuat_oleh_nama'] : 'Sub Tim Humas';
+                $milestones[] = [
+                    'urutan'     => 1,
+                    'judul'      => 'Order Masuk ke Sub Tim Humas',
+                    'deskripsi'  => 'Setelah Surat Penawaran berstatus DEAL, Sub Tim Humas menerima disposisi untuk menyusun dokumen kontrak (PKS).',
+                    'pelaku'     => $isStarted ? $pelakuHumasT6 : 'Sub Tim Humas',
+                    'role'       => 'Sub Tim Humas',
+                    'waktu'      => $waktuDisposisiVal,
+                    'status'     => $statusDisposisi
+                ];
+                $milestones[] = [
+                    'urutan'     => 2,
+                    'judul'      => 'Penyusunan Draf Kontrak (PKS)',
+                    'deskripsi'  => 'Menyusun isi perjanjian kerja sama serta hak dan kewajiban antara BBSPJIS dan pelanggan.',
+                    'pelaku'     => $isStarted ? $pelakuHumasT6 : 'Sub Tim Humas',
+                    'role'       => 'Sub Tim Humas',
+                    'waktu'      => $isDone ? $waktuProses : null,
+                    'status'     => $isDone ? 'done' : ($isCurrent ? 'current' : 'waiting')
+                ];
+                $nomorKontrak = !empty($extra['kontrak_panel']['nomor']) ? (' (No. ' . $extra['kontrak_panel']['nomor'] . ')') : (!empty($extra['po_kegiatan']['kontrak_nomor']) ? (' (No. ' . $extra['po_kegiatan']['kontrak_nomor'] . ')') : (!empty($order['kontrak_nomor']) ? (' (No. ' . $order['kontrak_nomor'] . ')') : ''));
+                $milestones[] = [
+                    'urutan'     => 3,
+                    'judul'      => 'Kontrak PKS Resmi Diterbitkan',
+                    'deskripsi'  => 'Dokumen kontrak kerja sama' . $nomorKontrak . ' sudah selesai dibuat dan disahkan oleh para pihak.',
+                    'pelaku'     => $pelakuHumasT6,
+                    'role'       => 'Sub Tim Humas',
+                    'waktu'      => $isDone ? $waktuProses : null,
+                    'status'     => $isDone ? 'done' : ($isCurrent ? 'current' : 'waiting')
+                ];
+                break;
+
+            case 7:
+                // Tahap 7: Konfirmasi Pembayaran & Verifikasi Keuangan
+                $pelakuT7Keu = $isStarted
                     ? ($auditStages[6]['pengirim_nama']
                         ?: self::resolveActorFromLogs($activityLogs, ['verifikasi_pembayaran', 'disposisi_katim'])
                         ?: 'Tim Keuangan')
@@ -1112,7 +1182,7 @@ class StageAudit {
                     'urutan'     => 1,
                     'judul'      => 'Order Masuk ke Bagian Keuangan',
                     'deskripsi'  => 'Order diterima Tim Keuangan untuk menunggu dan memverifikasi pembayaran pelanggan.',
-                    'pelaku'     => $pelakuT6,
+                    'pelaku'     => $pelakuT7Keu,
                     'role'       => 'Tim Keuangan',
                     'waktu'      => $waktuDisposisiVal,
                     'status'     => $statusDisposisi
@@ -1122,7 +1192,7 @@ class StageAudit {
                     'urutan'     => 2,
                     'judul'      => 'Bukti Bayar / Kesanggupan Diinput',
                     'deskripsi'  => 'Tim Keuangan menginput bukti pembayaran atau surat kesanggupan bayar dari pelanggan ke sistem.',
-                    'pelaku'     => $pelakuT6,
+                    'pelaku'     => $pelakuT7Keu,
                     'role'       => 'Tim Keuangan',
                     'waktu'      => $hasBayar ? (!empty($order['tanggal_bayar']) ? $order['tanggal_bayar'] : (!empty($extra['riwayat_bayar'][0]['tanggal_pembayaran']) ? $extra['riwayat_bayar'][0]['tanggal_pembayaran'] : null)) : null,
                     'status'     => $hasBayar ? 'done' : ($isCurrent ? 'current' : 'waiting')
@@ -1130,69 +1200,64 @@ class StageAudit {
                 $milestones[] = [
                     'urutan'     => 3,
                     'judul'      => 'Pembayaran Diverifikasi',
-                    'deskripsi'  => 'Pembayaran sudah dicek dan dinyatakan sah, order diteruskan ke tim teknis/laboratorium.',
-                    'pelaku'     => $pelakuT6,
+                    'deskripsi'  => 'Pembayaran sudah dicek dan dinyatakan sah, order siap dilanjutkan ke aktivasi SPM.',
+                    'pelaku'     => $pelakuT7Keu,
                     'role'       => 'Tim Keuangan',
                     'waktu'      => $isDone ? $waktuProses : null,
                     'status'     => $isDone ? 'done' : ($isCurrent ? 'current' : 'waiting')
                 ];
                 break;
 
-            case 7:
+            case 8:
+                // Tahap 8: Aktivasi Titik Awal & Jadwal SPM (PIC catat sampel -> Ketua Tim aktifkan setelah 3 prasyarat terpenuhi)
                 $pelakuAktivasi = !empty($auditStages[7]['pengirim_nama'])
                     ? $auditStages[7]['pengirim_nama']
-                    : (self::resolveActorFromLogs($activityLogs, ['terima_sampel', 'draft_spm']) ?: 'Ketua Tim OPTI');
+                    : (self::resolveActorFromLogs($activityLogs, ['terima_sampel']) ?: 'Ketua Tim OPTI');
                 $roleAktivasi = !empty($auditStages[7]['pengirim_role']) ? $auditStages[7]['pengirim_role'] : 'Ketua Tim OPTI';
-                $pelakuLabT7 = $isStarted
-                    ? (self::resolveActorFromLogs($activityLogs, ['terima_sampel', 'draft_spm'])
-                        ?: (!empty($auditStages[7]['pengirim_nama']) ? $auditStages[7]['pengirim_nama'] : ($auditStages[3]['pengirim_nama'] ?: 'Laboratorium & Tim Teknis')))
-                    : 'Laboratorium & Tim Teknis';
-                $pelakuSampelT7 = $isStarted
-                    ? (self::resolveActorFromLogs($activityLogs, ['terima_sampel', 'draft_spm'])
-                        ?: (!empty($auditStages[7]['pengirim_nama']) ? $auditStages[7]['pengirim_nama'] : 'Petugas Laboratorium'))
-                    : 'Petugas Laboratorium';
+                $pelakuCatatSampel = $isStarted
+                    ? (self::resolveActorFromLogs($activityLogs, ['draft_spm', 'terima_sampel'])
+                        ?: (!empty($order['ketua_pelaksana_nama']) ? $order['ketua_pelaksana_nama'] : 'PIC / Tim Teknis'))
+                    : 'PIC / Tim Teknis';
 
                 $milestones[] = [
                     'urutan'     => 1,
-                    'judul'      => 'Order Masuk ke Laboratorium',
-                    'deskripsi'  => 'Pembayaran sudah beres, tim laboratorium siap menerima sampel atau memulai persiapan kerja.',
-                    'pelaku'     => $pelakuLabT7,
-                    'role'       => 'Laboratorium',
+                    'judul'      => 'Order Masuk ke Tahap Aktivasi SPM',
+                    'deskripsi'  => 'Pembayaran telah diverifikasi. Menunggu pencatatan data sampel dan pemenuhan 3 prasyarat aktivasi SPM.',
+                    'pelaku'     => $pelakuAktivasi,
+                    'role'       => 'Ketua Tim OPTI',
                     'waktu'      => $waktuDisposisiVal,
                     'status'     => $statusDisposisi
                 ];
-                $hasSampel = $isStarted && (!empty($order['tanggal_terima_sampel']) || $isDone);
+                $hasSampel = $isStarted && (!empty($order['tanggal_terima_sampel']) || !empty($order['tanggal_spm_draft']) || !empty($order['catatan_trigger_spm']) || !empty($order['file_bukti_sampel']) || $isDone);
                 $waktuSampelVal = null;
                 if ($hasSampel && !empty($order['tanggal_terima_sampel'])) {
                     $rawSampel = $order['tanggal_terima_sampel'];
                     if (strlen($rawSampel) === 10 || strpos($rawSampel, '00:00:00') !== false) {
                         $dtSampel = substr($rawSampel, 0, 10);
-                        if (!empty($waktuDisposisiVal) && substr($waktuDisposisiVal, 0, 10) === $dtSampel) {
-                            $waktuSampelVal = $waktuDisposisiVal;
-                        } else {
-                            $waktuSampelVal = $dtSampel . ' 09:00:00';
-                        }
+                        $waktuSampelVal = (!empty($waktuDisposisiVal) && substr($waktuDisposisiVal, 0, 10) === $dtSampel) ? $waktuDisposisiVal : ($dtSampel . ' 09:00:00');
                     } else {
                         $waktuSampelVal = $rawSampel;
                     }
-                } elseif ($hasSampel && empty($order['tanggal_terima_sampel'])) {
+                } elseif ($hasSampel && !empty($order['tanggal_spm_draft'])) {
+                    $waktuSampelVal = $order['tanggal_spm_draft'] . ' 09:00:00';
+                } elseif ($hasSampel) {
                     $waktuSampelVal = $waktuDisposisiVal;
                 }
 
                 $milestones[] = [
                     'urutan'     => 2,
-                    'judul'      => 'Penerimaan Sampel / Kesiapan Kerja',
-                    'deskripsi'  => 'Sampel uji sudah diterima dan diperiksa kondisinya, atau kesiapan kerja telah dikonfirmasi.',
-                    'pelaku'     => $pelakuSampelT7,
-                    'role'       => 'Laboratorium',
+                    'judul'      => 'Pencatatan Data Penerimaan Sampel',
+                    'deskripsi'  => 'PIC / Tim Teknis mencatat tanggal, catatan, dan bukti fisik penerimaan sampel.',
+                    'pelaku'     => $pelakuCatatSampel,
+                    'role'       => 'PIC / Tim Teknis',
                     'waktu'      => $waktuSampelVal,
                     'status'     => $hasSampel ? 'done' : ($isCurrent ? 'current' : 'waiting')
                 ];
                 $spmTarget = !empty($order['target_spm_selesai']) ? (' (Target selesai: ' . date('d M Y', strtotime($order['target_spm_selesai'])) . ')') : '';
                 $milestones[] = [
                     'urutan'     => 3,
-                    'judul'      => 'Jadwal SPM Mulai Dihitung',
-                    'deskripsi'  => 'Hitungan waktu pengerjaan layanan (SPM) resmi dimulai' . $spmTarget . '.',
+                    'judul'      => 'Aktivasi Resmi Jadwal SPM',
+                    'deskripsi'  => 'Setelah 3 prasyarat (Pembayaran, Data Sampel, Status PKS) terpenuhi, Ketua Tim OPTI mengaktifkan jadwal SPM' . $spmTarget . '.',
                     'pelaku'     => $pelakuAktivasi,
                     'role'       => $roleAktivasi,
                     'waktu'      => $isDone ? $waktuProses : null,
@@ -1200,19 +1265,20 @@ class StageAudit {
                 ];
                 break;
 
-            case 8:
+            case 9:
+                // Tahap 9: Petunjuk Operasional (PO Kegiatan)
                 $pelakuTunjukKetupel = $isStarted
                     ? (self::resolveActorFromLogs($activityLogs, ['tunjuk_ketupel', 'simpan_pelaksana'])
                         ?: ($auditStages[7]['pengirim_nama'] ?: ($auditStages[3]['pengirim_nama'] ?: 'Ketua Tim OPTI')))
                     : 'Ketua Tim OPTI';
-                $pelakuT8 = $isStarted
+                $pelakuT9Po = $isStarted
                     ? ($auditStages[8]['pengirim_nama'] ?: $pelakuTunjukKetupel)
                     : 'Ketua Tim OPTI';
                 $milestones[] = [
                     'urutan'     => 1,
-                    'judul'      => 'Siap Masuk ke Tahap Pelaksanaan',
-                    'deskripsi'  => 'Jadwal pengerjaan (SPM) sudah aktif. Tim bersiap menunjuk pelaksana dan menyusun PO Kegiatan.',
-                    'pelaku'     => $pelakuT8,
+                    'judul'      => 'Siap Masuk ke Tahap Pelaksanaan (PO)',
+                    'deskripsi'  => 'Jadwal pengerjaan (SPM) sudah aktif. Tim menyusun Petunjuk Operasional (PO Kegiatan).',
+                    'pelaku'     => $pelakuT9Po,
                     'role'       => 'Ketua Tim OPTI',
                     'waktu'      => $waktuDisposisiVal,
                     'status'     => $statusDisposisi
@@ -1231,7 +1297,7 @@ class StageAudit {
                 $milestones[] = [
                     'urutan'     => 3,
                     'judul'      => 'Penerbitan PO Kegiatan',
-                    'deskripsi'  => 'Petunjuk Operasional' . $nomorPo . ' diterbitkan sebagai panduan pelaksanaan pekerjaan.',
+                    'deskripsi'  => 'Petunjuk Operasional' . $nomorPo . ' diterbitkan dan disetujui PPK BLU sebagai panduan pelaksanaan pekerjaan.',
                     'pelaku'     => $auditStages[8]['pengirim_nama'] ?: $pelakuTunjukKetupel,
                     'role'       => 'Ketua Tim OPTI',
                     'waktu'      => $isDone ? $waktuProses : null,
@@ -1239,48 +1305,43 @@ class StageAudit {
                 ];
                 break;
 
-            case 9:
-                $pelakuHumasT9 = !empty($extra['po_kegiatan']['kontrak_dibuat_oleh_nama']) ? $extra['po_kegiatan']['kontrak_dibuat_oleh_nama'] : 'Sub Tim Humas';
+            case 10:
+                // Tahap 10: Laporan Akhir
+                $pelakuLap = $isStarted
+                    ? (!empty($order['laporan_akhir_selesai_oleh']) ? $order['laporan_akhir_selesai_oleh'] : (!empty($order['laporan_akhir_oleh']) ? $order['laporan_akhir_oleh'] : (!empty($order['ketua_pelaksana_nama']) ? $order['ketua_pelaksana_nama'] : $picDefault)))
+                    : $picDefault;
+                $hasLapUpload = $isStarted && (!empty($order['laporan_akhir_file']) || !empty($extra['laporan_akhir']['ada']) || $isDone);
                 $milestones[] = [
                     'urutan'     => 1,
-                    'judul'      => 'Order Masuk ke Sub Tim Humas',
-                    'deskripsi'  => 'PO yang sudah ditandatangani diterima Sub Tim Humas untuk dibuatkan dokumen kontrak (PKS).',
-                    'pelaku'     => $isStarted ? $pelakuHumasT9 : 'Sub Tim Humas',
-                    'role'       => 'Sub Tim Humas',
+                    'judul'      => 'Pelaksanaan Pekerjaan & Penyusunan Laporan',
+                    'deskripsi'  => 'PO Kegiatan sudah aktif. Tim pelaksana menjalankan pekerjaan teknis dan menyusun Laporan Akhir.',
+                    'pelaku'     => $pelakuLap,
+                    'role'       => 'Tim Pelaksana',
                     'waktu'      => $waktuDisposisiVal,
                     'status'     => $statusDisposisi
                 ];
                 $milestones[] = [
                     'urutan'     => 2,
-                    'judul'      => 'Penyusunan Draf Kontrak (PKS)',
-                    'deskripsi'  => 'Menyusun isi perjanjian kerja sama serta hak dan kewajiban antara BBSPJIS dan pelanggan.',
-                    'pelaku'     => $isStarted ? $pelakuHumasT9 : 'Sub Tim Humas',
-                    'role'       => 'Sub Tim Humas',
-                    'waktu'      => $isDone ? $waktuProses : null,
-                    'status'     => $isDone ? 'done' : ($isCurrent ? 'current' : 'waiting')
-                ];
-                $nomorKontrak = !empty($extra['po_kegiatan']['kontrak_nomor']) ? (' (No. ' . $extra['po_kegiatan']['kontrak_nomor'] . ')') : (!empty($order['kontrak_nomor']) ? (' (No. ' . $order['kontrak_nomor'] . ')') : '');
-                $milestones[] = [
-                    'urutan'     => 3,
-                    'judul'      => 'Kontrak PKS Resmi Diterbitkan',
-                    'deskripsi'  => 'Dokumen kontrak kerja sama' . $nomorKontrak . ' sudah selesai dibuat dan disahkan oleh para pihak.',
-                    'pelaku'     => $pelakuHumasT9,
-                    'role'       => 'Sub Tim Humas',
-                    'waktu'      => $isDone ? $waktuProses : null,
-                    'status'     => $isDone ? 'done' : ($isCurrent ? 'current' : 'waiting')
+                    'judul'      => 'Unggah & Penyelesaian Laporan Akhir',
+                    'deskripsi'  => 'Berkas Laporan Akhir hasil pekerjaan diunggah dan ditandai selesai oleh tim pelaksana.',
+                    'pelaku'     => $pelakuLap,
+                    'role'       => 'Tim Pelaksana',
+                    'waktu'      => $hasLapUpload ? (!empty($order['laporan_akhir_selesai_at']) ? $order['laporan_akhir_selesai_at'] : (!empty($order['laporan_akhir_at']) ? $order['laporan_akhir_at'] : $waktuProses)) : null,
+                    'status'     => $isDone ? 'done' : ($hasLapUpload ? 'done' : ($isCurrent ? 'current' : 'waiting'))
                 ];
                 break;
 
-            case 10:
-                $pelakuLapT10 = $isStarted
+            case 11:
+                // Tahap 11: Berita Acara Serah Terima (BAST)
+                $pelakuLapT11 = $isStarted
                     ? (!empty($order['ketua_pelaksana_nama']) ? $order['ketua_pelaksana_nama'] : 'Tim Pelaksana Teknis')
                     : 'Tim Pelaksana Teknis';
-                $pelakuBastT10 = $auditStages[9]['pengirim_nama'] ?: 'Tim Mitra';
+                $pelakuBastT11 = $auditStages[9]['pengirim_nama'] ?: 'Tim Mitra';
                 $milestones[] = [
                     'urutan'     => 1,
                     'judul'      => 'Pekerjaan & Laporan Selesai',
-                    'deskripsi'  => 'Seluruh kegiatan pengujian/layanan telah selesai dilakukan dan laporannya sudah siap.',
-                    'pelaku'     => $pelakuLapT10,
+                    'deskripsi'  => 'Seluruh kegiatan pengujian/layanan telah selesai dilakukan dan Laporan Akhir siap diserahterimakan.',
+                    'pelaku'     => $pelakuLapT11,
                     'role'       => 'Tim Pelaksana',
                     'waktu'      => $waktuDisposisiVal,
                     'status'     => $statusDisposisi
@@ -1290,7 +1351,7 @@ class StageAudit {
                     'urutan'     => 2,
                     'judul'      => 'Penerbitan BAST & Serah Terima',
                     'deskripsi'  => 'Berita Acara Serah Terima' . $nomorBast . ' sudah dibuat dan hasil pekerjaan diserahkan ke pelanggan.',
-                    'pelaku'     => $pelakuBastT10,
+                    'pelaku'     => $pelakuBastT11,
                     'role'       => 'Tim Mitra',
                     'waktu'      => $isDone ? $waktuProses : null,
                     'status'     => $isDone ? 'done' : ($isCurrent ? 'current' : 'waiting')
@@ -1299,14 +1360,13 @@ class StageAudit {
                     'urutan'     => 3,
                     'judul'      => 'Order Selesai & Ditutup',
                     'deskripsi'  => 'Semua proses teknis dan administrasi telah tuntas, order dinyatakan selesai.',
-                    'pelaku'     => $isDone ? $pelakuBastT10 : 'Tim Mitra',
+                    'pelaku'     => $isDone ? $pelakuBastT11 : 'Tim Mitra',
                     'role'       => 'Tim Mitra',
                     'waktu'      => $isDone ? $waktuProses : null,
                     'status'     => $isDone ? 'done' : ($isCurrent ? 'current' : 'waiting')
                 ];
                 break;
         }
-
         return $milestones;
     }
 

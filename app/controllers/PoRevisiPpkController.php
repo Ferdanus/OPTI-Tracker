@@ -1115,7 +1115,7 @@ class PoRevisiPpkController extends Controller {
         $this->pesan($po, $uid, 'katim', 'PPK BLU', 'memverifikasi PO.');
         $tujuan = self::idKatim($this->db, $po['jenis_layanan_opti']);
         $tujuan[] = (int) $po['ketua_pelaksana_id'];
-        $this->kabariKe($tujuan, 'PO diverifikasi PPK BLU', 'PO ' . $po['nomor_po'] . ' sudah diverifikasi PPK BLU dan kini Aktif, menunggu TTD. Ketua Tim: cetak PO, tanda tangani, lalu upload PO bertanda tangan di Tahap 8.', !empty($po['order_id']) ? '/order/' . (int) $po['order_id'] : '/po-kegiatan/daftar');
+        $this->kabariKe($tujuan, 'PO diverifikasi PPK BLU', 'PO ' . $po['nomor_po'] . ' telah diverifikasi PPK BLU dan resmi Aktif. Pelaksanaan kegiatan dapat berjalan dan Tahap 10 (Laporan Akhir) kini terbuka.', !empty($po['order_id']) ? '/order/' . (int) $po['order_id'] : '/po-kegiatan/daftar');
         $this->keluarkanJson($this->paketDetail((int) $po['id'], 'ppk'));
     }
 
@@ -1570,9 +1570,12 @@ class PoRevisiPpkController extends Controller {
         \PoReviewController::catatPesanSistem($this->db, (int) $po['id'], (int) $uid, $sisi, $nama . ' (' . $peran . ') ' . $aksi);
     }
 
-    protected function kabariKe(array $userIds, $judul, $pesan, $urlRelatif) {
+    protected function kabariKe(array $userIds, $judul, $pesan, $urlRelatif, $orderId = 0, $poId = 0) {
+        if ((int)$orderId <= 0 && preg_match('#/order/(\d+)#', (string)$urlRelatif, $mOrd)) {
+            $orderId = (int)$mOrd[1];
+        }
         // [BARU] lonceng di aplikasi (selalu) + Web Push di bawah kalau PushNotifikasi terpasang
-        \PoReviewController::lonceng($this->db, $userIds, $judul, $pesan, $urlRelatif);
+        \PoReviewController::lonceng($this->db, $userIds, $judul, $pesan, $urlRelatif, (int)$orderId, (int)$poId);
         if (!class_exists('PushNotifikasi')) { return; }
         $base = (string) \Base::instance()->get('BASE');
         $sudah = [];

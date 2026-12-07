@@ -600,32 +600,48 @@ if ($sisaSebelumBayar !== null && $jumlah > $sisaSebelumBayar) {
             $punyaFileSkb = !empty($skbSpRows) && (int)($skbSpRows[0]['c'] ?? 0) > 0;
             $bolehLanjutKatim = ($statusBaru === 'lunas') || ($punyaFileSkb && $jumlah > 0);
 
-            // Kirim notifikasi ke Ketua Tim OPTI jika pembayaran sudah lunas ATAU Termin + SKB
-            if ($bolehLanjutKatim) {
-                try {
-                    $rowsO = $this->safeQuery("SELECT o.nomor_order, o.nomor_permintaan, o.jenis_layanan_opti, c.nmcustomer AS nama_perusahaan FROM order_layanan o JOIN tb_customer c ON o.id_customer = c.id_customer WHERE o.id = ?", [$orderId]);
-                    $oInfo = !empty($rowsO) ? $rowsO[0] : [];
-                    $layananOpti = $oInfo['jenis_layanan_opti'] ?? 'semua';
-                    $nomorOrderStr = \NotificationService::formatOrderLabel($oInfo, $orderId);
-                    $namaPt = !empty($oInfo['nama_perusahaan']) ? $oInfo['nama_perusahaan'] : 'Klien';
-                    $actorPaySimp = $_SESSION['nama_lengkap'] ?? ($_SESSION['nama_user'] ?? 'Bagian Keuangan');
+            // Kirim notifikasi ke Ketua Tim OPTI (jika lunas / Termin+SKB) dan info ke Ketua Tim Mitra
+            try {
+                $rowsO = $this->safeQuery("SELECT o.nomor_order, o.nomor_permintaan, o.jenis_layanan_opti, c.nmcustomer AS nama_perusahaan FROM order_layanan o JOIN tb_customer c ON o.id_customer = c.id_customer WHERE o.id = ?", [$orderId]);
+                $oInfo = !empty($rowsO) ? $rowsO[0] : [];
+                $layananOpti = $oInfo['jenis_layanan_opti'] ?? 'semua';
+                $nomorOrderStr = \NotificationService::formatOrderLabel($oInfo, $orderId);
+                $namaPt = !empty($oInfo['nama_perusahaan']) ? $oInfo['nama_perusahaan'] : 'Klien';
+                $actorPaySimp = $_SESSION['nama_lengkap'] ?? ($_SESSION['nama_user'] ?? 'Bagian Keuangan');
 
+                if ($bolehLanjutKatim) {
                     \NotificationService::send($this->db, [
                         'order_id'        => $orderId,
                         'target_role'     => 'ketua_tim',
                         'target_layanan'  => $layananOpti,
                         'judul'           => ($statusBaru === 'lunas') ? 'Pembayaran Lunas' : 'Pembayaran Termin & SKB Dikonfirmasi',
                         'pesan'           => ($statusBaru === 'lunas')
-                            ? "Order {$nomorOrderStr} ({$namaPt}) sudah lunas. Silakan tunjuk Ketua Pelaksana lalu aktifkan SPM (Tahap 7)."
-                            : "Pembayaran Termin #{$terminKe} & SKB order {$nomorOrderStr} ({$namaPt}) dikonfirmasi. Silakan tunjuk Ketua Pelaksana lalu aktifkan SPM (Tahap 7).",
+                            ? "Order {$nomorOrderStr} ({$namaPt}) sudah lunas. Silakan tunjuk Ketua Pelaksana lalu aktifkan SPM (Tahap 8)."
+                            : "Pembayaran Termin #{$terminKe} & SKB order {$nomorOrderStr} ({$namaPt}) dikonfirmasi. Silakan tunjuk Ketua Pelaksana lalu aktifkan SPM (Tahap 8).",
                         'tipe'            => 'success',
                         'icon'            => 'bi-cash-coin',
                         'link_url'        => "/order/{$orderId}",
                         'created_by'      => $this->getUserId() ?? null,
                         'created_by_name' => $actorPaySimp
                     ]);
-                } catch (\Exception $eNotif) {}
-            }
+                }
+
+                // Kabari Ketua Tim Mitra untuk setiap pencatatan pembayaran (lunas / termin+SKB / termin sebagian)
+                \NotificationService::send($this->db, [
+                    'order_id'        => $orderId,
+                    'target_role'     => 'ketua_tim_mitra',
+                    'target_layanan'  => 'semua',
+                    'judul'           => ($statusBaru === 'lunas') ? 'Pembayaran Order Lunas' : "Pembayaran Termin #{$terminKe} Tercatat",
+                    'pesan'           => ($statusBaru === 'lunas')
+                        ? "Pembayaran order {$nomorOrderStr} ({$namaPt}) telah dinyatakan LUNAS oleh Bagian Keuangan."
+                        : "Pembayaran Termin #{$terminKe} sebesar Rp " . number_format($jumlah, 0, ',', '.') . " untuk order {$nomorOrderStr} ({$namaPt}) telah dicatat.",
+                    'tipe'            => ($statusBaru === 'lunas') ? 'success' : 'info',
+                    'icon'            => 'bi-cash-coin',
+                    'link_url'        => "/order/{$orderId}#pane-stage-6",
+                    'created_by'      => $this->getUserId() ?? null,
+                    'created_by_name' => $actorPaySimp
+                ]);
+            } catch (\Exception $eNotif) {}
 
 if ($bolehLanjutKatim) {
     // Otomatis diteruskan ke Ketua Tim saat lunas atau termin + SKB (tanpa notif ganda karena notif sudah dikirim di atas)
@@ -635,10 +651,6 @@ if ($bolehLanjutKatim) {
         : 'Pembayaran termin & Surat Kesanggupan Bayar tercatat. Order diteruskan ke Ketua Tim.';
 } else {
     $pesanSukses = 'Pembayaran termin tercatat.';
-}
-
-if ($bolehLanjutKatim && class_exists('KetuaTimController')) {
-    \KetuaTimController::notifikasiJikaSiapPenunjukan($this->db, $orderId, $this->getUserId());
 }
 
 $this->setFlashSuccess($pesanSukses);
@@ -950,7 +962,7 @@ $this->setFlashSuccess($pesanSukses);
                     'target_role'     => 'ketua_tim',
                     'target_layanan'  => $order['jenis_layanan_opti'] ?? 'semua',
                     'judul'           => 'Order Siap Tahap SPM / PO',
-                    'pesan'           => "Pembayaran {$ordLblDispK} ({$ptDispK}) didisposisikan ke Anda. Silakan tunjuk Ketua Pelaksana lalu aktifkan SPM (Tahap 7).",
+                    'pesan'           => "Pembayaran {$ordLblDispK} ({$ptDispK}) didisposisikan ke Anda. Silakan tunjuk Ketua Pelaksana lalu aktifkan SPM (Tahap 8).",
                     'tipe'            => 'success',
                     'icon'            => 'bi-cash-coin',
                     'link_url'        => "/order/{$orderId}",
@@ -960,10 +972,8 @@ $this->setFlashSuccess($pesanSukses);
             } catch (\Exception $eNotif) {}
         }
 
-        // [BARU] Sekalian cek apakah order ini udah lengkap TIGA syaratnya (disposisi +
-        // lunas + sampel diterima) -- kalau iya, Ketua Tim dapet notifikasi terpisah
-        // "siap ditunjuk pelaksana" juga.
-        if (class_exists('KetuaTimController')) {
+        // Hanya kirim notif tambahan "siap ditunjuk pelaksana" jika pemanggil memang meminta notifikasi ($sendNotif = true)
+        if ($sendNotif && class_exists('KetuaTimController')) {
             \KetuaTimController::notifikasiJikaSiapPenunjukan($this->db, $orderId, $userId);
         }
     }
@@ -1283,7 +1293,7 @@ $this->setFlashSuccess($pesanSukses);
                 'target_role'     => 'ketua_tim',
                 'target_layanan'  => $oInfo['jenis_layanan_opti'] ?? 'semua',
                 'judul'           => 'Pembayaran Lunas',
-                'pesan'           => "Order {$nomorOrderStr} ({$namaPt}) sudah lunas. Silakan tunjuk Ketua Pelaksana lalu aktifkan SPM (Tahap 7).",
+                'pesan'           => "Order {$nomorOrderStr} ({$namaPt}) sudah lunas. Silakan tunjuk Ketua Pelaksana lalu aktifkan SPM (Tahap 8).",
                 'tipe'            => 'success',
                 'icon'            => 'bi-cash-coin',
                 'link_url'        => "/order/{$orderId}",

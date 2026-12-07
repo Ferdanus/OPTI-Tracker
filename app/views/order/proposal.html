@@ -545,7 +545,7 @@
                                             </div>
                                         </true>
                                         <false>
-                                            <button type="submit" name="action_type" value="draft" formnovalidate class="btn-draft-theme">
+                                            <button type="button" class="btn-draft-theme" id="btnDraftProposalStandalone" onclick="simpanDraftProposalStandalone(this)">
                                                 <i class="bi bi-bookmark-fill"></i>
                                                 <span>{{ @is_ketua_tim_order ? 'Simpan Draf Perubahan' : 'Simpan Draf' }}</span>
                                             </button>
@@ -1473,6 +1473,44 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 });
+
+function simpanDraftProposalStandalone(btn) {
+    var form = document.getElementById('formProposal');
+    if (!form) return;
+    var spanEl = btn ? btn.querySelector('span') : null;
+    var originalHtml = spanEl ? spanEl.innerHTML : 'Simpan Draf';
+    if (btn) btn.disabled = true;
+    if (spanEl) spanEl.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Menyimpan...';
+
+    var formData = new FormData(form);
+    formData.set('action_type', 'draft');
+
+    fetch(form.action, {
+        method: 'POST',
+        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+        body: formData
+    })
+    .then(function(res) { return res.json(); })
+    .then(function(data) {
+        if (btn) btn.disabled = false;
+        if (data && data.success) {
+            if (spanEl) spanEl.innerHTML = '<i class="bi bi-check2 text-success me-1"></i>Tersimpan!';
+            setTimeout(function() { if (spanEl) spanEl.innerHTML = originalHtml; }, 2500);
+            if (typeof Swal !== 'undefined') {
+                Swal.mixin({ toast: true, position: 'top-end', showConfirmButton: false, timer: 2500, timerProgressBar: true })
+                    .fire({ icon: 'success', title: data.message || 'Draf proposal berhasil disimpan' });
+            }
+        } else {
+            if (spanEl) spanEl.innerHTML = originalHtml;
+            alert((data && data.message) ? data.message : 'Gagal menyimpan draf.');
+        }
+    })
+    .catch(function() {
+        if (btn) btn.disabled = false;
+        if (spanEl) spanEl.innerHTML = originalHtml;
+        alert('Terjadi kesalahan jaringan saat menyimpan draf.');
+    });
+}
 
 // Fungsi khusus konfirmasi Kirim Proposal (Tidak memicu loader global saat pop up konfirmasi)
 function confirmKirimProposalAction() {

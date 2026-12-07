@@ -136,6 +136,24 @@ class LaporanAkhirController extends Controller
         if ($lama !== '' && $lama !== $simpan && basename($lama) === $lama) { @unlink($dir . $lama); }
 
         $this->logActivity($id, 'laporan_akhir', 'upload_laporan_akhir', 'Upload laporan akhir: ' . $nama);
+        try {
+            $ordLbl = \NotificationService::formatOrderLabel($order, $id);
+            $layananLa = strtolower(trim((string) ($order['jenis_layanan_opti'] ?? 'semua')));
+            if (in_array($layananLa, ['selulosa', 'lingkungan'], true)) {
+                \NotificationService::send($this->db, array(
+                    'order_id'        => $id,
+                    'target_role'     => 'ketua_tim',
+                    'target_layanan'  => $layananLa,
+                    'judul'           => 'Laporan Akhir Diunggah',
+                    'pesan'           => "Berkas Laporan Akhir untuk order {$ordLbl} telah diunggah oleh {$oleh} ({$nama}).",
+                    'tipe'            => 'info',
+                    'icon'            => 'bi-file-earmark-pdf-fill',
+                    'link_url'        => "/order/{$id}?tahap=11",
+                    'created_by'      => (int) $this->getUserId() ?: null,
+                    'created_by_name' => $oleh,
+                ));
+            }
+        } catch (\Throwable $eNotifLa) {}
         return $this->balas($f3, true, 'Laporan akhir berhasil di-upload.', $back, array('nama' => $nama, 'ukuran' => (int) $file['size']));
     }
 
@@ -182,6 +200,55 @@ class LaporanAkhirController extends Controller
         try { \OptiBast::siapkanDraf($this->db, $id, (int) $this->getUserId(), $oleh); } catch (\Throwable $e) {}
         $this->logActivity($id, 'laporan_akhir', 'selesai_laporan_akhir', 'Order diselesaikan (Laporan Akhir) dengan laporan akhir terlampir');
         $pks = !empty($po['kontrak_dibuat_at']);
+        try {
+            $ordLbl = \NotificationService::formatOrderLabel($order, $id);
+            $layananLa = strtolower(trim((string) ($order['jenis_layanan_opti'] ?? 'semua')));
+            $uidCur = (int) $this->getUserId();
+
+            // 1. Notif ke Ketua Tim Mitra
+            \NotificationService::send($this->db, array(
+                'order_id'        => $id,
+                'target_role'     => 'ketua_tim_mitra',
+                'target_layanan'  => 'semua',
+                'judul'           => 'Laporan Akhir Selesai',
+                'pesan'           => "Laporan Akhir order {$ordLbl} telah diselesaikan oleh {$oleh}." . ($pks ? ' Draf BAST siap dilengkapi.' : ' Menunggu PKS selesai untuk penerbitan BAST.'),
+                'tipe'            => 'success',
+                'icon'            => 'bi-check-circle-fill',
+                'link_url'        => "/order/{$id}?tahap=11",
+                'created_by'      => $uidCur ?: null,
+                'created_by_name' => $oleh,
+            ));
+
+            // 2. Jika PKS belum selesai -> notif ke Katim & pengingat ke Humas
+            if (!$pks) {
+                if (in_array($layananLa, ['selulosa', 'lingkungan'], true)) {
+                    \NotificationService::send($this->db, array(
+                        'order_id'        => $id,
+                        'target_role'     => 'ketua_tim',
+                        'target_layanan'  => $layananLa,
+                        'judul'           => 'Laporan Akhir Selesai (Menunggu PKS)',
+                        'pesan'           => "Laporan Akhir order {$ordLbl} telah diselesaikan oleh {$oleh}. BAST akan terbuka otomatis setelah PKS selesai.",
+                        'tipe'            => 'info',
+                        'icon'            => 'bi-check-circle-fill',
+                        'link_url'        => "/order/{$id}?tahap=11",
+                        'created_by'      => $uidCur ?: null,
+                        'created_by_name' => $oleh,
+                    ));
+                }
+                \NotificationService::send($this->db, array(
+                    'order_id'        => $id,
+                    'target_role'     => 'humas',
+                    'target_layanan'  => 'semua',
+                    'judul'           => 'Laporan Akhir Selesai — Menunggu PKS untuk BAST',
+                    'pesan'           => "Laporan Akhir order {$ordLbl} sudah selesai. Mohon segera selesaikan PKS agar BAST dapat diterbitkan.",
+                    'tipe'            => 'warning',
+                    'icon'            => 'bi-file-earmark-text',
+                    'link_url'        => "/order/{$id}#pane-stage-10",
+                    'created_by'      => $uidCur ?: null,
+                    'created_by_name' => $oleh,
+                ));
+            }
+        } catch (\Throwable $eNotifLaSel) {}
         $pesan = $pks ? 'Order diselesaikan. BAST sudah disiapkan otomatis untuk Ketua Tim.' : 'Order diselesaikan. BAST disiapkan otomatis setelah PKS dibuat.';
         return $this->balas($f3, true, $pesan, $back, array('pks' => $pks));
     }
@@ -257,6 +324,39 @@ class LaporanAkhirController extends Controller
         );
         if ($lama !== '' && $lama !== $simpan && basename($lama) === $lama) { @unlink($this->dir() . $lama); }
         $this->logActivity($id, 'laporan_akhir', 'upload_laporan_akhir_ttd', 'Upload laporan akhir yang sudah ditandatangani: ' . $nama);
+        try {
+            $ordLbl = \NotificationService::formatOrderLabel($order, $id);
+            $layananLa = strtolower(trim((string) ($order['jenis_layanan_opti'] ?? 'semua')));
+            $uidCur = (int) $this->getUserId();
+
+            \NotificationService::send($this->db, array(
+                'order_id'        => $id,
+                'target_role'     => 'ketua_tim_mitra',
+                'target_layanan'  => 'semua',
+                'judul'           => 'Laporan Akhir Bertanda Tangan Diunggah',
+                'pesan'           => "Berkas Laporan Akhir bertanda tangan untuk order {$ordLbl} telah diunggah oleh {$oleh}.",
+                'tipe'            => 'success',
+                'icon'            => 'bi-file-earmark-check-fill',
+                'link_url'        => "/order/{$id}?tahap=11",
+                'created_by'      => $uidCur ?: null,
+                'created_by_name' => $oleh,
+            ));
+
+            if (in_array($layananLa, ['selulosa', 'lingkungan'], true)) {
+                \NotificationService::send($this->db, array(
+                    'order_id'        => $id,
+                    'target_role'     => 'ketua_tim',
+                    'target_layanan'  => $layananLa,
+                    'judul'           => 'Laporan Akhir Bertanda Tangan Diunggah',
+                    'pesan'           => "Berkas Laporan Akhir bertanda tangan untuk order {$ordLbl} telah diunggah oleh {$oleh}.",
+                    'tipe'            => 'success',
+                    'icon'            => 'bi-file-earmark-check-fill',
+                    'link_url'        => "/order/{$id}?tahap=11",
+                    'created_by'      => $uidCur ?: null,
+                    'created_by_name' => $oleh,
+                ));
+            }
+        } catch (\Throwable $eNotifLaTtd) {}
         $baru = $this->db->exec('SELECT laporan_akhir_at, laporan_akhir_ttd_at FROM order_layanan WHERE id = ? LIMIT 1', array(1 => $id));
         $tglTtd = ($baru && !empty($baru[0]['laporan_akhir_ttd_at']) && strtotime($baru[0]['laporan_akhir_ttd_at'])) ? date('d M Y, H:i', strtotime($baru[0]['laporan_akhir_ttd_at'])) : '';
         return $this->balas($f3, true, 'Laporan akhir yang sudah ditandatangani berhasil di-upload.', $back, array('nama' => $nama, 'ukuran' => $ukuran, 'at' => $tglTtd, 'oleh' => $oleh));

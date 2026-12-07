@@ -202,6 +202,7 @@ class NotificationService
         $isKetuaTimMitra = ($role === 'ketua_tim_mitra') || ($role === 'ketua_tim' && $layananNorm === 'mitra');
         $isSubTimMitra = in_array($role, ['tim_mitra_industri', 'admin_order', 'tim_mitra', 'mitra'], true);
         $isKeuangan = in_array($role, ['ketua_tim_keuangan', 'keuangan'], true) || ($role === 'ketua_tim' && $layananNorm === 'keuangan');
+        $isHumasKontrak = in_array($role, ['humas', 'admin_kontrak'], true);
         $isPjtLingkungan = ($role === 'pjt_lingkungan') || ($role === 'pjt' && $layananNorm === 'lingkungan');
         $isKepalaLabLingkungan = ($role === 'kepala_lab_lingkungan') || ($role === 'kepala_lab' && $layananNorm === 'lingkungan');
 
@@ -213,13 +214,15 @@ class NotificationService
             $roleMatch[] = "n.target_role = 'all'";
         } elseif ($isKeuangan) {
             $roleMatch[] = "n.target_role IN ('ketua_tim_keuangan', 'keuangan', 'all')";
+        } elseif ($isHumasKontrak) {
+            $roleMatch[] = "n.target_role IN ('humas', 'admin_kontrak', 'all')";
         } elseif ($isPjtLingkungan) {
             $roleMatch[] = "n.target_role IN ('pjt_lingkungan', 'pjt', 'all')";
         } elseif ($isKepalaLabLingkungan) {
-            $roleMatch[] = "n.target_role IN ('kepala_lab_lingkungan', 'kepala_lab', 'all')";
+            $roleMatch[] = "(n.target_role IN ('kepala_lab_lingkungan', 'kepala_lab', 'all') OR (n.target_role = 'ketua_tim' AND (n.target_layanan = 'semua' OR n.target_layanan = 'lingkungan')))";
         } elseif ($role === 'ketua_tim') {
             $roleMatch[] = "n.target_role IN ('ketua_tim', 'all')";
-        } elseif (in_array($role, ['tim_kerja', 'tim_kerja_selulosa', 'tim_kerja_lingkungan', 'tim_kerja_pengujian', 'tim_kerja_sertifikasi'], true)) {
+        } elseif (in_array($role, ['tim_kerja', 'tim_kerja_selulosa', 'tim_kerja_lingkungan', 'tim_kerja_pengujian', 'tim_kerja_sertifikasi', 'tim_kerja_pendampingan'], true)) {
             $roleMatch[] = "(n.target_role IN ('tim_kerja', 'all') OR n.target_role = ?)";
             $params[] = $role;
         } else {
@@ -230,8 +233,9 @@ class NotificationService
         $roleSql = implode(' OR ', $roleMatch);
 
         // Filter layanan untuk SEMUA ketua_tim & tim_kerja yang memiliki divisi/layanan spesifik
-        // (mencegah notifikasi OPTI Selulosa/Lingkungan bocor ke Ketua Tim Pengujian, Kalibrasi, Sertifikasi, dll.)
-        if (in_array($role, ['ketua_tim', 'tim_kerja', 'tim_kerja_selulosa', 'tim_kerja_lingkungan', 'tim_kerja_pengujian', 'tim_kerja_sertifikasi'], true)
+        // (kecuali ketua_tim layanan mitra/keuangan yang sudah ditangani di atas)
+        if (!$isKetuaTimMitra && !$isKeuangan
+            && in_array($role, ['ketua_tim', 'tim_kerja', 'tim_kerja_selulosa', 'tim_kerja_lingkungan', 'tim_kerja_pengujian', 'tim_kerja_sertifikasi', 'tim_kerja_pendampingan'], true)
             && $layananNorm !== '' && $layananNorm !== 'semua'
         ) {
             if (in_array($layananNorm, ['selulosa', 'lingkungan'], true)) {

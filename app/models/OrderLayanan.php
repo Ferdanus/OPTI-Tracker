@@ -301,8 +301,11 @@ class OrderLayanan extends \DB\SQL\Mapper {
 
         $sisaHari = null;
         $durasiTampil = $durasiAwalLabel;
+        $durasiShortLabel = $durasiDitentukan
+            ? "Target: {$durasiAwalLabel}"
+            : '-';
         $durasiLabelPrefix = 'Target SPM:';
-        $durasiIconClass = 'bi-hourglass';
+        $durasiIconClass = 'bi-hourglass-split';
         $badgeClass = 'bg-light text-secondary border';
         $tooltip = $durasiDitentukan
             ? "Estimasi durasi {$durasiAwalLabel} (SPM belum dimulai)"
@@ -310,13 +313,14 @@ class OrderLayanan extends \DB\SQL\Mapper {
 
         if ($isOrderSelesai) {
             $durasiTampil = $durasiAwalLabel;
+            $durasiShortLabel = $durasiAwalLabel;
             $durasiLabelPrefix = 'Durasi SPM:';
             $durasiIconClass = 'bi-check-circle-fill';
             $badgeClass = 'bg-success-subtle text-success border border-success-subtle';
             $tooltip = "Order telah selesai (Target durasi: {$durasiAwalLabel})";
         } elseif ($isSpmStarted && $durasiDitentukan && !empty($deadlineEfektif)) {
             $durasiLabelPrefix = 'Sisa Waktu:';
-            $durasiIconClass = 'bi-clock-fill';
+            $durasiIconClass = 'bi-stopwatch';
             if (stripos($durasiSatuan, 'kerja') !== false) {
                 $sisaHari = $this->hitungSisaHariKerja($deadlineEfektif);
                 if ($sisaHari > $durasiTotalNilai) {
@@ -331,20 +335,26 @@ class OrderLayanan extends \DB\SQL\Mapper {
             $tglDeadlineFmt = date('d/m/Y', strtotime($deadlineEfektif));
             if ($sisaHari > 0) {
                 $durasiTampil = "{$sisaHari} {$satuanPendek}";
-                if ($sisaHari <= 5) {
+                $durasiShortLabel = "Sisa: {$sisaHari} {$satuanPendek}";
+                if ($sisaHari <= 3) {
                     $badgeClass = 'bg-warning-subtle text-warning-emphasis border border-warning-subtle';
+                    $durasiIconClass = 'bi-exclamation-triangle-fill';
                 } else {
                     $badgeClass = 'bg-success-subtle text-success border border-success-subtle';
                 }
                 $tooltip = "Sisa {$sisaHari} dari {$durasiAwalLabel} • Target Selesai: {$tglDeadlineFmt}";
             } elseif ($sisaHari === 0) {
                 $durasiTampil = "Hari Ini";
+                $durasiShortLabel = "Hari Ini";
                 $badgeClass = 'bg-danger-subtle text-danger border border-danger-subtle';
+                $durasiIconClass = 'bi-exclamation-circle-fill';
                 $tooltip = "Batas akhir pengerjaan hari ini ({$tglDeadlineFmt}) • Durasi awal: {$durasiAwalLabel}";
             } else {
                 $lewat = abs($sisaHari);
                 $durasiTampil = "Lewat {$lewat} {$satuanPendek}";
+                $durasiShortLabel = "Lewat {$lewat} {$satuanPendek}";
                 $badgeClass = 'bg-danger-subtle text-danger border border-danger-subtle';
+                $durasiIconClass = 'bi-exclamation-circle-fill';
                 $tooltip = "Melewati batas waktu {$lewat} {$satuanPendek} (Target: {$tglDeadlineFmt})";
             }
         }
@@ -357,6 +367,7 @@ class OrderLayanan extends \DB\SQL\Mapper {
             'tanggal_deadline_efektif' => $deadlineEfektif,
             'sisa_hari_kerja'          => $sisaHari,
             'durasi_tampil'            => $durasiTampil,
+            'durasi_short_label'       => $durasiShortLabel,
             'durasi_label_prefix'      => $durasiLabelPrefix,
             'durasi_icon_class'        => $durasiIconClass,
             'durasi_badge_class'       => $badgeClass,
@@ -1302,74 +1313,8 @@ class OrderLayanan extends \DB\SQL\Mapper {
             ];
         }
 
-        // 9. Tahap 4: Penyusunan Teknis / Tarif & Parameter setelah dinyatakan Layak
-        if ($isLingkungan) {
-            $stBiayaLing = strtolower(trim((string)($o['status_proposal_biaya'] ?? '')));
-            $isSiapPenawaranLing = in_array($stBiayaLing, ['siap_penawaran', 'disetujui'], true);
-            if ($isSiapPenawaranLing) {
-                return [
-                    'label' => 'Siap Penawaran',
-                    'class' => 'status-pill status-pill-sky',
-                    'icon'  => 'bi-check-circle-fill',
-                    'user'  => 'Tim Mitra Industri',
-                    'keterangan_aksi'   => 'Siap Dibuat Surat Penawaran',
-                    'keterangan_sub'    => 'Pelaksana: Tim Mitra Industri',
-                    'keterangan_detail' => 'Rincian biaya disetujui, siap diterbitkan surat',
-                    'keterangan_icon'   => 'bi-file-earmark-check text-primary',
-                    'aksi_badge' => 'bg-primary-subtle text-primary border border-primary-subtle'
-                ];
-            }
-            if ($stBiayaLing === 'menunggu_approval') {
-                return [
-                    'label' => 'Menunggu Review',
-                    'class' => 'status-pill status-pill-amber',
-                    'icon'  => 'bi-clock-history',
-                    'user'  => $katimLabel,
-                    'keterangan_aksi'   => 'Menunggu ACC Tarif',
-                    'keterangan_sub'    => 'Pelaksana: ' . $katimLabel,
-                    'keterangan_detail' => 'Rincian tarif & parameter menunggu ACC Ketua Tim',
-                    'keterangan_icon'   => 'bi-clock-history text-warning',
-                    'aksi_badge' => 'bg-warning-subtle text-warning-emphasis border border-warning-subtle'
-                ];
-            }
-            if ($stBiayaLing === 'perlu_revisi') {
-                return [
-                    'label' => 'Perlu Revisi',
-                    'class' => 'status-pill status-pill-rose',
-                    'icon'  => 'bi-exclamation-triangle-fill',
-                    'user'  => 'Tim Kerja Lingkungan / PJT',
-                    'keterangan_aksi'   => 'Perlu Revisi Tarif',
-                    'keterangan_sub'    => 'Pelaksana: Tim Kerja Lingkungan / PJT',
-                    'keterangan_detail' => 'Ketua Tim meminta revisi tarif & parameter',
-                    'keterangan_icon'   => 'bi-exclamation-triangle text-danger',
-                    'aksi_badge' => 'bg-danger-subtle text-danger border border-danger-subtle'
-                ];
-            }
-            if ($stBiayaLing === 'draft_disimpan') {
-                return [
-                    'label' => 'Draft Disimpan',
-                    'class' => 'status-pill status-pill-amber',
-                    'icon'  => 'bi-bookmark-check-fill',
-                    'user'  => 'Tim Kerja Lingkungan / PJT',
-                    'keterangan_aksi'   => 'Penyusunan Biaya Uji',
-                    'keterangan_sub'    => 'Pelaksana: Tim Kerja Lingkungan / PJT',
-                    'keterangan_detail' => 'Draf tarif disimpan, belum diajukan penawaran',
-                    'keterangan_icon'   => 'bi-pencil-square text-warning',
-                    'aksi_badge' => 'bg-warning-subtle text-warning-emphasis border border-warning-subtle'
-                ];
-            }
-            return [
-                'label' => 'Tarif & Parameter',
-                'class' => 'status-pill status-pill-blue',
-                'icon'  => 'bi-calculator-fill',
-                'user'  => 'Tim Kerja Lingkungan / PJT',
-                'keterangan_aksi'   => 'Perhitungan Tarif Uji',
-                'keterangan_sub'    => 'Pelaksana: Tim Kerja Lingkungan / PJT',
-                'keterangan_detail' => 'Sedang menentukan parameter & tarif lab',
-                'keterangan_icon'   => 'bi-calculator text-primary',
-                'aksi_badge' => 'bg-primary-subtle text-primary border border-primary-subtle'
-            ];
-        } elseif ($isSelulosa) {
+        // 9. Tahap 4: Penyusunan Proposal Teknis setelah dinyatakan Layak (OPTI Selulosa & Lingkungan)
+        if ($isLingkungan || $isSelulosa) {
             $proposalComplete = !empty($o['file_proposal']) && (float)($o['estimasi_total_biaya'] ?? 0) > 0;
             $proposalApproved = in_array($o['status_proposal_biaya'] ?? '', ['siap_penawaran', 'disetujui']) || in_array($o['status_proposal'] ?? '', ['disetujui', 'disetujui_ketua', 'disetujui_pimpinan']);
             if ($proposalApproved) {
@@ -1387,17 +1332,17 @@ class OrderLayanan extends \DB\SQL\Mapper {
             }
             $rawPicNama = !empty($o['pic_proposal_nama']) ? trim($o['pic_proposal_nama']) : '';
             $rawPicNama = preg_replace('/^pic\s*:\s*/i', '', $rawPicNama);
-            $picPelaksana = !empty($rawPicNama) ? $rawPicNama : 'Tim Kerja Selulosa';
+            $picPelaksana = !empty($rawPicNama) ? $rawPicNama : $timKerjaLabel;
 
-            $isRevisiSelulosa = ($o['status_proposal_biaya'] ?? '') === 'perlu_revisi'
+            $isRevisiProp = ($o['status_proposal_biaya'] ?? '') === 'perlu_revisi'
                 || in_array($o['status_proposal'] ?? '', ['ditolak', 'revisi', 'minta_revisi'])
                 || (!empty($o['catatan_revisi']) && !in_array($o['status_proposal'] ?? '', ['diajukan', 'disetujui', 'disetujui_ketua', 'disetujui_pimpinan']));
-            if ($isRevisiSelulosa) {
+            if ($isRevisiProp) {
                 return [
                     'label' => 'Perlu Revisi',
                     'class' => 'status-pill status-pill-rose',
                     'icon'  => 'bi-exclamation-triangle-fill',
-                    'user'  => 'Tim Kerja Selulosa',
+                    'user'  => $timKerjaLabel,
                     'keterangan_aksi'   => 'Perlu Revisi Proposal',
                     'keterangan_sub'    => 'Pelaksana: ' . $picPelaksana,
                     'keterangan_detail' => 'Ketua Tim meminta revisi proposal teknis',
@@ -1411,7 +1356,7 @@ class OrderLayanan extends \DB\SQL\Mapper {
                     'label' => 'Draft Disimpan',
                     'class' => 'status-pill status-pill-amber',
                     'icon'  => 'bi-bookmark-check-fill',
-                    'user'  => 'Tim Kerja Selulosa',
+                    'user'  => $timKerjaLabel,
                     'keterangan_aksi'   => 'Draf Proposal Belum Diajukan',
                     'keterangan_sub'    => 'Pelaksana: ' . $picPelaksana,
                     'keterangan_detail' => 'Masih tersimpan sebagai draf di sistem',
@@ -1424,9 +1369,9 @@ class OrderLayanan extends \DB\SQL\Mapper {
                     'label' => 'Review Proposal',
                     'class' => 'status-pill status-pill-sky',
                     'icon'  => 'bi-hourglass-split',
-                    'user'  => 'Ketua Tim Selulosa',
+                    'user'  => $katimLabel,
                     'keterangan_aksi'   => 'Pemeriksaan Proposal',
-                    'keterangan_sub'    => 'Pelaksana: Ketua Tim Selulosa',
+                    'keterangan_sub'    => 'Pelaksana: ' . $katimLabel,
                     'keterangan_detail' => 'Proposal sudah diajukan, menunggu persetujuan Katim',
                     'keterangan_icon'   => 'bi-hourglass-split text-info',
                     'aksi_badge' => 'bg-info-subtle text-info-emphasis border border-info-subtle'
@@ -1436,7 +1381,7 @@ class OrderLayanan extends \DB\SQL\Mapper {
                 'label' => 'Proposal Teknis',
                 'class' => 'status-pill status-pill-blue',
                 'icon'  => 'bi-file-earmark-arrow-up-fill',
-                'user'  => 'Tim Kerja Selulosa',
+                'user'  => $timKerjaLabel,
                 'keterangan_aksi'   => 'Penyusunan Proposal Teknis',
                 'keterangan_sub'    => 'Pelaksana: ' . $picPelaksana,
                 'keterangan_detail' => 'Sedang menyusun proposal & estimasi biaya',
@@ -2540,13 +2485,13 @@ class OrderLayanan extends \DB\SQL\Mapper {
                         $isTask = true;
                         $isCadanganOnly = ((int)($r['pic_proposal_cadangan_id'] ?? 0) === (int)$userId && (int)($r['pic_proposal_id'] ?? 0) !== (int)$userId);
                         if (($r['status_proposal_biaya'] ?? '') === 'perlu_revisi' || ($r['status_proposal'] ?? '') === 'ditolak') {
-                            $reason = 'Ketua Tim meminta revisi tarif & parameter / proposal';
-                            $badge = (($r['jenis_layanan_opti'] ?? '') === 'lingkungan') ? 'Revisi Tarif' : 'Revisi Proposal';
+                            $reason = 'Ketua Tim meminta revisi proposal teknis';
+                            $badge = 'Revisi Proposal';
                         } else {
                             $reason = $isCadanganOnly 
-                                ? 'Anda ditugaskan sebagai PIC Cadangan Proposal / Perhitungan Biaya'
-                                : 'Anda ditugaskan sebagai PIC Proposal / Perhitungan Biaya';
-                            $badge = $isCadanganOnly ? 'PIC Cadangan' : 'PIC Proposal';
+                                ? 'Anda ditugaskan sebagai Wakil PIC Proposal Teknis'
+                                : 'Anda ditugaskan sebagai PIC Proposal Teknis';
+                            $badge = $isCadanganOnly ? 'Wakil PIC' : 'PIC Proposal';
                         }
                     }
                 }
@@ -2584,22 +2529,15 @@ class OrderLayanan extends \DB\SQL\Mapper {
                         || (($r['status_proposal'] ?? '') === 'diajukan')
                         || (($r['stage_label'] ?? '') === 'Review Proposal');
 
-                    // 3. Tunjuk PIC Proposal (khusus Selulosa)
-                    $perluTunjukPic = (($r['jenis_layanan_opti'] ?? '') === 'selulosa')
+                    // 3. Tunjuk PIC Proposal (OPTI Selulosa & Lingkungan)
+                    $perluTunjukPic = in_array($r['jenis_layanan_opti'] ?? '', ['selulosa', 'lingkungan'], true)
                         && (($r['status_tinjauan'] ?? '') === 'layak')
                         && empty($r['pic_proposal_id'])
                         && empty($r['surat_penawaran_id'])
                         && ($r['status_penawaran'] ?? '') !== 'deal'
                         && ($r['status'] ?? '') !== 'ditolak';
 
-                    // 3b. Hitung Parameter & Tarif (OPTI Lingkungan jika belum ditunjuk PIC atau ditangani Katim)
-                    $perluKalkulasiLingkungan = (($r['jenis_layanan_opti'] ?? '') === 'lingkungan')
-                        && (($r['status_tinjauan'] ?? '') === 'layak')
-                        && empty($r['pic_proposal_id'])
-                        && !in_array($r['status_proposal_biaya'] ?? '', ['siap_penawaran', 'disetujui'])
-                        && empty($r['surat_penawaran_id'])
-                        && ($r['status_penawaran'] ?? '') !== 'deal'
-                        && ($r['status'] ?? '') !== 'ditolak';
+                    $perluKalkulasiLingkungan = false;
 
                     // 3c. Ketua Tim menunjuk dirinya sendiri sebagai PIC Utama atau Wakil PIC Proposal / Tarif
                     $isAssignedPicSelf = !empty($userId) && (
@@ -2656,24 +2594,19 @@ class OrderLayanan extends \DB\SQL\Mapper {
                         $badge = 'Approval Biaya';
                     } elseif ($perluTunjukPic) {
                         $isTask = true;
-                        $reason = 'Perlu penunjukan PIC Proposal Riset';
+                        $reason = 'Perlu penunjukan PIC Proposal Teknis';
                         $badge = 'Tunjuk PIC';
-                    } elseif (!empty($perluKalkulasiLingkungan)) {
-                        $isTask = true;
-                        $reason = 'Penyusunan parameter uji & estimasi tarif PNBP (Kaji kelayakan selesai)';
-                        $badge = 'Hitung Tarif';
                     } elseif (!empty($perluSusunProposalSendiri)) {
                         $isTask = true;
                         $isCadanganSelf = ((int)($r['pic_proposal_cadangan_id'] ?? 0) === (int)$userId && (int)($r['pic_proposal_id'] ?? 0) !== (int)$userId);
-                        $isLingkSelf = (($r['jenis_layanan_opti'] ?? '') === 'lingkungan');
                         if (($r['status_proposal_biaya'] ?? '') === 'perlu_revisi' || ($r['status_proposal'] ?? '') === 'ditolak') {
-                            $reason = $isLingkSelf ? 'Tarif & parameter perlu revisi sebelum diajukan kembali' : 'Proposal teknis perlu revisi sebelum diajukan kembali';
-                            $badge = $isLingkSelf ? 'Revisi Tarif' : 'Revisi Proposal';
+                            $reason = 'Proposal teknis perlu revisi sebelum diajukan kembali';
+                            $badge = 'Revisi Proposal';
                         } else {
                             $reason = $isCadanganSelf
-                                ? ($isLingkSelf ? 'Anda ditunjuk sebagai Wakil PIC penyusunan tarif & parameter' : 'Anda ditunjuk sebagai Wakil PIC penyusunan proposal teknis')
-                                : ($isLingkSelf ? 'Anda ditunjuk sebagai PIC penyusunan tarif & parameter' : 'Anda ditunjuk sebagai PIC penyusunan proposal teknis');
-                            $badge = $isCadanganSelf ? 'Wakil PIC' : ($isLingkSelf ? 'Hitung Tarif' : 'PIC Proposal');
+                                ? 'Anda ditunjuk sebagai Wakil PIC penyusunan proposal teknis'
+                                : 'Anda ditunjuk sebagai PIC penyusunan proposal teknis';
+                            $badge = $isCadanganSelf ? 'Wakil PIC' : 'PIC Proposal';
                         }
                     } elseif ($perluTunjukPelaksana) {
                         $isTask = true;

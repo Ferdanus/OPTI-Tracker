@@ -260,8 +260,8 @@ class SuratPenawaran extends \DB\SQL\Mapper
                 $fileLampiran = $existing['file_lampiran'];
             }
             // PROTEKSI STATE GUARD:
-            // Jika dokumen yang di-update sebelumnya sudah DEAL atau order sudah DEAL, cegah penurunan status
-            if ((($existing['status_respon_klien'] ?? '') === 'deal' || ($order['status_penawaran'] ?? '') === 'deal') && in_array($statusRespon, ['draft', 'nego'])) {
+            // Jika dokumen yang di-update sebelumnya sudah DEAL (bukan draft) atau order sudah DEAL, cegah penurunan status
+            if (((($existing['status'] ?? '') !== 'draft' && ($existing['status_respon_klien'] ?? '') === 'deal') || ($order['status_penawaran'] ?? '') === 'deal') && in_array($statusRespon, ['draft', 'nego'])) {
                 $statusRespon = 'deal';
             }
 
@@ -401,6 +401,7 @@ class SuratPenawaran extends \DB\SQL\Mapper
         // Sinkronisasi ke tb_surat_keluar
         $idSuratMasuk = (int)($order['id_surat_masuk'] ?? 0);
         $this->syncKeSuratKeluar([
+            'order_id'           => $orderId,
             'nomor_surat'        => $nomorSurat,
             'tanggal_surat'      => $tanggalSurat,
             'perihal'            => $perihal,
@@ -409,6 +410,13 @@ class SuratPenawaran extends \DB\SQL\Mapper
             'file_lampiran'      => $fileLampiran,
             'nominal_penawaran'  => $nominal
         ]);
+
+        $isDraftSave = !empty($data['is_draft_save']) || (strtolower(trim((string)($data['action_status'] ?? ''))) === 'draft');
+        if (!$isDraftSave && $statusRespon === 'deal' && class_exists('PksKontrakController')) {
+            try {
+                \PksKontrakController::kabariHumasDeal($this->db, $orderId);
+            } catch (\Throwable $ePksDeal) {}
+        }
 
         return [
             'penawaran_id' => $penawaranId,
@@ -523,6 +531,7 @@ class SuratPenawaran extends \DB\SQL\Mapper
         }
 
         $noSurat      = trim($penawaranData['nomor_surat'] ?? '');
+        $orderId      = (int)($penawaranData['order_id'] ?? 0);
         $tanggalSurat = !empty($penawaranData['tanggal_surat']) ? $penawaranData['tanggal_surat'] : date('Y-m-d');
         $perihal      = trim($penawaranData['perihal'] ?? '');
         $idCustomer   = (int)($penawaranData['customer_id'] ?? 0);
@@ -546,16 +555,36 @@ class SuratPenawaran extends \DB\SQL\Mapper
 
                 $existing = [];
                 if (!empty($noSurat)) {
-                    $existing = $targetDb->exec(
-                        "SELECT id_surat_keluar FROM `tb_surat_keluar` WHERE no_surat = ? AND surat_penawaran = 'Y' AND dipilih_sis_opti = 'Y' LIMIT 1",
+                    $candidates = $targetDb->exec(
+                        "SELECT id_surat_keluar, id_order_klaim, dipilih_opti FROM `tb_surat_keluar` WHERE no_surat = ? AND surat_penawaran = 'Y' AND dipilih_sis_opti = 'Y' ORDER BY id_surat_keluar DESC",
                         [1 => $noSurat]
                     );
+                    foreach ((array)$candidates as $cand) {
+                        $claimedOrd = (int)($cand['id_order_klaim'] ?? 0);
+                        // Jangan menimpa arsip surat keluar yang sudah diklaim oleh order lain
+                        if ($claimedOrd > 0 && $orderId > 0 && $claimedOrd !== $orderId) {
+                            continue;
+                        }
+                        if ($claimedOrd === 0 && ($cand['dipilih_opti'] ?? 'N') === 'Y' && $orderId > 0) {
+                            continue;
+                        }
+                        $existing = [$cand];
+                        break;
+                    }
                 }
                 if (empty($existing) && $idArsip > 0) {
-                    $existing = $targetDb->exec(
-                        "SELECT id_surat_keluar FROM `tb_surat_keluar` WHERE id_arsip = ? AND surat_penawaran = 'Y' AND dipilih_sis_opti = 'Y' LIMIT 1",
+                    $candidatesArsip = $targetDb->exec(
+                        "SELECT id_surat_keluar, id_order_klaim, dipilih_opti FROM `tb_surat_keluar` WHERE id_arsip = ? AND surat_penawaran = 'Y' AND dipilih_sis_opti = 'Y' ORDER BY id_surat_keluar DESC",
                         [1 => $idArsip]
                     );
+                    foreach ((array)$candidatesArsip as $cand) {
+                        $claimedOrd = (int)($cand['id_order_klaim'] ?? 0);
+                        if ($claimedOrd > 0 && $orderId > 0 && $claimedOrd !== $orderId) {
+                            continue;
+                        }
+                        $existing = [$cand];
+                        break;
+                    }
                 }
 
                 if (!empty($existing)) {

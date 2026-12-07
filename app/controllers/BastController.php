@@ -286,6 +286,58 @@ class BastController extends Controller {
             try { $this->db->exec('UPDATE po SET bast_dokumen = ? WHERE id = ?', array(1 => $target, 2 => (int) $order['po_id'])); } catch (\Throwable $e) {}
         }
         try { $this->logActivity($orderId, 'bast', 'unggah_ttd_bast', 'Mengunggah dokumen BAST bertanda tangan (' . $nama . ')'); } catch (\Throwable $e) {}
+        try {
+            $ordLblBast = \NotificationService::formatOrderLabel($order, $orderId);
+            $ptBast = !empty($order['nama_perusahaan']) ? $order['nama_perusahaan'] : 'Klien';
+            $layananBast = strtolower(trim((string) ($order['jenis_layanan_opti'] ?? 'semua')));
+            $uidCur = (int) $this->getUserId();
+            $actorBast = $_SESSION['nama_lengkap'] ?? ($_SESSION['nama_user'] ?? 'Humas');
+
+            \NotificationService::send($this->db, array(
+                'order_id'        => $orderId,
+                'target_role'     => 'ketua_tim_mitra',
+                'target_layanan'  => 'semua',
+                'judul'           => 'BAST Bertanda Tangan Diunggah',
+                'pesan'           => "Dokumen BAST bertanda tangan untuk order {$ordLblBast} ({$ptBast}) telah diunggah oleh {$actorBast}.",
+                'tipe'            => 'success',
+                'icon'            => 'bi-file-earmark-check-fill',
+                'link_url'        => "/order/{$orderId}",
+                'created_by'      => $uidCur ?: null,
+                'created_by_name' => $actorBast,
+            ));
+
+            if (in_array($layananBast, ['selulosa', 'lingkungan'], true)) {
+                \NotificationService::send($this->db, array(
+                    'order_id'        => $orderId,
+                    'target_role'     => 'ketua_tim',
+                    'target_layanan'  => $layananBast,
+                    'judul'           => 'BAST Bertanda Tangan Diunggah',
+                    'pesan'           => "Dokumen BAST bertanda tangan untuk order {$ordLblBast} ({$ptBast}) telah diunggah oleh {$actorBast}.",
+                    'tipe'            => 'success',
+                    'icon'            => 'bi-file-earmark-check-fill',
+                    'link_url'        => "/order/{$orderId}",
+                    'created_by'      => $uidCur ?: null,
+                    'created_by_name' => $actorBast,
+                ));
+            }
+
+            $ketupelBast = (int) ($order['ketua_pelaksana_id'] ?? 0);
+            if ($ketupelBast > 0 && $ketupelBast !== $uidCur) {
+                \NotificationService::send($this->db, array(
+                    'order_id'        => $orderId,
+                    'target_role'     => 'tim_kerja',
+                    'target_user_id'  => $ketupelBast,
+                    'target_layanan'  => $layananBast,
+                    'judul'           => 'BAST Bertanda Tangan Diunggah',
+                    'pesan'           => "Dokumen BAST bertanda tangan untuk order {$ordLblBast} ({$ptBast}) telah tersedia.",
+                    'tipe'            => 'info',
+                    'icon'            => 'bi-file-earmark-check-fill',
+                    'link_url'        => "/order/{$orderId}",
+                    'created_by'      => $uidCur ?: null,
+                    'created_by_name' => $actorBast,
+                ));
+            }
+        } catch (\Throwable $eNotifBastTtd) {}
         $this->json(array('ok' => true, 'file' => $nama, 'url' => $f3->get('BASE') . '/' . $target, 'pesan' => 'Dokumen BAST bertanda tangan tersimpan.'));
     }
 
@@ -707,7 +759,7 @@ class BastController extends Controller {
     /** Notifikasi ke Tim Mitra dan Ketua Tim layanan order ini. Gagal kirim tidak menggagalkan penyimpanan. */
     protected function kabari($order, $judul, $pesan, $ikon) {
         $orderId = (int) $order['id'];
-        foreach (array(array('tim_mitra', 'semua'), array('ketua_tim', $order['jenis_layanan_opti'] ?? 'semua')) as $t) {
+        foreach (array(array('ketua_tim_mitra', 'semua'), array('ketua_tim', $order['jenis_layanan_opti'] ?? 'semua')) as $t) {
             try {
                 \NotificationService::send($this->db, array(
                     'order_id' => $orderId, 'target_role' => $t[0], 'target_layanan' => $t[1], 'judul' => $judul, 'pesan' => $pesan,
@@ -981,7 +1033,7 @@ class BastController extends Controller {
                 $perusahaanStr = $order['nama_perusahaan'] ?? 'Klien';
                 \NotificationService::send($this->db, [
                     'order_id'        => $orderId,
-                    'target_role'     => 'tim_mitra',
+                    'target_role'     => 'ketua_tim_mitra',
                     'target_layanan'  => 'semua',
                     'judul'           => 'Order Selesai & Ditutup (Closing)',
                     'pesan'           => "Order #{$nomorOrderStr} {$perusahaanStr} berhasil ditutup dan diarsipkan secara resmi. Seluruh siklus layanan tuntas.",

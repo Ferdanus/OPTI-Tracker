@@ -355,15 +355,18 @@
                                             <div class="text-muted" style="font-size: 0.75rem;">
                                                 <i class="bi bi-calendar3 me-1"></i>{{ @row.tanggal_masuk ? date('d/m/Y', strtotime(@row.tanggal_masuk)) : '-' }}
                                             </div>
-                                            <div class="mt-1" style="font-size: 0.72rem;">
-                                                <check if="{{ !empty(@row.durasi_kegiatan) }}">
+                                            <div class="mt-1">
+                                                <check if="{{ @row.durasi_ditentukan }}">
                                                     <true>
-                                                        <span class="badge bg-success-subtle text-success border border-success-subtle px-1.5 py-0.5" title="Durasi Pengerjaan">
-                                                            <i class="bi bi-clock me-1"></i>{{ @row.durasi_kegiatan }}
+                                                        <span class="badge d-inline-flex align-items-center {{ @row.durasi_badge_class ?: 'bg-light text-secondary border' }}" style="gap: 0.3rem; padding: 0.28rem 0.55rem; font-size: 0.7rem; font-weight: 600; border-radius: 6px;" title="{{ @row.durasi_tooltip }}">
+                                                            <i class="bi {{ @row.durasi_icon_class ?: 'bi-hourglass-split' }}"></i>
+                                                            <span>{{ @row.durasi_short_label ?: @row.durasi_tampil }}</span>
                                                         </span>
                                                     </true>
                                                     <false>
-                                                        <span class="text-muted fst-italic">30 Hari Kerja</span>
+                                                        <span class="text-muted fst-italic" style="font-size: 0.72rem;">
+                                                            Belum ditentukan
+                                                        </span>
                                                     </false>
                                                 </check>
                                             </div>

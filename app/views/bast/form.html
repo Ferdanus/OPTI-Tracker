@@ -799,8 +799,22 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
             updKelengkapan(ks.length, REQ.length);
         }
         /* Indikator kelengkapan melayang di kanan bawah (sama dengan form PO dan PKS): Kelengkapan n/total, tombol Tunjukkan, bar; lengkap -> "Lengkap" */
+        function isKlHostVisible() {
+            var host = $('dpkForm') || document.querySelector('.dpk-wrap');
+            if (!host) return true;
+            var pane = host.closest('.tab-pane');
+            if (pane && !pane.classList.contains('active')) return false;
+            return host.offsetParent !== null;
+        }
         function posisiKl() {
             if (!klEl) { return; }
+            if (!isKlHostVisible()) {
+                klEl.style.display = 'none';
+                return;
+            }
+            if (klTerakhir > 0) {
+                klEl.style.display = '';
+            }
             var b = 12, r = 20;
             try {
                 if (window.frameElement && window.parent !== window) {   // cadangan bila form terpaksa dibuka di dalam bingkai
@@ -828,17 +842,24 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
                     if (k.length) { sorotKosong(k); keField(k[0].id); }
                 });
                 window.addEventListener('resize', posisiKl);
+                document.addEventListener('shown.bs.tab', posisiKl);
+                document.addEventListener('show.bs.tab', function () { setTimeout(posisiKl, 10); });
                 try { if (window.parent !== window) { window.parent.addEventListener('scroll', posisiKl, { passive: true, capture: true }); window.parent.addEventListener('resize', posisiKl); } } catch (e) {}
                 setInterval(posisiKl, 500);
             }
-            klEl.style.display = '';
-            posisiKl();
+            var prevKl = klTerakhir;
+            klTerakhir = kosongN;
             var l1 = klEl.querySelector('.dpk-kl-l1');
             l1.innerHTML = 'Kelengkapan <b>' + (total - kosongN) + '/' + total + '</b>';
-            if (klTerakhir !== -1 && kosongN !== klTerakhir) { var bt = l1.querySelector('b'); if (bt) { bt.classList.add('dpk-kl-bump'); } }
+            if (prevKl !== -1 && kosongN !== prevKl) { var bt = l1.querySelector('b'); if (bt) { bt.classList.add('dpk-kl-bump'); } }
             klEl.querySelector('.dpk-kl-bar i').style.width = (total ? Math.round((total - kosongN) * 100 / total) : 100) + '%';
             klEl.classList.remove('done');
-            klTerakhir = kosongN;
+            if (!isKlHostVisible()) {
+                klEl.style.display = 'none';
+                return;
+            }
+            klEl.style.display = '';
+            posisiKl();
         }
         function sorotKosong(ks) {
             if (TABS && ks.some(function (f) { return f && PERLU[f.id]; })) { var tb = document.querySelector('[data-dbt-tab="perlu"]'); if (tb) { tb.classList.add('bad'); } }

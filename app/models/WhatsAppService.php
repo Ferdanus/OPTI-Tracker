@@ -420,26 +420,147 @@ class WhatsAppService {
                 return '';
             }
 
-            $roleToken = $role;
-            if (in_array($role, ['ketua_tim_mitra', 'tim_mitra_industri', 'admin_order', 'tim_mitra', 'mitra'], true)) {
-                $roleToken = 'ketua_tim_mitra';
-            } elseif ($role === 'ketua_tim' && in_array($layanan, ['selulosa', 'lingkungan', 'pengujian', 'kalibrasi', 'sertifikasi', 'pendampingan', 'inspeksi', 'profisiensi'], true)) {
-                $roleToken = 'ketua_tim_' . $layanan;
-            } elseif (in_array($role, ['keuangan', 'ketua_tim_keuangan'], true)) {
-                $roleToken = 'ketua_tim_keuangan';
-            }
-
-            $rows = $db->exec(
-                "SELECT nama_user FROM tb_arsipuser
-                 WHERE FIND_IN_SET(?, REPLACE(REPLACE(COALESCE(si_opti, ''), ', ', ','), ' ,', ',')) > 0
-                 ORDER BY id_user ASC LIMIT 1",
-                [1 => $roleToken]
-            );
-            if (!empty($rows[0]['nama_user'])) {
-                return trim((string)$rows[0]['nama_user']);
+            $roleRows = self::resolveRoleRecipients($db, $role, $layanan, false, 1);
+            if (!empty($roleRows[0]['nama_user'])) {
+                return trim((string)$roleRows[0]['nama_user']);
             }
         } catch (\Throwable $e) {}
         return '';
+    }
+
+    /**
+     * Resolusi daftar penerima berdasarkan role + layanan dengan membaca:
+     * 1) opti_user_map (mapping resmi SILOPTI),
+     * 2) tb_arsipuser.id_struktural_tim / id_struktural,
+     * 3) tb_arsipuser.si_opti (fallback legacy).
+     * Khusus Mitra selalu diarahkan hanya ke ketua_tim_mitra.
+     */
+    public static function resolveRoleRecipients(\DB\SQL $db, string $targetRole, string $targetLayanan = 'semua', bool $requirePhone = false, int $limit = 2, int $excludeUserId = 0): array {
+        $role = strtolower(trim($targetRole));
+        $layanan = strtolower(trim($targetLayanan));
+        if ($role === '' || in_array($role, ['all', 'superadmin'], true)) {
+            return [];
+        }
+
+        // Normalisasi alias role (Mitra selalu hanya ketua_tim_mitra)
+        $mapRoles = [$role];
+        $siTokens = [$role];
+        $strukturalTimIds = [];
+        $strukturalIds = [];
+
+        if (in_array($role, ['ketua_tim_mitra', 'tim_mitra_industri', 'admin_order', 'tim_mitra', 'mitra'], true)) {
+            $mapRoles = ['ketua_tim_mitra'];
+            $siTokens = ['ketua_tim_mitra'];
+            $strukturalTimIds = [240];
+        } elseif (in_array($role, ['keuangan', 'ketua_tim_keuangan'], true)) {
+            $mapRoles = ['ketua_tim_keuangan', 'keuangan'];
+            $siTokens = ['ketua_tim_keuangan', 'keuangan'];
+            $strukturalTimIds = [30];
+        } elseif (in_array($role, ['humas', 'admin_kontrak'], true)) {
+            $mapRoles = ['humas', 'admin_kontrak'];
+            $siTokens = ['humas', 'admin_kontrak'];
+        } elseif (in_array($role, ['ppk', 'ppk_blu'], true)) {
+            $mapRoles = ['ppk'];
+            $siTokens = ['ppk'];
+            $strukturalTimIds = [31];
+        } elseif ($role === 'kepala_balai') {
+            $mapRoles = ['kepala_balai'];
+            $siTokens = ['kepala_balai'];
+            $strukturalIds = [3];
+        } elseif ($role === 'ketua_tim' && in_array($layanan, ['selulosa', 'lingkungan', 'pengujian', 'kalibrasi', 'sertifikasi', 'pendampingan', 'inspeksi', 'profisiensi'], true)) {
+            $siTokens = ['ketua_tim_' . $layanan];
+            $mapRoles = ['ketua_tim'];
+            if ($layanan === 'lingkungan') {
+                $mapRoles[] = 'kepala_lab_lingkungan';
+            }
+        }
+
+        $phoneSql = $requirePhone ? " AND u.no_hp IS NOT NULL AND u.no_hp != '' " : "";
+        $exclSql = $excludeUserId > 0 ? " AND u.id_user != " . (int)$excludeUserId . " " : "";
+        $found = [];
+        $seenIds = [];
+
+        $addRows = function ($rows) use (&$found, &$seenIds, $limit) {
+            foreach ((array)$rows as $r) {
+                $uid = (int)($r['id_user'] ?? 0);
+                if ($uid <= 0 || isset($seenIds[$uid])) continue;
+                $seenIds[$uid] = true;
+                $found[] = $r;
+                if (count($found) >= $limit) return true;
+            }
+            return false;
+        };
+
+        // 1. Cek opti_user_map (sumber paling akurat)
+        try {
+            $ph = implode(',', array_fill(0, count($mapRoles), '?'));
+            $params = [];
+            $idx = 1;
+            foreach ($mapRoles as $mr) { $params[$idx++] = $mr; }
+            $laySql = '';
+            if ($role === 'ketua_tim' && $layanan !== '' && $layanan !== 'semua') {
+                $laySql = " AND LOWER(COALESCE(m.jenis_layanan_opti, '')) = ? ";
+                $params[$idx++] = $layanan;
+            }
+            $rowsMap = $db->exec(
+                "SELECT u.id_user, u.nama_user, u.no_hp
+                 FROM opti_user_map m
+                 JOIN tb_arsipuser u ON u.id_user = m.id_user
+                 WHERE LOWER(m.role) IN ({$ph}){$laySql}{$phoneSql}{$exclSql}
+                 ORDER BY u.id_user ASC LIMIT {$limit}",
+                $params
+            );
+            if ($addRows($rowsMap)) return $found;
+        } catch (\Throwable $e) {}
+
+        // 2. Cek id_struktural_tim / id_struktural pada tb_arsipuser
+        if (!empty($strukturalTimIds)) {
+            try {
+                $inStr = implode(',', array_map('intval', $strukturalTimIds));
+                $rowsSt = $db->exec(
+                    "SELECT u.id_user, u.nama_user, u.no_hp
+                     FROM tb_arsipuser u
+                     WHERE u.id_struktural_tim IN ({$inStr}){$phoneSql}{$exclSql}
+                     ORDER BY u.id_user ASC LIMIT {$limit}"
+                );
+                if ($addRows($rowsSt)) return $found;
+            } catch (\Throwable $e) {}
+        }
+        if (!empty($strukturalIds)) {
+            try {
+                $inStr = implode(',', array_map('intval', $strukturalIds));
+                $rowsSt2 = $db->exec(
+                    "SELECT u.id_user, u.nama_user, u.no_hp
+                     FROM tb_arsipuser u
+                     WHERE u.id_struktural IN ({$inStr}){$phoneSql}{$exclSql}
+                     ORDER BY u.id_user ASC LIMIT {$limit}"
+                );
+                if ($addRows($rowsSt2)) return $found;
+            } catch (\Throwable $e) {}
+        }
+
+        // 3. Fallback: tb_arsipuser.si_opti
+        try {
+            $conds = [];
+            $params = [];
+            $idx = 1;
+            foreach ($siTokens as $tk) {
+                $conds[] = "FIND_IN_SET(?, REPLACE(REPLACE(COALESCE(u.si_opti, ''), ', ', ','), ' ,', ',')) > 0";
+                $params[$idx++] = $tk;
+            }
+            if (!empty($conds)) {
+                $rowsSi = $db->exec(
+                    "SELECT u.id_user, u.nama_user, u.no_hp
+                     FROM tb_arsipuser u
+                     WHERE (" . implode(' OR ', $conds) . "){$phoneSql}{$exclSql}
+                     ORDER BY u.id_user ASC LIMIT {$limit}",
+                    $params
+                );
+                $addRows($rowsSi);
+            }
+        } catch (\Throwable $e) {}
+
+        return $found;
     }
 
     /**
@@ -528,16 +649,16 @@ class WhatsAppService {
         $konteks = '';
 
         if (strpos($jLow, 'tugas susun proposal') !== false) {
-            if (strpos($jLow, 'cadangan') !== false) {
-                $konteks  = "Anda ditunjuk{$olehStr} sebagai PIC cadangan penyusun proposal teknis untuk order {$ordTxt}.";
+            if (strpos($jLow, 'cadangan') !== false || strpos($jLow, 'wakil pic') !== false || strpos($jLow, 'sekretaris') !== false) {
+                $konteks  = "Anda ditunjuk{$olehStr} sebagai Wakil PIC / Sekretaris penyusun proposal teknis untuk order {$ordTxt}.";
                 $tindakan = $tindakan ?: 'Anda dapat memantau dan membantu penyusunan proposal bila diperlukan.';
             } else {
                 $konteks  = "Anda ditunjuk{$olehStr} sebagai penyusun proposal teknis untuk order {$ordTxt}.";
                 $tindakan = $tindakan ?: 'Silakan mulai menyusun dan mengajukan proposal teknis untuk order ini.';
             }
         } elseif (strpos($jLow, 'tugas kalkulasi tarif') !== false) {
-            if (strpos($jLow, 'cadangan') !== false) {
-                $konteks  = "Anda ditunjuk{$olehStr} sebagai PIC cadangan penyusun kalkulasi tarif & parameter untuk order {$ordTxt}.";
+            if (strpos($jLow, 'cadangan') !== false || strpos($jLow, 'wakil pic') !== false || strpos($jLow, 'sekretaris') !== false) {
+                $konteks  = "Anda ditunjuk{$olehStr} sebagai Wakil PIC / Sekretaris penyusun kalkulasi tarif & parameter untuk order {$ordTxt}.";
                 $tindakan = $tindakan ?: 'Anda dapat memantau dan membantu penyusunan tarif bila diperlukan.';
             } else {
                 $konteks  = "Anda ditunjuk{$olehStr} sebagai penyusun kalkulasi tarif & parameter untuk order {$ordTxt}.";
@@ -552,6 +673,9 @@ class WhatsAppService {
         } elseif (strpos($jLow, 'review tarif') !== false) {
             $konteks  = "{$dariStr} telah mengajukan kalkulasi tarif & parameter untuk order {$ordTxt} dan membutuhkan persetujuan Anda.";
             $tindakan = $tindakan ?: 'Mohon bantuannya untuk memeriksa rincian biaya & parameter ini, lalu setujui atau berikan catatan revisi.';
+        } elseif (strpos($jLow, 'revisi po masuk') !== false) {
+            $konteks  = "{$dariStr} telah mengirimkan hasil revisi PO untuk order {$ordTxt}.";
+            $tindakan = $tindakan ?: 'Mohon bantuannya untuk memeriksa kembali hasil revisi PO ini.';
         } elseif (strpos($jLow, 'revisi') !== false) {
             $ketCat   = $catatanTambahan !== '' ? " dengan catatan: \"{$catatanTambahan}\"" : '';
             $konteks  = "{$dariStr} meminta revisi untuk order {$ordTxt}{$ketCat}.";
@@ -562,12 +686,33 @@ class WhatsAppService {
         } elseif (strpos($jLow, 'tagihan baru') !== false) {
             $konteks  = "{$dariStr} menginformasikan bahwa penawaran untuk order {$ordTxt} sudah DEAL.";
             $tindakan = $tindakan ?: 'Mohon bantuannya untuk memproses penagihan dan mengonfirmasi pembayaran setelah diterima.';
+        } elseif (strpos($jLow, 'penawaran deal') !== false) {
+            $konteks  = "Penawaran untuk order {$ordTxt} telah DEAL{$olehStr} dan masuk tahap Kontrak PKS & Pembayaran.";
+            $tindakan = $tindakan ?: 'Anda dapat memantau progres kontrak dan pembayaran pada halaman detail order.';
+        } elseif (strpos($jLow, 'pks baru siap dibuat') !== false || strpos($jLow, 'pks siap dibuat') !== false) {
+            $konteks  = "Penawaran untuk order {$ordTxt} sudah DEAL{$olehStr} dan siap dibuatkan dokumen Kontrak PKS.";
+            $tindakan = $tindakan ?: 'Mohon bantuannya untuk menyiapkan dokumen Kontrak PKS bagi klien.';
+        } elseif (strpos($jLow, 'pembayaran order lunas') !== false) {
+            $konteks  = "{$dariStr} telah mengonfirmasi bahwa pembayaran untuk order {$ordTxt} sudah LUNAS.";
+            $tindakan = $tindakan ?: 'Progres pembayaran dapat dipantau pada halaman detail order.';
+        } elseif (strpos($jLow, 'pembayaran termin') !== false && strpos($jLow, 'tercatat') !== false) {
+            $konteks  = "{$dariStr} telah mencatat pembayaran termin untuk order {$ordTxt}.";
+            $tindakan = $tindakan ?: 'Rincian pembayaran dapat dipantau pada halaman detail order.';
+        } elseif (strpos($jLow, 'skb order terkonfirmasi') !== false) {
+            $konteks  = "Surat Kesanggupan Bayar (SKB) untuk order {$ordTxt} telah terkonfirmasi{$olehStr} dan diteruskan ke Ketua Tim OPTI.";
+            $tindakan = $tindakan ?: 'Progres tindak lanjut dapat dipantau pada halaman detail order.';
         } elseif (strpos($jLow, 'ditunjuk ketua pelaksana') !== false && strpos($jLow, 'spm') !== false) {
             $konteks  = "Anda ditunjuk{$olehStr} sebagai Ketua Pelaksana untuk order {$ordTxt}.";
-            $tindakan = $tindakan ?: 'Mohon aktifkan titik awal SPM (Tahap 7) terlebih dahulu sebelum mulai menyusun PO Kegiatan.';
+            $tindakan = $tindakan ?: 'Mohon aktifkan titik awal SPM (Tahap 8) terlebih dahulu sebelum mulai menyusun PO Kegiatan.';
         } elseif (strpos($jLow, 'pembayaran lunas') !== false || strpos($jLow, 'pembayaran termin') !== false || strpos($jLow, 'tunjuk ketua pelaksana') !== false || strpos($jLow, 'order siap tahap spm') !== false) {
             $konteks  = "{$dariStr} telah mengonfirmasi pembayaran untuk order {$ordTxt}.";
-            $tindakan = $tindakan ?: 'Mohon bantuannya untuk menunjuk Ketua Pelaksana terlebih dahulu, lalu aktifkan titik awal SPM (Tahap 7).';
+            $tindakan = $tindakan ?: 'Mohon bantuannya untuk menunjuk Ketua Pelaksana terlebih dahulu, lalu aktifkan titik awal SPM (Tahap 8).';
+        } elseif (strpos($jLow, 'data sampel tercatat') !== false) {
+            $konteks  = "{$dariStr} telah mencatat data sampel untuk order {$ordTxt}.";
+            $tindakan = $tindakan ?: 'Mohon bantuannya untuk memverifikasi data sampel dan mengaktifkan titik awal SPM (Tahap 8).';
+        } elseif (strpos($jLow, 'pembayaran & sampel siap') !== false) {
+            $konteks  = "Pembayaran dan data sampel untuk order {$ordTxt} sudah siap, namun masih menunggu dokumen PKS selesai.";
+            $tindakan = $tindakan ?: 'Mohon bantuannya untuk segera menyelesaikan dokumen PKS agar SPM dapat diaktifkan.';
         } elseif (strpos($jLow, 'tugas susun po') !== false) {
             $konteks  = "Anda ditunjuk{$olehStr} sebagai Ketua Pelaksana untuk order {$ordTxt} dan SPM sudah aktif.";
             $tindakan = $tindakan ?: 'Silakan mulai menyusun dan mengajukan PO Kegiatan.';
@@ -575,15 +720,34 @@ class WhatsAppService {
             $ketTgt   = $targetSpm !== '' ? " (target selesai: {$targetSpm})" : '';
             $konteks  = "{$dariStr} telah mengaktifkan SPM untuk order {$ordTxt}{$ketTgt}.";
             $tindakan = $tindakan ?: 'Silakan lanjutkan proses penyusunan atau verifikasi PO Lingkungan.';
+        } elseif (strpos($jLow, 'spm order aktif') !== false) {
+            $ketTgt   = $targetSpm !== '' ? " dengan target selesai {$targetSpm}" : '';
+            $konteks  = "SPM untuk order {$ordTxt} telah resmi diaktifkan{$olehStr}{$ketTgt}.";
+            $tindakan = $tindakan ?: 'Pelaksanaan layanan telah dimulai dan dapat dipantau pada halaman detail order.';
         } elseif (strpos($jLow, 'spm aktif') !== false) {
             $ketTgt   = $targetSpm !== '' ? " dengan target selesai {$targetSpm}" : '';
             $konteks  = "{$dariStr} telah mengaktifkan titik awal SPM untuk order {$ordTxt}{$ketTgt}.";
             $tindakan = $tindakan ?: ((strpos($jLow, 'susun po') !== false)
                 ? 'Silakan mulai menyusun dan mengajukan PO Kegiatan.'
                 : 'Anda sudah dapat memantau penyusunan PO oleh Ketua Pelaksana.');
-        } elseif (strpos($jLow, 'verifikasi po') !== false) {
+        } elseif (strpos($jLow, 'po baru menunggu review') !== false) {
+            $konteks  = "{$dariStr} telah mengirimkan PO Kegiatan baru untuk order {$ordTxt} dan menunggu review Anda.";
+            $tindakan = $tindakan ?: 'Mohon bantuannya untuk memeriksa dan menyetujui dokumen PO tersebut.';
+        } elseif (strpos($jLow, 'po menunggu verifikasi') !== false || strpos($jLow, 'verifikasi po') !== false) {
             $konteks  = "{$dariStr} meneruskan dokumen PO untuk order {$ordTxt} agar dapat Anda verifikasi.";
             $tindakan = $tindakan ?: 'Mohon bantuannya untuk memeriksa dan memverifikasi dokumen PO ini.';
+        } elseif (strpos($jLow, 'po diverifikasi ppk') !== false) {
+            $konteks  = "PO Kegiatan untuk order {$ordTxt} telah diverifikasi PPK BLU{$olehStr} dan resmi Aktif.";
+            $tindakan = $tindakan ?: 'Pelaksanaan kegiatan dapat berjalan dan Tahap 10 (Laporan Akhir) kini terbuka.';
+        } elseif (strpos($jLow, 'po disetujui') !== false) {
+            $konteks  = "PO Kegiatan untuk order {$ordTxt} telah disetujui{$olehStr} dan diteruskan untuk verifikasi Tim Mitra.";
+            $tindakan = $tindakan ?: 'Anda dapat memantau progres verifikasi PO pada halaman daftar PO.';
+        } elseif (strpos($jLow, 'po dibuka kembali') !== false) {
+            $konteks  = "PO Kegiatan untuk order {$ordTxt} dibuka kembali{$olehStr} agar dapat diperbarui.";
+            $tindakan = $tindakan ?: 'Silakan periksa dan perbarui dokumen PO sesuai kebutuhan.';
+        } elseif (strpos($jLow, 'po bertanda tangan') !== false) {
+            $konteks  = "Dokumen PO bertanda tangan untuk order {$ordTxt} telah diunggah{$olehStr} dan resmi aktif.";
+            $tindakan = $tindakan ?: 'Pelaksanaan kegiatan dapat berjalan dan tahap Laporan Akhir kini terbuka.';
         } elseif (strpos($jLow, 'po aktif') !== false) {
             $konteks  = "PO untuk order {$ordTxt} telah resmi aktif{$olehStr}.";
             $tindakan = $tindakan ?: 'Pengujian sudah bisa dimulai sesuai jadwal dan rincian pada PO.';
@@ -592,7 +756,8 @@ class WhatsAppService {
             $konteks  = "{$dariStr} menyatakan permohonan order {$ordTxt} tidak dapat dilaksanakan{$ketAls}.";
             $tindakan = $tindakan ?: 'Mohon bantuannya untuk menyampaikan informasi penolakan ini kepada klien.';
         } elseif (strpos($jLow, 'surat masuk baru') !== false) {
-            $konteks  = "{$dariStr} baru saja mencatat surat masuk baru: {$pesan}";
+            $pesanRingkas = trim((string)preg_replace('/\s*Silakan\s+tinjau\s*&\s*klaim\.?/i', '', $pesan));
+            $konteks  = "{$dariStr} baru saja mencatat surat masuk baru: {$pesanRingkas}";
             $tindakan = $tindakan ?: 'Mohon bantuannya untuk meninjau dan mengklaim surat masuk ini.';
         } elseif (strpos($jLow, 'buat kontrak pks') !== false) {
             $konteks  = "{$dariStr} meneruskan order {$ordTxt} untuk pembuatan dokumen kontrak PKS.";
@@ -603,12 +768,31 @@ class WhatsAppService {
         } elseif (strpos($jLow, 'pks bertanda tangan') !== false) {
             $konteks  = "{$dariStr} telah mengunggah PKS bertanda tangan klien untuk order {$ordTxt}.";
             $tindakan = $tindakan ?: 'Dokumen sudah tersedia, silakan lanjutkan ke tahap berikutnya.';
+        } elseif (strpos($jLow, 'laporan akhir bertanda tangan') !== false) {
+            $konteks  = "{$dariStr} telah mengunggah berkas Laporan Akhir bertanda tangan untuk order {$ordTxt}.";
+            $tindakan = $tindakan ?: 'Dokumen sudah tersimpan dan dapat dilihat pada halaman detail order.';
+        } elseif (strpos($jLow, 'laporan akhir diunggah') !== false) {
+            $konteks  = "{$dariStr} telah mengunggah berkas Laporan Akhir untuk order {$ordTxt}.";
+            $tindakan = $tindakan ?: 'Mohon bantuannya untuk meninjau berkas Laporan Akhir tersebut.';
+        } elseif (strpos($jLow, 'laporan akhir selesai') !== false) {
+            if (strpos($jLow, 'menunggu pks') !== false || stripos($pesan, 'segera selesaikan PKS') !== false) {
+                $konteks  = "Laporan Akhir untuk order {$ordTxt} sudah selesai{$olehStr}, namun BAST masih menunggu penyelesaian PKS.";
+                $tindakan = $tindakan ?: (stripos($pesan, 'segera selesaikan PKS') !== false
+                    ? 'Mohon bantuannya untuk segera menyelesaikan dokumen PKS agar BAST dapat diterbitkan.'
+                    : 'BAST akan terbuka otomatis segera setelah PKS selesai.');
+            } else {
+                $konteks  = "Laporan Akhir untuk order {$ordTxt} telah diselesaikan{$olehStr}.";
+                $tindakan = $tindakan ?: 'Progres penyelesaian dan draf BAST dapat dipantau pada halaman detail order.';
+            }
         } elseif (strpos($jLow, 'bast siap dilengkapi') !== false) {
             $konteks  = "Draf BAST untuk order {$ordTxt} sudah disiapkan otomatis dari PKS.";
             $tindakan = $tindakan ?: 'Mohon lengkapi jabatan dan NIP Pihak Kedua pada draf BAST, lalu kirim ke Humas.';
-        } elseif (strpos($jLow, 'bast menunggu nomor') !== false) {
-            $konteks  = "{$dariStr} telah mengirimkan BAST untuk order {$ordTxt} ke Humas.";
-            $tindakan = $tindakan ?: 'Mohon bantuannya untuk mengisi nomor urut BAST dan memilih pejabat yang mengetahui.';
+        } elseif (strpos($jLow, 'bast masuk ke humas') !== false || strpos($jLow, 'bast menunggu nomor') !== false) {
+            $konteks  = "{$dariStr} telah mengirimkan dokumen BAST untuk order {$ordTxt} ke Humas.";
+            $tindakan = $tindakan ?: 'Mohon bantuannya untuk memeriksa dan memproses dokumen BAST tersebut di menu BAST.';
+        } elseif (strpos($jLow, 'bast bertanda tangan') !== false) {
+            $konteks  = "{$dariStr} telah mengunggah dokumen BAST bertanda tangan untuk order {$ordTxt}.";
+            $tindakan = $tindakan ?: 'Dokumen sudah tersimpan dan siap untuk tahap penutupan (closing) order.';
         } elseif (strpos($jLow, 'bast resmi') !== false) {
             $konteks  = "BAST untuk order {$ordTxt} telah resmi diterbitkan{$olehStr}.";
             $tindakan = $tindakan ?: 'Dokumen sudah siap diarsipkan atau diserahkan ke klien.';
@@ -682,24 +866,8 @@ class WhatsAppService {
                 );
                 if (!empty($rows)) $recipients = $rows;
             } else {
-                // Mapping role -> target spesifik di tb_arsipuser.si_opti (Mitra hanya Ketua Tim Mitra)
-                $roleToken = $targetRole;
-                if (in_array($targetRole, ['ketua_tim_mitra', 'tim_mitra_industri', 'admin_order', 'tim_mitra', 'mitra'], true)) {
-                    $roleToken = 'ketua_tim_mitra';
-                } elseif ($targetRole === 'ketua_tim' && in_array($targetLayanan, ['selulosa', 'lingkungan', 'pengujian', 'kalibrasi', 'sertifikasi', 'pendampingan', 'inspeksi', 'profisiensi'], true)) {
-                    $roleToken = 'ketua_tim_' . $targetLayanan;
-                } elseif (in_array($targetRole, ['keuangan', 'ketua_tim_keuangan'], true)) {
-                    $roleToken = 'ketua_tim_keuangan';
-                }
-
-                $recipients = $db->exec(
-                    "SELECT id_user, nama_user, no_hp
-                     FROM tb_arsipuser
-                     WHERE no_hp IS NOT NULL AND no_hp != ''
-                       AND FIND_IN_SET(?, REPLACE(REPLACE(COALESCE(si_opti, ''), ', ', ','), ' ,', ',')) > 0
-                     LIMIT 2",
-                    [1 => $roleToken]
-                ) ?: [];
+                $createdByExcl = !empty($data['created_by']) ? (int)$data['created_by'] : 0;
+                $recipients = self::resolveRoleRecipients($db, $targetRole, $targetLayanan, true, 2, $createdByExcl);
             }
         } catch (\Throwable $e) {
             return false;
