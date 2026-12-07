@@ -110,6 +110,37 @@
     .pp-root .pp-rte.dpk-rte.ro .pp-rte-body { background: #f8fafc; color: #475569; cursor: default; }
     .pp-root .pp-rte.dpk-rte.ro .pp-rte-bar { opacity: .5; pointer-events: none; }
     .pp-root .pp-rte.dpk-rte .pp-rte-bar button.on { background: #0f172a; color: #fff; border-color: #0f172a; }
+    /* Toolbar editor poin: gaya editor PO */
+    .pp-root .pp-rte.dpk-rte .dpk-po-bar { align-items: center; gap: 4px; padding: .35rem .5rem; }
+    .pp-root .pp-rte.dpk-rte .dpk-po-bar button { min-width: 28px; height: 26px; font-size: .775rem; font-weight: 600; color: #475569; border: 1px solid transparent; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+    .pp-root .pp-rte.dpk-rte .dpk-po-bar button:hover { background: #e2e8f0; color: #0f172a; border-color: #cbd5e1; }
+    .pp-root .pp-rte.dpk-rte .dpk-po-bar .dpk-numw { display: inline-flex; align-items: center; }
+    .pp-root .pp-rte.dpk-rte .dpk-po-bar .dpk-numw button.dpk-dd { min-width: 16px; padding: 0 2px; }
+    .pp-root .pp-rte.dpk-rte .dpk-po-bar .dpk-dd i, .pp-root .pp-rte.dpk-rte .dpk-po-bar .dpk-fsb i { font-size: .62rem; }
+    .pp-root .pp-rte.dpk-rte .dpk-po-bar .dpk-fsb { min-width: 64px; justify-content: space-between; padding: 0 .45rem; }
+    .dpk-menu { position: fixed; z-index: 2100; display: none; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px; box-shadow: 0 12px 30px rgba(15, 23, 42, .14); }
+    .dpk-menu.open { display: block; }
+    .dpk-menu.num { width: 254px; }
+    .dpk-menu .j { font-size: .68rem; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: .04em; margin: 0 2px 8px; }
+    .dpk-menu .g { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+    .dpk-menu .g button { border: 1px solid #e2e8f0; background: #fff; border-radius: 8px; padding: 7px 4px; font: inherit; font-size: .76rem; color: #334155; cursor: pointer; }
+    .dpk-menu .g button:hover, .dpk-menu .g button.sel { border-color: #1e293b; background: #f1f5f9; }
+    .dpk-menu.fs { width: 150px; padding: 4px; max-height: 300px; overflow: auto; }
+    .dpk-menu.fs button { display: flex; align-items: center; justify-content: space-between; width: 100%; border: 0; background: transparent; padding: 6px 9px; border-radius: 6px; font: inherit; font-size: .8rem; cursor: pointer; }
+    .dpk-menu.fs button:hover { background: #f1f5f9; }
+    .dpk-menu.fs button.sel { background: #e0e7ff; color: #1d4ed8; }
+    .dpk-menu.fs small { color: #94a3b8; }
+    /* paragraf tanpa nomor (penomoran dimatikan): rata kiri, tidak menambah hitungan nomor */
+    .pp-root .pp-rte.dpk-rte .pp-rte-body.dpk-num > div[data-t="p"], .pp-root .pp-rte.dpk-rte .pp-rte-body.dpk-num > div:not([data-t]) { padding-left: 0; counter-increment: none; counter-reset: none; }
+    .pp-root .pp-rte.dpk-rte .pp-rte-body.dpk-num > div[data-t="p"]::before, .pp-root .pp-rte.dpk-rte .pp-rte-body.dpk-num > div:not([data-t])::before { content: none; }
+    /* ukuran huruf editor poin = ukuran dokumen (12 pt) supaya angka pt di toolbar jujur */
+    .pp-root .pp-rte.dpk-rte .pp-rte-body.dpk-num { font-size: 12pt; }
+    /* format penomoran poin utama (pilihan di menu penomoran) */
+    .pp-root .pp-rte.dpk-rte .pp-rte-body.dpk-num[data-fmt="1"] > div[data-t="n"]:not(:has(> br:only-child))::before { content: counter(poin) '.'; }
+    .pp-root .pp-rte.dpk-rte .pp-rte-body.dpk-num[data-fmt="a"] > div[data-t="n"]:not(:has(> br:only-child))::before { content: counter(poin, lower-alpha) '.'; }
+    .pp-root .pp-rte.dpk-rte .pp-rte-body.dpk-num[data-fmt="A"] > div[data-t="n"]:not(:has(> br:only-child))::before { content: counter(poin, upper-alpha) '.'; }
+    .pp-root .pp-rte.dpk-rte .pp-rte-body.dpk-num[data-fmt="i"] > div[data-t="n"]:not(:has(> br:only-child))::before { content: counter(poin, lower-roman) '.'; }
+    .pp-root .pp-rte.dpk-rte .pp-rte-body.dpk-num[data-fmt="I"] > div[data-t="n"]:not(:has(> br:only-child))::before { content: counter(poin, upper-roman) '.'; }
     .dpk-fr { display: inline-flex; align-items: center; gap: 10px; }
     .dpk-fl .dpk-un { padding: 0 2px; }
     .dpk-un { border: 0; background: none; color: #1e293b; font-size: .74rem; font-weight: 600; padding: .55rem 2px; white-space: nowrap; text-decoration: underline; cursor: pointer; }
@@ -120,6 +151,8 @@
     .dpk-cek.bad { color: #b91c1c; }
     .dpk-cek.ok { color: #15803d; }
     .dpk-cek.wait { color: #94a3b8; font-weight: 500; }
+    .dpk-cek .dpk-saran { color: #475569; font-weight: 500; margin-top: 2px; }
+    .dpk-cek .dpk-saran.w { color: #92400e; font-size: .76rem; margin-top: 4px; }
     .dpk-chk { display: flex; align-items: center; gap: 8px; font-size: .875rem; cursor: pointer; margin: 0; }
     .dpk-chk input { accent-color: #1e293b; margin: 0; }
     .dpk-derived { background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px; padding: 8px 12px; font-size: .78rem; color: #475569; }
@@ -372,6 +405,8 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
         <div class="dpk-toast" id="dpkToast" role="status"></div>
     </div>
     
+    <include href="petunjuk_operasional/_penandatangan.html" />
+
     <script>
     (function () {
         var BASE = '{{ @BASE }}';
@@ -397,20 +432,31 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
            Nilai tersimpan = teks biasa kalau tanpa format, atau HTML sederhana: satu <div> per baris dengan <b> <i> <u>.
            Aturan yang sama dipakai di server (PksDocx::kanonik), jadi hasil Word sama dengan pratinjau. */
         var RT_TAG = /<\/?(?:b|i|u|div|p|br|strong|em|span|font|ul|ol|li)\b/i;
-        function rtParse(v) {
+        /* Ukuran huruf (pt) dari atribut style; px dikonversi (1 px = 0,75 pt). 0 = ukuran normal dokumen. */
+        function rtUkuranDari(st) {
+            var m = /font-size\s*:\s*([0-9.]+)\s*(pt|px)/.exec(st || '');
+            if (!m) { return 0; }
+            var x = parseFloat(m[1]) * (m[2] === 'px' ? 0.75 : 1);
+            if (!(x >= 6 && x <= 72)) { return 0; }
+            return Math.round(x * 2) / 2;
+        }
+        var FORMAT_NOMOR = ['1', 'a', 'A', 'i', 'I'];   // '' = bawaan "(1)"
+        /* editor = true: isi dibaca dari kotak editor poin, di mana baris TANPA data-t = paragraf biasa (p, hasil ngetik atau tempel).
+           Nilai tersimpan tetap memakai aturan lama: tanpa data-t = poin bernomor (n), supaya dokumen lama tidak berubah. */
+        function rtParse(v, editor) {
             v = String(v == null ? '' : v);
-            var lines = [], cur = null, tpNow = 'n';
+            var lines = [], cur = null, tpNow = editor ? 'p' : 'n', fmNow = '', fmtAda = '';
             function ambil() { if (!cur) { cur = []; cur.tp = tpNow; lines.push(cur); } return cur; }
             if (!RT_TAG.test(v)) {
-                v.split(/\r?\n/).forEach(function (l) { var a0 = [{ t: l, b: 0, i: 0, u: 0 }]; a0.tp = 'n'; lines.push(a0); });
+                v.split(/\r?\n/).forEach(function (l) { var a0 = [{ t: l, b: 0, i: 0, u: 0, z: 0 }]; a0.tp = editor ? 'p' : 'n'; lines.push(a0); });
             } else {
                 var doc = new DOMParser().parseFromString('<body>' + v + '</body>', 'text/html');
-                (function jalan(node, b, i, u) {
+                (function jalan(node, b, i, u, z) {
                     for (var k = 0; k < node.childNodes.length; k++) {
                         var c = node.childNodes[k];
                         if (c.nodeType === 3) {
-                            var t = c.nodeValue.replace(/\u00a0/g, ' ').replace(/[\r\n\t]+/g, ' ');
-                            if (t !== '') { ambil().push({ t: t, b: b, i: i, u: u }); }
+                            var t = c.nodeValue.replace(/ /g, ' ').replace(/[\r\n\t]+/g, ' ');
+                            if (t !== '') { ambil().push({ t: t, b: b, i: i, u: u, z: z }); }
                             continue;
                         }
                         if (c.nodeType !== 1) { continue; }
@@ -419,41 +465,45 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
                         if (tag === 'br') { ambil(); cur = null; continue; }
                         if (/^(div|p|li|ul|ol)$/.test(tag)) {
                             cur = null;
-                            var simpanTp = tpNow, dt = (c.getAttribute('data-t') || '').toLowerCase();
-                            if (dt === 'a' || dt === 'b' || dt === 'n') { tpNow = dt; }
+                            var simpanTp = tpNow, simpanFm = fmNow, dt = (c.getAttribute('data-t') || '').toLowerCase(), df = c.getAttribute('data-f') || '';
+                            if (FORMAT_NOMOR.indexOf(df) >= 0) { fmNow = df; if (!fmtAda) { fmtAda = df; } }
+                            if (dt === 'a' || dt === 'b' || dt === 'n' || dt === 'p') { tpNow = dt; }
+                            else if (editor && (tag === 'div' || tag === 'p')) { tpNow = 'p'; }
                             else if (tag === 'ul') { tpNow = 'b'; }
                             else if (tag === 'ol') { tpNow = (/^a/.test((c.getAttribute('type') || '').toLowerCase()) || /lower-alpha/.test((c.getAttribute('style') || '').toLowerCase())) ? 'a' : 'n'; }
-                            jalan(c, b, i, u);
-                            tpNow = simpanTp; cur = null; continue;
+                            jalan(c, b, i, u, z);
+                            tpNow = simpanTp; fmNow = simpanFm; cur = null; continue;
                         }
-                        var nb = b, ni = i, nu = u, st = (c.getAttribute('style') || '').toLowerCase();
+                        var nb = b, ni = i, nu = u, nz = z, st = (c.getAttribute('style') || '').toLowerCase();
                         if (tag === 'b' || tag === 'strong') { nb = 1; }
                         if (tag === 'i' || tag === 'em') { ni = 1; }
                         if (tag === 'u') { nu = 1; }
                         if (/font-weight\s*:\s*(bold|[6-9]00)/.test(st)) { nb = 1; }
                         if (/font-style\s*:\s*italic/.test(st)) { ni = 1; }
                         if (/text-decoration[^;]*underline/.test(st)) { nu = 1; }
-                        jalan(c, nb, ni, nu);
+                        var zz = rtUkuranDari(st); if (zz) { nz = zz; }
+                        jalan(c, nb, ni, nu, nz);
                     }
-                })(doc.body, 0, 0, 0);
+                })(doc.body, 0, 0, 0, 0);
             }
             var hasil = lines.map(function (runs) {
                 var g = [];
                 runs.forEach(function (r) {
                     if (r.t === '') { return; }
                     var l = g[g.length - 1];
-                    if (l && l.b === r.b && l.i === r.i && l.u === r.u) { l.t += r.t; } else { g.push({ t: r.t, b: r.b, i: r.i, u: r.u }); }
+                    if (l && l.b === r.b && l.i === r.i && l.u === r.u && l.z === r.z) { l.t += r.t; } else { g.push({ t: r.t, b: r.b, i: r.i, u: r.u, z: r.z }); }
                 });
                 if (g.length) {
                     g[0].t = g[0].t.replace(/^\s+/, '');
                     g[g.length - 1].t = g[g.length - 1].t.replace(/\s+$/, '');
                     g = g.filter(function (r) { return r.t !== ''; });
                 }
-                g.tp = (runs.tp === 'a' || runs.tp === 'b') ? runs.tp : 'n';
+                g.tp = (runs.tp === 'a' || runs.tp === 'b' || runs.tp === 'p') ? runs.tp : 'n';
                 return g;
             });
             while (hasil.length && !rtTeksBaris(hasil[0])) { hasil.shift(); }
             while (hasil.length && !rtTeksBaris(hasil[hasil.length - 1])) { hasil.pop(); }
+            hasil.fmt = fmtAda;
             return hasil;
         }
         function rtTeksBaris(runs) { return runs.map(function (r) { return r.t; }).join('').trim(); }
@@ -463,37 +513,46 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
                 if (r.u) { x = '<u>' + x + '</u>'; }
                 if (r.i) { x = '<i>' + x + '</i>'; }
                 if (r.b) { x = '<b>' + x + '</b>'; }
+                if (r.z) { x = '<span style="font-size:' + r.z + 'pt">' + x + '</span>'; }
                 return x;
             }).join('');
         }
         function rtTeks(v) { return rtParse(v).map(rtTeksBaris).join('\n'); }
-        function rtSimpan(v) {
-            var lines = rtParse(v);
+        /* fmt: format penomoran poin utama ('' = bawaan "(1)"; 1 a A i I). Dipakai editor poin; kalau tidak diberikan, ikut yang ada di nilai. */
+        function rtSimpan(v, fmt, editor) {
+            var lines = rtParse(v, editor);
             if (!lines.length) { return ''; }
-            var gaya = false;
-            lines.forEach(function (l) { if (l.tp && l.tp !== 'n') { gaya = true; } l.forEach(function (r) { if (r.b || r.i || r.u) { gaya = true; } }); });
+            var f = (fmt === undefined || fmt === null) ? lines.fmt : fmt;
+            if (FORMAT_NOMOR.indexOf(f) < 0) { f = ''; }
+            var gaya = !!f;
+            lines.forEach(function (l) { if (l.tp && l.tp !== 'n') { gaya = true; } l.forEach(function (r) { if (r.b || r.i || r.u || r.z) { gaya = true; } }); });
             var teks = lines.map(rtTeksBaris).join('\n');
             if (!gaya && !RT_TAG.test(teks)) { return teks; }
-            return lines.map(function (l) { return '<div' + rtAtr(l) + '>' + (rtBarisHtml(l) || '<br>') + '</div>'; }).join('');
+            return lines.map(function (l) { return '<div' + rtAtr(l) + (f ? ' data-f="' + f + '"' : '') + '>' + (rtBarisHtml(l) || '<br>') + '</div>'; }).join('');
         }
-        function rtAtr(l) { return (l.tp === 'a' || l.tp === 'b') ? ' data-t="' + l.tp + '"' : ''; }
-        function rtEditor(v) { return rtParse(v).map(function (l) { return '<div' + rtAtr(l) + '>' + (rtBarisHtml(l) || '<br>') + '</div>'; }).join(''); }
+        function rtAtr(l) { return (l.tp === 'a' || l.tp === 'b' || l.tp === 'p') ? ' data-t="' + l.tp + '"' : ''; }
+        /* Isi untuk kotak editor: setiap baris membawa jenisnya secara eksplisit (poin bernomor = data-t="n"), baris baru hasil ngetik tanpa atribut = paragraf biasa. */
+        function rtEditor(v) { return rtParse(v).map(function (l) { return '<div data-t="' + (l.tp || 'n') + '">' + (rtBarisHtml(l) || '<br>') + '</div>'; }).join(''); }
         function rtInline(v) { return rtParse(v).map(rtBarisHtml).join('<br>'); }
         function rtPoin(v) { return rtParse(v).filter(function (l) { return rtTeksBaris(l) !== ''; }).map(rtBarisHtml); }
+        function rtLabelNomor(n, fmt) {
+            if (!fmt) { return '(' + n + ')'; }
+            if (fmt === '1') { return n + '.'; }
+            if (fmt === 'a' || fmt === 'A') { var h = ''; for (var x = n; x > 0; x = Math.floor((x - 1) / 26)) { h = String.fromCharCode(97 + ((x - 1) % 26)) + h; } return (fmt === 'A' ? h.toUpperCase() : h) + '.'; }
+            var R = [[1000, 'm'], [900, 'cm'], [500, 'd'], [400, 'cd'], [100, 'c'], [90, 'xc'], [50, 'l'], [40, 'xl'], [10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i']], r = '', q = n;
+            R.forEach(function (p) { while (q >= p[0]) { r += p[1]; q -= p[0]; } });
+            return (fmt === 'I' ? r.toUpperCase() : r) + '.';
+        }
         function rtPoinT(v) { return rtParse(v).filter(function (l) { return rtTeksBaris(l) !== ''; }).map(function (l) { return { h: rtBarisHtml(l), t: l.tp || 'n' }; }); }
-        /* Toolbar editor poin (Ruang lingkup): sama dengan editor PO untuk B/I/U dan daftar, tetapi tiap tombol ikut ke pratinjau dan dokumen Word. */
-        var RT_BAR_LIST = '<div class="pp-rte-bar">' +
-            '<button type="button" tabindex="-1" data-rt="bold" title="Tebal (Ctrl+B)"><b>B</b></button>' +
-            '<button type="button" tabindex="-1" data-rt="italic" title="Miring (Ctrl+I)"><i>I</i></button>' +
-            '<button type="button" tabindex="-1" data-rt="underline" title="Garis bawah (Ctrl+U)"><u>U</u></button><span class="sep"></span>' +
-            '<button type="button" tabindex="-1" data-rt="list-n" title="Penomoran angka (1) (2) (3): poin utama"><i class="bi bi-list-ol"></i></button>' +
-            '<button type="button" tabindex="-1" data-rt="list-a" title="Penomoran huruf (a. b. c.): sub-poin"><span style="font-weight:700;font-size:.78rem;">a.</span></button>' +
-            '<button type="button" tabindex="-1" data-rt="list-b" title="Bullet: sub-poin"><i class="bi bi-list-ul"></i></button>' +
-            '<button type="button" tabindex="-1" data-rt="outdent" title="Naikkan jadi poin utama (Shift+Tab)"><i class="bi bi-text-indent-right"></i></button>' +
-            '<button type="button" tabindex="-1" data-rt="indent" title="Turunkan jadi sub-poin (Tab)"><i class="bi bi-text-indent-left"></i></button><span class="sep"></span>' +
-            '<button type="button" tabindex="-1" data-rt="undo" title="Urungkan"><i class="bi bi-arrow-counterclockwise"></i></button>' +
-            '<button type="button" tabindex="-1" data-rt="redo" title="Ulangi"><i class="bi bi-arrow-clockwise"></i></button><span class="sep"></span>' +
-            '<button type="button" tabindex="-1" data-rt="removeFormat" title="Hapus format"><i class="bi bi-eraser"></i></button></div>';
+        /* Toolbar editor poin (Ruang lingkup): disamakan dengan editor Ruang Lingkup di PO (tanpa tabel). Penomoran + pilihan format, bullet, jorok / hapus jorok, ukuran huruf.
+           Di PKS "jorok" = turun / naik tingkat poin (poin utama > sub-poin huruf > sub-poin bullet). Semuanya ikut ke pratinjau dan dokumen Word. */
+        var RT_BAR_LIST = '<div class="pp-rte-bar dpk-po-bar">' +
+            '<span class="dpk-numw"><button type="button" tabindex="-1" data-rt="numMain" title="Penomoran poin utama (klik lagi untuk mematikan)"><i class="bi bi-list-ol"></i></button>' +
+            '<button type="button" tabindex="-1" data-rt="numToggle" class="dpk-dd" title="Pilih format penomoran"><i class="bi bi-chevron-down"></i></button></span>' +
+            '<button type="button" tabindex="-1" data-rt="list-b" title="Daftar bullet (klik lagi untuk mematikan)"><i class="bi bi-list-ul"></i></button>' +
+            '<button type="button" tabindex="-1" data-rt="indent" title="Jorok: turunkan satu tingkat (Tab)"><i class="bi bi-text-indent-left"></i></button>' +
+            '<button type="button" tabindex="-1" data-rt="outdent" title="Hapus jorokan: naikkan satu tingkat (Shift+Tab)"><i class="bi bi-text-indent-right"></i></button><span class="sep"></span>' +
+            '<button type="button" tabindex="-1" data-rt="fsToggle" class="dpk-fsb" title="Ukuran huruf"><span class="dpk-fsv">12 pt</span><i class="bi bi-chevron-down"></i></button></div>';
         var RT_BAR = '<div class="pp-rte-bar">' +
             '<button type="button" tabindex="-1" data-rt="bold" title="Tebal (Ctrl+B)"><b>B</b></button>' +
             '<button type="button" tabindex="-1" data-rt="italic" title="Miring (Ctrl+I)"><i>I</i></button>' +
@@ -503,6 +562,9 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
             '<button type="button" tabindex="-1" data-rt="removeFormat" title="Hapus format"><i class="bi bi-eraser"></i></button></div>';
         function rtPerintah(host, cmd) {
             host.focus();
+            if (cmd === 'numMain') { if (host.classList.contains('dpk-num')) { rtJenisBaris(host, 'num-toggle'); } return; }
+            if (cmd === 'numToggle') { rtBukaMenu('num', host); return; }
+            if (cmd === 'fsToggle') { rtBukaMenu('fs', host); return; }
             if (/^(list-[nab]|indent|outdent)$/.test(cmd)) { if (host.classList.contains('dpk-num')) { rtJenisBaris(host, cmd); } return; }
             document.execCommand(cmd, false, null);
         }
@@ -519,26 +581,120 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
                 Array.prototype.forEach.call(host.children, function (d) { if (r.intersectsNode(d)) { baris.push(d); } });
             }
             var tujuan = (cmd === 'list-a') ? 'a' : ((cmd === 'list-b') ? 'b' : '');
-            var semuaIni = !!tujuan && baris.length > 0 && baris.every(function (d) { return (d.getAttribute('data-t') || 'n') === tujuan; });
+            var semuaIni = !!tujuan && baris.length > 0 && baris.every(function (d) { return (d.getAttribute('data-t') || 'p') === tujuan; });
+            /* penomoran ditekan lagi (semua baris yang dipilih sudah poin utama) = penomoran dimatikan: paragraf biasa tanpa nomor (p) */
+            var semuaNomor = cmd === 'num-toggle' && baris.length > 0 && baris.every(function (d) { return (d.getAttribute('data-t') || 'p') === 'n'; });
             baris.forEach(function (d) {
-                var t = d.getAttribute('data-t') || 'n', baru = t;
-                if (cmd === 'list-n' || cmd === 'outdent') { baru = 'n'; }
-                else if (tujuan) { baru = semuaIni ? 'n' : tujuan; }
-                else if (cmd === 'indent') { baru = (t === 'n') ? 'a' : t; }
-                if (baru === 'n') { d.removeAttribute('data-t'); } else { d.setAttribute('data-t', baru); }
+                var t = d.getAttribute('data-t') || 'p', baru = t;
+                if (cmd === 'list-n') { baru = 'n'; }
+                else if (cmd === 'num-toggle') { baru = semuaNomor ? 'p' : 'n'; }
+                else if (cmd === 'outdent') { baru = (t === 'b') ? 'a' : (t === 'a' ? 'n' : t); }
+                else if (tujuan) { baru = semuaIni ? 'p' : tujuan; }
+                else if (cmd === 'indent') { baru = (t === 'n') ? 'a' : (t === 'a' ? 'b' : t); }
+                d.setAttribute('data-t', baru);
             });
             host.dispatchEvent(new Event('input', { bubbles: true }));
             tandaiTombolJenis();
         }
+        /* ---------- Menu penomoran (format) dan ukuran huruf, mengikuti editor PO ---------- */
+        var UKURAN_HURUF = [8, 9, 10, 11, 12, 14, 16, 18, 20], UKURAN_BAWAAN = 12;
+        var NOMOR_PILIHAN = [['', '(1) (2) (3)'], ['1', '1. 2. 3.'], ['a', 'a. b. c.'], ['A', 'A. B. C.'], ['i', 'i. ii. iii.'], ['I', 'I. II. III.']];
+        var menuHost = null;
+        function rtMenuEl(jenis) {
+            var id = 'dpkMenu_' + jenis, m = document.getElementById(id);
+            if (m) { return m; }
+            m = document.createElement('div'); m.id = id; m.className = 'dpk-menu ' + jenis;
+            if (jenis === 'num') {
+                m.innerHTML = '<div class="j">Format penomoran poin utama</div><div class="g">' + NOMOR_PILIHAN.map(function (x) { return '<button type="button" data-nomor="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
+            } else {
+                m.innerHTML = '<button type="button" data-fs="0">Normal <small>' + UKURAN_BAWAAN + ' pt</small></button>' + UKURAN_HURUF.map(function (u) { return '<button type="button" data-fs="' + u + '">' + u + ' pt</button>'; }).join('');
+            }
+            m.addEventListener('mousedown', function (e) { e.preventDefault(); });
+            document.body.appendChild(m);
+            return m;
+        }
+        function rtTutupMenu() { document.querySelectorAll('.dpk-menu.open').forEach(function (m) { m.classList.remove('open'); }); }
+        function rtBukaMenu(jenis, host) {
+            var m = rtMenuEl(jenis), buka = !m.classList.contains('open');
+            rtTutupMenu();
+            if (!buka) { return; }
+            menuHost = host;
+            var w = host.closest('.dpk-rte'), t = w.querySelector(jenis === 'num' ? '[data-rt="numToggle"]' : '[data-rt="fsToggle"]'), r = t.getBoundingClientRect();
+            m.style.left = Math.max(8, Math.min(r.left, window.innerWidth - (jenis === 'num' ? 262 : 162))) + 'px';
+            m.style.top = (r.bottom + 4) + 'px';
+            var cur = jenis === 'num' ? (host.getAttribute('data-fmt') || '') : String(rtUkuranSaatIni(host) || UKURAN_BAWAAN);
+            Array.prototype.forEach.call(m.querySelectorAll('button'), function (b) {
+                var v = jenis === 'num' ? b.getAttribute('data-nomor') : b.getAttribute('data-fs');
+                b.classList.toggle('sel', v === cur);
+            });
+            m.classList.add('open');
+        }
+        function rtUkuranSaatIni(host) {
+            var sel = window.getSelection(), n = sel && sel.anchorNode ? sel.anchorNode : null;
+            if (!n || !host.contains(n)) { return 0; }
+            if (n.nodeType === 3) { n = n.parentNode; }
+            var px = parseFloat(window.getComputedStyle(n).fontSize);
+            return px ? Math.round(px * 3 / 4) : 0;
+        }
+        /* Terapkan format penomoran ke poin utama (satu format untuk seluruh daftar); baris yang dipilih dijadikan poin utama. */
+        function rtPilihNomor(host, fmt) {
+            host.setAttribute('data-fmt', fmt);
+            rtJenisBaris(host, 'list-n');
+        }
+        /* Terapkan ukuran huruf ke teks yang dipilih (tanpa pilihan: ke seluruh baris tempat kursor berada). pt = 0 -> ukuran normal. */
+        function rtTerapkanUkuran(host, pt) {
+            host.focus();
+            rapikanBarisNomor(host);
+            var sel = window.getSelection();
+            if (!sel.rangeCount || !host.contains(sel.anchorNode)) { return; }
+            var r0 = sel.getRangeAt(0), seluruhBaris = null;
+            if (r0.collapsed) {
+                var d = r0.startContainer; while (d && d.parentNode !== host) { d = d.parentNode; }
+                if (!d || d.nodeType !== 1 || (d.textContent || '') === '') { return; }
+                var rr = document.createRange(); rr.selectNodeContents(d); sel.removeAllRanges(); sel.addRange(rr); seluruhBaris = d;
+            }
+            try { document.execCommand('styleWithCSS', false, false); } catch (x) {}
+            document.execCommand('fontSize', false, '7');
+            var fonts = Array.prototype.slice.call(host.querySelectorAll('font[size="7"]')), baru = [];
+            fonts.forEach(function (f) {
+                Array.prototype.forEach.call(f.querySelectorAll('span[style*="font-size"]'), function (sp) {
+                    sp.style.fontSize = '';
+                    if (!sp.getAttribute('style')) { while (sp.firstChild) { sp.parentNode.insertBefore(sp.firstChild, sp); } sp.parentNode.removeChild(sp); }
+                });
+                if (pt > 0) {
+                    var sp2 = document.createElement('span'); sp2.style.fontSize = pt + 'pt';
+                    while (f.firstChild) { sp2.appendChild(f.firstChild); }
+                    f.parentNode.replaceChild(sp2, f); baru.push(sp2);
+                } else {
+                    var first = f.firstChild, last = f.lastChild;
+                    while (f.firstChild) { f.parentNode.insertBefore(f.firstChild, f); }
+                    f.parentNode.removeChild(f);
+                    if (first) { baru.push(first); } if (last && last !== first) { baru.push(last); }
+                }
+            });
+            try {
+                var rg = document.createRange();
+                if (baru.length) { rg.setStartBefore(baru[0]); rg.setEndAfter(baru[baru.length - 1]); sel.removeAllRanges(); sel.addRange(rg); }
+                if (seluruhBaris) { sel.collapseToEnd(); }
+            } catch (x) {}
+            host.dispatchEvent(new Event('input', { bubbles: true }));
+        }
         function tandaiTombolJenis() {
-            document.querySelectorAll('.dpk-rte .pp-rte-bar button[data-rt^="list-"].on').forEach(function (x) { x.classList.remove('on'); });
+            document.querySelectorAll('.dpk-rte .pp-rte-bar button[data-rt^="list-"].on, .dpk-rte .pp-rte-bar button[data-rt="numMain"].on').forEach(function (x) { x.classList.remove('on'); });
             var sel = window.getSelection(), n = sel && sel.anchorNode ? sel.anchorNode : null;
             var h = n ? (n.nodeType === 1 ? n : n.parentNode).closest('.pp-rte-body.dpk-num') : null;
             if (!h || n === h) { return; }
             var d = n; while (d && d.parentNode !== h) { d = d.parentNode; }
             if (!d || d.nodeType !== 1) { return; }
-            var t = d.getAttribute('data-t') || 'n';
-            var b = h.closest('.dpk-rte').querySelector('[data-rt="list-' + t + '"]'); if (b) { b.classList.add('on'); }
+            var t = d.getAttribute('data-t') || 'p';
+            var rte = h.closest('.dpk-rte');
+            var b = rte.querySelector('[data-rt="' + (t === 'n' ? 'numMain' : 'list-' + t) + '"]'); if (b) { b.classList.add('on'); }
+        }
+        function tampilUkuranToolbar() {
+            var sel = window.getSelection(), n = sel && sel.anchorNode ? (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentNode) : null;
+            var h = n && n.closest ? n.closest('.pp-rte-body.dpk-num') : null;
+            if (!h) { return; }
+            var v = h.closest('.dpk-rte').querySelector('.dpk-fsv'); if (v) { v.textContent = (rtUkuranSaatIni(h) || UKURAN_BAWAAN) + ' pt'; }
         }
     
         var SATUAN = ['', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'delapan', 'sembilan', 'sepuluh', 'sebelas'];
@@ -584,7 +740,7 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
             { id: 'ttdJabatan', sec: 'pihak1', label: 'Jabatan penandatangan', src: 'manual', ph: 'Masukkan jabatan, mis. Direktur Utama', ph2: '' },
             { id: 'logoKlien', sec: 'logo', label: 'Logo perusahaan', src: 'manual', type: 'logo' },
             { id: 'judul', sec: 'tugas', label: 'Judul pekerjaan', src: 'db', type: 'textarea', rich: true, ph: 'Masukkan judul pekerjaan', rows: 2, req: true, ph2: '.........................................' },
-            { id: 'ruangLingkup', sec: 'lingkup', label: 'Ruang lingkup (satu poin per baris)', src: 'db', type: 'textarea', rich: true, nomor: true, ph: 'Satu poin per baris, tekan Enter untuk poin baru', rows: 5, req: true, ph2: '.....................................................' },
+            { id: 'ruangLingkup', sec: 'lingkup', label: 'Ruang lingkup', src: 'db', type: 'textarea', rich: true, nomor: true, ph: 'Ketik ruang lingkup. Klik tombol penomoran kalau mau dibuat poin bernomor', rows: 5, req: true, ph2: '.....................................................' },
             { id: 'mulai', sec: 'waktu', label: 'Tanggal mulai', src: 'db', type: 'date', req: true, ph2: '..........' },
             { id: 'selesai', sec: 'waktu', label: 'Tanggal selesai', src: 'db', type: 'date', req: true, derived: 'durasi', ph2: '..........' },
             { id: 'biaya', sec: 'biayaS', label: 'Nilai kontrak (Rp)', src: 'db', type: 'money', req: true, hint: 'Nominal penawaran yang disepakati (deal), atau total penerimaan RAB.', derived: 'terbilang', ph2: 'Rp 00.000.000,00 (terbilang)' },
@@ -627,7 +783,7 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
         
         /* ---------- State (dari server) ---------- */
         var poAktif = KONTRAK.po;
-        /* Dibuka di dalam Detail Order (Tahap 9, ?embed=1): selesai -> halaman induk pindah ke Tahap 9 (BAST terbuka); tombol Kembali disembunyikan. */
+        /* Dibuka di dalam Detail Order (Tahap 6, ?embed=1): selesai -> halaman induk tetap di kartu PKS (nomor internal 10); tombol Kembali disembunyikan. */
         var INLINE_HOST = window.KT_INLINE === true;   // dipasang langsung di Detail Order oleh halaman induk (tanpa iframe)
         var DALAM_DETAIL = INLINE_HOST || document.documentElement.classList.contains('dpk-dlm');
         var BATAS_SPLIT = (DALAM_DETAIL && !INLINE_HOST) ? 992 : 1200;   // lebar minimal agar form dan pratinjau berdampingan (di bingkai iframe Detail Order mulai 992px)
@@ -645,14 +801,7 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
         var HUMAS = KONTRAK.humas || [];                // Tim Humas (tb_arsipuser): pilihan UP Pihak Kedua; kosong = isian biasa            // master penandatangan (yang 'show'); kosong = Kepala diisi manual
         var status = KONTRAK.status;                 // 'baru' | 'draft' | 'selesai'
         var unlocked = {};
-        /* isian "Dari PO" yang kosong di database langsung terbuka untuk diisi, tanpa perlu klik Ubah */
-        var bebas = {};
-        FIELDS.forEach(function (f) {
-            if (f.src !== 'db') { return; }
-            var x = dbv[f.id];
-            var kosong = f.type === 'money' ? !(x > 0) : (f.rich ? rtTeks(x).trim() === '' : String(x == null ? '' : x).trim() === '');
-            if (kosong) { bebas[f.id] = true; }
-        });
+        var bebas = {};   // (tidak dipakai lagi: isian ex-"Dari PO" selalu terbuka)
         var logoSrc = KONTRAK.logoUrl || '';         // URL logo tersimpan, atau data URL logo baru yang dipilih
         var logoFile = null;                         // File baru yang belum disimpan
         var hapusLogoFlag = false;
@@ -712,8 +861,9 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
 
         function fieldHtml(f) {
             if (f.id === 'kedUpNama' && HUMAS.length) { return pilihUpHtml(); }
+            if (f.id === 'kepalaNama' || f.id === 'kepalaJabatan') { return ''; }   // dipilih lewat komponen penandatangan (pilihKepalaHtml)
             var pilih = f.src === 'master';                       // Kepala: dipilih dari master, tanpa tombol Ubah
-            var locked = pilih ? PEJABAT.length > 0 : f.src !== 'manual';
+            var locked = pilih ? PEJABAT.length > 0 : (f.src !== 'manual' && f.src !== 'db');   // isian ex-"Dari PO" langsung bisa diketik, tanpa kunci/Ubah
             var ubah = locked && !pilih;
             var s = SRC_LABEL[f.src];
             var idn = 'dpk_' + f.id;
@@ -724,7 +874,7 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
                 kontrol = '<label class="dpk-chk"><input type="checkbox" class="form-check-input" id="' + idn + '" data-fid="' + f.id + '"' + (vals[f.id] ? ' checked' : '') + '>Ya, klien menyiapkan sampel</label>';
             } else if (f.rich) {
                 kontrol = '<div class="dpk-fin"><div class="pp-rte dpk-rte' + (locked ? ' ro' : '') + '" id="dpk_rte_' + f.id + '">' + (f.nomor ? RT_BAR_LIST : RT_BAR) +
-                    '<div class="pp-rte-body' + (f.nomor ? ' dpk-num' : '') + '" id="' + idn + '" data-fid="' + f.id + '" data-rich="1" contenteditable="' + (locked ? 'false' : 'true') + '" spellcheck="true" role="textbox" aria-multiline="true" aria-label="' + esc(f.label) +
+                    '<div class="pp-rte-body' + (f.nomor ? ' dpk-num' : '') + '" id="' + idn + '" data-fid="' + f.id + '" data-rich="1"' + (f.nomor ? ' data-fmt="' + (rtParse(vals[f.id]).fmt || '') + '"' : '') + ' contenteditable="' + (locked ? 'false' : 'true') + '" spellcheck="true" role="textbox" aria-multiline="true" aria-label="' + esc(f.label) +
                     '" data-placeholder="' + esc(f.ph || '') + '" style="min-height:' + ((f.rows || 2) > 2 ? 130 : 76) + 'px">' + rtEditor(vals[f.id]) + '</div></div>' +
                     '</div>';
             } else if (f.type === 'textarea') {
@@ -736,7 +886,7 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
             var label = '<label class="form-label"' + (f.type === 'logo' ? '' : ' for="' + idn + '"') + '>' + esc(f.label) + (f.req ? wjHtml(f.id) : ((f.type === 'autodate' || f.type === 'check' || f.type === 'logo') ? '' : opsiHtml(f.id))) + '</label>';
             var lebar = (f.type === 'textarea' || f.type === 'logo' || f.type === 'check' || PENUH[f.id]) ? 'col-12' : 'col-12 col-md-6';
             return '<div class="' + lebar + '"><div class="dpk-f" data-ff="' + f.id + '"><div class="dpk-fl">' + label +
-                '<span class="dpk-fr">' + (f.src === 'manual' ? '' : '<span class="dpk-src ' + f.src + '"><i class="bi ' + s[0] + '"></i>' + s[1] + '<span class="dpk-chg" id="dpkChg_' + f.id + '" hidden> diubah</span></span>') + (ubah && f.type !== 'logo' && f.type !== 'autodate' && f.type !== 'check' ? '<button type="button" class="dpk-un" data-un="' + f.id + '">Ubah</button>' : '') + '</span></div>' +
+                '<span class="dpk-fr">' + ((f.src === 'manual' || f.src === 'db') ? '' : '<span class="dpk-src ' + f.src + '"><i class="bi ' + s[0] + '"></i>' + s[1] + '<span class="dpk-chg" id="dpkChg_' + f.id + '" hidden> diubah</span></span>') + (ubah && f.type !== 'logo' && f.type !== 'autodate' && f.type !== 'check' ? '<button type="button" class="dpk-un" data-un="' + f.id + '">Ubah</button>' : '') + '</span></div>' +
                 kontrol + (f.id === 'nomorUrut' ? '<div class="dpk-cek" id="dpkCekUrut" hidden></div>' : '') + (f.hint ? '<div class="dpk-hint">' + esc(f.hint) + '</div>' : '') + '</div></div>' +
                 (f.derived ? '<div class="col-12"><div class="dpk-derived" id="dpkDer_' + f.id + '"></div></div>' : '');
         }
@@ -747,21 +897,31 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
                 '<div class="pp-ro dpk-nomor-box" id="dpk_nomorPks"></div></div></div>';
         }
 
+        /* Pejabat penandatangan Pihak Kedua: komponen pilihan yang sama dengan kolom "Mengetahui" di halaman Buat PO (PoTtd): kotak cari, hanya Kepala dan
+           Kabag Tata Usaha yang tampil, nama + NIP + jabatan terisi otomatis. Nama dan jabatan tetap disimpan di kepalaNama / kepalaJabatan. */
         function pilihKepalaHtml() {
-            if (!PEJABAT.length) {
-                return '<div class="col-12"><div class="dpk-baku" style="margin-bottom:0"><i class="bi bi-info-circle"></i><span>Daftar pejabat dari master penandatangan tidak ditemukan. Isi nama dan jabatan Kepala secara manual.</span></div></div>';
-            }
-            var cocok = -1;
-            var opsi = '<option value="">- Pilih pejabat -</option>';
-            PEJABAT.forEach(function (p, i) {
-                if (p.nama === vals.kepalaNama && p.jabatan === vals.kepalaJabatan) { cocok = i; }
-                opsi += '<option value="' + i + '">' + esc(p.nama) + ' - ' + esc(p.jabatan) + '</option>';
+            return '<div class="col-12"><div class="dpk-f" data-ff="kepalaNama"><div id="dpkTtdKepala"></div></div></div>';
+        }
+        function pasangTtdKepala() {
+            var host = $('dpkTtdKepala');
+            if (!host || !window.PoTtd) { return; }
+            var nip = '', pid = 0;
+            PEJABAT.forEach(function (p) { if (!pid && p.nama === vals.kepalaNama && p.jabatan === vals.kepalaJabatan) { nip = p.nip || ''; pid = p.id || 0; } });
+            var st = PoTtd.baru({ mengetahui: { id: pid, nama: vals.kepalaNama || '', jabatan: vals.kepalaJabatan || '', nip: nip } });
+            PoTtd.mount(host, st, {
+                slots: ['mengetahui'], auto: false,
+                judul_mengetahui: 'Pejabat penandatangan (Kepala)',
+                ket_mengetahui: ' ',
+                onChange: function (slot, s2) {
+                    var m = s2.mengetahui;
+                    vals.kepalaNama = m.nama; vals.kepalaJabatan = m.jabatan;
+                    tandaiUbah();
+                    renderDoc(); updProgress();
+                    kilas('kepalaNama', false);
+                }
             });
-            if (cocok < 0 && vals.kepalaNama) { opsi += '<option value="cur" selected>' + esc(vals.kepalaNama) + ' - ' + esc(vals.kepalaJabatan) + ' (tersimpan)</option>'; }
-            opsi = opsi.replace('<option value="' + cocok + '">', '<option value="' + cocok + '" selected>');
-            return '<div class="col-12"><div class="dpk-f"><div class="dpk-fl"><label class="form-label" for="dpk_pilihKepala">Pejabat penandatangan (Kepala)' + wjHtml('kepala') + '</label>' +
-                '<span class="dpk-src master"><i class="bi bi-person-badge"></i>Master</span></div>' +
-                '<select class="form-select form-select-sm" id="dpk_pilihKepala">' + opsi + '</select></div></div>';
+            var cap = host.querySelector('.ptd-cap b');
+            if (cap) { cap.insertAdjacentHTML('beforeend', wjHtml('kepala')); }
         }
 
         function kepalaKartu(s) {
@@ -772,12 +932,13 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
         }
 
         function renderForm() {
-            var h = '<section class="pp-card" id="dpkInfoCard"><h3><span class="pp-num"><i class="bi bi-clipboard-check"></i></span><span class="pp-ttl"><span class="pp-tt">Informasi PO</span><span class="pp-dsc">Dasar pembuatan PKS (hanya baca)</span></span></h3><div class="pp-body"><div class="row g-2">' +
-                '<div class="col-sm-6"><label class="form-label">Nomor PO</label><div class="pp-ro">' + esc(poAktif.nomor) + '</div></div>' +
-                '<div class="col-sm-6"><label class="form-label">Tanggal Disposisi</label><div class="pp-ro">' + tglPendek(poAktif.disposisi) + '</div></div>' +
-                '<div class="col-12"><label class="form-label">Mitra Industri</label><div class="pp-ro">' + esc(poAktif.mitra) + '</div></div>' +
+            var h = '<section class="pp-card" id="dpkInfoCard"><h3><span class="pp-num"><i class="bi bi-clipboard-check"></i></span><span class="pp-ttl"><span class="pp-tt">Informasi Order</span><span class="pp-dsc">Dasar pembuatan PKS (hanya baca)</span></span></h3><div class="pp-body"><div class="row g-2">' +
+                '<div class="col-sm-6"><label class="form-label">Nomor Order</label><div class="pp-ro">' + esc(poAktif.nomor) + '</div></div>' +
+                '<div class="col-sm-6"><label class="form-label">Nomor Surat Penawaran</label><div class="pp-ro">' + esc(poAktif.nomor_sp || '-') + '</div></div>' +
+                '<div class="col-sm-6"><label class="form-label">Tanggal Penawaran Deal</label><div class="pp-ro">' + tglPendek(poAktif.disposisi) + '</div></div>' +
+                '<div class="col-sm-6"><label class="form-label">Status Penawaran</label><div class="pp-ro">Deal</div></div>' +
+                '<div class="col-sm-6"><label class="form-label">Mitra Industri</label><div class="pp-ro">' + esc(poAktif.mitra) + '</div></div>' +
                 '<div class="col-sm-6"><label class="form-label">Layanan</label><div class="pp-ro">' + esc(poAktif.divisi) + '</div></div>' +
-                '<div class="col-sm-6"><label class="form-label">Status PO</label><div class="pp-ro">Disetujui</div></div>' +
                 '</div></div></section>';
             SECTIONS.forEach(function (s) {
                 // Nomor dan tanggal: urutan sama dengan dua baris NOMOR di dokumen. 1) nomor versi klien (Pihak Pertama), 2) nomor urut PKS + hasil nomor PKS tepat di bawahnya, 3) tanggal
@@ -790,6 +951,7 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
                 }
             });
             $('dpkForm').innerHTML = h;
+            pasangTtdKepala();
             FIELDS.forEach(function (f) { updMeta(f.id); });
             updDerived();
             if (vals.nomorUrut) { cekUrut(); }
@@ -797,7 +959,7 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
 
         function updMeta(fid) {
             var f = F[fid];
-            if (f.src === 'manual') { return; }
+            if (f.src === 'manual' || f.src === 'db') { return; }
             var inp = $('dpk_' + fid), btn = document.querySelector('[data-un="' + fid + '"]'), chg = $('dpkChg_' + fid);
             if (!inp || !btn) { return; }
             var diubah = String(vals[fid]) !== String(dbv[fid]);
@@ -824,12 +986,22 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
             b.disabled = !!(sedangProses || bentrok || sedangCek);
             b.title = bentrok ? 'Nomor urut sudah dipakai. Isi ulang nomor urutnya dulu.' : '';
         }
-        function tulisCek(kelas, teks) {
+        function tulisCek(kelas, teks, saran) {
             var e = $('dpkCekUrut');
             if (!e) { return; }
             e.hidden = !teks;
             e.className = 'dpk-cek ' + kelas;
             e.textContent = teks;
+            if (teks && saran) {   // patokan nomor: teks saja, tanpa saran angka (nomor PKS juga dipakai di luar sistem / offline)
+                var d = document.createElement('div');
+                d.className = 'dpk-saran';
+                d.textContent = saran;
+                e.appendChild(d);
+                var w = document.createElement('div');
+                w.className = 'dpk-saran w';
+                w.textContent = 'Cek dulu nomor PKS offline sebelum memilih nomor baru.';
+                e.appendChild(w);
+            }
         }
         function cekUrut() {
             var u = String(vals.nomorUrut || '');
@@ -838,13 +1010,13 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
             var n = ++cekSeq;
             sedangCek = true; segarkanSelesai();
             tulisCek('wait', 'Memeriksa nomor...');
-            fetch(BASE + '/pks/' + poAktif.id + '/cek-nomor?urut=' + encodeURIComponent(u), { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+            fetch(BASE + '/pks/o/' + poAktif.id + '/cek-nomor?urut=' + encodeURIComponent(u), { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
                 .then(function (r) { return r.json(); })
                 .then(function (j) {
                     if (n !== cekSeq) { return; }
                     sedangCek = false;
                     if (!j || !j.ok) { tulisCek('', ''); segarkanSelesai(); return; }
-                    if (j.bentrok) { urutBentrok = u; tulisCek('bad', j.pesan); }
+                    if (j.bentrok) { urutBentrok = u; tulisCek('bad', j.pesan, j.saran || ''); }
                     else { tulisCek('ok', 'Nomor tersedia: ' + j.nomor); }
                     segarkanSelesai();
                 })
@@ -992,7 +1164,7 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
                 '<p class="c"><b>MENGINGAT</b></p>' +
                 '<p>PIHAK PERTAMA dan PIHAK KEDUA selanjutnya secara bersama-sama disebut PARA PIHAK bersepakat mengadakan Perjanjian Kerja Sama pekerjaan &rdquo;' + judul + '&rdquo;, dengan ketentuan sebagaimana dijelaskan dalam pasal-pasal berikut ini:</p>';
     
-            var poinT = rtPoinT(vals.ruangLingkup);
+            var poinT = rtPoinT(vals.ruangLingkup), fmtRl = rtParse(vals.ruangLingkup).fmt || '';
             var lingkup = poinT.length
                 ? (function () {
                     var k = 0, hrf = 0, o = '';
@@ -1000,7 +1172,8 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
                         var isi = V('ruangLingkup', x.h);
                         if (x.t === 'a') { hrf++; o += li(String.fromCharCode(97 + ((hrf - 1) % 26)) + '.', isi, true); }
                         else if (x.t === 'b') { o += li('&bull;', isi, true); }
-                        else { k++; hrf = 0; o += li('(' + k + ')', isi); }
+                        else if (x.t === 'p') { o += '<div class="dpk-li"><div class="tx">' + isi + '</div></div>'; }
+                        else { k++; hrf = 0; o += li(rtLabelNomor(k, fmtRl), isi); }
                     });
                     return o;
                 })()
@@ -1051,7 +1224,7 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
             var s5 = pasal(10, 'PEMBERITAHUAN') +
                 '<p>Seluruh pemberitahuan atau komunikasi yang dilaksanakan berdasarkan Perjanjian Kerja Sama ini harus dialamatkan ke:</p>' +
                 '<p><b>PIHAK PERTAMA</b><br><b>' + perusahaan + '</b></p>' +
-                '<table class="k">' + kv('', 'UP', V('upNama', T('upNama')) + (String(vals.upJabatan || '').trim() ? '<br>' + V('upJabatan', T('upJabatan')) : '')) + kv('', 'Alamat', V('alamatNotif', T('alamatNotif'))) + kv('', 'Telepon', V('telepon', T('telepon'))) + kv('', 'Whats App', V('whatsapp', T('whatsapp'))) + kv('', 'Email', V('email', T('email'))) + '</table>' +
+                '<table class="k">' + kv('', 'UP', V('upNama', T('upNama')) + (String(vals.upJabatan || '').trim() ? '<br>' + V('upJabatan', T('upJabatan')) : '')) + kv('', 'Alamat', V('alamatNotif', T('alamatNotif'))) + kv('', 'Telepon', V('telepon', T('telepon'))) + (String(vals.whatsapp || '').trim() ? kv('', 'Whats App', V('whatsapp', T('whatsapp'))) : '') + (String(vals.email || '').trim() ? kv('', 'Email', V('email', T('email'))) : '') + '</table>' +
                 '<p><b>PIHAK KEDUA</b><br><b>Balai Besar Standardisasi dan Pelayanan Jasa Industri Selulosa</b></p>' +
                 '<table class="k">' + kv('', 'UP', V('kedUpNama', T('kedUpNama')) + '<br>' + V('kedUpJabatan', T('kedUpJabatan'))) + kv('', 'Alamat', V('kepalaAlamat', T('kepalaAlamat'))) + kv('', 'Telepon', V('kedTelepon', T('kedTelepon'))) + kv('', 'Whats App', V('kedWa', T('kedWa'))) + kv('', 'Email', V('kedEmail', T('kedEmail'))) + '</table>' +
                 pasal(11, 'KETENTUAN UMUM') +
@@ -1160,7 +1333,7 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
             ks.forEach(function (f) {
                 if (!f) { return; }
                 var el = document.querySelector('[data-ff="' + f.id + '"]');
-                if (!el) { var t = (f.id === 'kepalaNama' || f.id === 'kepalaJabatan') ? $('dpk_pilihKepala') : null; el = t && t.closest('.dpk-f'); }
+                if (!el) { var t = (f.id === 'kepalaNama' || f.id === 'kepalaJabatan') ? $('dpkTtdKepala') : null; el = t && t.closest('.dpk-f'); }
                 if (el) { el.classList.remove('dpk-err'); void el.offsetWidth; el.classList.add('dpk-err'); }
             });
         }
@@ -1301,7 +1474,7 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
             sedangAmbilLogo = true;
             if (btn) { btn.disabled = true; btn.innerHTML = '<i class="bi bi-hourglass-split"></i>Mengambil'; }
             var fd = new FormData(); fd.append('csrf_token', CSRF); fd.append('url', url);
-            fetch(BASE + '/pks/' + poAktif.id + '/logo-link', { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } }).then(function (r) {
+            fetch(BASE + '/pks/o/' + poAktif.id + '/logo-link', { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } }).then(function (r) {
                 var tipe = r.headers.get('Content-Type') || '';
                 if (tipe.indexOf('application/json') !== -1) {
                     return r.json().then(function (j) { throw new Error(j && j.pesan ? j.pesan : 'Logo dari link gagal diambil.'); });
@@ -1347,7 +1520,7 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
         }
     
         function kirim(aksi) {
-            return fetch(BASE + '/pks/' + poAktif.id + '/' + aksi, { method: 'POST', body: buatForm(), credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } }).then(function (r) {
+            return fetch(BASE + '/pks/o/' + poAktif.id + '/' + aksi, { method: 'POST', body: buatForm(), credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } }).then(function (r) {
                 return r.text().then(function (t) {
                     var j;
                     try { j = JSON.parse(t); } catch (e) { throw new Error('Server membalas ' + r.status + ' (bukan JSON). Bisa sesi berakhir atau error PHP. Buka F12 > Network untuk melihat isinya.'); }
@@ -1377,7 +1550,7 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
             kunciTombol(true);
             return kirim('simpan').then(function (j) {
                 terapkanHasilSimpan(j);
-                toast('Draft tersimpan. PKS untuk ' + poAktif.nomor + ' ada di tab Draft.');
+                toast('Draft tersimpan. PKS untuk Order ' + poAktif.nomor + ' ada di tab Draft.');
                 return true;
             }).catch(function (e) { toast(e.message, true); return false; }).then(function (ok) { sedangSimpan = false; kunciTombol(false); segarkanDraft(); return ok; });
         }
@@ -1393,7 +1566,7 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
             }
             if (hariAntara(vals.mulai, vals.selesai) === 0) { toast('Tanggal selesai harus sama atau setelah tanggal mulai.', true); keField('selesai'); return; }
             if (urutBentrok !== '' && urutBentrok === String(vals.nomorUrut)) { toast('Nomor urut ' + vals.nomorUrut + ' sudah dipakai di tahun yang sama. Isi ulang nomor urutnya dulu.', true); keField('nomorUrut'); return; }
-            var ke = function () { return (DALAM_DETAIL && poAktif.order_id) ? BASE + '/order/' + poAktif.order_id + '?tahap=9' : BASE + '/pks?tab=selesai&pesan=selesai'; };
+            var ke = function () { return (DALAM_DETAIL && poAktif.order_id) ? BASE + '/order/' + poAktif.order_id + '?tahap=10' : BASE + '/pks?tab=berjalan&pesan=selesai'; };
             if (!nomorTetap && typeof KontrakNomorDialog !== 'undefined') {
                 // Belum punya nomor: dialog "Generate Nomor Kontrak" (sama dengan Generate Nomor PO); nomor terbit di server saat Selesai
                 KontrakNomorDialog.mulai({
@@ -1430,8 +1603,8 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
             });
         }
 
-        function tabKembali() { return status === 'selesai' ? 'selesai' : (status === 'draft' ? 'draft' : 'baru'); }
-        function keIndex() { pergiHalaman((DALAM_DETAIL && poAktif.order_id) ? BASE + '/order/' + poAktif.order_id + '?tahap=9' : BASE + '/pks?tab=' + tabKembali()); }
+        function tabKembali() { return status === 'selesai' ? 'berjalan' : (status === 'draft' ? 'draft' : 'baru'); }
+        function keIndex() { pergiHalaman((DALAM_DETAIL && poAktif.order_id) ? BASE + '/order/' + poAktif.order_id + '?tahap=10' : BASE + '/pks?tab=' + tabKembali()); }
     
         function kembali() {
             if (!dirty) { keIndex(); return; }
@@ -1452,7 +1625,7 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
         function keField(fid) {
             var target = $('dpk_' + fid);
             if (!target && fid === 'kedUpNama') { target = $('dpk_pilihUp'); }
-            if (!target && (fid === 'kepalaNama' || fid === 'kepalaJabatan')) { target = $('dpk_pilihKepala'); }
+            if (!target && (fid === 'kepalaNama' || fid === 'kepalaJabatan')) { target = document.querySelector('#dpkTtdKepala .ptd-ctl'); }
             if (target && target.type === 'file') { target = $('dpkLogoBox'); }
             if (!target) { return; }
             if (modeLihat === 'preview') { setMode(window.innerWidth < BATAS_SPLIT ? 'form' : 'split'); }
@@ -1464,7 +1637,7 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
         function tulisKontrol(fid, v) {
             var el = $('dpk_' + fid);
             if (!el) { return; }
-            if (F[fid].rich) { el.innerHTML = rtEditor(v); } else { el.value = fmtVal(F[fid], v); }
+            if (F[fid].rich) { el.innerHTML = rtEditor(v); if (F[fid].nomor) { el.setAttribute('data-fmt', rtParse(v).fmt || ''); } } else { el.value = fmtVal(F[fid], v); }
         }
 
         /* Editor poin bernomor: pastikan SETIAP poin berada di <div>-nya sendiri (teks lepas di awal editor, <br> di antara teks, atau Enter yang menyisipkan <br>
@@ -1524,7 +1697,7 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
                 vals[fid] = angka;
                 el.value = angka ? rp(angka) : '';
             } else if (f.rich) {
-                vals[fid] = rtSimpan(el.innerHTML);
+                vals[fid] = f.nomor ? rtSimpan(el.innerHTML, el.getAttribute('data-fmt') || '', true) : rtSimpan(el.innerHTML);
                 if (!(el.textContent || '').trim() && el.innerHTML !== '' && !el.querySelector('[data-t]')) { el.innerHTML = ''; }
                 if (f.nomor) { rapikanBarisNomor(el); }
             } else if (f.type === 'angka') {
@@ -1632,16 +1805,6 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
                 kilas('kedUpNama', false);
                 return;
             }
-            if (!e.target || e.target.id !== 'dpk_pilihKepala') { return; }
-            var v = e.target.value;
-            if (v === 'cur') { return; }
-            var p = v === '' ? { nama: '', jabatan: '' } : PEJABAT[parseInt(v, 10)];
-            if (!p) { return; }
-            vals.kepalaNama = p.nama; vals.kepalaJabatan = p.jabatan;
-            $('dpk_kepalaNama').value = p.nama; $('dpk_kepalaJabatan').value = p.jabatan;
-            tandaiUbah();
-            renderDoc(); updProgress();
-            kilas('kepalaNama', false);
         });
         $('dpkForm').addEventListener('focusin', function (e) {
             var fid = e.target.getAttribute && e.target.getAttribute('data-fid');
@@ -1678,7 +1841,20 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
                 var b = w.querySelector('[data-rt="' + c + '"]'); if (b && on) { b.classList.add('on'); }
             });
             tandaiTombolJenis();
+            tampilUkuranToolbar();
         });
+        document.addEventListener('click', function (e) {
+            var mb = e.target.closest && e.target.closest('.dpk-menu button');
+            if (mb && menuHost) {
+                var m = mb.closest('.dpk-menu');
+                if (m.classList.contains('num')) { rtPilihNomor(menuHost, mb.getAttribute('data-nomor')); }
+                else { rtTerapkanUkuran(menuHost, parseFloat(mb.getAttribute('data-fs')) || 0); }
+                rtTutupMenu();
+                return;
+            }
+            if (!(e.target.closest && e.target.closest('.dpk-rte .pp-rte-bar button[data-rt="numToggle"], .dpk-rte .pp-rte-bar button[data-rt="fsToggle"]'))) { rtTutupMenu(); }
+        });
+        window.addEventListener('scroll', rtTutupMenu, true);
         $('dpk_logoKlien').addEventListener('change', function () { setLogo(this.files && this.files[0]); this.value = ''; });
         $('dpkForm').addEventListener('keydown', function (e) {
             if ((e.key === 'Enter' || e.key === ' ') && e.target.id === 'dpkDrop') { e.preventDefault(); $('dpk_logoKlien').click(); }
@@ -1768,9 +1944,9 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
         if (MODE_BACA) { modeAwal = 'preview'; $('dpkPages').classList.remove('dpk-hl'); }
 
         $('dpkTag').textContent = 'Layanan ' + poAktif.divisi;
-        $('dpkSub').textContent = 'Nomor PO: ' + poAktif.nomor + ' • ' + poAktif.mitra;
+        $('dpkSub').textContent = 'Nomor Order: ' + poAktif.nomor + ' • ' + poAktif.mitra;
         renderForm(); renderDoc(); updProgress();
         setMode(modeAwal); terapkanZoom();
     })();
     </script>
-    
+    

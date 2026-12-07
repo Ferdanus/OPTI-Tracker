@@ -433,6 +433,7 @@ class SuratPenawaran extends \DB\SQL\Mapper
             throw new \Exception("Surat Penawaran #{$penawaranId} tidak ditemukan.");
         }
 
+        $statusLama = strtolower(trim((string) ($this->status_respon_klien ?? '')));
         $this->status_respon_klien = $statusRespon;
         if (!empty($catatanNego)) {
             $this->catatan_nego = $catatanNego;
@@ -442,8 +443,8 @@ class SuratPenawaran extends \DB\SQL\Mapper
             $this->nominal_penawaran = $nominalBaru;
         }
 
-        if ($statusRespon === 'deal') {
-            $this->disetujui_klien_at = date('Y-m-d H:i:s');
+        if ($statusRespon === 'deal' && ($statusLama !== 'deal' || empty($this->disetujui_klien_at))) {
+            $this->disetujui_klien_at = date('Y-m-d H:i:s');   // waktu DEAL pertama; disimpan ulang dengan status deal tidak menggeser waktunya (dipakai antrean PKS Humas)
         }
 
         $this->updated_at = date('Y-m-d H:i:s');
@@ -495,6 +496,11 @@ class SuratPenawaran extends \DB\SQL\Mapper
                 'nominal_penawaran'  => $this->nominal_penawaran,
                 'keterangan'         => "Respon: " . strtoupper($statusRespon) . ($catatanNego ? " - Catatan: {$catatanNego}" : "")
             ]);
+        }
+
+        // PKS: begitu penawaran DEAL (pertama kali), order masuk antrean Humas untuk dibuatkan PKS. Gagal memberi tahu tidak boleh menggagalkan perubahan status.
+        if ($statusRespon === 'deal' && $statusLama !== 'deal' && !empty($this->order_id)) {
+            try { \PksKontrakController::kabariHumasDeal($this->db, (int) $this->order_id); } catch (\Throwable $e) { error_log('[PKS] notifikasi Humas gagal: ' . $e->getMessage()); }
         }
 
         return [
@@ -899,4 +905,4 @@ class SuratPenawaran extends \DB\SQL\Mapper
             'message' => 'Klaim surat penawaran berhasil dibatalkan.'
         ];
     }
-}
+}

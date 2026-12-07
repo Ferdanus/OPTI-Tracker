@@ -1,0 +1,2190 @@
+<style>
+/* Editor teks besar PO — disalin dari editor PO OPTI (form.html) supaya tampilan dan perilakunya sama */
+.po-editor-wrap {
+    position: relative;
+    background: #ffffff;
+    border: 1px solid var(--po-border, #e2e8f0);
+    border-radius: 10px;
+    overflow: hidden;
+    transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+}
+.po-editor-wrap:focus-within {
+    border-color: var(--po-border-focus, #3b82f6);
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+}
+.po-editor-wrap.is-wajib-error {
+    border-color: #ef4444 !important;
+    box-shadow: 0 0 0 3.5px rgba(239, 68, 68, 0.15) !important;
+}
+.po-editor-toolbar {
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+    padding: 0.35rem 0.5rem;
+    user-select: none;
+}
+/* Tombol Bersihkan Format (penghapus) selalu di pojok kanan baris pertama; tombol lain yang kepanjangan turun ke baris berikutnya di sebelah kirinya */
+.po-editor-toolbar { flex-wrap: nowrap !important; align-items: flex-start !important; }
+.po-editor-toolbar > div:first-child { flex: 1 1 auto; min-width: 0; }
+.po-editor-toolbar > div:last-child { flex: 0 0 auto; }
+.btn-editor {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 28px;
+    height: 26px;
+    padding: 0 0.35rem;
+    font-size: 0.775rem;
+    font-weight: 600;
+    color: #475569;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    line-height: 1;
+}
+.btn-editor:hover {
+    background: #e2e8f0;
+    color: #0f172a;
+    border-color: #cbd5e1;
+}
+.btn-editor:active {
+    background: #cbd5e1;
+    transform: translateY(1px);
+}
+.btn-editor.is-active {
+    background: #e0e7ff;
+    color: #1d4ed8;
+    border-color: #bfdbfe;
+}
+.editor-divider {
+    display: inline-block;
+    width: 1px;
+    height: 16px;
+    background: #cbd5e1;
+    margin: 0 4px;
+    vertical-align: middle;
+}
+.po-editor-content {
+    min-height: 100px;
+    padding: 0.85rem 1rem;
+    font-size: 12pt;   /* ukuran bawaan isian PO 12 pt (sama dengan pratinjau dan PDF) */
+    line-height: 1.65;
+    color: #1e293b;
+    outline: none;
+    background: #ffffff;
+    word-break: break-word;
+}
+.po-editor-content:empty::before {
+    content: attr(data-placeholder);
+    color: #94a3b8;
+    pointer-events: none;
+    display: block;
+}
+.po-editor-content b, .po-editor-content strong {
+    font-weight: 700;
+}
+.po-editor-content i, .po-editor-content em {
+    font-style: italic;
+}
+.po-editor-content u {
+    text-decoration: underline;
+}
+.po-editor-content ul, .po-editor-content ol {
+    margin-top: 0.35rem;
+    margin-bottom: 0.5rem;
+    padding-left: 1.5rem;
+    line-height: 1.65;
+}
+.po-editor-content ol ol,
+.po-editor-content ol[type="a"], 
+.po-editor-content ol.list-alpha,
+.po-editor-content ol[type="a"] > li,
+.po-editor-content ol.list-alpha > li,
+.po-editor-content ol ol > li {
+    list-style-type: lower-alpha !important;
+}
+.po-editor-content ol ol ol,
+.po-editor-content ol ol ol > li {
+    list-style-type: lower-roman !important;
+}
+/* Penomoran huruf besar (A. B. C.): pakai kelas, karena atribut type="A" dianggap sama dengan type="a" oleh CSS */
+.po-editor-content ol.list-alpha-upper,
+.po-editor-content ol.list-alpha-upper > li {
+    list-style-type: upper-alpha !important;
+}
+/* Penomoran romawi (i. ii. iii. dan I. II. III.): pakai kelas supaya tampil sama di editor, pratinjau, dan PDF */
+.po-editor-content ol.list-roman,
+.po-editor-content ol.list-roman > li {
+    list-style-type: lower-roman !important;
+}
+.po-editor-content ol.list-roman-upper,
+.po-editor-content ol.list-roman-upper > li {
+    list-style-type: upper-roman !important;
+}
+/* Penomoran bertingkat ikut nomor bagian (mis. bagian 3 -> 3.1, 3.2, 3.2.1). Nomor bagian dikirim lewat --po-pre (diisi create.html) */
+.po-editor-content ol.list-sec, .po-editor-content ol.list-sec ol { list-style: none !important; counter-reset: sec; padding-left: 0; }
+.po-editor-content ol.list-sec > li, .po-editor-content ol.list-sec ol > li { list-style: none !important; counter-increment: sec; position: relative; padding-left: 2.6em; }
+.po-editor-content ol.list-sec ol > li { padding-left: 3.4em; }
+.po-editor-content ol.list-sec ol ol > li { padding-left: 4.2em; }
+.po-editor-content ol.list-sec > li::before, .po-editor-content ol.list-sec ol > li::before { content: var(--po-pre, "") "." counters(sec, "."); position: absolute; left: 0; top: 0; }
+.num-opt.num-sec { grid-column: 1 / -1; height: auto; flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; }
+.num-opt.num-sec.on { padding: 7px 9px; }
+.num-opt.num-sec .nm { font-size: 0.74rem; font-weight: 600; color: #334155; text-align: left; line-height: 1.25; }
+.num-opt.num-sec .nm small { display: block; font-weight: 400; color: #94a3b8; font-size: 0.66rem; }
+.num-opt.num-sec .cs { display: flex; flex-direction: column; gap: 3px; font-size: 0.66rem; color: #1e293b; text-align: left; }
+/* Tombol penomoran satu pintu (galeri format seperti Word) */
+.num-wrap { position: relative; display: inline-flex; align-items: center; }
+.num-wrap .num-main { padding: 0 0.2rem 0 0.4rem; border-radius: 6px 0 0 6px; }
+.num-wrap .num-drop { min-width: 16px; padding: 0 0.25rem 0 0.1rem; border-radius: 0 6px 6px 0; }
+.num-wrap .num-drop i { font-size: 0.62rem; transition: transform 0.2s; }
+.num-wrap.open .num-drop i { transform: rotate(180deg); }
+.num-menu { position: fixed; z-index: 2100; width: 292px; display: none; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px; box-shadow: 0 12px 30px rgba(15, 23, 42, 0.16); }
+.num-menu.open { display: block; animation: fsMenuIn .14s ease both; }
+.num-menu .num-judul { font-size: 0.68rem; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: .04em; margin: 0 2px 8px; }
+.num-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.num-opt { border: 1px solid #e2e8f0; border-radius: 8px; background: #fff; padding: 8px; height: 68px; display: flex; flex-direction: column; justify-content: center; gap: 5px; cursor: pointer; }
+.num-opt:hover { border-color: #94a3b8; background: #f8fafc; }
+.num-opt.on { border: 2px solid #1e293b; padding: 7px; }
+.num-opt.num-none { align-items: center; font-size: 0.8rem; font-weight: 600; color: #334155; }
+.num-opt .tr { display: flex; align-items: center; gap: 4px; font-size: 0.66rem; line-height: 1; color: #1e293b; }
+.num-opt .tr .n { min-width: 22px; white-space: nowrap; text-align: left; }
+.num-opt .tr .ln { flex: 1; height: 2px; background: #cbd5e1; border-radius: 1px; }
+.num-menu .num-tip { margin: 8px 2px 0; font-size: 0.7rem; color: #94a3b8; }
+/* Menu ukuran huruf di toolbar editor (posisi fixed supaya tidak terpotong editor) */
+.fs-wrap { position: relative; display: inline-flex; }
+.btn-editor.fs-btn { min-width: 64px; justify-content: space-between; gap: 4px; padding: 0 0.45rem; }
+.btn-editor.fs-btn .fs-val { font-variant-numeric: tabular-nums; }
+.btn-editor.fs-btn i { font-size: 0.62rem; transition: transform 0.2s; }
+.fs-wrap.open .btn-editor.fs-btn i { transform: rotate(180deg); }
+.fs-menu { position: fixed; z-index: 2100; width: 150px; max-height: 300px; overflow: auto; background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 4px; box-shadow: 0 12px 30px rgba(15,23,42,.16); display: none; }
+.fs-menu.open { display: block; animation: fsMenuIn .14s ease both; }
+@keyframes fsMenuIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.fs-opt { display: flex; align-items: center; justify-content: space-between; width: 100%; border: 0; background: transparent; padding: 6px 9px; border-radius: 7px; font-size: 0.8rem; font-weight: 600; color: #334155; cursor: pointer; text-align: left; }
+.fs-opt:hover { background: #f1f5f9; }
+.fs-opt.on { background: #e0e7ff; color: #1d4ed8; }
+.fs-opt small { color: #94a3b8; font-weight: 500; }
+.po-editor-content p, .po-editor-content div {
+    margin-bottom: 0.35rem;
+    line-height: 1.65;
+}
+.po-editor-content p:last-child, .po-editor-content div:last-child {
+    margin-bottom: 0;
+}
+.po-editor-content table {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+    margin: 0.5rem 0;
+    font-size: 0.85rem;
+    white-space: normal;
+}
+.po-editor-content table th, 
+.po-editor-content table td {
+    border: 1px solid #cbd5e1;
+    padding: 6px 10px;
+    min-width: 30px;
+    vertical-align: middle;
+    word-break: break-word;
+    overflow-wrap: break-word;
+}
+.po-editor-content table th {
+    background: #f8fafc;
+    font-weight: 600;
+    color: #334155;
+    text-align: left;
+}
+.po-editor-content table td:focus, 
+.po-editor-content table th:focus {
+    outline: 2px solid #3b82f6;
+    background-color: #eff6ff;
+}
+.btn-table-action {
+    font-size: 0.725rem !important;
+    padding: 0 0.35rem !important;
+    gap: 2px;
+}
+.btn-table-action[data-cmd="delTable"] { margin-left: 0; }
+/* Pengatur tabel: bar kecil melayang tepat di atas tabel yang sedang dipakai */
+.tbl-float { position: absolute; z-index: 6; display: none; align-items: center; flex-wrap: wrap; gap: 1px; max-width: calc(100% - 12px); background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; box-shadow: 0 6px 20px rgba(15, 23, 42, 0.14); padding: 3px 4px; user-select: none; }
+.tbl-float.show { display: flex; }
+.tbl-float .tbl-sep { width: 1px; height: 16px; background: #e2e8f0; margin: 0 4px; }
+.po-editor-wrap.minta-hapus .tbl-float .tbl-sep { display: none; }
+/* Konfirmasi hapus tabel: tombol aksi tabel diganti pertanyaan Ya/Batal */
+.po-editor-wrap.minta-hapus .btn-table-action { display: none !important; }
+.tbl-konfirm { display: none; align-items: center; gap: 6px; margin-left: 6px; font-size: 0.75rem; font-weight: 600; color: #dc2626; white-space: nowrap; }
+.po-editor-wrap.minta-hapus .tbl-konfirm { display: inline-flex; }
+.tbl-konfirm button { border: 1px solid #cbd5e1; background: #fff; color: #1e293b; border-radius: 6px; padding: 1px 9px; font-size: 0.75rem; font-weight: 600; cursor: pointer; line-height: 1.5; }
+.tbl-konfirm button:hover { background: #f1f5f9; }
+.tbl-konfirm button.tk-ya { background: #dc2626; border-color: #dc2626; color: #fff; }
+.tbl-konfirm button.tk-ya:hover { background: #b91c1c; }
+</style>
+<script>
+(function () {
+function transformSelectionText(editorEl, transformFn) {
+    var sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return;
+    var range = sel.getRangeAt(0);
+    if (!editorEl.contains(range.commonAncestorContainer)) return;
+    var text = sel.toString();
+    if (!text) return;
+    document.execCommand('insertText', false, transformFn(text));
+}
+function getClosestList(node, container) {
+    var cur = node;
+    while (cur && cur !== container) {
+        if (cur.nodeName === 'OL' || cur.nodeName === 'UL') return cur;
+        cur = cur.parentNode;
+    }
+    return null;
+}
+
+function findActiveOl(editorEl) {
+    var sel = window.getSelection();
+    if (sel && sel.anchorNode && editorEl.contains(sel.anchorNode)) {
+        var node = sel.anchorNode;
+        while (node && node !== editorEl) {
+            if (node.nodeName === 'OL') return node;
+            node = node.parentNode;
+        }
+        if (sel.anchorNode === editorEl) {
+            var child = editorEl.childNodes[sel.anchorOffset] || editorEl.childNodes[sel.anchorOffset - 1] || editorEl.firstElementChild;
+            if (child && child.nodeName === 'OL') return child;
+        }
+    }
+    var all = editorEl.querySelectorAll('ol');
+    if (all.length > 0) {
+        return all[all.length - 1];
+    }
+    return null;
+}
+
+function makeOlAlpha(ol) {
+    if (!ol) return;
+    ol.setAttribute('type', 'a');
+    ol.classList.remove('list-alpha-upper', 'list-roman', 'list-roman-upper', 'list-sec');
+    ol.classList.add('list-alpha');
+    ol.style.setProperty('list-style-type', 'lower-alpha', 'important');
+}
+
+// Penomoran huruf besar: A. B. C.
+function makeOlAlphaUpper(ol) {
+    if (!ol) return;
+    ol.setAttribute('type', 'A');
+    ol.classList.remove('list-alpha', 'list-roman', 'list-roman-upper', 'list-sec');
+    ol.classList.add('list-alpha-upper');
+    ol.style.setProperty('list-style-type', 'upper-alpha', 'important');
+}
+
+// Penomoran romawi: i. ii. iii. (kecil) atau I. II. III. (besar)
+function makeOlRoman(ol, upper) {
+    if (!ol) return;
+    ol.setAttribute('type', upper ? 'I' : 'i');
+    ol.classList.remove('list-alpha', 'list-alpha-upper', 'list-roman', 'list-roman-upper', 'list-sec');
+    ol.classList.add(upper ? 'list-roman-upper' : 'list-roman');
+    ol.style.setProperty('list-style-type', upper ? 'upper-roman' : 'lower-roman', 'important');
+}
+
+function makeOlDecimal(ol) {
+    if (!ol) return;
+    ol.removeAttribute('type');
+    ol.classList.remove('list-alpha');
+    ol.classList.remove('list-alpha-upper');
+    ol.classList.remove('list-roman', 'list-roman-upper', 'list-sec');
+    ol.style.removeProperty('list-style-type');
+}
+
+// Penomoran bertingkat ikut nomor bagian: 3.1, 3.2, 3.2.1 (sub-butir ikut nomor induknya)
+function makeOlSec(ol) {
+    if (!ol) return;
+    ol.removeAttribute('type');
+    ol.classList.remove('list-alpha', 'list-alpha-upper', 'list-roman', 'list-roman-upper');
+    ol.classList.add('list-sec');
+    ol.style.removeProperty('list-style-type');
+}
+
+function normalizeLists(editorEl) {
+    if (!editorEl) return;
+    editorEl.querySelectorAll('ol').forEach(function (ol) {
+        if (ol.classList.contains('list-sec') || (ol.parentNode && ol.parentNode.closest && ol.parentNode.closest('ol.list-sec'))) { return; }   // bertingkat (3.1, 3.2.1): sub-butir ikut, jangan diubah jadi huruf
+        if (ol.classList.contains('list-alpha-upper') || ol.classList.contains('list-roman') || ol.classList.contains('list-roman-upper')) { return; }   // A. B. C. / i. ii. / I. II. dipilih pengguna: jangan diubah otomatis
+        var isNested = false;
+        var p = ol.parentNode;
+        while (p && p !== editorEl) {
+            if (p.nodeName === 'LI' || p.nodeName === 'OL') {
+                isNested = true;
+                break;
+            }
+            p = p.parentNode;
+        }
+        if (isNested) {
+            if (ol.getAttribute('type') !== '1') {
+                makeOlAlpha(ol);
+            }
+        } else {
+            if (!ol.getAttribute('type') || ol.getAttribute('type') === '1') {
+                makeOlDecimal(ol);
+            }
+        }
+    });
+}
+
+function getActiveTableCell(editorEl) {
+    var sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) return null;
+    var node = sel.anchorNode;
+    while (node && node !== editorEl) {
+        if (node.nodeName === 'TD' || node.nodeName === 'TH') return node;
+        node = node.parentNode;
+    }
+    return null;
+}
+
+function insertNeatTable(editorEl, rows, cols) {
+    rows = parseInt(rows) || 3;
+    cols = parseInt(cols) || 3;
+    if (rows < 2) rows = 2;
+    if (cols < 1) cols = 1;
+    if (rows > 30) rows = 30;
+    if (cols > 12) cols = 12;
+
+    var table = document.createElement('table');
+    table.className = 'table table-bordered table-sm po-inline-table';
+    table.style.width = '100%';
+    table.style.tableLayout = 'fixed';
+    table.style.borderCollapse = 'collapse';
+    table.style.margin = '8px 0';
+    table.setAttribute('data-border-style', 'all');
+    table.setAttribute('data-border-color', '#cbd5e1');
+
+    var thead = document.createElement('thead');
+    var headTr = document.createElement('tr');
+    headTr.style.background = '#f1f5f9';
+
+    // Lebar default yang rapi dan proporsional
+    var colWidths = [];
+    if (cols === 1) {
+        colWidths = ['100%'];
+    } else if (cols === 2) {
+        colWidths = ['50px', 'auto'];
+    } else if (cols === 3) {
+        colWidths = ['50px', '55%', '37%'];
+    } else if (cols === 4) {
+        colWidths = ['45px', '45%', '25%', '22%'];
+    } else {
+        colWidths.push('45px');
+        colWidths.push('35%');
+        var remPercent = Math.max(10, Math.floor(55 / (cols - 2)));
+        for (var i = 2; i < cols; i++) {
+            colWidths.push(remPercent + '%');
+        }
+    }
+
+    for (var c = 0; c < cols; c++) {
+        var th = document.createElement('th');
+        th.style.border = '1px solid #cbd5e1';
+        th.style.padding = '6px 8px';
+        th.style.fontWeight = '600';
+        if (colWidths[c]) {
+            th.style.width = colWidths[c];
+        }
+        if (c === 0) {
+            th.style.textAlign = 'center';
+        }
+        th.textContent = c === 0 ? 'No' : (c === 1 ? 'Deskripsi' : 'Keterangan ' + (c > 2 ? (c - 1) : ''));
+        headTr.appendChild(th);
+    }
+    thead.appendChild(headTr);
+    table.appendChild(thead);
+
+    var tbody = document.createElement('tbody');
+    for (var r = 1; r < rows; r++) {
+        var tr = document.createElement('tr');
+        for (var c = 0; c < cols; c++) {
+            var td = document.createElement('td');
+            td.style.border = '1px solid #cbd5e1';
+            td.style.padding = '6px 8px';
+            if (c === 0) {
+                td.style.textAlign = 'center';
+                td.textContent = String(r);
+            } else {
+                td.innerHTML = '<br>';
+            }
+            tr.appendChild(td);
+        }
+        tbody.appendChild(tr);
+    }
+    table.appendChild(tbody);
+
+    var sel = window.getSelection();
+    if (sel && sel.rangeCount > 0 && editorEl.contains(sel.getRangeAt(0).commonAncestorContainer)) {
+        var range = sel.getRangeAt(0);
+        range.deleteContents();
+        range.insertNode(table);
+        var p = document.createElement('p');
+        p.innerHTML = '<br>';
+        if (table.nextSibling) {
+            table.parentNode.insertBefore(p, table.nextSibling);
+        } else {
+            table.parentNode.appendChild(p);
+        }
+        var firstTh = table.querySelector('th');
+        if (firstTh) {
+            var newRange = document.createRange();
+            newRange.selectNodeContents(firstTh);
+            sel.removeAllRanges();
+            sel.addRange(newRange);
+        }
+    } else {
+        editorEl.appendChild(table);
+        var p = document.createElement('p');
+        p.innerHTML = '<br>';
+        editorEl.appendChild(p);
+    }
+}
+
+function applyTableBorderStyles(table, borderStyle, borderColor, isStriped) {
+    if (!table) return;
+    borderStyle = borderStyle || table.getAttribute('data-border-style') || 'all';
+    borderColor = borderColor || table.getAttribute('data-border-color') || '#cbd5e1';
+    if (typeof isStriped === 'undefined') {
+        isStriped = table.getAttribute('data-striped') === '1';
+    }
+
+    table.setAttribute('data-border-style', borderStyle);
+    table.setAttribute('data-border-color', borderColor);
+    table.setAttribute('data-striped', isStriped ? '1' : '0');
+
+    table.style.borderCollapse = 'collapse';
+    if (borderStyle === 'outer') {
+        table.style.border = '1px solid ' + borderColor;
+    } else {
+        table.style.removeProperty('border');
+    }
+
+    var allRows = table.querySelectorAll('tr');
+    var bodyRows = table.querySelectorAll('tbody tr');
+
+    allRows.forEach(function (row) {
+        var isHeader = row.parentNode.nodeName === 'THEAD' || row.querySelector('th') !== null;
+        var cells = row.children;
+        for (var i = 0; i < cells.length; i++) {
+            var cell = cells[i];
+            
+            cell.style.removeProperty('border');
+            cell.style.removeProperty('border-top');
+            cell.style.removeProperty('border-bottom');
+            cell.style.removeProperty('border-left');
+            cell.style.removeProperty('border-right');
+
+            if (borderStyle === 'all') {
+                cell.style.border = '1px solid ' + borderColor;
+            } else if (borderStyle === 'none') {
+                cell.style.border = 'none';
+            } else if (borderStyle === 'horizontal') {
+                cell.style.borderTop = '1px solid ' + borderColor;
+                cell.style.borderBottom = '1px solid ' + borderColor;
+                cell.style.borderLeft = 'none';
+                cell.style.borderRight = 'none';
+            } else if (borderStyle === 'outer') {
+                cell.style.border = 'none';
+            } else if (borderStyle === 'header-only') {
+                if (isHeader) {
+                    cell.style.borderBottom = '2px solid ' + borderColor;
+                } else {
+                    cell.style.border = 'none';
+                }
+            }
+        }
+    });
+
+    bodyRows.forEach(function (row, rIdx) {
+        if (isStriped && rIdx % 2 === 1) {
+            row.style.backgroundColor = '#f8fafc';
+        } else {
+            row.style.removeProperty('background-color');
+        }
+    });
+}
+
+function adjustTableBorderStyleModal(editorEl, ta, table, wrap) {
+    if (!table) return;
+    var currentStyle = table.getAttribute('data-border-style') || 'all';
+    var currentColor = table.getAttribute('data-border-color') || '#cbd5e1';
+    var currentStriped = table.getAttribute('data-striped') === '1';
+
+    var styles = [
+        { id: 'all', name: 'Semua Garis (Kotak Penuh)', desc: 'Garis pembatas lengkap di setiap kolom dan baris (Standar PO)', icon: 'bi-grid-3x3' },
+        { id: 'horizontal', name: 'Garis Baris Saja (Horisontal)', desc: 'Hanya garis pemisah baris mendatar tanpa garis kolom vertikal', icon: 'bi-distribute-vertical' },
+        { id: 'header-only', name: 'Garis Bawah Header Saja', desc: 'Garis pembatas tegas hanya di bawah baris judul kolom/header', icon: 'bi-border-top' },
+        { id: 'outer', name: 'Bingkai Luar Saja', desc: 'Garis bingkai kotak hanya di sekeliling tepi luar tabel', icon: 'bi-square' },
+        { id: 'none', name: 'Tanpa Garis (Polos)', desc: 'Tampilan bersih minimalis tanpa garis pembatas tabel', icon: 'bi-slash-circle' }
+    ];
+
+    var html = `
+        <div class="text-start" style="font-size:0.875rem;">
+            <p class="text-muted small mb-3">Pilih format garis pembatas (border) dan opsi corak baris untuk tabel ini:</p>
+            
+            <div class="d-flex flex-column gap-2 mb-3">
+    `;
+
+    styles.forEach(function (s) {
+        var isAct = s.id === currentStyle;
+        html += `
+            <div class="card p-2.5 rounded-3 swal-border-card" data-style="${s.id}" 
+                 style="cursor:pointer; transition:all 0.15s ease-in-out; border: 1.5px solid ${isAct ? '#1e293b' : '#e2e8f0'} !important; background-color: ${isAct ? '#f1f5f9' : '#ffffff'} !important; box-shadow: ${isAct ? '0 1px 3px rgba(30, 41, 59, 0.12)' : 'none'} !important;">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="swal-icon-box d-flex align-items-center justify-content-center flex-shrink-0" 
+                             style="width:38px; height:38px; border-radius:50%; transition:all 0.15s ease; background-color: ${isAct ? '#1e293b' : '#f1f5f9'} !important; color: ${isAct ? '#ffffff' : '#64748b'} !important;">
+                            <i class="bi ${s.icon}" style="font-size:1.15rem;"></i>
+                        </div>
+                        <div>
+                            <div class="swal-title-text" style="font-size:0.875rem; font-weight: ${isAct ? '700' : '600'}; color: ${isAct ? '#1e293b' : '#1e293b'} !important;">${s.name}</div>
+                            <div class="swal-desc-text small" style="font-size:0.75rem; color: ${isAct ? '#475569' : '#64748b'} !important;">${s.desc}</div>
+                        </div>
+                    </div>
+                    <div class="form-check m-0 ps-2">
+                        <input class="form-check-input swal-border-radio" type="radio" name="swalBorderChoice" value="${s.id}" ${isAct ? 'checked' : ''} style="cursor:pointer; transform: scale(1.1); pointer-events:none;">
+                    </div>
+                </div>
+            </div>
+        `;
+    });
+
+    html += `
+            </div>
+
+            <!-- Option Settings Box: Corak Baris Saja -->
+            <div class="p-3 rounded-3 mt-3 border" style="background-color: #f8fafc; border-color: #e2e8f0 !important;">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div class="d-flex align-items-center gap-2.5">
+                        <div class="d-flex align-items-center justify-content-center rounded-2" style="width: 34px; height: 34px; background: #e2e8f0; color: #334155;">
+                            <i class="bi bi-view-stacked" style="font-size: 1.05rem;"></i>
+                        </div>
+                        <div>
+                            <label class="fw-bold text-dark m-0 d-block" for="swalZebraStriping" style="font-size: 0.835rem; cursor: pointer;">
+                                Baris Belang (Zebra Striping)
+                            </label>
+                            <div class="text-muted" style="font-size: 0.725rem;">
+                                Beri warna selang-seling abu-abu tipis pada baris tabel
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-check form-switch m-0 ps-0">
+                        <input class="form-check-input ms-0" type="checkbox" id="swalZebraStriping" ${currentStriped ? 'checked' : ''} style="cursor: pointer; width: 38px; height: 20px;">
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+
+    if (typeof Swal !== 'undefined') {
+        Swal.fire({
+            title: '<div class="d-flex align-items-center justify-content-center gap-2" style="font-size:1.15rem; font-weight:700; color:#1e293b;"><div class="rounded-circle bg-primary bg-opacity-10 text-primary d-inline-flex align-items-center justify-content-center" style="width:34px; height:34px;"><i class="bi bi-border-all" style="font-size:1.1rem;"></i></div> Gaya Garis & Tampilan Tabel</div>',
+            html: html,
+            width: '520px',
+            showCancelButton: true,
+            confirmButtonText: '<i class="bi bi-check-lg me-1"></i> Terapkan Gaya',
+            cancelButtonText: 'Batal',
+            customClass: {
+                popup: 'rounded-4 shadow-lg border-0 p-3',
+                confirmButton: 'btn btn-primary rounded-pill px-4 py-2 fw-semibold shadow-xs',
+                cancelButton: 'btn btn-light text-secondary rounded-pill px-3 py-2 fw-semibold me-2'
+            },
+            buttonsStyling: false,
+            didOpen: function () {
+                document.querySelectorAll('.swal-border-card').forEach(function (card) {
+                    card.addEventListener('click', function () {
+                        var st = card.getAttribute('data-style');
+                        document.querySelectorAll('.swal-border-card').forEach(function (c) {
+                            c.style.setProperty('border', '1px solid #e2e8f0', 'important');
+                            c.style.setProperty('background-color', '#ffffff', 'important');
+                            c.style.setProperty('box-shadow', 'none', 'important');
+                            
+                            var iconWrap = c.querySelector('.swal-icon-box');
+                            if (iconWrap) {
+                                iconWrap.style.setProperty('background-color', '#f1f5f9', 'important');
+                                iconWrap.style.setProperty('color', '#64748b', 'important');
+                            }
+                            
+                            var titleEl = c.querySelector('.swal-title-text');
+                            if (titleEl) {
+                                titleEl.style.setProperty('color', '#1e293b', 'important');
+                                titleEl.style.setProperty('font-weight', '600', 'important');
+                            }
+                            
+                            var descEl = c.querySelector('.swal-desc-text');
+                            if (descEl) {
+                                descEl.style.setProperty('color', '#64748b', 'important');
+                            }
+                            
+                            var radio = c.querySelector('.swal-border-radio');
+                            if (radio) radio.checked = false;
+                        });
+                        
+                        card.style.setProperty('border', '1.5px solid #3b82f6', 'important');
+                        card.style.setProperty('background-color', '#eff6ff', 'important');
+                        card.style.setProperty('box-shadow', '0 1px 3px rgba(59, 130, 246, 0.12)', 'important');
+                        
+                        var iconWrap = card.querySelector('.swal-icon-box');
+                        if (iconWrap) {
+                            iconWrap.style.setProperty('background-color', '#1e293b', 'important');
+                            iconWrap.style.setProperty('color', '#ffffff', 'important');
+                        }
+                        
+                        var titleEl = card.querySelector('.swal-title-text');
+                        if (titleEl) {
+                            titleEl.style.setProperty('color', '#1e293b', 'important');
+                            titleEl.style.setProperty('font-weight', '700', 'important');
+                        }
+                        
+                        var descEl = card.querySelector('.swal-desc-text');
+                        if (descEl) {
+                            descEl.style.setProperty('color', '#475569', 'important');
+                        }
+                        
+                        var radio = card.querySelector('.swal-border-radio');
+                        if (radio) radio.checked = true;
+                    });
+                });
+            },
+            preConfirm: function () {
+                var checkedRadio = document.querySelector('input[name="swalBorderChoice"]:checked');
+                var chosenStyle = checkedRadio ? checkedRadio.value : 'all';
+                var zebraCheck = document.getElementById('swalZebraStriping');
+                var isStriped = zebraCheck ? zebraCheck.checked : false;
+                return {
+                    style: chosenStyle,
+                    color: currentColor,
+                    striped: isStriped
+                };
+            }
+        }).then(function (res) {
+            if (res.isConfirmed && res.value) {
+                applyTableBorderStyles(table, res.value.style, res.value.color, res.value.striped);
+                syncEditorToTextarea(editorEl, ta);
+                if (wrap) updateEditorToolbar(wrap);
+
+                if (typeof Swal !== 'undefined') {
+                    const Toast = Swal.mixin({
+                        toast: true,
+                        position: 'top-end',
+                        showConfirmButton: false,
+                        timer: 1800,
+                        timerProgressBar: true
+                    });
+                    Toast.fire({
+                        icon: 'success',
+                        title: 'Gaya garis tabel berhasil diterapkan!'
+                    });
+                }
+            }
+        });
+    }
+}
+
+function adjustTableColumnWidthsModal(editorEl, ta, table, wrap) {
+    if (!table) return;
+    table.style.tableLayout = 'fixed';
+    table.style.width = '100%';
+    var headerRow = table.querySelector('thead tr') || table.querySelector('tr');
+    if (!headerRow) return;
+
+    var headerCells = Array.from(headerRow.children);
+    var numCols = headerCells.length;
+    if (numCols === 0) return;
+
+    // Baca konfigurasi kolom saat ini
+    var colConfigs = [];
+    var tableWidth = table.offsetWidth || 600;
+
+    headerCells.forEach(function (cell, idx) {
+        var text = cell.innerText.trim();
+        var styleWidth = cell.style.width || '';
+        var textAlign = cell.style.textAlign || (idx === 0 ? 'center' : 'left');
+        
+        var val = 0;
+        var unit = '%';
+        if (styleWidth.endsWith('px')) {
+            val = parseFloat(styleWidth) || 0;
+            unit = 'px';
+        } else if (styleWidth.endsWith('%')) {
+            val = parseFloat(styleWidth) || 0;
+            unit = '%';
+        } else {
+            var cellWidth = cell.offsetWidth || (tableWidth / numCols);
+            val = Math.round((cellWidth / tableWidth) * 100);
+            unit = '%';
+        }
+
+        colConfigs.push({
+            index: idx,
+            label: text || ('Kolom ' + (idx + 1)),
+            widthVal: val || Math.round(100 / numCols),
+            unit: unit,
+            align: textAlign
+        });
+    });
+
+    var colors = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#06b6d4', '#64748b'];
+
+    var html = `
+        <div class="text-start" style="font-size:0.875rem;">
+            <p class="text-muted small mb-3">Sesuaikan proporsi lebar (% / px) dan perataan teks tiap kolom tabel:</p>
+            
+            <!-- Quick Presets -->
+            <div class="mb-3 p-2.5 rounded-3 bg-light border border-slate-200">
+                <label class="form-label fw-bold text-secondary text-uppercase mb-1.5" style="font-size:0.72rem; letter-spacing:0.5px;">Preset Ukuran Cepat</label>
+                <div class="d-flex gap-1.5 flex-wrap">
+                    <button type="button" class="btn btn-xs btn-outline-primary py-1 px-2.5 rounded-pill swal-width-preset" data-preset="standard" style="font-size:0.75rem;">
+                        <i class="bi bi-star-fill text-warning me-1"></i> Standar (No Sempit)
+                    </button>
+                    <button type="button" class="btn btn-xs btn-outline-secondary py-1 px-2.5 rounded-pill swal-width-preset" data-preset="equal" style="font-size:0.75rem;">
+                        <i class="bi bi-distribute-horizontal me-1"></i> Bagi Rata (${Math.floor(100/numCols)}%)
+                    </button>
+                    <button type="button" class="btn btn-xs btn-outline-secondary py-1 px-2.5 rounded-pill swal-width-preset" data-preset="wideDesc" style="font-size:0.75rem;">
+                        <i class="bi bi-arrows-expand me-1"></i> Deskripsi Lebar
+                    </button>
+                    <button type="button" class="btn btn-xs btn-outline-secondary py-1 px-2.5 rounded-pill swal-width-preset" data-preset="auto" style="font-size:0.75rem;">
+                        <i class="bi bi-magic me-1"></i> Reset Rata
+                    </button>
+                </div>
+            </div>
+
+            <!-- Live Preview Bar -->
+            <div class="mb-3">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <label class="form-label fw-bold text-secondary text-uppercase mb-0" style="font-size:0.72rem; letter-spacing:0.5px;">Preview Proporsi Kolom</label>
+                    <span id="swalTotalWidthBadge" class="badge bg-primary text-white" style="font-size:0.7rem;">Total: 100%</span>
+                </div>
+                <div id="swalColPreviewBar" class="d-flex rounded-2 overflow-hidden border border-slate-300" style="height: 24px; background: #e2e8f0;">
+                </div>
+            </div>
+
+            <!-- Column Controls List -->
+            <div class="col-controls-list" style="max-height: 260px; overflow-y: auto; padding-right: 4px;">
+    `;
+
+    colConfigs.forEach(function (c, i) {
+        var color = colors[i % colors.length];
+        html += `
+            <div class="col-control-item card mb-2 border p-2.5 rounded-3" style="background:#ffffff; border-color:#e2e8f0 !important;" data-col="${i}">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="badge rounded-circle d-flex align-items-center justify-content-center text-white fw-bold" style="width:22px; height:22px; background-color:${color}; font-size:0.7rem;">${i + 1}</span>
+                        <span class="fw-bold text-dark text-truncate" style="max-width:180px; font-size:0.83rem;" title="${c.label}">${c.label}</span>
+                    </div>
+                    <div class="btn-group btn-group-sm" role="group">
+                        <button type="button" class="btn btn-xs btn-outline-secondary col-align-btn ${c.align === 'left' ? 'active btn-secondary text-white' : ''}" data-col="${i}" data-align="left" title="Rata Kiri"><i class="bi bi-text-left"></i></button>
+                        <button type="button" class="btn btn-xs btn-outline-secondary col-align-btn ${c.align === 'center' ? 'active btn-secondary text-white' : ''}" data-col="${i}" data-align="center" title="Rata Tengah"><i class="bi bi-text-center"></i></button>
+                        <button type="button" class="btn btn-xs btn-outline-secondary col-align-btn ${c.align === 'right' ? 'active btn-secondary text-white' : ''}" data-col="${i}" data-align="right" title="Rata Kanan"><i class="bi bi-text-right"></i></button>
+                    </div>
+                </div>
+                <div class="row g-2 align-items-center">
+                    <div class="col-6">
+                        <input type="range" class="form-range col-width-slider" id="colSlider_${i}" data-col="${i}" min="4" max="95" step="1" value="${c.unit === '%' ? c.widthVal : Math.min(100, Math.round((c.widthVal / tableWidth) * 100))}">
+                    </div>
+                    <div class="col-3">
+                        <input type="number" class="form-control form-control-sm text-center fw-bold col-width-input" id="colInput_${i}" data-col="${i}" value="${c.widthVal}" min="1" max="1000" step="1">
+                    </div>
+                    <div class="col-3">
+                        <select class="form-select form-select-sm col-unit-select" id="colUnit_${i}" data-col="${i}">
+                            <option value="%" ${c.unit === '%' ? 'selected' : ''}>% (Persen)</option>
+                            <option value="px" ${c.unit === 'px' ? 'selected' : ''}>px (Pixel)</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+        `;
+    });
+
+    html += `
+            </div>
+            <div class="d-flex justify-content-between align-items-center mt-2 pt-2 border-top">
+                <button type="button" class="btn btn-xs btn-link text-decoration-none text-primary p-0" id="swalBalancePercentBtn" style="font-size:0.75rem;">
+                    <i class="bi bi-magic me-1"></i> Seimbangkan Persentase ke 100%
+                </button>
+            </div>
+        </div>
+    `;
+
+    if (typeof Swal !== 'undefined') {
+        Swal.fire({
+            title: '<div class="d-flex align-items-center justify-content-center gap-2" style="font-size:1.15rem; font-weight:700; color:#1e293b;"><i class="bi bi-arrows-expand text-primary" style="transform:rotate(45deg);"></i> Pengaturan Lebar & Format Kolom</div>',
+            html: html,
+            showCancelButton: true,
+            confirmButtonText: '<i class="bi bi-check-lg me-1"></i> Terapkan Lebar',
+            cancelButtonText: 'Batal',
+            customClass: {
+                popup: 'rounded-4 shadow-lg border-0 p-3',
+                confirmButton: 'btn btn-primary rounded-pill px-4 py-2 fw-semibold shadow-xs',
+                cancelButton: 'btn btn-outline-secondary rounded-pill px-3 py-2 fw-semibold me-2'
+            },
+            buttonsStyling: false,
+            didOpen: function () {
+                var updatePreview = function () {
+                    var bar = document.getElementById('swalColPreviewBar');
+                    var badge = document.getElementById('swalTotalWidthBadge');
+                    if (!bar) return;
+                    bar.innerHTML = '';
+                    
+                    var totalPercent = 0;
+                    var hasPx = false;
+                    colConfigs.forEach(function (c, i) {
+                        var inp = document.getElementById('colInput_' + i);
+                        var unt = document.getElementById('colUnit_' + i);
+                        var v = inp ? (parseFloat(inp.value) || 0) : c.widthVal;
+                        var u = unt ? unt.value : c.unit;
+                        if (u === '%') totalPercent += v;
+                        else hasPx = true;
+                    });
+
+                    if (badge) {
+                        if (hasPx) {
+                            badge.textContent = 'Kombinasi % & px';
+                            badge.className = 'badge bg-secondary text-white';
+                        } else {
+                            badge.textContent = 'Total: ' + Math.round(totalPercent) + '%';
+                            badge.className = (totalPercent === 100) ? 'badge bg-success text-white' : (totalPercent > 100 ? 'badge bg-danger text-white' : 'badge bg-warning text-dark');
+                        }
+                    }
+
+                    colConfigs.forEach(function (c, i) {
+                        var inp = document.getElementById('colInput_' + i);
+                        var unt = document.getElementById('colUnit_' + i);
+                        var v = inp ? (parseFloat(inp.value) || 0) : c.widthVal;
+                        var u = unt ? unt.value : c.unit;
+                        var color = colors[i % colors.length];
+
+                        var seg = document.createElement('div');
+                        seg.style.backgroundColor = color;
+                        seg.style.color = '#ffffff';
+                        seg.style.fontSize = '0.65rem';
+                        seg.style.fontWeight = '600';
+                        seg.style.display = 'flex';
+                        seg.style.alignItems = 'center';
+                        seg.style.justifyContent = 'center';
+                        seg.style.overflow = 'hidden';
+                        seg.style.whiteSpace = 'nowrap';
+                        seg.style.textOverflow = 'ellipsis';
+                        seg.style.padding = '0 2px';
+                        seg.style.borderRight = '1px solid rgba(255,255,255,0.4)';
+                        seg.title = c.label + ': ' + v + u;
+                        seg.textContent = (i + 1) + ' (' + v + u + ')';
+
+                        if (u === '%') {
+                            seg.style.flex = v;
+                            seg.style.width = v + '%';
+                        } else {
+                            seg.style.flex = '0 0 ' + v + 'px';
+                            seg.style.width = v + 'px';
+                        }
+                        bar.appendChild(seg);
+                    });
+                };
+
+                // Event sync slider & input
+                colConfigs.forEach(function (c, i) {
+                    var sld = document.getElementById('colSlider_' + i);
+                    var inp = document.getElementById('colInput_' + i);
+                    var unt = document.getElementById('colUnit_' + i);
+
+                    if (sld && inp) {
+                        sld.addEventListener('input', function () {
+                            inp.value = sld.value;
+                            if (unt) unt.value = '%';
+                            if (colConfigs[i]) {
+                                colConfigs[i].widthVal = parseFloat(sld.value) || 0;
+                                colConfigs[i].unit = '%';
+                            }
+                            updatePreview();
+                        });
+                        inp.addEventListener('input', function () {
+                            var val = parseFloat(inp.value) || 0;
+                            if (sld && unt && unt.value === '%') {
+                                sld.value = val;
+                            }
+                            if (colConfigs[i]) {
+                                colConfigs[i].widthVal = val;
+                                colConfigs[i].unit = unt ? unt.value : '%';
+                            }
+                            updatePreview();
+                        });
+                    }
+                    if (unt) {
+                        unt.addEventListener('change', function () {
+                            if (colConfigs[i]) {
+                                colConfigs[i].unit = unt.value;
+                            }
+                            updatePreview();
+                        });
+                    }
+                });
+
+                // Alignment buttons
+                document.querySelectorAll('.col-align-btn').forEach(function (btn) {
+                    btn.addEventListener('click', function () {
+                        var colIdx = parseInt(btn.getAttribute('data-col'));
+                        var align = btn.getAttribute('data-align');
+                        document.querySelectorAll('.col-align-btn[data-col="' + colIdx + '"]').forEach(function (b) {
+                            b.classList.remove('active', 'btn-secondary', 'text-white');
+                            b.classList.add('btn-outline-secondary');
+                        });
+                        btn.classList.add('active', 'btn-secondary', 'text-white');
+                        btn.classList.remove('btn-outline-secondary');
+                        if (colConfigs[colIdx]) colConfigs[colIdx].align = align;
+                    });
+                });
+
+                function setCol(idx, val, unit, align) {
+                    var inp = document.getElementById('colInput_' + idx);
+                    var unt = document.getElementById('colUnit_' + idx);
+                    var sld = document.getElementById('colSlider_' + idx);
+                    if (inp) inp.value = val;
+                    if (unt) unt.value = unit;
+                    if (sld) sld.value = (unit === '%' ? val : Math.min(100, Math.round((val / tableWidth) * 100)));
+                    if (colConfigs[idx]) {
+                        colConfigs[idx].widthVal = val;
+                        colConfigs[idx].unit = unit;
+                    }
+                    if (align) {
+                        document.querySelectorAll('.col-align-btn[data-col="' + idx + '"]').forEach(function (b) {
+                            var isMatch = b.getAttribute('data-align') === align;
+                            b.classList.toggle('active', isMatch);
+                            b.classList.toggle('btn-secondary', isMatch);
+                            b.classList.toggle('text-white', isMatch);
+                            b.classList.toggle('btn-outline-secondary', !isMatch);
+                        });
+                        if (colConfigs[idx]) colConfigs[idx].align = align;
+                    }
+                }
+
+                // Presets handler
+                document.querySelectorAll('.swal-width-preset').forEach(function (btn) {
+                    btn.addEventListener('click', function () {
+                        document.querySelectorAll('.swal-width-preset').forEach(function (b) {
+                            b.classList.remove('btn-primary', 'text-white');
+                            b.classList.add('btn-outline-secondary');
+                        });
+                        btn.classList.remove('btn-outline-secondary', 'btn-outline-primary');
+                        btn.classList.add('btn-primary', 'text-white');
+
+                        var p = btn.getAttribute('data-preset');
+                        if (p === 'standard') {
+                            if (numCols === 1) {
+                                setCol(0, 100, '%', 'left');
+                            } else if (numCols === 2) {
+                                setCol(0, 12, '%', 'center');
+                                setCol(1, 88, '%', 'left');
+                            } else if (numCols === 3) {
+                                setCol(0, 8, '%', 'center');
+                                setCol(1, 55, '%', 'left');
+                                setCol(2, 37, '%', 'left');
+                            } else if (numCols === 4) {
+                                setCol(0, 8, '%', 'center');
+                                setCol(1, 45, '%', 'left');
+                                setCol(2, 25, '%', 'left');
+                                setCol(3, 22, '%', 'left');
+                            } else {
+                                setCol(0, 8, '%', 'center');
+                                setCol(1, 36, '%', 'left');
+                                var rem = Math.floor(56 / (numCols - 2));
+                                for (var k = 2; k < numCols; k++) {
+                                    setCol(k, rem, '%', 'left');
+                                }
+                            }
+                        } else if (p === 'equal') {
+                            var eq = Math.floor(100 / numCols);
+                            var remEq = 100 - (eq * numCols);
+                            for (var k = 0; k < numCols; k++) {
+                                setCol(k, k === 0 ? (eq + remEq) : eq, '%', k === 0 ? 'center' : 'left');
+                            }
+                        } else if (p === 'wideDesc') {
+                            if (numCols >= 3) {
+                                setCol(0, 8, '%', 'center');
+                                setCol(1, 70, '%', 'left');
+                                var remWide = Math.floor(22 / (numCols - 2));
+                                for (var k = 2; k < numCols; k++) {
+                                    setCol(k, remWide, '%', 'left');
+                                }
+                            } else if (numCols === 2) {
+                                setCol(0, 10, '%', 'center');
+                                setCol(1, 90, '%', 'left');
+                            }
+                        } else if (p === 'auto') {
+                            for (var k = 0; k < numCols; k++) {
+                                setCol(k, Math.floor(100 / numCols), '%', k === 0 ? 'center' : 'left');
+                            }
+                        }
+                        updatePreview();
+                    });
+                });
+
+                // Balance percent button
+                var balBtn = document.getElementById('swalBalancePercentBtn');
+                if (balBtn) {
+                    balBtn.addEventListener('click', function () {
+                        var sum = 0;
+                        var vals = [];
+                        colConfigs.forEach(function (c, i) {
+                            var inp = document.getElementById('colInput_' + i);
+                            var v = inp ? (parseFloat(inp.value) || 1) : 1;
+                            vals.push(v);
+                            sum += v;
+                        });
+                        if (sum > 0) {
+                            var currentTotal = 0;
+                            vals.forEach(function (v, i) {
+                                var p = (i === vals.length - 1) ? (100 - currentTotal) : Math.round((v / sum) * 100);
+                                currentTotal += p;
+                                setCol(i, p, '%');
+                            });
+                        }
+                        updatePreview();
+                    });
+                }
+
+                updatePreview();
+            },
+            preConfirm: function () {
+                var results = [];
+                for (var i = 0; i < numCols; i++) {
+                    var inp = document.getElementById('colInput_' + i);
+                    var unt = document.getElementById('colUnit_' + i);
+                    var alignBtn = document.querySelector('.col-align-btn.active[data-col="' + i + '"]');
+                    var align = alignBtn ? alignBtn.getAttribute('data-align') : (colConfigs[i] ? colConfigs[i].align : (i === 0 ? 'center' : 'left'));
+                    var wVal = inp ? parseFloat(inp.value) : (colConfigs[i] ? colConfigs[i].widthVal : Math.floor(100 / numCols));
+                    var wUnit = unt ? unt.value : (colConfigs[i] ? colConfigs[i].unit : '%');
+                    if (!wVal || wVal <= 0) wVal = Math.floor(100 / numCols);
+                    results.push({
+                        width: wVal + wUnit,
+                        align: align
+                    });
+                }
+                return results;
+            }
+        }).then(function (res) {
+            if (res.isConfirmed && res.value) {
+                var newConfigs = res.value;
+                table.style.width = '100%';
+                table.style.tableLayout = 'fixed';
+                var allRows = table.querySelectorAll('tr');
+                allRows.forEach(function (row, rIdx) {
+                    var cells = row.children;
+                    for (var i = 0; i < cells.length; i++) {
+                        if (newConfigs[i]) {
+                            var conf = newConfigs[i];
+                            if (rIdx === 0 || row.parentNode.nodeName === 'THEAD' || row.querySelector('th')) {
+                                cells[i].style.width = conf.width;
+                            } else {
+                                cells[i].style.removeProperty('width');
+                            }
+                            cells[i].style.textAlign = conf.align;
+                        }
+                    }
+                });
+
+                syncEditorToTextarea(editorEl, ta);
+                if (wrap) updateEditorToolbar(wrap);
+
+                if (typeof Swal !== 'undefined') {
+                    const Toast = Swal.mixin({
+                        toast: true,
+                        position: 'top-end',
+                        showConfirmButton: false,
+                        timer: 1800,
+                        timerProgressBar: true
+                    });
+                    Toast.fire({
+                        icon: 'success',
+                        title: 'Lebar dan format kolom berhasil diterapkan!'
+                    });
+                }
+            }
+        });
+    }
+}
+
+function applyAlignment(editorEl, alignCmd) {
+    var alignMap = {
+        'justifyLeft': 'left',
+        'justifyCenter': 'center',
+        'justifyRight': 'right',
+        'justifyFull': 'justify'
+    };
+    var targetAlign = alignMap[alignCmd] || 'left';
+
+    try {
+        document.execCommand(alignCmd, false, null);
+    } catch (e) {}
+
+    var sel = window.getSelection();
+    if (sel && sel.rangeCount > 0 && editorEl.contains(sel.anchorNode)) {
+        var node = sel.anchorNode;
+        var block = null;
+        while (node && node !== editorEl) {
+            if (node.nodeType === Node.ELEMENT_NODE) {
+                var nn = node.nodeName;
+                if (['LI', 'P', 'DIV', 'TD', 'TH', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'BLOCKQUOTE'].indexOf(nn) !== -1) {
+                    block = node;
+                    break;
+                }
+            }
+            node = node.parentNode;
+        }
+
+        if (block) {
+            if (targetAlign === 'left') {
+                block.style.removeProperty('text-align');
+                block.removeAttribute('align');
+                block.querySelectorAll('[style*="text-align"], [align]').forEach(function (el) {
+                    el.style.removeProperty('text-align');
+                    el.removeAttribute('align');
+                });
+            } else {
+                block.style.textAlign = targetAlign;
+            }
+        }
+    }
+}
+
+// Tab / tombol "jorok": baris pertama paragraf menjorok ke dalam (seperti Word), BUKAN seluruh paragraf bergeser.
+// Di dalam daftar (butir bernomor / bullet) tetap membuat butir bertingkat. keluar = true: hapus jorokan (Shift+Tab).
+function indentEditor(editorEl, keluar) {
+    var sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0 || !editorEl.contains(sel.anchorNode)) { return; }
+    var anchor = sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentNode;
+    var li = anchor && anchor.closest ? anchor.closest('li') : null;
+    if (li && editorEl.contains(li)) { document.execCommand(keluar ? 'outdent' : 'indent', false, null); return; }
+    var BLK = 'p,div,h1,h2,h3,h4,h5,h6,td,th', SUB = 'p,div,ul,ol,li,table,h1,h2,h3,h4,h5,h6,blockquote';
+    function kumpul() {
+        var r = sel.getRangeAt(0), out = [];
+        Array.prototype.forEach.call(editorEl.querySelectorAll(BLK), function (el) {
+            if (el.querySelector(SUB)) { return; }   // hanya blok terdalam
+            if (r.intersectsNode(el)) { out.push(el); }
+        });
+        return out;
+    }
+    var daftar = kumpul();
+    if (!daftar.length) { document.execCommand('formatBlock', false, 'div'); daftar = kumpul(); }   // teks langsung di editor: bungkus jadi satu blok dulu
+    daftar.forEach(function (el) {
+        if (keluar) { el.style.removeProperty('text-indent'); if (!el.getAttribute('style')) { el.removeAttribute('style'); } }
+        else { el.style.textIndent = '1cm'; }
+    });
+}
+
+function updateEditorToolbar(wrap) {
+    if (!wrap) return;
+    var editorEl = wrap.querySelector('.po-editor-content');
+    var curOl = findActiveOl(editorEl);
+    var sel = window.getSelection();
+    var anchor = sel && sel.anchorNode;
+    var curList = (anchor && editorEl && editorEl.contains(anchor)) ? getClosestList(anchor, editorEl) : curOl;
+
+    var isAlphaUp = !!(curList && curList.nodeName === 'OL' && curList.classList.contains('list-alpha-upper'));
+    var isAlpha = !isAlphaUp && curList && curList.nodeName === 'OL' && (curList.getAttribute('type') === 'a' || curList.classList.contains('list-alpha') || curList.style.listStyleType === 'lower-alpha');
+    var isNum = curList && curList.nodeName === 'OL' && !isAlpha && !isAlphaUp;
+    var isUl = curList && curList.nodeName === 'UL';
+
+    var btnNum = wrap.querySelector('.btn-editor[data-cmd="numMain"]');
+    var btnAlpha = wrap.querySelector('.btn-editor[data-cmd="insertAlphaList"]');
+    var btnAlphaUp = wrap.querySelector('.btn-editor[data-cmd="insertAlphaUpperList"]');
+    var btnUl = wrap.querySelector('.btn-editor[data-cmd="insertUnorderedList"]');
+
+    if (btnNum) btnNum.classList.toggle('is-active', !!(isNum || isAlpha || isAlphaUp));
+    if (btnAlpha) btnAlpha.classList.toggle('is-active', !!isAlpha);
+    if (btnAlphaUp) btnAlphaUp.classList.toggle('is-active', isAlphaUp);
+    tampilUkuranHuruf(wrap, editorEl);
+    if (btnUl) btnUl.classList.toggle('is-active', !!isUl);
+
+    // Deteksi alignment aktif secara presisi
+    var currentAlign = 'left';
+    var alignNode = anchor;
+    while (alignNode && alignNode !== editorEl) {
+        if (alignNode.nodeType === Node.ELEMENT_NODE) {
+            var st = alignNode.style ? alignNode.style.textAlign : '';
+            if (!st) {
+                try {
+                    st = window.getComputedStyle(alignNode).textAlign;
+                } catch (e) {}
+            }
+            if (['left', 'center', 'right', 'justify', 'start'].indexOf(st) !== -1) {
+                currentAlign = (st === 'start') ? 'left' : st;
+                break;
+            }
+        }
+        alignNode = alignNode.parentNode;
+    }
+
+    var alignBtnMap = {
+        'justifyLeft': 'left',
+        'justifyCenter': 'center',
+        'justifyRight': 'right',
+        'justifyFull': 'justify'
+    };
+    for (var aCmd in alignBtnMap) {
+        var aBtn = wrap.querySelector('.btn-editor[data-cmd="' + aCmd + '"]');
+        if (aBtn) {
+            aBtn.classList.toggle('is-active', currentAlign === alignBtnMap[aCmd]);
+        }
+    }
+
+    ['bold', 'italic', 'underline'].forEach(function (cmd) {
+        var btn = wrap.querySelector('.btn-editor[data-cmd="' + cmd + '"]');
+        if (btn) {
+            try {
+                if (document.queryCommandState(cmd)) {
+                    btn.classList.add('is-active');
+                } else {
+                    btn.classList.remove('is-active');
+                }
+            } catch (e) {}
+        }
+    });
+
+    // Periksa apakah kursor sedang berada di dalam tabel
+    var activeCell = getActiveTableCell(editorEl);
+    if (activeCell) {
+        editorEl._lastActiveCell = activeCell;
+        editorEl._lastActiveTable = activeCell.closest('table');
+    }
+    var inTable = !!activeCell || !!(editorEl._lastActiveTable && editorEl.contains(editorEl._lastActiveTable));
+    var btnTable = wrap.querySelector('.btn-editor[data-cmd="insertTable"]');
+    if (btnTable) btnTable.classList.toggle('is-active', inTable);
+
+    wrap.querySelectorAll('.btn-table-action').forEach(function (btn) {
+        btn.style.display = inTable ? 'inline-flex' : 'none';
+    });
+    wrap._barShow = !!activeCell;
+    if (!activeCell) tutupHapusTabel(wrap);
+    if (wrap._posBar) wrap._posBar();
+}
+
+/* ===== Ukuran huruf (pt) di editor PO =====
+   Ukuran bawaan dokumen PO 12 pt. Pilihan dibungkus <span style="font-size: N pt"> supaya ikut tampil di pratinjau dan PDF PO. */
+var PO_UKURAN_HURUF = [8, 9, 10, 11, 12, 14, 16, 18, 20];
+var PO_UKURAN_BAWAAN = 12;
+
+function tutupPilihUkuran() {
+    document.querySelectorAll('.fs-menu.open').forEach(function (m) { m.classList.remove('open'); });
+    document.querySelectorAll('.fs-wrap.open').forEach(function (w) { w.classList.remove('open'); });
+}
+
+function togglePilihUkuran(wrap) {
+    var fw = wrap.querySelector('.fs-wrap');
+    if (!fw) return;
+    var menu = fw.querySelector('.fs-menu');
+    var buka = !menu.classList.contains('open');
+    tutupPilihUkuran();
+    if (!buka) return;
+    var r = fw.querySelector('.fs-btn').getBoundingClientRect();
+    menu.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 160)) + 'px';
+    menu.style.top = (r.bottom + 4) + 'px';
+    var cur = parseInt((fw.querySelector('.fs-val').textContent || '').replace(/\D/g, ''), 10);
+    menu.querySelectorAll('.fs-opt').forEach(function (o) { o.classList.toggle('on', parseInt(o.getAttribute('data-fs'), 10) === cur); });
+    menu.classList.add('open');
+    fw.classList.add('open');
+}
+
+function siapkanPilihUkuran(wrap, editorEl, ta) {
+    var fw = wrap.querySelector('.fs-wrap');
+    if (!fw) return;
+    var menu = fw.querySelector('.fs-menu');
+    if (!menu.children.length) {
+        menu.innerHTML = '<button type="button" class="fs-opt" data-fs="0">Normal <small>' + PO_UKURAN_BAWAAN + ' pt</small></button>' +
+            PO_UKURAN_HURUF.map(function (u) { return '<button type="button" class="fs-opt" data-fs="' + u + '">' + u + ' pt</button>'; }).join('');
+    }
+    menu.addEventListener('mousedown', function (e) { e.preventDefault(); });   // seleksi teks di editor tetap terjaga
+    menu.addEventListener('click', function (e) {
+        var o = e.target.closest('.fs-opt');
+        if (!o) return;
+        e.preventDefault();
+        terapkanUkuranHuruf(editorEl, parseInt(o.getAttribute('data-fs'), 10));
+        tutupPilihUkuran();
+        normalizeLists(editorEl);
+        syncEditorToTextarea(editorEl, ta);
+        updateEditorToolbar(wrap);
+    });
+}
+
+function terapkanUkuranHuruf(editorEl, pt) {
+    editorEl.focus();
+    var sel = window.getSelection();
+    if (!sel || !sel.rangeCount || !editorEl.contains(sel.anchorNode)) return;
+    if (sel.isCollapsed) {
+        // tanpa blok: berlaku untuk baris / paragraf tempat kursor berada
+        var n = sel.anchorNode;
+        if (n.nodeType === 3) n = n.parentNode;
+        while (n && n !== editorEl && !/^(LI|P|DIV|TD|TH)$/.test(n.nodeName)) n = n.parentNode;
+        if (n && n !== editorEl) {
+            if (pt) {
+                n.style.fontSize = pt + 'pt';
+            } else {
+                n.style.removeProperty('font-size');
+                n.querySelectorAll('[style*="font-size"]').forEach(function (x) { x.style.removeProperty('font-size'); });
+                if (!n.getAttribute('style')) n.removeAttribute('style');
+            }
+        }
+        return;
+    }
+    if (!pt) {
+        // Normal: buang ukuran huruf pada bagian yang diblok
+        var rg = sel.getRangeAt(0);
+        editorEl.querySelectorAll('[style*="font-size"]').forEach(function (x) {
+            if (rg.intersectsNode(x)) { x.style.removeProperty('font-size'); if (!x.getAttribute('style')) { x.removeAttribute('style'); } }
+        });
+        return;
+    }
+    // Blok teks di dalam satu paragraf / butir: dipasang lewat SATU langkah insertHTML supaya Ctrl+Z dan Ctrl+Y bekerja benar
+    // (cara lama mengganti elemen <font> secara manual, perubahan itu tidak tercatat di riwayat undo browser sehingga teks jadi dobel dan ukurannya salah)
+    var rngU = sel.getRangeAt(0);
+    var tmpU = document.createElement('div');
+    tmpU.appendChild(rngU.cloneContents());
+    if (!tmpU.querySelector('p,div,li,ul,ol,table,tr,td,th,h1,h2,h3,h4,h5,h6,blockquote,br')) {
+        var panjangU = sel.toString().length;
+        tmpU.querySelectorAll('[style*="font-size"]').forEach(function (x) {
+            x.style.removeProperty('font-size');
+            if (!x.getAttribute('style')) { x.removeAttribute('style'); }
+        });
+        document.execCommand('insertHTML', false, '<span style="font-size: ' + pt + 'pt;">' + tmpU.innerHTML + '</span>');
+        pilihUlangMundur(editorEl, panjangU);   // teks yang baru diubah tetap terblok
+        return;
+    }
+    // Blok yang melewati beberapa paragraf / butir: tetap pakai cara lama
+    document.execCommand('fontSize', false, '7');
+    editorEl.querySelectorAll('font[size="7"]').forEach(function (f) {
+        var sp = document.createElement('span');
+        sp.style.fontSize = pt + 'pt';
+        sp.innerHTML = f.innerHTML;
+        f.parentNode.replaceChild(sp, f);
+    });
+    editorEl.querySelectorAll('span[style*="font-size"] span[style*="font-size"]').forEach(function (x) { x.style.removeProperty('font-size'); });
+}
+
+// Pilih ulang n karakter teks tepat sebelum kursor (setelah insertHTML kursor ada di ujung teks yang baru dimasukkan)
+function pilihUlangMundur(editorEl, n) {
+    var sel = window.getSelection();
+    if (!sel || !sel.rangeCount || n <= 0) return;
+    var r0 = document.createRange();
+    r0.setStart(editorEl, 0);
+    r0.setEnd(sel.anchorNode, sel.anchorOffset);
+    var walker = document.createTreeWalker(editorEl, NodeFilter.SHOW_TEXT, null);
+    var daftar = [], t;
+    while ((t = walker.nextNode())) {
+        if (!r0.intersectsNode(t)) continue;
+        daftar.push({ node: t, len: (t === r0.endContainer) ? r0.endOffset : t.length });
+    }
+    if (!daftar.length) return;
+    var sisa = n, mulai = null, mOff = 0;
+    for (var i = daftar.length - 1; i >= 0 && sisa > 0; i--) {
+        var ambil = Math.min(daftar[i].len, sisa);
+        sisa -= ambil;
+        mulai = daftar[i].node;
+        mOff = daftar[i].len - ambil;
+    }
+    if (!mulai) return;
+    var akhir = daftar[daftar.length - 1];
+    var rg = document.createRange();
+    rg.setStart(mulai, mOff);
+    rg.setEnd(akhir.node, akhir.len);
+    sel.removeAllRanges();
+    sel.addRange(rg);
+}
+
+function tampilUkuranHuruf(wrap, editorEl) {
+    var v = wrap.querySelector('.fs-val');
+    if (!v || !editorEl) return;
+    var sel = window.getSelection();
+    var n = sel && sel.anchorNode;
+    if (!n || !editorEl.contains(n)) return;
+    if (n.nodeType === 3) n = n.parentNode;
+    var px = parseFloat(window.getComputedStyle(n).fontSize);
+    if (px) v.textContent = Math.round(px * 3 / 4) + ' pt';
+}
+
+/* ===== Penomoran satu pintu (galeri format) =====
+   Format: 1. / a. / A. / i. / I. Disimpan sebagai atribut type + kelas (list-alpha, list-alpha-upper, list-roman, list-roman-upper) supaya sama di pratinjau dan PDF. */
+var PO_NOMOR_PILIHAN = [
+    { f: '1', r: ['1.', '2.', '3.'] },
+    { f: 'a', r: ['a.', 'b.', 'c.'] },
+    { f: 'A', r: ['A.', 'B.', 'C.'] },
+    { f: 'i', r: ['i.', 'ii.', 'iii.'] },
+    { f: 'I', r: ['I.', 'II.', 'III.'] }
+];
+
+function formatNomorOl(ol) {
+    if (!ol || ol.nodeName !== 'OL') return null;
+    var sec = ol.closest ? ol.closest('ol.list-sec') : null;
+    if (sec) return sec === ol ? 'N' : 'N2';   // N = butir (3.1), N2 = sub-butir (3.2.1)
+    if (ol.classList.contains('list-alpha-upper')) return 'A';
+    if (ol.classList.contains('list-roman-upper')) return 'I';
+    if (ol.classList.contains('list-roman')) return 'i';
+    if (ol.classList.contains('list-alpha') || ol.getAttribute('type') === 'a' || ol.style.listStyleType === 'lower-alpha') return 'a';
+    return '1';
+}
+
+function tutupPilihNomor() {
+    document.querySelectorAll('.num-menu.open').forEach(function (m) { m.classList.remove('open'); });
+    document.querySelectorAll('.num-wrap.open').forEach(function (w) { w.classList.remove('open'); });
+}
+
+function bukaPilihNomor(wrap, editorEl) {
+    var nw = wrap.querySelector('.num-wrap');
+    if (!nw) return;
+    var menu = nw.querySelector('.num-menu');
+    var buka = !menu.classList.contains('open');
+    tutupPilihUkuran();
+    tutupPilihNomor();
+    if (!buka) return;
+    var r = nw.getBoundingClientRect();
+    menu.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 304)) + 'px';
+    menu.style.top = (r.bottom + 4) + 'px';
+    var sel = window.getSelection();
+    var anc = sel && sel.anchorNode;
+    var lst = (anc && editorEl.contains(anc)) ? getClosestList(anc, editorEl) : findActiveOl(editorEl);
+    var cur = formatNomorOl(lst && lst.nodeName === 'OL' ? lst : null);
+    var nb = wrap._nomorFn ? wrap._nomorFn() : null;
+    menu.querySelectorAll('.num-sec').forEach(function (sb) {
+        sb.style.display = nb ? '' : 'none';
+        if (nb) {
+            var sub = sb.getAttribute('data-nf') === 'N2';
+            sb.querySelector('.cs').innerHTML = (sub ? ['.2.1', '.2.2', '.2.3'] : ['.1', '.2', '.3']).map(function (x) { return '<span>' + nb + x + '</span>'; }).join('');
+        }
+    });
+    menu.querySelectorAll('.num-opt').forEach(function (o) { o.classList.toggle('on', cur !== null && o.getAttribute('data-nf') === cur); });
+    menu.classList.add('open');
+    nw.classList.add('open');
+}
+
+function terapkanNomor(wrap, editorEl, ta, fmt) {
+    editorEl.focus();
+    var sel = window.getSelection();
+    var anchor = sel && sel.anchorNode;
+    var curList = (anchor && editorEl.contains(anchor)) ? getClosestList(anchor, editorEl) : findActiveOl(editorEl);
+    if (!fmt) {
+        // Tanpa penomoran: matikan daftar bernomor yang sedang aktif
+        if (curList && curList.nodeName === 'OL') { document.execCommand('insertOrderedList', false, null); }
+    } else {
+        var ol = (curList && curList.nodeName === 'OL') ? curList : null;
+        if (!ol) {
+            document.execCommand('insertOrderedList', false, null);
+            ol = findActiveOl(editorEl);
+        }
+        if (ol) {
+            if (fmt === 'a') { makeOlAlpha(ol); }
+            else if (fmt === 'A') { makeOlAlphaUpper(ol); }
+            else if (fmt === 'i') { makeOlRoman(ol, false); }
+            else if (fmt === 'I') { makeOlRoman(ol, true); }
+            else if (fmt === 'N' || fmt === 'N2') {
+                var atas = ol.parentNode && ol.parentNode.closest ? ol.parentNode.closest('ol') : null;   // pilih dari sub-butir: yang diberi nomor bertingkat daftar induknya
+                while (atas && editorEl.contains(atas)) { ol = atas; atas = ol.parentNode && ol.parentNode.closest ? ol.parentNode.closest('ol') : null; }
+                makeOlSec(ol);
+                // Butir (3.1) = tingkat pertama, Sub-butir (3.2.1) = menjorok di bawah butir di atasnya
+                var s2 = window.getSelection(), an = s2 && s2.anchorNode ? (s2.anchorNode.nodeType === 1 ? s2.anchorNode : s2.anchorNode.parentNode) : null;
+                var li = an && an.closest ? an.closest('li') : null;
+                if (li && editorEl.contains(li)) {
+                    var depth = function (x) { var d = 0, p = x.parentNode; while (p && p !== editorEl) { if (p.nodeName === 'OL' || p.nodeName === 'UL') { d++; } p = p.parentNode; } return d; };
+                    if (fmt === 'N') { var g = 0; while (depth(li) > 1 && g++ < 6) { document.execCommand('outdent', false, null); s2 = window.getSelection(); an = s2.anchorNode && (s2.anchorNode.nodeType === 1 ? s2.anchorNode : s2.anchorNode.parentNode); li = an && an.closest ? an.closest('li') : null; if (!li) { break; } } }
+                    else if (depth(li) === 1 && li.previousElementSibling) { document.execCommand('indent', false, null); }
+                }
+            }
+            else { makeOlDecimal(ol); }
+        }
+        wrap._numTerakhir = fmt;
+    }
+    normalizeLists(editorEl);
+    syncEditorToTextarea(editorEl, ta);
+    updateEditorToolbar(wrap);
+}
+
+function siapkanPilihNomor(wrap, editorEl, ta) {
+    var nw = wrap.querySelector('.num-wrap');
+    if (!nw) return;
+    var menu = nw.querySelector('.num-menu');
+    if (!menu.children.length) {
+        menu.innerHTML = '<div class="num-judul">Format penomoran</div><div class="num-grid">' +
+            '<button type="button" class="num-opt num-none" data-nf="">Tanpa</button>' +
+            PO_NOMOR_PILIHAN.map(function (p) {
+                return '<button type="button" class="num-opt" data-nf="' + p.f + '">' + p.r.map(function (n) { return '<span class="tr"><span class="n">' + n + '</span><span class="ln"></span></span>'; }).join('') + '</button>';
+            }).join('') + '<button type="button" class="num-opt num-sec" data-nf="N" style="display:none"><span class="nm">Butir<small>Nomor bagian + urutan</small></span><span class="cs"></span></button><button type="button" class="num-opt num-sec" data-nf="N2" style="display:none"><span class="nm">Sub-butir<small>Di bawah butir di atasnya</small></span><span class="cs"></span></button></div><div class="num-tip">Tab = sub-butir, Shift+Tab = naik satu tingkat</div>';
+    }
+    menu.addEventListener('mousedown', function (e) { e.preventDefault(); });   // seleksi teks di editor tetap terjaga
+    menu.addEventListener('click', function (e) {
+        var o = e.target.closest('.num-opt');
+        if (!o) return;
+        e.preventDefault();
+        terapkanNomor(wrap, editorEl, ta, o.getAttribute('data-nf'));
+        tutupPilihNomor();
+    });
+}
+
+/* Lebar kolom setelah tambah / hapus kolom: kolom baru diberi lebar wajar (bukan sisa sempit) dan lebar kolom lain diambil sebanding; total tetap 100% */
+function ratakanLebarKolom(table, kolomBaru) {
+    var baris = table.querySelector('tr');
+    if (!baris) return;
+    var sel = baris.children, n = sel.length, tw = table.getBoundingClientRect().width;
+    if (!n || !tw) return;
+    var w = [], i, total = 0;
+    for (i = 0; i < n; i++) { w.push(sel[i].getBoundingClientRect().width); }
+    if (kolomBaru >= 0 && kolomBaru < n) {
+        var target = Math.min(tw * 0.3, Math.max(tw * 0.14, 90));
+        var ambil = target - w[kolomBaru];
+        if (ambil > 0) {
+            var donor = [], jml = 0;
+            for (i = 0; i < n; i++) { if (i !== kolomBaru && w[i] > 100) { donor.push(i); jml += w[i]; } }
+            if (!donor.length) { for (i = 0; i < n; i++) { if (i !== kolomBaru) { donor.push(i); jml += w[i]; } } }
+            donor.forEach(function (d) { w[d] -= ambil * w[d] / jml; });
+            w[kolomBaru] = target;
+        }
+    }
+    for (i = 0; i < n; i++) { total += w[i]; }
+    for (i = 0; i < n; i++) { sel[i].style.width = (w[i] / total * 100).toFixed(2) + '%'; }
+}
+
+/* Pengatur tabel (+/- baris & kolom, lebar, border, hapus) dipindah dari toolbar ke bar kecil yang menempel di atas tabel */
+function siapkanBarTabel(wrap, editorEl) {
+    if (wrap._tblBar) return;
+    var btns = wrap.querySelectorAll('.po-editor-toolbar .btn-table-action');
+    if (!btns.length) return;
+    var bar = document.createElement('div');
+    bar.className = 'tbl-float';
+    bar.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    Array.prototype.forEach.call(btns, function (b) {
+        var cmd = b.getAttribute('data-cmd');
+        if (cmd === 'adjustColWidth' || cmd === 'delTable') {
+            var sp = document.createElement('span'); sp.className = 'tbl-sep'; bar.appendChild(sp);
+        }
+        if (cmd === 'adjustColWidth') b.innerHTML = '<i class="bi bi-arrows-expand" style="transform: rotate(45deg); font-size: 0.72rem;"></i>&nbsp;Lebar kolom';
+        if (cmd === 'delTable') b.innerHTML = '<i class="bi bi-trash"></i>&nbsp;Hapus tabel';
+        bar.appendChild(b);
+    });
+    wrap.appendChild(bar);
+    wrap._tblBar = bar;
+    wrap._posBar = function () {
+        var tb = editorEl._lastActiveTable;
+        if (!wrap._barShow || !tb || !editorEl.contains(tb)) { bar.classList.remove('show'); return; }
+        bar.classList.add('show');
+        var wr = wrap.getBoundingClientRect(), tr = tb.getBoundingClientRect(), cr = editorEl.getBoundingClientRect();
+        var bh = bar.offsetHeight, bw = bar.offsetWidth;
+        var top = tr.top - wr.top - bh - 6;
+        if (top < cr.top - wr.top + 2) top = tr.bottom - wr.top + 6;   // tidak muat di atas tabel: taruh di bawahnya
+        if (top + bh > wr.height - 2) top = Math.max(2, wr.height - bh - 2);
+        var left = Math.max(6, Math.min(tr.left - wr.left, wr.width - bw - 6));
+        bar.style.top = Math.round(top) + 'px';
+        bar.style.left = Math.round(left) + 'px';
+    };
+    window.addEventListener('resize', function () { if (wrap._posBar) wrap._posBar(); });
+}
+
+/* Hapus tabel: tanya dulu (Ya, hapus / Batal) di bar tabel, supaya tidak terhapus tidak sengaja */
+function tutupHapusTabel(wrap) {
+    if (wrap) { wrap.classList.remove('minta-hapus'); if (wrap._posBar) wrap._posBar(); }
+}
+
+function mintaHapusTabel(wrap, editorEl, ta) {
+    var tb = wrap.querySelector('.btn-table-action[data-cmd="delTable"]');
+    if (!tb) return;
+    var kf = wrap.querySelector('.tbl-konfirm');
+    if (!kf) {
+        kf = document.createElement('span');
+        kf.className = 'tbl-konfirm';
+        kf.innerHTML = '<span>Hapus seluruh tabel ini?</span><button type="button" class="tk-ya">Ya, hapus</button><button type="button" class="tk-batal">Batal</button>';
+        kf.addEventListener('mousedown', function (e) { e.preventDefault(); });
+        kf.querySelector('.tk-batal').addEventListener('click', function () { tutupHapusTabel(wrap); });
+        kf.querySelector('.tk-ya').addEventListener('click', function () {
+            var cell = getActiveTableCell(editorEl) || editorEl._lastActiveCell;
+            var table = (cell ? cell.closest('table') : null) || editorEl._lastActiveTable || editorEl.querySelector('table');
+            if (table && editorEl.contains(table)) {
+                table.remove();
+            }
+            editorEl._lastActiveCell = null;
+            editorEl._lastActiveTable = null;
+            tutupHapusTabel(wrap);
+            syncEditorToTextarea(editorEl, ta);
+            updateEditorToolbar(wrap);
+        });
+        tb.parentNode.insertBefore(kf, tb.nextSibling);
+    }
+    wrap.classList.add('minta-hapus');
+    if (wrap._posBar) wrap._posBar();
+}
+
+function executeEditorCommand(wrap, editorEl, ta, cmd) {
+    if (['adjustColWidth', 'addRow', 'delRow', 'addCol', 'delCol', 'delTable'].indexOf(cmd) === -1) {
+        editorEl.focus();
+    }
+    if (['justifyLeft', 'justifyCenter', 'justifyRight', 'justifyFull'].indexOf(cmd) !== -1) {
+        applyAlignment(editorEl, cmd);
+    } else if (['bold', 'italic', 'underline', 'insertUnorderedList'].indexOf(cmd) !== -1) {
+        document.execCommand(cmd, false, null);
+    } else if (cmd === 'insertOrderedList') {
+        var sel = window.getSelection();
+        var anchor = sel && sel.anchorNode;
+        var curList = (anchor && editorEl.contains(anchor)) ? getClosestList(anchor, editorEl) : findActiveOl(editorEl);
+        var isAlpha = curList && curList.nodeName === 'OL' && (curList.getAttribute('type') === 'a' || curList.classList.contains('list-alpha') || curList.classList.contains('list-alpha-upper') || curList.style.listStyleType === 'lower-alpha');
+
+        if (curList && curList.nodeName === 'OL') {
+            var isNested = false;
+            var p = curList.parentNode;
+            while (p && p !== editorEl) {
+                if (p.nodeName === 'LI' || p.nodeName === 'OL') { isNested = true; break; }
+                p = p.parentNode;
+            }
+
+            if (isNested) {
+                document.execCommand('outdent', false, null);
+                normalizeLists(editorEl);
+            } else if (isAlpha) {
+                makeOlDecimal(curList);
+            } else {
+                document.execCommand('insertOrderedList', false, null);
+            }
+        } else {
+            document.execCommand('insertOrderedList', false, null);
+            var newOl = findActiveOl(editorEl);
+            makeOlDecimal(newOl);
+        }
+    } else if (cmd === 'insertAlphaList') {
+        var sel = window.getSelection();
+        var anchor = sel && sel.anchorNode;
+        var curList = (anchor && editorEl.contains(anchor)) ? getClosestList(anchor, editorEl) : findActiveOl(editorEl);
+        var isAlpha = curList && curList.nodeName === 'OL' && (curList.getAttribute('type') === 'a' || curList.classList.contains('list-alpha') || curList.style.listStyleType === 'lower-alpha');
+
+        if (curList && curList.nodeName === 'OL') {
+            var isNested = false;
+            var p = curList.parentNode;
+            while (p && p !== editorEl) {
+                if (p.nodeName === 'LI' || p.nodeName === 'OL') { isNested = true; break; }
+                p = p.parentNode;
+            }
+
+            if (curList.classList.contains('list-alpha-upper')) {
+                makeOlAlpha(curList);   // daftar A. B. C. diganti jadi a. b. c.
+            } else if (isAlpha) {
+                if (isNested) {
+                    document.execCommand('outdent', false, null);
+                    normalizeLists(editorEl);
+                } else {
+                    document.execCommand('insertOrderedList', false, null);
+                }
+            } else {
+                // Di dalam list angka 1. 2. -> jadikan sub-poin 'a.'
+                document.execCommand('indent', false, null);
+                normalizeLists(editorEl);
+            }
+        } else {
+            document.execCommand('insertOrderedList', false, null);
+            var newOl = findActiveOl(editorEl);
+            makeOlAlpha(newOl);
+        }
+    } else if (cmd === 'insertAlphaUpperList') {
+        var selU = window.getSelection();
+        var anchorU = selU && selU.anchorNode;
+        var curListU = (anchorU && editorEl.contains(anchorU)) ? getClosestList(anchorU, editorEl) : findActiveOl(editorEl);
+        if (curListU && curListU.nodeName === 'OL') {
+            if (curListU.classList.contains('list-alpha-upper')) {
+                document.execCommand('insertOrderedList', false, null);   // sudah A. B. C.: matikan penomoran
+            } else {
+                makeOlAlphaUpper(curListU);
+            }
+        } else {
+            document.execCommand('insertOrderedList', false, null);
+            makeOlAlphaUpper(findActiveOl(editorEl));
+        }
+    } else if (cmd === 'numToggle') {
+        bukaPilihNomor(wrap, editorEl);
+        return;
+    } else if (cmd === 'numMain') {
+        var selNm = window.getSelection();
+        var ancNm = selNm && selNm.anchorNode;
+        var listNm = (ancNm && editorEl.contains(ancNm)) ? getClosestList(ancNm, editorEl) : findActiveOl(editorEl);
+        if (listNm && listNm.nodeName === 'OL') {
+            // sudah di dalam daftar bernomor: tombol ini mematikannya (sub-butir: naik satu tingkat), sama seperti di Word
+            var nestedNm = false;
+            var pNm = listNm.parentNode;
+            while (pNm && pNm !== editorEl) {
+                if (pNm.nodeName === 'LI' || pNm.nodeName === 'OL') { nestedNm = true; break; }
+                pNm = pNm.parentNode;
+            }
+            if (nestedNm) {
+                document.execCommand('outdent', false, null);
+                normalizeLists(editorEl);
+            } else {
+                document.execCommand('insertOrderedList', false, null);
+            }
+        } else {
+            terapkanNomor(wrap, editorEl, ta, wrap._numTerakhir || '1');
+            return;
+        }
+    } else if (cmd === 'fsToggle') {
+        togglePilihUkuran(wrap);
+        return;
+    } else if (cmd === 'indent' || cmd === 'outdent') {
+        // sama dengan tombol Tab / Shift+Tab di editor
+        indentEditor(editorEl, cmd === 'outdent');
+        normalizeLists(editorEl);
+    } else if (cmd === 'insertTable') {
+        var savedSelRange = null;
+        var sel = window.getSelection();
+        if (sel && sel.rangeCount > 0 && editorEl.contains(sel.getRangeAt(0).commonAncestorContainer)) {
+            savedSelRange = sel.getRangeAt(0).cloneRange();
+        }
+
+        if (typeof Swal !== 'undefined') {
+            Swal.fire({
+                title: '<div class="d-flex align-items-center justify-content-center gap-2" style="font-size:1.15rem; font-weight:700; color:#1e293b;"><div class="rounded-circle bg-primary bg-opacity-10 text-primary d-inline-flex align-items-center justify-content-center" style="width:34px; height:34px;"><i class="bi bi-table" style="font-size:1.1rem;"></i></div> Sisipkan Tabel Baru</div>',
+                html: `
+                    <style>
+                        .swal-no-spin::-webkit-inner-spin-button, 
+                        .swal-no-spin::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+                        .swal-no-spin { -moz-appearance: textfield; appearance: none; }
+                        .swal-step-btn:hover { background-color: #e2e8f0 !important; color: #1e293b !important; }
+                        .swal-step-btn:active { background-color: #cbd5e1 !important; transform: scale(0.96); }
+                    </style>
+                    <div class="text-start" style="font-size:0.875rem;">
+                        <p class="text-muted small mb-3 text-center">Tentukan jumlah baris dan kolom tabel yang ingin dibuat:</p>
+                        
+                        <div class="row g-3 mb-2">
+                            <!-- Baris -->
+                            <div class="col-6">
+                                <div class="p-3 rounded-3 border h-100 text-center" style="background: #f8fafc; border-color: #e2e8f0 !important;">
+                                    <label class="form-label fw-bold text-dark mb-2.5 d-flex align-items-center justify-content-center gap-1.5" style="font-size: 0.75rem; letter-spacing: 0.3px; text-transform: uppercase;">
+                                        <i class="bi bi-list text-primary" style="font-size: 0.95rem;"></i> Jumlah Baris
+                                    </label>
+                                    <div class="d-flex align-items-center justify-content-center gap-1.5">
+                                        <button type="button" class="btn btn-sm border swal-step-btn d-flex align-items-center justify-content-center" data-target="swalTableRows" data-delta="-1" style="width: 36px; height: 36px; border-radius: 8px; background: #ffffff; cursor: pointer; transition: all 0.15s ease;">
+                                            <i class="bi bi-dash fw-bold text-secondary" style="font-size: 1.1rem;"></i>
+                                        </button>
+                                        <input type="number" id="swalTableRows" class="form-control form-control-sm text-center fw-bold swal-no-spin" value="3" min="2" max="30" step="1" style="font-size: 1.05rem; border-radius: 8px; border-color: #cbd5e1; height: 36px; width: 48px; padding: 0;">
+                                        <button type="button" class="btn btn-sm border swal-step-btn d-flex align-items-center justify-content-center" data-target="swalTableRows" data-delta="1" style="width: 36px; height: 36px; border-radius: 8px; background: #ffffff; cursor: pointer; transition: all 0.15s ease;">
+                                            <i class="bi bi-plus fw-bold text-secondary" style="font-size: 1.1rem;"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Kolom -->
+                            <div class="col-6">
+                                <div class="p-3 rounded-3 border h-100 text-center" style="background: #f8fafc; border-color: #e2e8f0 !important;">
+                                    <label class="form-label fw-bold text-dark mb-2.5 d-flex align-items-center justify-content-center gap-1.5" style="font-size: 0.75rem; letter-spacing: 0.3px; text-transform: uppercase;">
+                                        <i class="bi bi-layout-three-columns text-primary" style="font-size: 0.95rem;"></i> Jumlah Kolom
+                                    </label>
+                                    <div class="d-flex align-items-center justify-content-center gap-1.5">
+                                        <button type="button" class="btn btn-sm border swal-step-btn d-flex align-items-center justify-content-center" data-target="swalTableCols" data-delta="-1" style="width: 36px; height: 36px; border-radius: 8px; background: #ffffff; cursor: pointer; transition: all 0.15s ease;">
+                                            <i class="bi bi-dash fw-bold text-secondary" style="font-size: 1.1rem;"></i>
+                                        </button>
+                                        <input type="number" id="swalTableCols" class="form-control form-control-sm text-center fw-bold swal-no-spin" value="3" min="1" max="10" step="1" style="font-size: 1.05rem; border-radius: 8px; border-color: #cbd5e1; height: 36px; width: 48px; padding: 0;">
+                                        <button type="button" class="btn btn-sm border swal-step-btn d-flex align-items-center justify-content-center" data-target="swalTableCols" data-delta="1" style="width: 36px; height: 36px; border-radius: 8px; background: #ffffff; cursor: pointer; transition: all 0.15s ease;">
+                                            <i class="bi bi-plus fw-bold text-secondary" style="font-size: 1.1rem;"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `,
+                width: '430px',
+                showCancelButton: true,
+                confirmButtonText: '<i class="bi bi-check-lg me-1"></i> Sisipkan Tabel',
+                cancelButtonText: 'Batal',
+                customClass: {
+                    popup: 'rounded-4 shadow-lg border-0 p-3',
+                    confirmButton: 'btn btn-primary rounded-pill px-4 py-2 fw-semibold shadow-xs',
+                    cancelButton: 'btn btn-light text-secondary rounded-pill px-3 py-2 fw-semibold me-2'
+                },
+                buttonsStyling: false,
+                didOpen: function () {
+                    var inputRows = document.getElementById('swalTableRows');
+                    var inputCols = document.getElementById('swalTableCols');
+
+                    document.querySelectorAll('.swal-step-btn').forEach(function (btn) {
+                        btn.addEventListener('click', function () {
+                            var targetId = btn.getAttribute('data-target');
+                            var delta = parseInt(btn.getAttribute('data-delta')) || 0;
+                            var input = document.getElementById(targetId);
+                            if (input) {
+                                var val = (parseInt(input.value) || 0) + delta;
+                                var min = parseInt(input.getAttribute('min')) || 1;
+                                var max = parseInt(input.getAttribute('max')) || 30;
+                                if (val < min) val = min;
+                                if (val > max) val = max;
+                                input.value = val;
+                            }
+                        });
+                    });
+                    if (inputRows) inputRows.focus();
+                },
+                preConfirm: function () {
+                    var r = parseInt(document.getElementById('swalTableRows').value) || 3;
+                    var c = parseInt(document.getElementById('swalTableCols').value) || 3;
+                    if (r < 2) {
+                        Swal.showValidationMessage('Jumlah baris minimal 2 (1 header + 1 data)');
+                        return false;
+                    }
+                    if (c < 1) {
+                        Swal.showValidationMessage('Jumlah kolom minimal 1');
+                        return false;
+                    }
+                    return { rows: r, cols: c };
+                }
+            }).then(function (result) {
+                if (result.isConfirmed && result.value) {
+                    editorEl.focus();
+                    if (savedSelRange) {
+                        var s = window.getSelection();
+                        s.removeAllRanges();
+                        s.addRange(savedSelRange);
+                    }
+                    insertNeatTable(editorEl, result.value.rows, result.value.cols);
+                    updateEditorToolbar(wrap);
+                    syncEditorToTextarea(editorEl, ta);
+                }
+            });
+            return;
+        } else {
+            insertNeatTable(editorEl, 3, 3);
+        }
+    } else if (cmd === 'addRow') {
+        var cell = getActiveTableCell(editorEl) || editorEl._lastActiveCell;
+        var table = (cell ? cell.closest('table') : null) || editorEl._lastActiveTable || editorEl.querySelector('table');
+        if (table) {
+            var refTr = cell ? cell.closest('tr') : table.querySelector('tbody tr:last-child');
+            var numCols = refTr ? refTr.children.length : (table.querySelector('tr') ? table.querySelector('tr').children.length : 3);
+            
+            var tbody = table.querySelector('tbody') || table;
+            var currentBodyRows = tbody.querySelectorAll('tr').length;
+            var nextRowNum = currentBodyRows + 1;
+
+            var newTr = document.createElement('tr');
+            var borderStyle = table.getAttribute('data-border-style') || 'all';
+            var borderColor = table.getAttribute('data-border-color') || '#cbd5e1';
+
+            for (var i = 0; i < numCols; i++) {
+                var newTd = document.createElement('td');
+                newTd.style.padding = '6px 8px';
+                if (borderStyle === 'all') {
+                    newTd.style.border = '1px solid ' + borderColor;
+                } else if (borderStyle === 'horizontal') {
+                    newTd.style.borderTop = '1px solid ' + borderColor;
+                    newTd.style.borderBottom = '1px solid ' + borderColor;
+                    newTd.style.borderLeft = 'none';
+                    newTd.style.borderRight = 'none';
+                } else {
+                    newTd.style.border = 'none';
+                }
+
+                if (i === 0) {
+                    newTd.style.textAlign = 'center';
+                    newTd.textContent = String(nextRowNum);
+                } else {
+                    newTd.innerHTML = '<br>';
+                }
+                newTr.appendChild(newTd);
+            }
+
+            if (refTr && refTr.parentNode.nodeName !== 'THEAD') {
+                refTr.parentNode.insertBefore(newTr, refTr.nextSibling);
+            } else {
+                if (table.querySelector('tbody')) {
+                    table.querySelector('tbody').appendChild(newTr);
+                } else {
+                    table.appendChild(newTr);
+                }
+            }
+
+            if (table.getAttribute('data-striped') === '1') {
+                table.querySelectorAll('tbody tr').forEach(function (r, idx) {
+                    r.style.backgroundColor = (idx % 2 === 1) ? '#f8fafc' : '';
+                });
+            }
+
+            var newRange = document.createRange();
+            var targetCell = newTr.children[1] || newTr.children[0];
+            newRange.selectNodeContents(targetCell);
+            var sel = window.getSelection();
+            sel.removeAllRanges();
+            sel.addRange(newRange);
+        }
+    } else if (cmd === 'delRow') {
+        var cell = getActiveTableCell(editorEl) || editorEl._lastActiveCell;
+        var table = (cell ? cell.closest('table') : null) || editorEl._lastActiveTable || editorEl.querySelector('table');
+        if (table) {
+            var tr = cell ? cell.closest('tr') : table.querySelector('tbody tr:last-child');
+            if (tr) {
+                var allRows = table.querySelectorAll('tr');
+                if (allRows.length <= 1) {
+                    table.remove();
+                } else {
+                    tr.remove();
+                }
+            }
+        }
+    } else if (cmd === 'addCol') {
+        var cell = getActiveTableCell(editorEl) || editorEl._lastActiveCell;
+        var table = (cell ? cell.closest('table') : null) || editorEl._lastActiveTable || editorEl.querySelector('table');
+        if (table) {
+            var tr = cell ? cell.closest('tr') : table.querySelector('tr');
+            var colIdx = (cell && tr) ? Array.prototype.indexOf.call(tr.children, cell) : -1;
+            var borderStyle = table.getAttribute('data-border-style') || 'all';
+            var borderColor = table.getAttribute('data-border-color') || '#cbd5e1';
+
+            table.querySelectorAll('tr').forEach(function (row) {
+                var isHeader = row.closest('thead') !== null || row.querySelector('th') !== null;
+                var newCell = document.createElement(isHeader ? 'th' : 'td');
+                newCell.style.padding = '6px 8px';
+                
+                if (borderStyle === 'all') {
+                    newCell.style.border = '1px solid ' + borderColor;
+                } else if (borderStyle === 'horizontal') {
+                    newCell.style.borderTop = '1px solid ' + borderColor;
+                    newCell.style.borderBottom = '1px solid ' + borderColor;
+                    newCell.style.borderLeft = 'none';
+                    newCell.style.borderRight = 'none';
+                } else if (borderStyle === 'header-only' && isHeader) {
+                    newCell.style.borderBottom = '2px solid ' + borderColor;
+                } else {
+                    newCell.style.border = 'none';
+                }
+
+                if (isHeader) {
+                    newCell.style.background = '#f1f5f9';
+                    newCell.style.fontWeight = '600';
+                    newCell.textContent = 'Kolom';
+                } else {
+                    newCell.innerHTML = '<br>';
+                }
+
+                if (colIdx >= 0 && colIdx < row.children.length) {
+                    row.insertBefore(newCell, row.children[colIdx].nextSibling);
+                } else {
+                    row.appendChild(newCell);
+                }
+            });
+            var barisPertama = table.querySelector('tr');
+            ratakanLebarKolom(table, (colIdx >= 0 && barisPertama && colIdx < barisPertama.children.length - 1) ? colIdx + 1 : (barisPertama ? barisPertama.children.length - 1 : -1));
+        }
+    } else if (cmd === 'delCol') {
+        var cell = getActiveTableCell(editorEl) || editorEl._lastActiveCell;
+        var table = (cell ? cell.closest('table') : null) || editorEl._lastActiveTable || editorEl.querySelector('table');
+        if (table) {
+            var tr = cell ? cell.closest('tr') : table.querySelector('tr');
+            var colIdx = (cell && tr) ? Array.prototype.indexOf.call(tr.children, cell) : (tr ? tr.children.length - 1 : -1);
+            if (colIdx >= 0) {
+                if (tr.children.length <= 1) {
+                    table.remove();
+                } else {
+                    table.querySelectorAll('tr').forEach(function (row) {
+                        if (row.children[colIdx]) {
+                            row.children[colIdx].remove();
+                        }
+                    });
+                    ratakanLebarKolom(table, -1);
+                }
+            }
+        }
+    } else if (cmd === 'adjustColWidth') {
+        var cell = getActiveTableCell(editorEl) || editorEl._lastActiveCell;
+        var table = (cell ? cell.closest('table') : null) || editorEl._lastActiveTable || editorEl.querySelector('table');
+        if (table) {
+            adjustTableColumnWidthsModal(editorEl, ta, table, wrap);
+        }
+    } else if (cmd === 'tableStyle') {
+        var cell = getActiveTableCell(editorEl) || editorEl._lastActiveCell;
+        var table = (cell ? cell.closest('table') : null) || editorEl._lastActiveTable || editorEl.querySelector('table');
+        if (table) {
+            adjustTableBorderStyleModal(editorEl, ta, table, wrap);
+        }
+    } else if (cmd === 'delTable') {
+        mintaHapusTabel(wrap, editorEl, ta);
+    } else if (cmd === 'uppercase') {
+        transformSelectionText(editorEl, function (s) { return s.toUpperCase(); });
+    } else if (cmd === 'lowercase') {
+        transformSelectionText(editorEl, function (s) { return s.toLowerCase(); });
+    } else if (cmd === 'capitalize') {
+        transformSelectionText(editorEl, function (s) { return s.replace(/\b\w/g, function (l) { return l.toUpperCase(); }); });
+    } else if (cmd === 'removeFormat') {
+        var sel = window.getSelection();
+        if (sel && sel.rangeCount > 0 && !sel.isCollapsed && editorEl.contains(sel.getRangeAt(0).commonAncestorContainer)) {
+            document.execCommand('removeFormat', false, null);
+        } else {
+            var text = editorEl.innerText || '';
+            editorEl.innerHTML = text ? text.replace(/\n/g, '<br>') : '';
+        }
+    }
+    updateEditorToolbar(wrap);
+    syncEditorToTextarea(editorEl, ta);
+}
+
+function initTableResizing(editorEl, ta, wrap) {
+    var isResizing = false;
+    var currentTh = null;
+    var startX = 0;
+    var startWidth = 0;
+
+    editorEl.addEventListener('mousemove', function (e) {
+        if (isResizing) return;
+        var cell = e.target.closest('th, td');
+        if (!cell || !editorEl.contains(cell)) return;
+        var table = cell.closest('table');
+        if (!table) return;
+
+        var rect = cell.getBoundingClientRect();
+        if (e.clientX >= rect.right - 6 && e.clientX <= rect.right + 3) {
+            cell.style.cursor = 'col-resize';
+        } else {
+            cell.style.cursor = '';
+        }
+    });
+
+    editorEl.addEventListener('mousedown', function (e) {
+        var cell = e.target.closest('th, td');
+        if (!cell || !editorEl.contains(cell)) return;
+        var table = cell.closest('table');
+        if (!table) return;
+
+        var rect = cell.getBoundingClientRect();
+        if (e.clientX >= rect.right - 6 && e.clientX <= rect.right + 3) {
+            e.preventDefault();
+            e.stopPropagation();
+            isResizing = true;
+            table.style.tableLayout = 'fixed';
+            table.style.width = '100%';
+
+            var tr = cell.closest('tr');
+            var colIdx = Array.prototype.indexOf.call(tr.children, cell);
+            var headerRow = table.querySelector('thead tr') || table.querySelector('tr');
+            currentTh = (headerRow && headerRow.children[colIdx]) ? headerRow.children[colIdx] : cell;
+
+            startX = e.clientX;
+            startWidth = currentTh.offsetWidth;
+
+            document.body.style.cursor = 'col-resize';
+            document.body.style.userSelect = 'none';
+
+            function onMouseMove(moveEvt) {
+                if (!isResizing || !currentTh) return;
+                var diffX = moveEvt.clientX - startX;
+                var newWidth = Math.max(30, startWidth + diffX);
+                currentTh.style.width = newWidth + 'px';
+            }
+
+            function onMouseUp() {
+                if (isResizing) {
+                    isResizing = false;
+                    currentTh = null;
+                    document.body.style.cursor = '';
+                    document.body.style.userSelect = '';
+                    document.removeEventListener('mousemove', onMouseMove);
+                    document.removeEventListener('mouseup', onMouseUp);
+                    syncEditorToTextarea(editorEl, ta);
+                    if (wrap) updateEditorToolbar(wrap);
+                }
+            }
+
+            document.addEventListener('mousemove', onMouseMove);
+            document.addEventListener('mouseup', onMouseUp);
+        }
+    });
+}
+
+document.addEventListener('click', function (e) {
+    if (!e.target.closest('.fs-wrap') && !e.target.closest('.fs-menu')) { tutupPilihUkuran(); }
+    if (!e.target.closest('.num-wrap') && !e.target.closest('.num-menu')) { tutupPilihNomor(); }
+});
+window.addEventListener('scroll', function (e) { if (!(e.target && e.target.closest && e.target.closest('.num-menu'))) { tutupPilihUkuran(); tutupPilihNomor(); } }, true);
+window.addEventListener('resize', function () { tutupPilihUkuran(); tutupPilihNomor(); });
+
+
+/* ====== penghubung ke halaman PO (pengganti textarea OPTI) ====== */
+function syncEditorToTextarea(editorEl, ta) {
+    var wrap = editorEl && editorEl.closest ? editorEl.closest('.po-editor-wrap') : null;
+    // sisa <br> / <div><br></div> setelah hapus-semua dibuang supaya placeholder abu-abu muncul lagi
+    if (editorEl && /^(<br>|<div><br><\/div>|<p><br><\/p>)$/i.test(editorEl.innerHTML.trim())) { editorEl.innerHTML = ''; }
+    if (wrap && wrap._onChange) { wrap._onChange(PoRte.nilai(editorEl)); }
+}
+function markdownOrTextToHtml(v) { return v; }
+
+var BAR = '<div class="po-editor-toolbar d-flex align-items-center justify-content-between flex-wrap"><div class="d-flex align-items-center flex-wrap gap-1"><div class="num-wrap"><button type="button" class="btn-editor num-main" data-cmd="numMain" title="Penomoran (pakai format terakhir)"><i class="bi bi-list-ol"></i></button><button type="button" class="btn-editor num-drop" data-cmd="numToggle" title="Pilih format penomoran"><i class="bi bi-chevron-down"></i></button><div class="num-menu"></div></div><button type="button" class="btn-editor" data-cmd="insertUnorderedList" title="Daftar Bullet (•)"><i class="bi bi-list-ul"></i></button><button type="button" class="btn-editor" data-cmd="indent" title="Jorok baris pertama paragraf (Tab)"><i class="bi bi-text-indent-left"></i></button><button type="button" class="btn-editor" data-cmd="outdent" title="Hapus jorokan (Shift+Tab)"><i class="bi bi-text-indent-right"></i></button><span class="editor-divider"></span><button type="button" class="btn-editor" data-cmd="insertTable" title="Sisipkan Tabel Rapi"><i class="bi bi-table"></i></button><button type="button" class="btn-editor btn-table-action text-primary" data-cmd="addRow" title="Tambah Baris" style="display:none;"><i class="bi bi-plus"></i> Baris</button><button type="button" class="btn-editor btn-table-action text-danger" data-cmd="delRow" title="Hapus Baris Ini" style="display:none;"><i class="bi bi-dash"></i> Baris</button><button type="button" class="btn-editor btn-table-action text-primary" data-cmd="addCol" title="Tambah Kolom" style="display:none;"><i class="bi bi-plus"></i> Kolom</button><button type="button" class="btn-editor btn-table-action text-danger" data-cmd="delCol" title="Hapus Kolom Ini" style="display:none;"><i class="bi bi-dash"></i> Kolom</button><button type="button" class="btn-editor btn-table-action text-secondary" data-cmd="adjustColWidth" title="Atur Lebar Kolom Tabel" style="display:none;"><i class="bi bi-arrows-expand" style="transform: rotate(45deg); font-size: 0.72rem;"></i> Lebar Kolom</button><button type="button" class="btn-editor btn-table-action text-secondary" data-cmd="tableStyle" title="Gaya Garis / Border Tabel" style="display:none;"><i class="bi bi-border-all" style="font-size: 0.75rem;"></i> Border</button><button type="button" class="btn-editor btn-table-action text-danger" data-cmd="delTable" title="Hapus Tabel" style="display:none;"><i class="bi bi-trash"></i> Tabel</button><span class="editor-divider"></span><div class="fs-wrap"><button type="button" class="btn-editor fs-btn" data-cmd="fsToggle" title="Ukuran huruf"><span class="fs-val">12 pt</span><i class="bi bi-chevron-down"></i></button><div class="fs-menu"></div></div></div></div>';
+
+/* nilai tersimpan: kosong sungguhan -> ''; daftar angka tingkat atas diberi type="1" eksplisit (di dokumen, ol tanpa type = a, b, c) */
+function nilai(editorEl) {
+    var raw = editorEl.innerHTML;
+    if ((editorEl.textContent || '').trim() === '' && !editorEl.querySelector('li,img,table')) { return ''; }
+    var d = document.createElement('div'); d.innerHTML = raw;
+    Array.prototype.forEach.call(d.querySelectorAll('ol'), function (ol) {
+        var p = ol.parentNode, nested = false;
+        while (p && p !== d) { if (p.nodeName === 'LI' || p.nodeName === 'OL') { nested = true; break; } p = p.parentNode; }
+        if (!nested && !ol.getAttribute('type') && !ol.className) { ol.setAttribute('type', '1'); }
+    });
+    var h = d.innerHTML;
+    return /<[a-z]/i.test(h) ? h : '<div>' + h + '</div>';
+}
+
+function pasang(wrap, opt) {
+    opt = opt || {};
+    wrap.classList.add('po-editor-wrap');
+    wrap.innerHTML = BAR + '<div class="po-editor-content" contenteditable="true" spellcheck="true"></div>';
+    var editorEl = wrap.querySelector('.po-editor-content'), ta = null;
+    if (opt.ringkas) {   // toolbar diringkas (uraian tugas di tabel): tanpa jorok, tabel, dan ukuran huruf; hanya penomoran dan bullet
+        ['indent', 'outdent', 'insertTable'].forEach(function (c) { wrap.querySelectorAll('[data-cmd="' + c + '"]').forEach(function (x) { x.parentNode.removeChild(x); }); });
+        wrap.querySelectorAll('.btn-table-action, .fs-wrap, .editor-divider').forEach(function (x) { x.parentNode.removeChild(x); });
+        wrap.classList.add('tim-ed');
+    }
+    if (opt.placeholder) { editorEl.setAttribute('data-placeholder', opt.placeholder); }
+    editorEl.innerHTML = opt.value || '';
+    normalizeLists(editorEl);
+    wrap._onChange = opt.onChange || null;
+    wrap._nomorFn = typeof opt.nomorBagian === 'function' ? opt.nomorBagian : null;   // nomor bagian dokumen (mis. 3); kosong = opsi penomoran bertingkat disembunyikan
+    var setPre = function () { var n = wrap._nomorFn ? wrap._nomorFn() : ''; if (n) { editorEl.style.setProperty('--po-pre', '"' + n + '"'); } else { editorEl.style.removeProperty('--po-pre'); } };
+    wrap._setPre = setPre; setPre();
+    wrap._poSiap = true;
+    wrap.setEditorValue = function (val) { editorEl.innerHTML = val || ''; normalizeLists(editorEl); syncEditorToTextarea(editorEl, ta); };
+
+    siapkanPilihUkuran(wrap, editorEl, ta);
+    siapkanPilihNomor(wrap, editorEl, ta);
+    siapkanBarTabel(wrap, editorEl);
+
+    wrap.querySelectorAll('.btn-editor').forEach(function (btn) {
+        btn.addEventListener('mousedown', function (e) { e.preventDefault(); });
+        btn.addEventListener('click', function (e) {
+            e.preventDefault();
+            executeEditorCommand(wrap, editorEl, ta, btn.getAttribute('data-cmd'));
+        });
+    });
+    initTableResizing(editorEl, ta, wrap);
+
+    ['input', 'keyup', 'mouseup', 'paste', 'blur', 'focus', 'click'].forEach(function (evt) {
+        editorEl.addEventListener(evt, function () {
+            setPre();
+            normalizeLists(editorEl);
+            if (evt === 'input' || evt === 'paste' || evt === 'blur' || evt === 'keyup') { syncEditorToTextarea(editorEl, ta); }
+            updateEditorToolbar(wrap);
+        });
+    });
+    editorEl.addEventListener('keydown', function (e) {
+        if (e.key === 'Tab') {
+            e.preventDefault();
+            var sel = window.getSelection();
+            if (sel && sel.rangeCount > 0 && editorEl.contains(sel.anchorNode)) {
+                indentEditor(editorEl, e.shiftKey);
+                normalizeLists(editorEl);
+                syncEditorToTextarea(editorEl, ta);
+                updateEditorToolbar(wrap);
+            }
+            return;
+        }
+        if (e.ctrlKey || e.metaKey) {
+            var key = e.key.toLowerCase();
+            if (key === 'b' || key === 'i' || key === 'u') {
+                e.preventDefault();
+                executeEditorCommand(wrap, editorEl, ta, key === 'b' ? 'bold' : (key === 'i' ? 'italic' : 'underline'));
+            }
+        }
+    });
+    return wrap;
+}
+window.PoRte = { pasang: pasang, nilai: nilai };
+
+})();
+</script>

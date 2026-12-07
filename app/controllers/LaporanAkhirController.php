@@ -12,6 +12,13 @@
  *   POST /order/@id/laporan-akhir/selesai  tandai tahap Selesai (wajib sudah ada file laporan)
  *   GET  /order/@id/laporan-akhir          lihat PDF (?unduh=1 untuk mengunduh)
  *
+ * Laporan akhir yang SUDAH ditandatangani (menyusul, tidak menahan penyelesaian order):
+ *   POST /order/@id/laporan-akhir/ttd/unggah   upload PDF bertanda tangan; field 'file_laporan'. Baru bisa setelah laporan belum TTD ada,
+ *                                              dan boleh sebelum maupun sesudah order selesai (bahkan sesudah BAST dibuat)
+ *   POST /order/@id/laporan-akhir/ttd/hapus    hapus file TTD
+ *   GET  /order/@id/laporan-akhir/ttd          lihat PDF TTD (?unduh=1 untuk mengunduh)
+ * Kolom: order_layanan.laporan_akhir_ttd_file / _nama / _at / _oleh. Lama penandatanganan = laporan_akhir_at (belum TTD diunggah) s/d laporan_akhir_ttd_at.
+ *
  * Data disimpan di kolom order_layanan.laporan_akhir_* (dibuat otomatis oleh OrderLayanan::ensureColumns).
  * File disimpan di storage/laporan_akhir/ (di luar folder publik), dibuka hanya lewat route di atas.
  */
@@ -144,8 +151,11 @@ class LaporanAkhirController extends Controller
             return $this->balas($f3, false, 'Laporan Akhir sudah Selesai, file tidak bisa dihapus.', $back);
         }
         $lama = (string) ($order['laporan_akhir_file'] ?? '');
-        $this->db->exec('UPDATE order_layanan SET laporan_akhir_file = NULL, laporan_akhir_nama = NULL, laporan_akhir_at = NULL, laporan_akhir_oleh = NULL WHERE id = ?', array(1 => $id));
+        $lamaTtd = (string) ($order['laporan_akhir_ttd_file'] ?? '');
+        // laporan TTD bergantung pada laporan belum TTD: ikut dibersihkan supaya tidak ada file TTD tanpa laporan awal
+        $this->db->exec('UPDATE order_layanan SET laporan_akhir_file = NULL, laporan_akhir_nama = NULL, laporan_akhir_at = NULL, laporan_akhir_oleh = NULL, laporan_akhir_ttd_file = NULL, laporan_akhir_ttd_nama = NULL, laporan_akhir_ttd_at = NULL, laporan_akhir_ttd_oleh = NULL WHERE id = ?', array(1 => $id));
         if ($lama !== '' && basename($lama) === $lama) { @unlink($this->dir() . $lama); }
+        if ($lamaTtd !== '' && basename($lamaTtd) === $lamaTtd) { @unlink($this->dir() . $lamaTtd); }
         $this->logActivity($id, 'laporan_akhir', 'hapus_laporan_akhir', 'Hapus file laporan akhir (sebelum diselesaikan)');
         return $this->balas($f3, true, 'File laporan akhir dihapus.', $back);
     }
@@ -174,6 +184,126 @@ class LaporanAkhirController extends Controller
         $pks = !empty($po['kontrak_dibuat_at']);
         $pesan = $pks ? 'Order diselesaikan. BAST sudah disiapkan otomatis untuk Ketua Tim.' : 'Order diselesaikan. BAST disiapkan otomatis setelah PKS dibuat.';
         return $this->balas($f3, true, $pesan, $back, array('pks' => $pks));
+    }
+
+    // ---------------------------------------------------------------- laporan akhir yang sudah ditandatangani (TTD)
+    /**
+     * Konteks untuk laporan TTD: pengguna berhak, PO Aktif, dan laporan (belum TTD) sudah diunggah.
+     * Tidak seperti konteks(): tidak ditolak kalau order sudah selesai / BAST sudah ada, karena laporan TTD memang menyusul belakangan.
+     */
+    protected function konteksTtd($id)
+    {
+        try { \OrderLayanan::ensureColumns($this->db); } catch (\Throwable $e) {}
+        $order = (new \OrderLayanan($this->db))->getDetail($id);
+        if (!$order) { return array(null, null, "Order Layanan #{$id} tidak ditemukan."); }
+        if (!$this->bolehKelola($order)) {
+            return array($order, null, 'Akses Ditolak: Laporan Akhir hanya dapat dikelola oleh Ketua Tim, Ketua Pelaksana order ini, atau Superadmin.');
+        }
+        try { \PoSchema::pastikan($this->db); } catch (\Throwable $e) {}
+        $r = $this->db->exec('SELECT * FROM po_kegiatan WHERE order_id = ?' . \PoSchema::bukanSertifikasi('') . ' ORDER BY id DESC LIMIT 1', array(1 => $id));
+        $po = $r ? $r[0] : null;
+        if (!$po || empty($po['validasi_keuangan_at'])) {
+            return array($order, $po, 'Laporan Akhir baru terbuka setelah PO disetujui PPK BLU (PO Aktif).');
+        }
+        $awal = trim((string) ($order['laporan_akhir_file'] ?? ''));
+        if ($awal === '' || basename($awal) !== $awal || !is_file($this->dir() . $awal)) {
+            return array($order, $po, 'Unggah laporan akhir (belum TTD) dulu, baru laporan yang sudah TTD bisa diunggah.');
+        }
+        return array($order, $po, '');
+    }
+
+    /** Validasi + simpan satu file PDF dari field 'file_laporan'. Mengembalikan array(namaSimpan, namaAsli, ukuran) atau string pesan error. */
+    protected function simpanPdf()
+    {
+        $file = isset($_FILES['file_laporan']) ? $_FILES['file_laporan'] : null;
+        if (!$file || (int) $file['error'] === UPLOAD_ERR_NO_FILE) {
+            $lebih = isset($_SERVER['CONTENT_LENGTH']) ? (int) $_SERVER['CONTENT_LENGTH'] : 0;
+            if ($lebih > 0 && empty($_FILES)) { return 'Ukuran file terlalu besar untuk dikirim. Maksimal 30 MB.'; }
+            return 'Pilih file PDF laporan akhir terlebih dahulu.';
+        }
+        if ((int) $file['error'] === UPLOAD_ERR_INI_SIZE || (int) $file['error'] === UPLOAD_ERR_FORM_SIZE || (int) $file['size'] > self::MAKS_BYTE) {
+            return 'Ukuran file maksimal 30 MB. Pilih file yang lebih kecil.';
+        }
+        if ((int) $file['error'] !== UPLOAD_ERR_OK || (int) $file['size'] <= 0 || !is_uploaded_file($file['tmp_name'])) {
+            return 'Terjadi kesalahan saat mengunggah file. Coba lagi.';
+        }
+        if (strtolower(pathinfo($file['name'], PATHINFO_EXTENSION)) !== 'pdf') { return 'Format file harus PDF.'; }
+        $finfo = finfo_open(FILEINFO_MIME_TYPE);
+        $mime = (string) finfo_file($finfo, $file['tmp_name']);
+        finfo_close($finfo);
+        $kepala = (string) @file_get_contents($file['tmp_name'], false, null, 0, 5);
+        if ($mime !== 'application/pdf' || $kepala !== '%PDF-') { return 'Isi file tidak sesuai dengan format PDF.'; }
+        $simpan = bin2hex(random_bytes(12)) . '.pdf';
+        if (!move_uploaded_file($file['tmp_name'], $this->dir() . $simpan)) { return 'Gagal menyimpan file ke server.'; }
+        $nama = preg_replace('/[\x00-\x1F\\\\\/:*?"<>|]+/u', '-', basename($file['name']));
+        return array($simpan, $nama, (int) $file['size']);
+    }
+
+    public function unggahTtd($f3, $params)
+    {
+        $this->requireAuth();
+        $id = (int) (isset($params['id']) ? $params['id'] : 0);
+        $back = "/order/{$id}?tahap=11";
+        list($order, $po, $err) = $this->konteksTtd($id);
+        if ($err !== '') { return $this->balas($f3, false, $err, $back); }
+        $h = $this->simpanPdf();
+        if (is_string($h)) { return $this->balas($f3, false, $h, $back); }
+        list($simpan, $nama, $ukuran) = $h;
+        $lama = (string) ($order['laporan_akhir_ttd_file'] ?? '');
+        $oleh = $this->namaPengguna();
+        $this->db->exec(
+            'UPDATE order_layanan SET laporan_akhir_ttd_file = ?, laporan_akhir_ttd_nama = ?, laporan_akhir_ttd_at = NOW(), laporan_akhir_ttd_oleh = ? WHERE id = ?',
+            array(1 => $simpan, 2 => $nama, 3 => $oleh, 4 => $id)
+        );
+        if ($lama !== '' && $lama !== $simpan && basename($lama) === $lama) { @unlink($this->dir() . $lama); }
+        $this->logActivity($id, 'laporan_akhir', 'upload_laporan_akhir_ttd', 'Upload laporan akhir yang sudah ditandatangani: ' . $nama);
+        $baru = $this->db->exec('SELECT laporan_akhir_at, laporan_akhir_ttd_at FROM order_layanan WHERE id = ? LIMIT 1', array(1 => $id));
+        $tglTtd = ($baru && !empty($baru[0]['laporan_akhir_ttd_at']) && strtotime($baru[0]['laporan_akhir_ttd_at'])) ? date('d M Y, H:i', strtotime($baru[0]['laporan_akhir_ttd_at'])) : '';
+        return $this->balas($f3, true, 'Laporan akhir yang sudah ditandatangani berhasil di-upload.', $back, array('nama' => $nama, 'ukuran' => $ukuran, 'at' => $tglTtd, 'oleh' => $oleh));
+    }
+
+    public function hapusTtd($f3, $params)
+    {
+        $this->requireAuth();
+        $id = (int) (isset($params['id']) ? $params['id'] : 0);
+        $back = "/order/{$id}?tahap=11";
+        list($order, $po, $err) = $this->konteksTtd($id);
+        if ($err !== '') { return $this->balas($f3, false, $err, $back); }
+        $lama = (string) ($order['laporan_akhir_ttd_file'] ?? '');
+        $this->db->exec('UPDATE order_layanan SET laporan_akhir_ttd_file = NULL, laporan_akhir_ttd_nama = NULL, laporan_akhir_ttd_at = NULL, laporan_akhir_ttd_oleh = NULL WHERE id = ?', array(1 => $id));
+        if ($lama !== '' && basename($lama) === $lama) { @unlink($this->dir() . $lama); }
+        $this->logActivity($id, 'laporan_akhir', 'hapus_laporan_akhir_ttd', 'Hapus file laporan akhir yang sudah ditandatangani');
+        return $this->balas($f3, true, 'File laporan akhir yang sudah ditandatangani dihapus.', $back);
+    }
+
+    public function lihatTtd($f3, $params)
+    {
+        $this->requireAuth();
+        $id = (int) (isset($params['id']) ? $params['id'] : 0);
+        if (!$this->hasPermission('order:view') && !$this->isSuperadmin()) {
+            $this->setFlashError('Akses Ditolak.');
+            $f3->reroute('/order');
+            return;
+        }
+        $r = $this->db->exec('SELECT laporan_akhir_ttd_file, laporan_akhir_ttd_nama FROM order_layanan WHERE id = ? LIMIT 1', array(1 => $id));
+        $nama = $r ? (string) $r[0]['laporan_akhir_ttd_file'] : '';
+        $path = $this->dir() . $nama;
+        if ($nama === '' || basename($nama) !== $nama || !is_file($path)) {
+            $this->setFlashError('File laporan akhir yang sudah ditandatangani tidak ditemukan.');
+            $f3->reroute("/order/{$id}");
+            return;
+        }
+        $unduh = (bool) $f3->get('GET.unduh');
+        $tampil = (string) $r[0]['laporan_akhir_ttd_nama'];
+        $tampil = str_replace('/', '-', $tampil !== '' ? $tampil : $nama);
+        $ascii = preg_replace('/[^A-Za-z0-9._ -]+/', '_', $tampil);
+        while (ob_get_level() > 0) { ob_end_clean(); }
+        header('Content-Type: application/pdf');
+        header('Content-Length: ' . filesize($path));
+        header('Content-Disposition: ' . ($unduh ? 'attachment' : 'inline') . '; filename="' . $ascii . '"; filename*=UTF-8\'\'' . rawurlencode($tampil));
+        header('X-Content-Type-Options: nosniff');
+        readfile($path);
+        exit;
     }
 
     // ---------------------------------------------------------------- lihat / unduh

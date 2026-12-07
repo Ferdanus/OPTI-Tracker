@@ -439,9 +439,8 @@ class BerkasController extends Controller {
             "SELECT id, nomor_po" . ($hasTtd ? ", po_ttd_file" : "") . " FROM po_kegiatan WHERE order_id = ? ORDER BY id DESC LIMIT 1",
             [1 => $orderId]
         );
-        if (empty($r)) { return $hasil; }
-        $po = $r[0];
-        $poId = (int) $po['id'];
+        $po = !empty($r) ? $r[0] : [];   // PO bisa belum ada: PKS dibuat sesudah Surat Penawaran DEAL
+        $poId = (int) ($po['id'] ?? 0);
 
         if (!empty($po['po_ttd_file'])) {
             $hasil[] = [
@@ -459,8 +458,8 @@ class BerkasController extends Controller {
         }
 
         $k = $this->safeExec(
-            "SELECT id, nomor_pks, status, tanggal_perjanjian FROM pks_kontrak WHERE po_id = ? AND status = 'selesai' LIMIT 1",
-            [1 => $poId]
+            "SELECT id, nomor_pks, status, tanggal_perjanjian FROM pks_kontrak WHERE order_id = ? AND status = 'selesai' ORDER BY id DESC LIMIT 1",
+            [1 => $orderId]
         );
         if (!empty($k)) {
             $pks = $k[0];
@@ -474,7 +473,7 @@ class BerkasController extends Controller {
                 'nomor'      => $pks['nomor_pks'] ?: '-',
                 'tanggal'    => $pks['tanggal_perjanjian'] ?? null,
                 'ada'        => true,
-                'url'        => $this->f3->get('BASE') . '/pks/' . $poId . '/form?lihat=1'   // halaman Lihat PKS (semua peran); /pdf butuh LibreOffice dan tidak dikenali pratinjau PDF
+                'url'        => $this->f3->get('BASE') . '/pks/o/' . $orderId . '/form?lihat=1'   // halaman Lihat PKS (semua peran); /pdf butuh LibreOffice dan tidak dikenali pratinjau PDF
             ];
         }
 
@@ -769,4 +768,4 @@ class BerkasController extends Controller {
         echo json_encode($data, JSON_UNESCAPED_UNICODE);
         exit;
     }
-}
+}

@@ -17,8 +17,8 @@
 
         <check if="{{ @order }}">
         <!-- ===== INFO ORDER (terkunci, dari order_id di URL -- TANPA dropdown) ===== -->
-        <div class="order-locked-card shadow-sm ol-kartu" id="olCard">
-            <button type="button" class="ol-head" id="olHead" aria-expanded="false" aria-controls="olBody">
+        <div class="order-locked-card shadow-sm ol-kartu ol-open" id="olCard">
+            <button type="button" class="ol-head" id="olHead" aria-expanded="true" aria-controls="olBody">
                 <span class="ol-kiri"><span class="ol-no">{{ @order.nomor_order ?: @order.nomor_permintaan ?: ('REQ-' . @order.id) }}</span><span class="ol-mitra">{{ @order.nama_perusahaan }}</span></span>
                 <i class="bi bi-chevron-down ol-chev"></i>
             </button>
@@ -51,15 +51,14 @@
                 </div>
         
                 <check if="{{ !@order.sudah_ada_pembayaran }}">
-                    <div class="kb-toggle-card" id="kbToggleCard">
-                        <div class="form-check form-switch">
-                            <input class="form-check-input" type="checkbox" id="kbSkipToggle" style="width:2.5em; height:1.4em;">
-                            <label class="form-check-label fw-semibold ms-2" for="kbSkipToggle">
-                                Skip pencatatan pembayaran sekarang &mdash; pelanggan sudah punya Surat Kesanggupan Bayar
-                            </label>
-                        </div>
-                        <div class="small text-muted mt-1">Aktifkan ini kalau belum ada dana masuk, tapi pelanggan sudah berkomitmen bayar nanti. Order akan masuk ke tab "Sedang Berjalan" tanpa nominal.</div>
-                    </div>
+                    <label class="kb-toggle-card" id="kbToggleCard" for="kbSkipToggle">
+                        <span class="kb-tx">
+                            <b>Skip pencatatan pembayaran</b>
+                            <small>Pelanggan sudah punya Surat Kesanggupan Bayar, belum ada dana masuk. Order akan masuk ke tab "Sedang Berjalan" tanpa nominal.</small>
+                        </span>
+                        <input class="kb-sw-input" type="checkbox" id="kbSkipToggle">
+                        <span class="kb-sw" aria-hidden="true"></span>
+                    </label>
                 </check>
             </check>
         
@@ -238,9 +237,32 @@
 .form-fields-normal, .form-fields-kb { display: none; }
 .form-fields-normal.active, .form-fields-kb.active { display: block; }
 .kb-toggle-card {
-    border: 1.5px solid #fde68a; background: #fffbeb; border-radius: 12px; padding: 16px 18px; margin-bottom: 20px;
+    display: flex; align-items: center; gap: 14px; cursor: pointer; user-select: none;
+    border: 1px solid #e2e8f0; border-left: 4px solid #fbbf24; background: #fff; border-radius: 12px;
+    padding: 14px 16px; margin-bottom: 20px; transition: border-color .3s, background .3s;
 }
-.kb-toggle-card.checked { border-color: var(--color-primary); background: rgba(136,19,55,.04); }
+.kb-toggle-card:hover { border-color: #cbd5e1; border-left-color: #fbbf24; }
+.kb-toggle-card .kb-tx { flex: 1; min-width: 0; }
+.kb-toggle-card .kb-tx b { display: block; font-weight: 600; color: #0f172a; }
+.kb-toggle-card .kb-tx small { display: block; color: #64748b; }
+.kb-sw-input { position: absolute; opacity: 0; width: 0; height: 0; }
+.kb-sw {
+    position: relative; flex: none; width: 64px; height: 30px; border-radius: 999px; background: #cbd5e1; transition: background .25s;
+}
+.kb-sw::after {
+    content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff;
+    box-shadow: 0 1px 3px rgba(15,23,42,.3); transition: transform .28s cubic-bezier(.34,1.56,.64,1);
+}
+.kb-sw::before {
+    content: "OFF"; position: absolute; right: 9px; top: 0; line-height: 30px; font-size: 10.5px; font-weight: 700;
+    letter-spacing: .04em; color: #475569; transition: .2s;
+}
+.kb-sw-input:focus-visible + .kb-sw { outline: 2px solid #334155; outline-offset: 2px; }
+.kb-toggle-card.checked { border-color: #1e293b; border-left-color: #1e293b; background: #f8fafc; }
+.kb-toggle-card.checked .kb-sw { background: #1e293b; }
+.kb-toggle-card.checked .kb-sw::after { transform: translateX(34px); }
+.kb-toggle-card.checked .kb-sw::before { content: "SKIP"; right: auto; left: 10px; color: #fff; }
+@media (prefers-reduced-motion: reduce) { .kb-sw, .kb-sw::after, .kb-toggle-card { transition: none !important; } }
     /* Kartu info order: kotak angka, bisa dibuka-tutup (default tertutup). Font mengikuti font aplikasi. */
     .order-locked-card.ol-kartu { padding: 0; background: #fff; border: 1px solid #cbd5e1; border-radius: 12px; overflow: hidden; }
     .ol-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 16px 20px; margin: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
@@ -342,17 +364,26 @@ btnSimpanDisposisi.addEventListener('click', function () {
             if (result.isConfirmed) {
                 inputDisposisi.value = '1';
                 skipConfirmPembayaran = true;
-                btnSimpan.click();
+                kirimKesanggupan();
             }
         });
     } else {
         if (confirm('Bukti pembayaran akan diverifikasi dan disimpan. Informasi pembayaran akan diteruskan ke Tim Mitra dan Ketua Tim ' + labelDivisi() + '. Lanjutkan?')) {
             inputDisposisi.value = '1';
             skipConfirmPembayaran = true;
-            btnSimpan.click();
+            kirimKesanggupan();
         }
     }
 });
+
+// Mode Skip (Surat Kesanggupan Bayar): kirim langsung. Jangan lewat btnSimpan.click(), karena tombol itu
+// disembunyikan & disabled (nominal 0) di mode ini, jadi .click() tidak melakukan apa-apa.
+function kirimKesanggupan() {
+    var taKb = document.getElementById('inputKeteranganKb');
+    var taNormalHidden = document.getElementById('inputKeteranganNormal');
+    if (taNormalHidden) taNormalHidden.value = taKb ? taKb.value : '';
+    form.submit();
+}
     
         function rupiah(n) {
             return 'Rp ' + (Math.round(n) || 0).toLocaleString('id-ID');
@@ -662,7 +693,7 @@ function perbaruiTombolSimpan() {
     var nom = parseInt(hid ? hid.value : 0, 10) || 0;
 
     if (modeKb) {
-        if (btnNormal) btnNormal.classList.add('d-none');
+        if (btnNormal) { btnNormal.classList.add('d-none'); btnNormal.disabled = false; }
         if (btnDisp) btnDisp.classList.remove('d-none');
     } else {
         if (btnDisp) btnDisp.classList.add('d-none');

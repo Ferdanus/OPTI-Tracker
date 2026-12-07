@@ -306,8 +306,8 @@ class PoRevisiPpkController extends Controller {
         if ($this->picSendiri($po)) {
             $cad = (int) $f3->get('POST.cadangan_id');
             $sah = false;
-            foreach ($this->opsiCadangan($uid) as $o) { if ((int) $o['id'] === $cad) { $sah = true; } }
-            if (!$sah) { $this->keluarkanJson(['ok' => false, 'pesan' => 'Pilih PIC Cadangan dari daftar staf Tim Kerja Selulosa.'], 422); }
+            foreach ($this->opsiCadangan($uid, (string) $po['jenis_layanan_opti']) as $o) { if ((int) $o['id'] === $cad) { $sah = true; } }
+            if (!$sah) { $this->keluarkanJson(['ok' => false, 'pesan' => 'Pilih PIC Cadangan dari daftar staf Tim Kerja divisi ini.'], 422); }
             $pengantar = trim((string) $f3->get('POST.catatan'));
             if (mb_strlen($pengantar, 'UTF-8') > 300) { $this->keluarkanJson(['ok' => false, 'pesan' => 'Catatan terlalu panjang (maksimal 300 karakter).'], 422); }
             if (!$this->pastikanKolomCadangan()) { $this->keluarkanJson(['ok' => false, 'pesan' => 'Kolom PIC Cadangan belum bisa dibuat. Hubungi admin sistem.'], 500); }
@@ -366,11 +366,11 @@ class PoRevisiPpkController extends Controller {
         return $a;
     }
 
-    /** Ketua Tim Selulosa yang sedang login adalah PIC (Ketua Pelaksana) order ini sendiri. Superadmin tidak dihitung. */
+    /** Ketua Tim (Selulosa / Lingkungan) yang sedang login adalah PIC (Ketua Pelaksana) order ini sendiri. Superadmin tidak dihitung. */
     protected function picSendiri(array $po) {
         $uid = (int) $this->getUserId();
         return !$this->isSuperadmin() && $this->getUserRole() === 'ketua_tim' && $uid > 0
-            && $uid === (int) $po['ketua_pelaksana_id'] && (string) $po['jenis_layanan_opti'] === 'selulosa';
+            && $uid === (int) $po['ketua_pelaksana_id'] && in_array((string) $po['jenis_layanan_opti'], ['selulosa', 'lingkungan'], true);
     }
 
     /** Buat kolom PIC Cadangan di po_kegiatan bila belum ada (self-healing seperti kolom lain). */
@@ -385,16 +385,17 @@ class PoRevisiPpkController extends Controller {
         return self::adaKolom($this->db, 'pic_cadangan_id');
     }
 
-    /** Staf Tim Kerja Selulosa yang boleh ditunjuk sebagai PIC Cadangan: [['id' => int, 'nama' => string], ...]. Sumber sama dengan daftar Ketua Pelaksana di halaman Ketua Tim. */
-    protected function opsiCadangan($kecuali) {
+    /** Staf Tim Kerja (divisi PO ini: Selulosa atau Lingkungan) yang boleh ditunjuk sebagai PIC Cadangan: [['id' => int, 'nama' => string], ...]. Sumber sama dengan daftar Ketua Pelaksana di halaman Ketua Tim. */
+    protected function opsiCadangan($kecuali, $divisi = 'selulosa') {
         $out = [];
+        $divisi = ($divisi === 'lingkungan') ? 'lingkungan' : 'selulosa';
         try {
             $rows = $this->db->exec(
                 "SELECT DISTINCT u.id_user, u.nama_user
                    FROM tb_arsipuser u
                    LEFT JOIN opti_user_map m ON u.id_user = m.id_user AND m.status_tampil = 'show' AND m.is_active = 1
-                  WHERE (u.si_opti IN ('tim_kerja_selulosa', 'pic_po_selulosa')
-                         OR (m.role IN ('pic_po', 'tim_kerja') AND m.jenis_layanan = 'selulosa'))
+                  WHERE (u.si_opti IN ('tim_kerja_" . $divisi . "', 'pic_po_" . $divisi . "')
+                         OR (m.role IN ('pic_po', 'tim_kerja') AND m.jenis_layanan = '" . $divisi . "'))
                   ORDER BY u.nama_user ASC"
             );
             foreach ($rows as $r) {
@@ -1174,15 +1175,15 @@ class PoRevisiPpkController extends Controller {
             // [BARU] Ketua Tim sedang mereview hasil revisi PPK BLU dari Ketua Pelaksana: boleh langsung memperbaiki isi PO (status revisi tidak berubah)
             if ($ps === 'katim_review') {
                 if ($superadmin) { return [true, '', 'katim']; }
-                if ($role === 'ketua_tim' || $role === 'kepala_lab_lingkungan') {
-                    $div = ($role === 'kepala_lab_lingkungan') ? 'lingkungan' : (isset($_SESSION['jenis_layanan_opti']) ? (string) $_SESSION['jenis_layanan_opti'] : '');
+                if ($role === 'ketua_tim') {
+                    $div = isset($_SESSION['jenis_layanan_opti']) ? (string) $_SESSION['jenis_layanan_opti'] : '';
                     if (!in_array($div, ['selulosa', 'lingkungan'], true) || $div === (string) $r['jenis_layanan_opti']) { return [true, '', 'katim']; }
                     return [false, 'PO ini bukan dari divisi Anda.', ''];
                 }
                 return [false, 'Hasil revisi PPK BLU sedang direview Ketua Tim.', ''];
             }
             if ($ps === 'katim_kerja') {
-                if ($superadmin || $role === 'ketua_tim' || $role === 'kepala_lab_lingkungan') { return [true, '', 'ppk']; }
+                if ($superadmin || $role === 'ketua_tim') { return [true, '', 'ppk']; }
                 return [false, 'Revisi PPK BLU sedang dikerjakan Ketua Tim.', ''];
             }
             if ($ps === 'ketupel_kerja') {
@@ -1195,8 +1196,8 @@ class PoRevisiPpkController extends Controller {
         if ($sr === 'menunggu_review' || $sr === 'direvisi') {
             // [BARU] Ketua Tim boleh mengedit sendiri PO yang sedang direview (status review tidak berubah)
             if ($superadmin) { return [true, '', 'katim']; }
-            if ($role === 'ketua_tim' || $role === 'kepala_lab_lingkungan') {
-                $div = ($role === 'kepala_lab_lingkungan') ? 'lingkungan' : (isset($_SESSION['jenis_layanan_opti']) ? (string) $_SESSION['jenis_layanan_opti'] : '');
+            if ($role === 'ketua_tim') {
+                $div = isset($_SESSION['jenis_layanan_opti']) ? (string) $_SESSION['jenis_layanan_opti'] : '';
                 if (!in_array($div, ['selulosa', 'lingkungan'], true) || $div === (string) $r['jenis_layanan_opti']) { return [true, '', 'katim']; }
                 return [false, 'PO ini bukan dari divisi Anda.', ''];
             }
@@ -1313,12 +1314,12 @@ class PoRevisiPpkController extends Controller {
                       WHERE p.status IN ('terkirim', 'disetujui_mitra', 'disetujui') AND p.status_review = 'disetujui' AND p.ppk_status = 'ketupel_kerja' AND " . (self::adaKolom($db, 'pic_cadangan_id') ? 'COALESCE(p.pic_cadangan_id, o.ketua_pelaksana_id)' : 'o.ketua_pelaksana_id') . " = ?",
                     [1 => (int) $userId]
                 );
-            } elseif ($role === 'ketua_tim' || $role === 'kepala_lab_lingkungan' || $role === 'superadmin') {
+            } elseif ($role === 'ketua_tim' || $role === 'superadmin') {
                 $sql = "SELECT COUNT(*) AS c FROM po_kegiatan p JOIN order_layanan o ON o.id = p.order_id
                          WHERE p.status IN ('terkirim', 'disetujui_mitra', 'disetujui') AND p.status_review = 'disetujui' AND p.ppk_status IN ('minta', 'katim_kerja', 'katim_review')";
                 $prm = [];
-                $effDiv = ($role === 'kepala_lab_lingkungan') ? 'lingkungan' : $divisi;
-                if (($role === 'ketua_tim' || $role === 'kepala_lab_lingkungan') && in_array($effDiv, self::DIVISI_VALID, true)) { $sql .= " AND o.jenis_layanan_opti = ?"; $prm[1] = $effDiv; }
+                $effDiv = $divisi;
+                if ($role === 'ketua_tim' && in_array($effDiv, self::DIVISI_VALID, true)) { $sql .= " AND o.jenis_layanan_opti = ?"; $prm[1] = $effDiv; }
                 $r = $db->exec($sql, $prm);
             } elseif (in_array($role, self::ROLE_PPK, true)) {
                 $sql = "SELECT COUNT(*) AS c FROM po_kegiatan p
@@ -1371,7 +1372,7 @@ class PoRevisiPpkController extends Controller {
     protected function modeRevisi() {
         if ($this->isSuperadmin()) { return 'katim'; }
         $role = $this->getUserRole();
-        if ($role === 'ketua_tim' || $role === 'kepala_lab_lingkungan') { return 'katim'; }
+        if ($role === 'ketua_tim') { return 'katim'; }
         if ($role === 'tim_kerja') { return 'pembuat'; }
         return null;
     }
@@ -1792,7 +1793,7 @@ class PoRevisiPpkController extends Controller {
                 'judul'       => (string) $r['judul'],
                 'divisi'      => $div,
                 'pembuat'     => isset($peta[self::idPemegang($r)]) ? $peta[self::idPemegang($r)] : 'Ketua Pelaksana',   // pemegang revisi: PIC Cadangan bila ditunjuk
-                'pic_sendiri' => ($mode === 'katim' && !$this->isSuperadmin() && (int) $uid > 0 && $idp === (int) $uid && $div === 'selulosa') ? 1 : 0,   // Ketua Tim Selulosa = PIC order: boleh menunjuk PIC Cadangan
+                'pic_sendiri' => ($mode === 'katim' && !$this->isSuperadmin() && (int) $uid > 0 && $idp === (int) $uid && in_array($div, ['selulosa', 'lingkungan'], true)) ? 1 : 0,   // Ketua Tim (Selulosa / Lingkungan) = PIC order: boleh menunjuk PIC Cadangan
                 'cadangan_id' => !empty($r['pic_cadangan_id']) ? (int) $r['pic_cadangan_id'] : 0,
                 'cadangan'    => (!empty($r['pic_cadangan_id']) && isset($peta[(int) $r['pic_cadangan_id']])) ? $peta[(int) $r['pic_cadangan_id']] : '',
                 'katim'       => isset($peta[$idk]) ? $peta[$idk] : 'Ketua Tim',
@@ -1910,7 +1911,7 @@ class PoRevisiPpkController extends Controller {
         $riwayat = [];
         foreach ($riw as $r) { $riwayat[] = ['pesan' => (string) $r['pesan'], 'waktu' => (string) $r['created_at']]; }
 
-        $opsiCad = (!empty($items[0]['pic_sendiri']) && $sisi === 'katim') ? $this->opsiCadangan((int) $this->getUserId()) : [];
+        $opsiCad = (!empty($items[0]['pic_sendiri']) && $sisi === 'katim') ? $this->opsiCadangan((int) $this->getUserId(), (string) ($items[0]['divisi'] ?? '')) : [];
         return ['ok' => true, 'sisi' => $sisi, 'po' => $items[0], 'catatan' => $catatan, 'perubahan' => $perubahan, 'riwayat' => $riwayat, 'cadangan_opsi' => $opsiCad];
     }
 

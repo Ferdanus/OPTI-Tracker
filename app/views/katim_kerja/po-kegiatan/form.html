@@ -7579,6 +7579,22 @@ function rabXlTerapPasang(p) {
     p.querySelectorAll('#rabXlTabs [data-xt]').forEach(function (b) { b.addEventListener('click', function () { rabXlTab(b.dataset.xt); }); });
     if (rabXl.payload && rabXl.hasil && !rabXl.manual) { rabXlTab(rabXl.tab || 'ring'); rabXlTerapIsi(); rabXlBangun(); rabXlEditGambar(); rabXlLebarGambar(); rabXlStatusGambar(); }
 }
+// Hapus file Excel RAB: kembali ke kotak unggah kosong. Kalau RAB sudah diterapkan, kategori hasil impor di form ikut dikosongkan.
+function rabXlHapus() {
+    var diterapkan = (rabXl.tahap === 'terapkan');
+    var teks = diterapkan
+        ? 'Hapus file Excel RAB ini? Isi RAB yang berasal dari Excel di form juga akan dikosongkan.'
+        : 'Hapus file Excel RAB ini?';
+    if (!window.confirm(teks)) return;
+    clearTimeout(rabXl.timer);
+    rabXl.lama = null; rabXl.tahap = 'kosong'; rabXl.hasil = null; rabXl.token = ''; rabXl.nama = ''; rabXl.ukuran = 0; rabXl.waktu = '';
+    rabXl.dipakai = []; rabXl.koreksi = []; rabXl.masalah = []; rabXl.sheetsPakai = [];
+    rabXl.payload = null; rabXl.wb = null; rabXl.xg = null; rabXl.laci = null; rabXl.edited = {}; rabXl.berubah = false; rabXl.kembali = false; rabXl.manual = false;
+    rabXl.tab = 'ring'; rabXl.edit = false; rabXl.snap = null; rabXl.drawer = false; rabXl.galat = ''; rabXl.pilih = {};
+    if (diterapkan) { document.querySelectorAll('#bodyKategori > div').forEach(function (b) { b.remove(); }); }
+    rabXlSetHidden(); rabXlGambar();
+    if (typeof hitungRabLive === 'function') { hitungRabLive(); }
+}
 function rabXlGambar() {
     var p = document.getElementById('rabXlPanel'); if (!p) return;
     var box = document.getElementById('rabExcelBox');
@@ -7596,12 +7612,14 @@ function rabXlGambar() {
         var hsK = rabXl.hasil, nKatK = (hsK.kategori || []).length;
         h += rabXlFileKartu('<span class="rabxl-tag rekap">Belum diterapkan</span>',
             '<button type="button" class="btn btn-sm btn-dark rounded-pill px-3" id="rabXlTinjau">Tinjau dan terapkan</button>' +
-            '<button type="button" class="btn btn-sm btn-outline-dark rounded-pill px-3" id="rabXlGantiK">Ganti file</button>');
+            '<button type="button" class="btn btn-sm btn-outline-dark rounded-pill px-3" id="rabXlGantiK">Ganti file</button>' +
+            '<button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3" id="rabXlHapus">Hapus</button>');
         h += '<div class="rabxl-sub">' + (nKatK ? 'Terbaca <b>' + nKatK + ' kategori</b>, total <b>' + rupiah(hsK.total) + '</b>. ' : '') + 'Isi RAB di form belum berubah. Klik "Tinjau dan terapkan" untuk memeriksa Excel-nya dulu.</div>';
     } else if (rabXl.tahap === 'terapkan') {
         h += rabXlFileKartu('<span class="rabxl-tag ok">Diimpor dari Excel</span>',
             '<a class="btn btn-sm btn-outline-dark rounded-pill px-3" href="' + RAB_XL_BASE + '/po-rab-excel/' + escHtmlRab(rabXl.token) + '?unduh=1">Unduh</a>' +
-            '<button type="button" class="btn btn-sm btn-outline-dark rounded-pill px-3" id="rabXlGanti">Ganti file</button>');
+            '<button type="button" class="btn btn-sm btn-outline-dark rounded-pill px-3" id="rabXlGanti">Ganti file</button>' +
+            '<button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3" id="rabXlHapus">Hapus</button>');
         h += rabXlTerapHtml();
     }
     p.innerHTML = h;
@@ -7611,6 +7629,7 @@ function rabXlGambar() {
     if (q('#rabXlGanti')) q('#rabXlGanti').addEventListener('click', function () { rabXl.galat = ''; pilihFile(); });
     if (rabXl.tahap === 'terapkan' && !rabXl.busy) { rabXlTerapPasang(p); }
     if (q('#rabXlTinjau')) q('#rabXlTinjau').addEventListener('click', function () { rabXl.drawer = true; rabXl.langkah = rabXl.kembali ? 2 : 1; rabXlGambar(); });
+    if (q('#rabXlHapus')) q('#rabXlHapus').addEventListener('click', rabXlHapus);
     if (q('#rabXlGantiK')) q('#rabXlGantiK').addEventListener('click', function () { rabXl.galat = ''; pilihFile(); });
     rabXlDrawerGambar();
     var dz = q('#rabXlDrop');
@@ -9868,7 +9887,7 @@ setTimeout(function () {
                     document.querySelectorAll('a[href]').forEach(function (el) {
                         try { var h = new URL(el.getAttribute('href'), window.location.href); if (h.origin === window.location.origin && h.pathname === BASE + '/po-kegiatan' && /Kembali/i.test(el.textContent)) { el.setAttribute('href', asalDaftar); } } catch (e) {}
                     });
-                }
+                }
                 function keDetail() {
                     if (!dalamTahap8) { window.location.href = urlDaftarAsal() || (BASE + '/po-kegiatan/daftar'); return; }   // halaman edit biasa: kembali ke daftar asal (Daftar PO + filternya), atau Daftar Review PO
                     try { window.top.location.href = ordKe(); } catch (e) { window.location.href = ordKe(); }

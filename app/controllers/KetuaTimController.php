@@ -293,22 +293,6 @@ unset($o);
                         'created_by'      => (int)$this->getUserId(),
                         'created_by_name' => $userNama
                     ]);
-
-                    // Notifikasi ke PJT Lingkungan hanya dikirim jika SPM sudah aktif (PO benar-benar siap diproses)
-                    if (($order['jenis_layanan_opti'] ?? '') === 'lingkungan' && $isSpmAktif) {
-                        \NotificationService::send($this->db, [
-                            'order_id'        => $orderId,
-                            'target_role'     => 'pjt_lingkungan',
-                            'target_layanan'  => 'lingkungan',
-                            'judul'           => 'PO Lingkungan Siap Diproses',
-                            'pesan'           => "Ketua Pelaksana ({$pelaksanaNama}) ditunjuk dan SPM sudah aktif untuk order {$orderLabel} ({$ptNama}). PO kini siap diproses.",
-                            'tipe'            => 'primary',
-                            'icon'            => 'bi-clipboard-check',
-                            'link_url'        => "/order/{$orderId}#pane-stage-8",
-                            'created_by'      => (int)$this->getUserId(),
-                            'created_by_name' => $userNama
-                        ]);
-                    }
                 }
             } catch (\Exception $eNotif) {}
 
@@ -385,4 +369,4 @@ unset($o);
             // notifikasi bersifat pelengkap -- jangan gagalkan alur utama pembayaran/sampel
         }
     }
-}
+}

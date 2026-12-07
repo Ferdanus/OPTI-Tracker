@@ -51,6 +51,8 @@
 <include href="petunjuk_operasional/_modal_order_pengujian.html" />
 <!-- Modal pilih order Kalibrasi: lihat petunjuk_operasional/_modal_order_kalibrasi.html -->
 <include href="petunjuk_operasional/_modal_order_kalibrasi.html" />
+<!-- Modal pilih order Pendampingan Teknis: lihat petunjuk_operasional/_modal_order_pendampingan.html -->
+<include href="petunjuk_operasional/_modal_order_pendampingan.html" />
 
 <style>
     .jenis-po-card {
@@ -91,6 +93,10 @@ document.addEventListener('DOMContentLoaded', function () {
                 cardPilihOrder.classList.add('d-none');
                 boxJenisLain.classList.add('d-none');
                 bukaModalKalibrasi();
+            } else if (card.dataset.slug === 'pendampingan_teknis') {
+                cardPilihOrder.classList.add('d-none');
+                boxJenisLain.classList.add('d-none');
+                bukaModalPendampingan();
             } else {
                 cardPilihOrder.classList.add('d-none');
                 boxJenisLain.classList.remove('d-none');

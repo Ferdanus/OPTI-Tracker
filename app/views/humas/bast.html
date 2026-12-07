@@ -355,11 +355,11 @@
     function detailBtn(r) { return ''; }   /* tombol Detail order dihapus dari Daftar BAST (permintaan Kaa) */
     function aksiHtml(r) {
         /* tombol utama membuka slide BAST (tampilan seperti slide PO); tombol Selesaikan BAST ada di dock bawah slide */
-        /* urutan tombol sama dengan halaman PKS: bisa diedit = Edit BAST di depan, ikon mata (Lihat BAST), lalu Detail; belum bisa diedit = Lihat BAST di depan, tempat kosong tak terlihat (supaya Detail tetap sejajar), lalu Detail */
+        /* urutan tombol sama dengan halaman PKS: bisa diedit = Edit BAST di depan, ikon awan (upload dokumen ditandatangani), lalu ikon mata (Lihat BAST); belum bisa diedit = Lihat BAST di depan, tempat kosong tak terlihat (supaya Detail tetap sejajar), lalu Detail */
         var mata = '<button type="button" class="dbh-b ic" data-lihat="' + r.id + '" title="Lihat BAST" aria-label="Lihat BAST"><i class="bi bi-eye"></i></button>';
-        var klip = r.boleh_unggah ? '<button type="button" class="dbh-b ic" data-ttd="' + r.id + '" title="' + (r.file_ttd ? 'Ganti dokumen ditandatangani' : 'Unggah dokumen ditandatangani') + '" aria-label="Unggah dokumen ditandatangani"><i class="bi bi-paperclip"></i><span class="dbh-dot' + (r.file_ttd ? ' ok' : '') + '"></span></button>' : '';
+        var klip = r.boleh_unggah ? '<button type="button" class="dbh-b ic" data-ttd="' + r.id + '" title="' + (r.file_ttd ? 'Ganti dokumen ditandatangani' : 'Unggah dokumen ditandatangani') + '" aria-label="Unggah dokumen ditandatangani"><i class="bi bi-cloud-upload"></i></button>' : '';
         if (r.boleh_edit) {
-            return tipAksi(r, '<a class="dbh-b pri" href="' + esc(r.url_isi) + '"><i class="bi bi-pencil-square"></i> Edit BAST</a>') + mata + klip + detailBtn(r);
+            return tipAksi(r, '<a class="dbh-b pri" href="' + esc(r.url_isi) + '"><i class="bi bi-pencil-square"></i> Edit BAST</a>') + klip + mata + detailBtn(r);
         }
         return tipAksi(r, '<button type="button" class="dbh-b pri" data-lihat="' + r.id + '"><i class="bi bi-eye"></i> Lihat BAST</button>') + (klip || '<span class="dbh-b ic" style="visibility:hidden;" aria-hidden="true"></span>') + detailBtn(r);
     }

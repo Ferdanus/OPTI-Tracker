@@ -256,7 +256,7 @@
 
     /* ---------- Unduh Word dari server ---------- */
     function unduhWord(id) {
-        return fetch(BASE + '/pks/' + id + '/unduh', { credentials: 'same-origin' }).then(function (r) {
+        return fetch(BASE + '/pks/o/' + id + '/unduh', { credentials: 'same-origin' }).then(function (r) {
             var tipe = r.headers.get('Content-Type') || '';
             if (!r.ok || tipe.indexOf('wordprocessingml') === -1) {
                 throw new Error('Server membalas ' + r.status + '. Dokumen Word gagal dibuat: cek template di storage/templates, ekstensi zip PHP, dan log server.');
@@ -274,7 +274,7 @@
         });
     }
     function unduhPdfServer(id) {
-        return fetch(BASE + '/pks/' + id + '/pdf', { credentials: 'same-origin' }).then(function (r) {
+        return fetch(BASE + '/pks/o/' + id + '/pdf', { credentials: 'same-origin' }).then(function (r) {
             if (r.status === 501) { var e = new Error('PDF otomatis belum tersedia'); e.kode = 'tanpa_pdf'; throw e; }
             if (!r.ok || (r.headers.get('Content-Type') || '').indexOf('pdf') === -1) { throw new Error('Server membalas ' + r.status + '. PDF gagal dibuat: cek LibreOffice dan log server.'); }
             var m = /filename="?([^";]+)"?/.exec(r.headers.get('Content-Disposition') || '');
@@ -583,6 +583,7 @@
             .then(function (j) { if (!j || j.ok === false) { throw new Error('ditolak'); } return j; });
     }
     function muatBerkasGabung(id) {
+        if (!id) { return Promise.resolve({ ok: true, dokumen: [], termin: [] }); }   // PKS dibuat sebelum PO terbit: belum ada berkas PO
         var urls = [BASE + '/po-kegiatan/' + id + '/berkas', BASE + '/po-humas/' + id + '/berkas', BASE + '/po-kegiatan/' + id + '/validasi-detail'];
         var utama = urls.reduce(function (pr, u) { return pr.catch(function () { return ambilJson(u); }); }, Promise.reject(new Error('mulai'))).catch(function () { return null; });
         var akhir = ambilJson(BASE + '/po-berkas-akhir/' + id + '?po_ttd=1').catch(function () { return null; });
@@ -633,7 +634,7 @@
         var no = ++bkSeq;
         $('mpsNBk').textContent = '0';
         $('mpsBkList').innerHTML = '<div class="mps-bk-info"><span class="mps-spin"></span>Memuat berkas...</div>';
-        muatBerkasGabung(cur.id).then(function (j) { if (no === bkSeq) { isiBk(j); } })
+        muatBerkasGabung(cur.po_id || 0).then(function (j) { if (no === bkSeq) { isiBk(j); } })
             .catch(function (e) { if (no === bkSeq) { $('mpsBkList').innerHTML = '<div class="mps-bk-info err"><i class="bi bi-exclamation-triangle" style="font-size:24px"></i>' + esc(e && e.message ? e.message : 'Berkas belum bisa dimuat.') + '</div>'; } });
     }
     function bukaFv(url, judul, sub, urlUnduh) {
@@ -662,7 +663,7 @@
         tutupMenu();
         if (!sama || !$('mpsFrame').getAttribute('src') || $('mpsFrame').getAttribute('src') === 'about:blank') {
             $('mpsLoad').classList.remove('off');
-            $('mpsFrame').src = BASE + '/pks/' + baris.id + '/form?embed=1&lihat=1';
+            $('mpsFrame').src = BASE + '/pks/o/' + baris.id + '/form?embed=1&lihat=1';
         } else if (tunda) {
             var a = tunda; tunda = null;
             setTimeout(function () { if (a === 'menu') { $('mpsDl').classList.add('open'); $('mpsDlBtn').setAttribute('aria-expanded', 'true'); } else { aksiUnduh(a); } }, 200);

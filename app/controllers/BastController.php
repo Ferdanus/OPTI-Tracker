@@ -757,12 +757,13 @@ class BastController extends Controller {
         return checkdate((int) $m[2], (int) $m[3], (int) $m[1]) ? (string) $s : '';
     }
 
-    /** PKS selesai milik order ini (via PO kegiatan), atau null (order lama tanpa PKS: isian diketik manual). */
+    /** PKS selesai milik order ini, atau null (order lama tanpa PKS: isian diketik manual). */
     protected function ambilPks($orderId) {
         try {
             \PoSchema::pastikan($this->db);
+            \PksKontrakController::pastikanSkema($this->db);
             $r = $this->db->exec(
-                "SELECT k.* FROM pks_kontrak k JOIN po_kegiatan p ON p.id = k.po_id WHERE p.order_id = ?" . \PoSchema::bukanSertifikasi('p') . " AND k.status = 'selesai' ORDER BY k.id DESC LIMIT 1",
+                "SELECT k.* FROM pks_kontrak k WHERE k.order_id = ? AND k.status = 'selesai' ORDER BY k.id DESC LIMIT 1",
                 array(1 => (int) $orderId)
             );
             return !empty($r) ? $r[0] : null;

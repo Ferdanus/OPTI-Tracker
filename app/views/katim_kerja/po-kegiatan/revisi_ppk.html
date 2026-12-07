@@ -1145,7 +1145,7 @@
                 selesai: ['ok', 'bi-check-circle', 'PO sudah diverifikasi PPK BLU pada ' + fmt(p.ppk_valid_at) + '. PO terkunci.']
             };
             h = m[p.state];
-            // PIC Cadangan: Ketua Tim Selulosa yang menjadi PIC order tidak punya Ketua Pelaksana lain, jadi revisi bisa dikerjakan sendiri atau dipegang PIC Cadangan
+            // PIC Cadangan: Ketua Tim (Selulosa / Lingkungan) yang menjadi PIC order tidak punya Ketua Pelaksana lain, jadi revisi bisa dikerjakan sendiri atau dipegang PIC Cadangan
             if (R === 'katim' && p.pic_sendiri && !p.ajuan) {
                 if (p.state === 'ppk_minta') { h = ['ppk', 'bi-clipboard2-check', '<b>PPK BLU meminta revisi.</b> Kerjakan, atau tunjuk PIC Cadangan dari staf Tim Kerja.']; }
                 else if (p.state === 'katim_kerja') { h = ['ppk', 'bi-pencil', '<b>Revisi PPK BLU Anda kerjakan sendiri.</b> Edit PO lewat tombol Edit PO, centang tiap catatan yang selesai, lalu kirim ke PPK BLU. Anda masih bisa menunjuk PIC Cadangan.']; }
@@ -1831,7 +1831,7 @@
                 D({ judul: 'Kerjakan revisi sendiri?', pesan: 'Anda mengedit PO sesuai catatan PPK BLU, lalu mengirimnya langsung ke PPK BLU. Anda masih bisa ' + (p.pic_sendiri ? 'menunjuk PIC Cadangan' : 'mendisposisikannya ke ' + pm) + ' sebelum dikirim.', ya: 'Ya, kerjakan', ikon: 'bi-pencil', warna: 'warn' }).then(function (r) { if (r) { kirim('kerjakan', {}, 'Anda mengerjakan revisi ini.', 'edit'); } });
             } else if (act === 'tunjukPic') {
                 var opsi = (detail && detail.cadangan_opsi) ? detail.cadangan_opsi : [];
-                if (!opsi.length) { toast('Belum ada staf Tim Kerja Selulosa yang dapat ditunjuk.', true); return; }
+                if (!opsi.length) { toast('Belum ada staf Tim Kerja yang dapat ditunjuk.', true); return; }
                 D({ judul: 'Pilih PIC Cadangan', pesan: 'PIC Cadangan mengerjakan revisi PO ini pada putaran ini saja, sedangkan PIC order tidak berubah. Selama revisi dipegang PIC Cadangan, PO tidak dapat diedit oleh Ketua Tim, namun dapat dikembalikan kapan saja.', ya: 'Pilih', ikon: 'bi-person-up', warna: 'warn', pilihan: opsi, pilihLabel: 'Pilih staf Tim Kerja' }).then(function (r) { if (r) { kirim('disposisi', { cadangan_id: r.pilih }, 'PIC Cadangan ditunjuk: ' + r.pilihNama + '.', 'balik'); } });
             } else if (act === 'kembalikanPic') {
                 D({ judul: 'Kembalikan ke PIC?', pesan: 'Penugasan PIC Cadangan dilepas dan revisi kembali dikerjakan Ketua Tim. Perubahan yang sudah disimpan tetap ada, dan Anda dapat menunjuk PIC Cadangan lagi kapan saja.', ya: 'Ya, kembalikan', ikon: 'bi-arrow-counterclockwise', warna: 'warn' }).then(function (r) { if (r) { kirim('kembalikan-pic', {}, 'Revisi dikembalikan ke PIC.'); } });

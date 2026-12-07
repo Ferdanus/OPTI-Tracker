@@ -2207,6 +2207,13 @@
                         </a>
                     </li>
                     -->
+                    <!-- PKS Tim Mitra: hanya lihat (daftar PKS yang sudah dibuat Humas, semua divisi) -->
+                    <li class="sidebar-section-label">Perjanjian Kerja Sama</li>
+                    <li>
+                        <a class="sidebar-link {{ @active_menu == 'kontrak' ? 'active' : '' }}" href="{{ @BASE }}/pks" title="Perjanjian Kerja Sama (PKS), hanya lihat">
+                            <i class="bi bi-file-earmark-ruled"></i> <span>PKS</span>
+                        </a>
+                    </li>
                 </check>
 
                 <!-- Daftar PO Humas: hanya untuk verifikasi PO Sertifikasi. PO OPTI dibaca Humas lewat menu PKS (tombol Lihat PO), jadi menu ini disembunyikan bila tidak ada PO Sertifikasi. -->
@@ -2226,7 +2233,7 @@
               
 
                 <!-- 2. PELAKSANAAN TEKNIS -->
-                <check if="{{ @is_superadmin || @is_ketua_tim || @is_tim_kerja || @is_tim_pengujian || @is_role_sertifikasi || @is_pjt_lingkungan || @is_kepala_lab_lingkungan }}">
+                <check if="{{ @is_superadmin || @is_ketua_tim || @is_tim_kerja || @is_tim_pengujian || @is_role_sertifikasi || @is_tim_pendampingan }}">
                     <li class="sidebar-section-label">Pelaksanaan Teknis</li>
                     
 
@@ -2264,8 +2271,16 @@
                             </a>
                         </li>
                     </check>
+                    <!-- Tim PO Pendampingan Teknis (role layanan): Daftar PO terkunci ke layanan Pendampingan Teknis -->
+                    <check if="{{ @is_tim_pendampingan }}">
+                        <li>
+                            <a class="sidebar-link {{ @active_menu == 'po_layanan' ? 'active' : '' }}" href="{{ @BASE }}/petunjuk-operasional" title="Daftar PO Pendampingan Teknis">
+                                <i class="bi bi-clipboard-check"></i> <span>Daftar PO</span>
+                            </a>
+                        </li>
+                    </check>
 
-                    <check if="{{ (@is_ketua_tim && @user_layanan == 'lingkungan') || (@is_tim_kerja && @divisi_tim_kerja == 'lingkungan') || @is_pjt_lingkungan || @is_kepala_lab_lingkungan }}">
+                    <check if="{{ (@is_ketua_tim && @user_layanan == 'lingkungan') || (@is_tim_kerja && @divisi_tim_kerja == 'lingkungan') }}">
                         <li>
                             <a class="sidebar-link {{ @active_menu == 'po_lingkungan' ? 'active' : '' }}" href="{{ @BASE }}/po-kegiatan" title="Daftar Petunjuk Operasional">
                                 <i class="bi bi-clipboard-check"></i> <span>Daftar PO</span>
@@ -2343,6 +2358,16 @@
                         <a class="sidebar-link {{ @active_menu == 'po_ppk' ? 'active' : '' }}" href="{{ @BASE }}/po-ppk" title="Daftar PO PPK BLU">
                             <i class="bi bi-clipboard-check"></i> <span>Daftar PO</span>
                             <span id="notifRevisiPpk" class="badge rounded-pill ms-auto sidebar-notif-badge" style="font-size: 0.68rem; padding: 0.25em 0.6em; background-color: #e11d48; color: #ffffff; {{ @jumlah_notif_revisi_ppk > 0 ? '' : 'display:none' }}">{{ @jumlah_notif_revisi_ppk }}</span>
+                        </a>
+                    </li>
+                </check>
+
+                <!-- Perjanjian Kerja Sama untuk Ketua Tim: hanya lihat (PKS yang sudah dibuat Humas untuk divisinya) -->
+                <check if="{{ @is_ketua_tim && !@is_superadmin && @user_layanan != 'sertifikasi' }}">
+                    <li class="sidebar-section-label">Perjanjian Kerja Sama</li>
+                    <li>
+                        <a class="sidebar-link {{ @active_menu == 'kontrak' ? 'active' : '' }}" href="{{ @BASE }}/pks" title="Perjanjian Kerja Sama (PKS), hanya lihat">
+                            <i class="bi bi-file-earmark-ruled"></i> <span>PKS</span>
                         </a>
                     </li>
                 </check>
@@ -2521,7 +2546,8 @@
                                     <check if="{{ @SESSION.role == 'ketua_tim' }}">Ketua Tim {{ @SESSION.jenis_layanan_opti == 'selulosa' ? 'Selulosa' : (@SESSION.jenis_layanan_opti == 'lingkungan' ? 'Lingkungan' : (@SESSION.jenis_layanan_opti == 'sertifikasi' ? 'Sertifikasi' : (@SESSION.jenis_layanan_opti == 'pengujian' ? 'Pengujian' : (@SESSION.jenis_layanan_opti == 'kalibrasi' ? 'Kalibrasi' : (@SESSION.jenis_layanan_opti == 'inspeksi' ? 'Inspeksi' : (@SESSION.jenis_layanan_opti == 'pendampingan' ? 'Pendampingan Teknis' : (@SESSION.jenis_layanan_opti == 'profisiensi' ? 'Uji Profisiensi' : 'OPTI'))))))) }}</check>
                                     <check if="{{ @SESSION.role == 'ketua_tim_keuangan' }}">Ketua Tim Keuangan</check>
                                     <check if="{{ @SESSION.role == 'keuangan' }}">Staf Keuangan</check>
-                                    <check if="{{ @SESSION.role == 'tim_kerja' }}">Tim Analis / Peneliti</check>
+                                    <check if="{{ @SESSION.role == 'tim_kerja' && !@is_tim_pendampingan }}">Tim Analis / Peneliti</check>
+                                    <check if="{{ @is_tim_pendampingan }}">Tim PO Pendampingan Teknis</check>
                                     <check if="{{ @SESSION.role == 'tim_kerja_pengujian' }}">Tim Kerja Pengujian</check>
                                     <check if="{{ @is_tim_sertifikasi }}">Tim Kerja Sertifikasi</check>
                                     <check if="{{ @SESSION.role == 'admin_kontrak' }}">Admin PKS</check>

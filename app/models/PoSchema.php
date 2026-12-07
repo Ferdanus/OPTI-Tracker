@@ -347,8 +347,8 @@ class PoSchema
             return '';
         }
         $kol = ($alias === '' || $alias === null) ? 'layanan' : $alias . '.layanan';
-        // PO layanan lain yang ikut tabel po_kegiatan (Sertifikasi, Kalibrasi) bukan PO OPTI
-        return " AND ({$kol} IS NULL OR {$kol} NOT IN ('" . self::SERTIFIKASI . "', 'kalibrasi'))";
+        // PO layanan lain yang ikut tabel po_kegiatan (Sertifikasi, Kalibrasi, Pendampingan Teknis) bukan PO OPTI
+        return " AND ({$kol} IS NULL OR {$kol} NOT IN ('" . self::SERTIFIKASI . "', 'kalibrasi', 'pendampingan_teknis'))";
     }
 
     /** 'lingkungan' / 'selulosa' -> 'opti-lingkungan' / 'opti-selulosa' (selain itu null). */
@@ -968,7 +968,24 @@ class PoSchema
         }
         $db->exec('INSERT INTO po_kegiatan (' . implode(',', $namaKol) . ') VALUES (' . implode(',', $ph) . ')', $params);
         $r = $db->exec('SELECT LAST_INSERT_ID() AS id');
-        return (int) (isset($r[0]['id']) ? $r[0]['id'] : 0);
+        $idBaru = (int) (isset($r[0]['id']) ? $r[0]['id'] : 0);
+        // PKS dibuat Humas sesudah Surat Penawaran DEAL, jadi bisa sudah selesai sebelum PO ini terbit: salin penanda "kontrak dibuat" ke PO baru
+        // supaya modul PO / BAST yang membaca po_kegiatan.kontrak_dibuat_at tetap benar.
+        if ($idBaru > 0 && !empty($nilai['order_id'])) {
+            try {
+                if (!empty($db->exec("SHOW TABLES LIKE 'pks_kontrak'")) && !empty($db->exec("SHOW COLUMNS FROM pks_kontrak LIKE 'order_id'"))) {
+                    $db->exec(
+                        "UPDATE po_kegiatan p JOIN pks_kontrak k ON k.order_id = p.order_id AND k.status = 'selesai'
+                            SET p.kontrak_nomor = k.nomor_pks, p.kontrak_dibuat_at = COALESCE(k.selesai_at, NOW()), p.kontrak_dibuat_oleh_nama = 'Humas'
+                          WHERE p.id = ? AND p.kontrak_dibuat_at IS NULL",
+                        array(1 => $idBaru)
+                    );
+                }
+            } catch (\Throwable $e) {
+                // kolom penanda kontrak belum ada: abaikan
+            }
+        }
+        return $idBaru;
     }
 
     public static function ubahPo($db, $id, array $nilai)

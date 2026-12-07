@@ -208,6 +208,8 @@ class Controller {
         $this->f3->set('is_tim_sertifikasi', $this->isTimSertifikasi());
         $this->f3->set('is_ketua_sertifikasi', $this->isKetuaSertifikasi());
         $this->f3->set('is_role_sertifikasi', $this->isRoleSertifikasi());
+        // Role layanan Pendampingan Teknis (PO Pendampingan Teknis) -> menu Daftar PO terkunci ke layanan Pendampingan Teknis
+        $this->f3->set('is_tim_pendampingan', $this->isTimPendampingan());
         $this->f3->set('divisi_tim_kerja', $this->getDivisiTimKerja());
         $this->f3->set('is_admin_kontrak', $role === 'admin_kontrak');
         $this->f3->set('is_sekretaris', $role === 'sekretaris');
@@ -400,7 +402,7 @@ class Controller {
 
         $notifPo = array('lingkungan' => 0, 'selulosa' => 0);
 try {
-    if (in_array($role, array('tim_kerja', 'ketua_tim', 'kepala_lab_lingkungan', 'pjt_lingkungan', 'superadmin'))) {
+    if (in_array($role, array('tim_kerja', 'ketua_tim', 'superadmin'))) {
         $sqlPo = "SELECT o.jenis_layanan_opti AS divisi, COUNT(*) AS c
                   FROM order_layanan o
                   WHERE o.ketua_pelaksana_id IS NOT NULL
@@ -413,16 +415,14 @@ try {
         if ($role === 'tim_kerja') {
             $sqlPo .= " AND o.ketua_pelaksana_id = ?";
             $paramsPo[1] = (int)$userId;
-        } elseif ($role === 'pjt_lingkungan') {
-            $sqlPo .= " AND o.jenis_layanan_opti = 'lingkungan'";
-        } elseif (($role === 'ketua_tim' || $role === 'kepala_lab_lingkungan') && in_array($layanan, array('selulosa', 'lingkungan'))) {
+        } elseif ($role === 'ketua_tim' && in_array($layanan, array('selulosa', 'lingkungan'))) {
             $sqlPo .= " AND o.jenis_layanan_opti = ?";
             $paramsPo[1] = $layanan;
         }
 
         $sqlPo .= " GROUP BY o.jenis_layanan_opti";
 
-        if ($role === 'ketua_tim' || $role === 'kepala_lab_lingkungan') {
+        if ($role === 'ketua_tim') {
             // Ketua Tim tidak menyusun PO, jadi badge Daftar PO = jumlah PO di tab "Perlu Tindakan" divisinya (menunggu review / keputusan / review revisi Ketua Tim),
             // bukan order yang belum dibuatkan PO (itu pekerjaan Ketua Pelaksana).
             // PO bertanda tangan sekarang opsional (tab Menunggu Tanda Tangan kosong), jadi PO yang sudah disetujui tetapi belum ada berkas TTD tidak ikut dihitung.
@@ -446,9 +446,9 @@ try {
             $notifPo[strtolower($r['divisi'])] = (int)$r['c'];
         }
 
-        // Ketua Tim / Kepala Lab yang ditunjuk jadi PIC (Ketua Pelaksana) sebuah order: PO Masuk (order miliknya yang belum ada PO) dan draft PO buatannya ikut dihitung,
+        // Ketua Tim yang ditunjuk jadi PIC (Ketua Pelaksana) sebuah order: PO Masuk (order miliknya yang belum ada PO) dan draft PO buatannya ikut dihitung,
         // sama dengan isi tab Perlu Tindakan di halaman Petunjuk Operasional (sebelumnya badge sidebar hanya menghitung PO yang menunggu review, jadi PO Masuk tidak muncul)
-        if (($role === 'ketua_tim' || $role === 'kepala_lab_lingkungan') && (int)$userId > 0) {
+        if ($role === 'ketua_tim' && (int)$userId > 0) {
             $sqlPicMasuk = "SELECT o.jenis_layanan_opti AS divisi, COUNT(*) AS c
                             FROM order_layanan o
                             WHERE o.ketua_pelaksana_id = ?
@@ -952,7 +952,14 @@ $this->f3->set('jumlah_notif_po_selulosa', $notifPo['selulosa']);
     }
 
     public function getUserRole(): string {
-        return $_SESSION['role'] ?? 'guest';
+        $r = $_SESSION['role'] ?? 'guest';
+        // Tim PO Pendampingan Teknis (si_opti pic_po_pendampingan): sesinya bisa tercatat 'tim_kerja' / 'pic_po' dengan layanan 'pendampingan',
+        // atau 'pic_po_pendampingan'. Semuanya disatukan jadi satu role 'tim_kerja_pendampingan' supaya tidak tercampur dengan Tim Kerja OPTI.
+        if ($r === 'pic_po_pendampingan' || $r === 'tim_po_pendampingan'
+            || (($r === 'tim_kerja' || $r === 'pic_po') && strtolower((string) ($_SESSION['jenis_layanan_opti'] ?? '')) === 'pendampingan')) {
+            return 'tim_kerja_pendampingan';
+        }
+        return $r;
     }
 
     /**
@@ -1075,6 +1082,11 @@ $this->f3->set('jumlah_notif_po_selulosa', $notifPo['selulosa']);
         return in_array($this->getUserRole(), array('tim_kerja_sertifikasi', 'tk_sertifikasi'), true);
     }
 
+    /** Tim PO Pendampingan Teknis (si_opti: pic_po_pendampingan -> role 'tim_kerja_pendampingan', lihat getUserRole()). */
+    public function isTimPendampingan(): bool {
+        return $this->getUserRole() === 'tim_kerja_pendampingan';
+    }
+
     /** Ketua Tim Sertifikasi (si_opti: ketua_tim_sertifikasi / katim_sertifikasi -> sesi role 'ketua_tim', layanan 'sertifikasi'). */
     public function isKetuaSertifikasi(): bool {
         return $this->getUserRole() === 'ketua_tim' && strtolower($this->getUserLayanan()) === 'sertifikasi';
@@ -1125,7 +1137,7 @@ $this->f3->set('jumlah_notif_po_selulosa', $notifPo['selulosa']);
     }
 
     /**
-     * Cek apakah role aktif adalah Kepala Lab Lingkungan (Reviewer PO Lingkungan)
+     * Cek apakah role aktif adalah Kepala Lab Lingkungan (tidak ikut review PO; review PO Lingkungan = Ketua Tim)
      */
     public function isKepalaLabLingkungan(): bool {
         $r = $this->getUserRole();

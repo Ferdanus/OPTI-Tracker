@@ -46,13 +46,10 @@ protected function urlDaftarPoDariOrder($orderId) {
  */
 protected function divisiPenggunaSaatIni() {
     $role = $this->getUserRole();
-    if ($this->isPjtLingkungan()) {
-        return 'lingkungan';
-    }
     if ($role === 'tim_kerja') {
         return $this->getDivisiTimKerja();
     }
-    if ($role === 'ketua_tim' || $role === 'kepala_lab_lingkungan') {
+    if ($role === 'ketua_tim') {
         $lay = strtolower((string) $this->getUserLayanan());
         return in_array($lay, ['lingkungan', 'selulosa'], true) ? $lay : '';
     }
@@ -66,7 +63,7 @@ protected function divisiPenggunaSaatIni() {
 protected function kunciMenuSidebarPo() {
     if ($this->getUserRole() === 'superadmin') { return 'po_kegiatan'; }
     $role = $this->getUserRole();
-    if ($role === 'tim_kerja_pengujian' || $this->isRoleSertifikasi()) { return 'po_layanan'; }
+    if ($role === 'tim_kerja_pengujian' || $this->isRoleSertifikasi() || $this->isTimPendampingan()) { return 'po_layanan'; }
     $div = $this->divisiPenggunaSaatIni();
     return in_array($div, ['selulosa', 'lingkungan'], true) ? 'po_' . $div : 'po_kegiatan';
 }
@@ -694,16 +691,21 @@ $po->jadwal = json_encode([
 public function index($f3) {
     $this->requireAuth();
     $role = $this->getUserRole();
+    // PJT Lingkungan dan Kepala Lab Lingkungan tidak ikut alur PO (review PO hanya Ketua Tim), jadi Daftar PO tidak dibuka untuk keduanya
+    if ($this->isPjtLingkungan() || $this->isKepalaLabLingkungan()) {
+        $this->setFlashError('Daftar PO tidak tersedia untuk peran ini.');
+        $f3->reroute('/order');
+        return;
+    }
     $isSuperadmin = $role === 'superadmin';
     // Layanan non-OPTI yang dikunci untuk role layanan (Tim Kerja / Ketua Tim Sertifikasi, Tim Kerja Pengujian): halaman ini dibuka di layanan itu
     // secara bawaan, sama seperti Ketua Pelaksana / Ketua Tim OPTI yang dibuka di divisinya.
-    $layananTerkunci = $role === 'tim_kerja_pengujian' ? 'pengujian' : ($this->isRoleSertifikasi() ? 'sertifikasi' : '');
+    $layananTerkunci = $role === 'tim_kerja_pengujian' ? 'pengujian' : ($this->isRoleSertifikasi() ? 'sertifikasi' : ($this->isTimPendampingan() ? 'pendampingan_teknis' : ''));
     $untukKatim = ($role === 'ketua_tim') && $layananTerkunci === '';
-    $untukPjt = $this->isPjtLingkungan();
     // Ketua Tim / Tim Kerja Sertifikasi: PO Sertifikasi memakai alur yang sama dengan PO OPTI (Ketua Tim review -> Humas -> Tim Mitra -> PPK BLU)
     $katimSert = $this->isKetuaSertifikasi();
     $timSert = $this->isTimSertifikasi();
-    $katimUi = $untukKatim || $katimSert || $untukPjt;   // tampilan tab & kartu ala Ketua Tim (Perlu Tindakan di awal, tanpa Draft / Revisi)
+    $katimUi = $untukKatim || $katimSert;   // tampilan tab & kartu ala Ketua Tim (Perlu Tindakan di awal, tanpa Draft / Revisi)
 
     // --- Tab aktif ---
     // Tab: PO Masuk, Draft, Perlu Tindakan (khusus Ketua Tim / Superadmin: PO yang menunggu review / keputusan Ketua Tim),
@@ -715,11 +717,9 @@ public function index($f3) {
     $aliasTab = ['terkirim' => 'berjalan', 'disetujui_mitra' => 'berjalan', 'review' => 'berjalan', 'aktif' => 'disetujui'];
     if (isset($aliasTab[$tab])) { $tab = $aliasTab[$tab]; }
     // Ketua Tim tidak menyusun PO: tab pertamanya Sedang Berjalan (PO yang menunggu review Anda)
-    if (!in_array($tab, $tabsValid, true)) { $tab = ($role === 'ketua_tim' || $untukPjt) ? 'tindakan' : 'perlu'; }
-    // 'perlu' = tab gabungan Perlu Tindakan (PO Masuk + Revisi + Menunggu Tanda Tangan) untuk pembuat PO; tampilan Ketua Tim / PJT tidak memakainya
+    if (!in_array($tab, $tabsValid, true)) { $tab = ($role === 'ketua_tim') ? 'tindakan' : 'perlu'; }
+    // 'perlu' = tab gabungan Perlu Tindakan (PO Masuk + Revisi + Menunggu Tanda Tangan) untuk pembuat PO; tampilan Ketua Tim tidak memakainya
     if ($katimUi && $tab === 'perlu') { $tab = 'tindakan'; }
-    if ($untukPjt && in_array($tab, ['masuk', 'draft', 'revisi'], true)) { $tab = 'tindakan'; }
-    if ($untukPjt && $tab === 'ttd') { $tab = 'berjalan'; }
     // Ketua Tim tidak punya tab Revisi (revisi PPK BLU yang perlu dikerjakan ada di Perlu Tindakan, yang sudah dikirim ke Sedang Berjalan): tautan lama ke tab itu dialihkan
     if ($untukKatim && $tab === 'revisi') { $tab = 'tindakan'; }
     // 'tinjau' = sub-tab Review di dalam Perlu Tindakan Ketua Tim OPTI (Perlu Tindakan = Review + Menunggu Tanda Tangan); peran lain tidak memakainya
@@ -769,9 +769,9 @@ public function index($f3) {
     }
     if ($untukKatim && ($tab === 'masuk' || $tab === 'draft') && !$katimPic) { $tab = 'tinjau'; }   // PO Masuk dan Draft hanya untuk Ketua Tim yang jadi PIC
     // Sub-tab Ajuan Perbaikan (PO Aktif yang diajukan perbaikan): Ketua Tim OPTI dan pembuat PO OPTI saja; tidak untuk PJT, Ketua Tim Sertifikasi, atau layanan lain
-    $tampilFilterAjuan = ($untukKatim || !$katimUi) && !$untukPjt && !$katimSert && $layananFilter === '';   // filter "Semua / Ada ajuan" di dalam tab PO Aktif
+    $tampilFilterAjuan = ($untukKatim || !$katimUi) && !$katimSert && $layananFilter === '';   // filter "Semua / Ada ajuan" di dalam tab PO Aktif
     $tampilTabAjuan = false;   // Ajuan perbaikan TIDAK punya sub-tab di Perlu Tindakan lagi: PO-nya tetap di PO Aktif (tidak dobel), dicari lewat filter "Ada ajuan"
-    if ($tab === 'ajuan' && !$tampilTabAjuan) { $tab = $untukKatim ? 'tinjau' : (($katimUi || $untukPjt || $katimSert) ? 'tindakan' : 'perlu'); }
+    if ($tab === 'ajuan' && !$tampilTabAjuan) { $tab = $untukKatim ? 'tinjau' : (($katimUi || $katimSert) ? 'tindakan' : 'perlu'); }
     // Sub-tab "Semua" di Perlu Tindakan pembuat PO dikembalikan dan jadi tampilan bawaan: tab gabungan 'perlu' = PO Masuk + Revisi + Ajuan Perbaikan + Menunggu Tanda Tangan
 
     // --- Filter bulan/tahun & toggle "Tampilkan Semua Data" ---
@@ -894,11 +894,7 @@ public function index($f3) {
     // Begitu Ketua Tim menindaklanjuti (setujui / minta revisi / putuskan), PO keluar dari tab ini tetapi tetap ada di "Sedang Berjalan".
     $kondisiKatim = "(({$stEf} = 'terkirim' AND COALESCE(p.status_review, '') NOT IN ('disetujui', 'perlu_revisi'))"
         . (isset($kolomPo['ppk_status']) ? " OR (COALESCE(p.status_review, '') = 'disetujui' AND COALESCE(p.ppk_status, '') IN ('minta', 'katim_kerja', 'katim_review'))" : "") . ")";
-            // PJT Lingkungan: PO yang dilibatkan Katim dan menunggu review PJT. Kolom pjt_status belum ada, jadi untuk sementara kosong (tidak ada PO).
-    $kondisiPjt = isset($kolomPo['pjt_status'])
-    ? "({$stEf} = 'terkirim' AND COALESCE(p.status_review, '') IN ('menunggu_review', 'direvisi') AND COALESCE(p.pjt_status, '') = 'menunggu')"
-    : "1 = 0";
-$kondisiTindakAktif = $untukPjt ? $kondisiPjt : $kondisiKatim;
+    $kondisiTindakAktif = $kondisiKatim;
     $kondisiTabPerTab = [
         // PO Masuk = belum ada PO DAN syarat penerbitan sudah terpenuhi (DEAL + pembayaran mulai + SPM aktif, bukan sekadar draf SPM)
         'masuk'           => "(p.id IS NULL AND " . $this->sqlSyaratPoMasuk('o') . ")",
@@ -916,7 +912,7 @@ $kondisiTindakAktif = $untukPjt ? $kondisiPjt : $kondisiKatim;
     ];
     // Ketua Tim: PO yang masih menunggu tindakan Ketua Tim (termasuk revisi PPK BLU yang dikerjakan sendiri / masih draf) hanya muncul di Perlu Tindakan.
     // Baru setelah dikirim (ke PPK BLU, atau didisposisikan ke Ketua Pelaksana) PO pindah ke Sedang Berjalan, jadi tidak ada PO yang tampil dobel.
-    if ($untukKatim || $untukPjt) {
+    if ($untukKatim) {
         $kondisiTabPerTab['berjalan'] = "(" . $kondisiTabPerTab['berjalan'] . ") AND NOT (" . $kondisiTindakAktif . ")";
         // Revisi yang masih draf di tangan Ketua Tim sudah tampil di Perlu Tindakan, jangan dobel di tab Draft
         $kondisiTabPerTab['draft'] = "{$stEf} = 'draft' AND NOT (" . $kondisiTindakAktif . ")";
@@ -928,11 +924,7 @@ $kondisiTindakAktif = $untukPjt ? $kondisiPjt : $kondisiKatim;
     }
     // Ketua Pelaksana (bukan Ketua Tim / Superadmin): tab Revisi hanya berisi revisi yang MEMANG harus dia kerjakan (perbaikan dari Ketua Tim, atau revisi PPK BLU
     // yang didisposisikan kepadanya). Begitu dikirim ke Ketua Tim (atau sedang di tangan Ketua Tim / PPK BLU) PO pindah ke Sedang Berjalan, tidak tampil dobel.
-    // PJT: tab Menunggu Tanda Tangan dihapus, PO yang menunggu TTD digabung ke Sedang Berjalan
-    if ($untukPjt) {
-        $kondisiTabPerTab['berjalan'] = "((" . $kondisiTabPerTab['berjalan'] . ") OR (" . $kondisiTabPerTab['ttd'] . ")) AND NOT (" . $kondisiTindakAktif . ")";
-    }
-    if (!$isSuperadmin && !$untukKatim && !$untukPjt) {
+    if (!$isSuperadmin && !$untukKatim) {
         $kondisiRevisiSaya = "(COALESCE(p.status_review, '') = 'perlu_revisi'"
             . (isset($kolomPo['ppk_status']) ? " OR (COALESCE(p.status_review, '') = 'disetujui' AND COALESCE(p.ppk_status, '') = 'ketupel_kerja')" : "")
             . ")";
@@ -965,7 +957,7 @@ $kondisiTindakAktif = $untukPjt ? $kondisiPjt : $kondisiKatim;
         $kondisiTabPerTab['ajuan'] = '1 = 0';
         $kondisiTabPerTab['tinjau'] = "(" . $kondisiTindakAktif . ") AND {$kAjuanTdk}";
         $kondisiTabPerTab['tindakan'] = "(((" . $kondisiTindakAktif . ") AND {$kAjuanTdk}) OR (" . $kondisiTabPerTab['ttd'] . "))";
-    } elseif (!$katimUi && !$untukPjt) {
+    } elseif (!$katimUi) {
         $kondisiTabPerTab['ajuan'] = '1 = 0';
         $kondisiTabPerTab['revisi'] = "(" . $kondisiTabPerTab['revisi'] . ") AND {$kAjuanTdk}";
         $kondisiTabPerTab['tindakan'] = "(" . $kondisiTabPerTab['tindakan'] . ") AND {$kAjuanTdk}";
@@ -986,7 +978,7 @@ $kondisiTindakAktif = $untukPjt ? $kondisiPjt : $kondisiKatim;
     $bagianPerlu = [];
     if ($layananFilter === '') { $bagianPerlu[] = '(' . $kondisiTabPerTab['masuk'] . ')'; }
     $bagianPerlu[] = '(' . $kondisiTabPerTab['revisi'] . ')';
-    if (!$untukPjt) { $bagianPerlu[] = '(' . $kondisiTabPerTab['ttd'] . ')'; }
+    $bagianPerlu[] = '(' . $kondisiTabPerTab['ttd'] . ')';
     $kondisiTabPerTab['perlu'] = '(' . implode(' OR ', $bagianPerlu) . ')';
 
     // Tab "Semua": gabungan isi semua tab yang tampil untuk peran ini (aturan per tab di atas dipakai apa adanya, jadi tidak ada PO yang hilang / dobel).
@@ -997,7 +989,7 @@ $kondisiTindakAktif = $untukPjt ? $kondisiPjt : $kondisiKatim;
         $tabGabungan[] = 'draft'; $tabGabungan[] = 'revisi';
     }
     if ($katimUi || $isSuperadmin) { $tabGabungan[] = 'tindakan'; }
-    $tabGabungan[] = 'berjalan'; if (!$untukPjt && !$untukKatim) { $tabGabungan[] = 'ttd'; } $tabGabungan[] = 'disetujui'; $tabGabungan[] = 'selesai';   // Ketua Tim: TTD sudah ikut di Perlu Tindakan
+    $tabGabungan[] = 'berjalan'; if (!$untukKatim) { $tabGabungan[] = 'ttd'; } $tabGabungan[] = 'disetujui'; $tabGabungan[] = 'selesai';   // Ketua Tim: TTD sudah ikut di Perlu Tindakan
     $bagianSemua = [];
     foreach ($tabGabungan as $kG) {
         $cG0 = $kondisiTabPerTab[$kG];
@@ -1269,10 +1261,10 @@ $daftarPo = $this->safeQuery($sql, $params);
             // $panel = jenis panel slide yang sama dengan Tahap 8 detail order ('review' = Daftar Review PO, 'revisi' = Revisi PPK BLU); $label = teks tombol
             // $baca = kolom jejak baca penerima langkah ini (baca_review / baca_minta / baca_revisi / baca_ppk); kosong = belum dibuka -> baris ditandai "belum dibaca" untuk penerimanya
             $kolAsli = ['baca_review' => 'reviewed_at', 'baca_minta' => 'minta_dibaca_at', 'baca_revisi' => 'revisi_dibaca_at', 'baca_ppk' => 'ppk_dibaca_at', 'baca_humas' => 'humas_dibaca_at', 'baca_mitra' => 'mitra_dibaca_at'];
-            $set = function ($teks, $pemegang, $kelas, $rev = false, $panel = '', $label = '', $baca = '') use ($role, $isSuperadmin, $untukPjt, $pPos, $kolomPo, $kolAsli, $adaWaktu) {
+            $set = function ($teks, $pemegang, $kelas, $rev = false, $panel = '', $label = '', $baca = '') use ($role, $isSuperadmin, $pPos, $kolomPo, $kolAsli, $adaWaktu) {
                 $bisa = false;
                 if ($panel !== '') {
-                    $bisa = !$untukPjt && ($isSuperadmin || ($pemegang === 'Ketua Tim' ? $role === 'ketua_tim' : $role !== 'ketua_tim'));
+                    $bisa = ($isSuperadmin || ($pemegang === 'Ketua Tim' ? $role === 'ketua_tim' : $role !== 'ketua_tim'));
                 }
                 $belum = $bisa && $baca !== '' && isset($kolomPo[$kolAsli[$baca]]) && !$adaWaktu($pPos[$baca] ?? '');
                 return ['po_revisi' => $rev, 'posisi_teks' => $teks, 'posisi_pemegang' => $pemegang, 'posisi_kelas' => $kelas,
@@ -1348,11 +1340,11 @@ $daftarPo = $this->safeQuery($sql, $params);
         $milikPicCadangan = (int) ($pPos['pic_cadangan_id'] ?? 0) > 0 && (int) $pPos['pic_cadangan_id'] === (int) $this->getUserId() && (string) ($pPos['ppk_status'] ?? '') === 'ketupel_kerja';
         $bisaLihatPanel = !empty($pPos['po_id']) && in_array($stPo, ['terkirim', 'disetujui_mitra', 'disetujui'], true)
             && ($stPo === 'terkirim' || (string) ($pPos['status_review'] ?? '') === 'disetujui')
-            && ($isSuperadmin || $role === 'ketua_tim' || $untukPjt || ($role === 'tim_kerja' && ((int) ($pPos['ketua_pelaksana_id'] ?? 0) === (int) $this->getUserId() || $milikPicCadangan)));
+            && ($isSuperadmin || $role === 'ketua_tim' || ($role === 'tim_kerja' && ((int) ($pPos['ketua_pelaksana_id'] ?? 0) === (int) $this->getUserId() || $milikPicCadangan)));
         if ($pos['panel_jenis'] !== '' && !in_array($tab, ['berjalan', 'ttd', 'disetujui', 'selesai'], true)) { $pos['aksi_mode'] = 'review'; }
         elseif ($bisaLihatPanel) { $pos['aksi_mode'] = 'lihat'; }
         // PO yang sudah terkirim / disetujui tetapi bukan milik pengguna ini (pelaksana lain di divisi yang sama): slide baca-saja ('ro'), bukan pratinjau modal
-        elseif (!empty($pPos['po_id']) && (in_array($role, ['superadmin', 'ketua_tim', 'tim_kerja'], true) || $untukPjt)
+        elseif (!empty($pPos['po_id']) && in_array($role, ['superadmin', 'ketua_tim', 'tim_kerja'], true)
             && ($stPo === 'terkirim' || (in_array($stPo, ['disetujui_mitra', 'disetujui'], true) && (string) ($pPos['status_review'] ?? '') === 'disetujui'))) { $pos['aksi_mode'] = 'ro'; }
         else { $pos['aksi_mode'] = 'modal'; }
         // Pemegang PO yang memang harus mengerjakan (tombol "Buka": perbaikan dari Ketua Tim, atau revisi PPK BLU yang dikerjakan): tombol langsung membuka halaman Edit PO, tanpa slide dulu.
@@ -1366,7 +1358,7 @@ $daftarPo = $this->safeQuery($sql, $params);
         if (!$isSuperadmin && (($divisiTerkunci !== '' && (string) ($pPos['jenis_layanan_opti'] ?? '') !== $divisiTerkunci) || $layananTerkunci !== '')) {
             $pos['hanya_lihat'] = true; $pos['panel_jenis'] = ''; $pos['belum_dibaca'] = false; $pos['url_edit'] = '';
             // slide hanya lihat (sama seperti tombol Lihat milik sendiri) bila PO sudah terkirim dan peran punya akses halaman review; selain itu pratinjau biasa
-            $pos['aksi_mode'] = (!empty($pPos['po_id']) && (in_array($role, ['superadmin', 'ketua_tim', 'tim_kerja'], true) || $untukPjt)
+            $pos['aksi_mode'] = (!empty($pPos['po_id']) && in_array($role, ['superadmin', 'ketua_tim', 'tim_kerja'], true)
                 && ($stPo === 'terkirim' || (in_array($stPo, ['disetujui_mitra', 'disetujui'], true) && (string) ($pPos['status_review'] ?? '') === 'disetujui'))) ? 'ro' : 'modal';
         }
         $pos['po_dikirim_at'] = ($adaWaktu($pPos['po_dikirim_at'] ?? '') && strtotime((string) $pPos['po_dikirim_at'])) ? (string) $pPos['po_dikirim_at'] : '';
@@ -1622,7 +1614,7 @@ $daftarPo = $this->safeQuery($sql, $params);
     $f3->set('baris_akhir', $totalBaris > 0 ? $offset + count($daftarPo) : 0);
     $f3->set('total_baris', $totalBaris);
     // Ketua Tim hanya melihat Perlu Tindakan + Sedang Berjalan + PO Aktif (tanpa PO Masuk / Draft), jadi Total Dokumen = jumlah ketiganya (sama dengan tab Semua)
-    if ($katimUi) { $totalPoSemua = (int) $tabGlobal['tindakan'] + (int) $tabGlobal['berjalan'] + (($untukPjt || $untukKatim) ? 0 : (int) $tabGlobal['ttd']) + (int) $tabGlobal['disetujui'] + (int) $tabGlobal['selesai']; }
+    if ($katimUi) { $totalPoSemua = (int) $tabGlobal['tindakan'] + (int) $tabGlobal['berjalan'] + ($untukKatim ? 0 : (int) $tabGlobal['ttd']) + (int) $tabGlobal['disetujui'] + (int) $tabGlobal['selesai']; }
     $f3->set('total_po', $totalPoSemua);
     // Angka 4 kartu ringkasan di atas daftar (ikut filter divisi, gak kena filter bulan)
     // Kotak "Perlu Tindakan": Ketua Pelaksana / Superadmin = PO Masuk + Draft + Revisi; Ketua Tim = PO yang menunggu review / keputusan Anda
@@ -1652,7 +1644,7 @@ $daftarPo = $this->safeQuery($sql, $params);
     $f3->set('filter_tindak', $tindakFilter);
     $f3->set('filter_param', ($posisiFilter !== '' ? '&posisi=' . $posisiFilter : '') . ($jenisFilter !== '' ? '&jenis=' . $jenisFilter : '') . ($tindakFilter !== '' ? '&tindak=' . $tindakFilter : ''));
     $f3->set('total_disetujui',      $tabGlobal['disetujui']);
-    $f3->set('bisa_tambah_po', $role !== 'ketua_tim' && !$this->isPjtLingkungan());
+    $f3->set('bisa_tambah_po', $role !== 'ketua_tim');
     $f3->set('bisa_upload_ttd', $isSuperadmin || $role === 'ketua_tim');   // upload PO bertanda tangan (sama dengan Tahap 8 detail order): Ketua Tim dan Superadmin
     // Tambah PO di atas: tidak untuk OPTI (Lingkungan & Selulosa). Role layanan hanya di layanannya sendiri; di layanan lain / Semua Divisi hanya melihat.
     $tombolTambahAtas = !in_array($divisi, ['selulosa', 'lingkungan'], true);
@@ -1685,7 +1677,7 @@ $daftarPo = $this->safeQuery($sql, $params);
         ];
 
         // Role layanan (mis. tim_kerja_pengujian) hanya boleh memakai jenis PO layanannya; kartu lain ditampilkan redup & tidak bisa diklik
-        $jenisTerkunci = $this->getUserRole() === 'tim_kerja_pengujian' ? 'pengujian' : ($this->isRoleSertifikasi() ? 'sertifikasi' : null);
+        $jenisTerkunci = $this->getUserRole() === 'tim_kerja_pengujian' ? 'pengujian' : ($this->isRoleSertifikasi() ? 'sertifikasi' : ($this->isTimPendampingan() ? 'pendampingan_teknis' : null));
         foreach ($jenisPoList as $k => $j) {
             $jenisPoList[$k]['terkunci'] = ($jenisTerkunci !== null && $j['slug'] !== $jenisTerkunci) ? 1 : 0;
         }
@@ -1765,7 +1757,7 @@ $this->render('katim_kerja/po-kegiatan/pilih_jenis.html', 'Buat Petunjuk Operasi
         // HANYA Ketua Pelaksana tersebut yang berhak menyusun PO Kegiatan!
         $roleUser = (string) $this->getUserRole();
         $userIdAktif = (int) $this->getUserId();
-        if (!$this->isSuperadmin() && !in_array($roleUser, ['tim_kerja', 'ketua_tim', 'kepala_lab_lingkungan', 'tim_kerja_sertifikasi', 'tk_sertifikasi'], true)) {
+        if (!$this->isSuperadmin() && !in_array($roleUser, ['tim_kerja', 'ketua_tim', 'tim_kerja_sertifikasi', 'tk_sertifikasi'], true)) {
             $this->setFlashError('Akses Ditolak: Anda tidak memiliki hak akses untuk menyusun PO Kegiatan.');
             $f3->reroute('/order/' . $orderId);
             return;

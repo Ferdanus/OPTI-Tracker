@@ -36,6 +36,10 @@ table.mtp-tbl{width:100%;border-collapse:collapse}
 .mtp-tbl tbody tr:last-child td{border-bottom:0}
 .mtp-tbl tbody tr:hover{background:#fcfcfd}
 .mtp-tbl tr.nonaktif td:not(.keep){opacity:.5}
+.mtp-off{display:inline-block;margin-left:8px;font-size:.68rem;font-weight:700;letter-spacing:.03em;text-transform:uppercase;padding:2px 9px;border-radius:999px;background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;vertical-align:middle;white-space:nowrap}
+.mtp-tbl tr.peg-off{background:#f8fafc}
+.mtp-sw input:disabled{cursor:not-allowed}
+.mtp-sw input:disabled+i{opacity:.4}
 .mtp-tbl .r{text-align:right}
 .mtp-no{color:var(--mut);font-weight:600}
 .mtp-name{font-weight:700}
@@ -186,13 +190,13 @@ table.mtp-tbl{width:100%;border-collapse:collapse}
       <thead><tr><th class="mtp-ckc mtp-w"><input type="checkbox" class="mtp-ck" id="ckSemua" title="Pilih semua anggota nonaktif"></th><th style="width:60px">No.</th><th>Nama Pegawai</th><th>Layanan</th><th>Status</th><th class="r mtp-w">Aksi</th></tr></thead>
       <tbody id="tbTim">
         <repeat group="{{ @mtp_tim_rows }}" value="{{ @t }}">
-        <tr class="{{ @t.aktif ? '' : 'nonaktif' }}" data-id="{{ @t.id }}" data-cari="{{ @t.cari }}" data-lay="{{ @t.lay }}" data-aktif="{{ @t.aktif }}">
-          <td class="mtp-ckc keep mtp-w"><input type="checkbox" class="mtp-ck" data-ck="{{ @t.id }}"{{ @t.aktif ? ' disabled title="Nonaktifkan dulu untuk memilih"' : '' }}></td>
+        <tr class="{{ @t.aktif ? '' : 'nonaktif' }}{{ @t.off ? ' peg-off' : '' }}" data-id="{{ @t.id }}" data-cari="{{ @t.cari }}" data-lay="{{ @t.lay }}" data-aktif="{{ @t.aktif }}" data-off="{{ @t.off }}">
+          <td class="mtp-ckc keep mtp-w"><input type="checkbox" class="mtp-ck" data-ck="{{ @t.id }}"{{ @t.kunci_hps ? ' disabled' : '' }} title="{{ @t.judul_ck }}"></td>
           <td class="mtp-no">{{ @t.no }}</td>
-          <td class="mtp-name">{{ @t.pegawai }}</td>
+          <td class="mtp-name">{{ @t.pegawai }}<check if="{{ @t.off }}"><span class="mtp-off">Pegawai nonaktif</span></check></td>
           <td><span class="mtp-lay">{{ @t.layanan }}</span></td>
-          <td class="keep"><label class="mtp-sw"><input type="checkbox" data-akt="{{ @t.id }}"{{ @t.aktif ? ' checked' : '' }}><i></i></label></td>
-          <td class="r keep mtp-w"><button type="button" class="mtp-ibtn dng" data-hapus="{{ @t.id }}" title="{{ @t.aktif ? 'Nonaktifkan dulu untuk menghapus' : 'Hapus' }}"{{ @t.aktif ? ' disabled' : '' }}><i class="bi bi-trash"></i></button></td>
+          <td class="keep"><label class="mtp-sw"><input type="checkbox" data-akt="{{ @t.id }}"{{ @t.aktif ? ' checked' : '' }}{{ @t.off ? ' disabled title="Pegawai nonaktif di Data Pengguna"' : '' }}><i></i></label></td>
+          <td class="r keep mtp-w"><button type="button" class="mtp-ibtn dng" data-hapus="{{ @t.id }}" title="{{ @t.judul_hps }}"{{ @t.kunci_hps ? ' disabled' : '' }}><i class="bi bi-trash"></i></button></td>
         </tr>
         </repeat>
         <check if="{{ @mtp_n_semua == 0 }}"><tr><td colspan="6"><div class="mtp-empty">Belum ada anggota tim pelaksana.</div></td></tr></check>
@@ -336,7 +340,7 @@ function saring(ulang){
   $('trKosong').hidden=total>0||rows.length===0;
   pager(total,$('pgTim'));
   Array.prototype.forEach.call(document.querySelectorAll('#tabs [data-st]'),function(b){b.classList.toggle('on',b.dataset.st===ST)});
-  CK_CAND=cocok.filter(function(tr){return tr.dataset.aktif==='0'}).map(function(tr){return tr.dataset.id});ckRender();
+  CK_CAND=cocok.filter(function(tr){return tr.dataset.aktif==='0'&&tr.dataset.off!=='1'}).map(function(tr){return tr.dataset.id});ckRender();
 }
 
 /* ===== events daftar ===== */

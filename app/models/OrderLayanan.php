@@ -98,7 +98,12 @@ class OrderLayanan extends \DB\SQL\Mapper {
                 'laporan_akhir_at' => 'DATETIME NULL',
                 'laporan_akhir_oleh' => 'VARCHAR(150) NULL',
                 'laporan_akhir_selesai_at' => 'DATETIME NULL',
-                'laporan_akhir_selesai_oleh' => 'VARCHAR(150) NULL'
+                'laporan_akhir_selesai_oleh' => 'VARCHAR(150) NULL',
+                // Laporan akhir yang SUDAH ditandatangani (menyusul; tidak menahan penyelesaian order). Lama penandatanganan = laporan_akhir_at s/d laporan_akhir_ttd_at
+                'laporan_akhir_ttd_file' => 'VARCHAR(255) NULL',
+                'laporan_akhir_ttd_nama' => 'VARCHAR(255) NULL',
+                'laporan_akhir_ttd_at' => 'DATETIME NULL',
+                'laporan_akhir_ttd_oleh' => 'VARCHAR(150) NULL'
             ];
             foreach ($cols as $col => $def) {
                 try {
@@ -579,16 +584,19 @@ class OrderLayanan extends \DB\SQL\Mapper {
             try { $pksAda = count($this->db->exec("SHOW TABLES LIKE 'pks_kontrak'")) > 0; } catch (\Exception $e) { $pksAda = false; }
         }
         if ($pksAda) {
-            $pkKolom .= " (SELECT kk.status FROM pks_kontrak kk WHERE kk.po_id = pk.id LIMIT 1) AS pk_pks_status,";
+            // PKS kini per order (pks_kontrak.order_id, dibuat sesudah Surat Penawaran DEAL). Kolomnya dipastikan ada dulu; gagal = PKS tidak ikut dihitung.
+            try { $pksAda = (bool) \PksKontrakController::pastikanSkema($this->db); } catch (\Throwable $e) { $pksAda = false; }
         }
-        // PKS siap dikerjakan Humas: ada PO order ini yang sudah diverifikasi Tim Mitra tetapi PKS-nya belum selesai (aturan yang sama dengan daftar PKS).
-        // Dihitung dari SEMUA PO order ini (bukan hanya PO pertama yang dipakai kolom pk_*), supaya order dengan lebih dari satu PO tetap terbaca.
+        if ($pksAda) {
+            $pkKolom .= " (SELECT kk.status FROM pks_kontrak kk WHERE kk.order_id = o.id ORDER BY (kk.status = 'selesai') DESC, kk.id DESC LIMIT 1) AS pk_pks_status,";
+        }
+        // PKS siap dikerjakan Humas: Surat Penawaran order ini sudah DEAL (bukan draf) dan PKS-nya belum selesai (aturan yang sama dengan daftar PKS). Tidak menunggu PO.
         $pksSiapSql = '';
-        if (isset($pkAda['tervalidasi_mitra_at']) && isset($pkAda['kontrak_dibuat_at'])) {
-            $pksSiapSql = " (SELECT COUNT(*) FROM po_kegiatan ph WHERE ph.order_id = o.id AND ph.tervalidasi_mitra_at IS NOT NULL AND ph.kontrak_dibuat_at IS NULL" . (class_exists('PoSchema') ? \PoSchema::bukanSertifikasi('ph') : '') . ") AS pks_siap_humas,";
-            if ($pksAda) {
-                $pksSiapSql .= " (SELECT COUNT(*) FROM pks_kontrak kk JOIN po_kegiatan ph2 ON ph2.id = kk.po_id WHERE ph2.order_id = o.id AND ph2.kontrak_dibuat_at IS NULL AND kk.status = 'draft') AS pks_draf_humas,";
-            }
+        if ($pksAda) {
+            $pksSiapSql = " (SELECT COUNT(*) FROM tb_surat_penawaran spk WHERE spk.order_id = o.id AND spk.status_respon_klien = 'deal' AND COALESCE(spk.status, '') <> 'draft'"
+                . " AND o.jenis_layanan_opti IN ('selulosa', 'lingkungan')"
+                . " AND NOT EXISTS (SELECT 1 FROM pks_kontrak kd WHERE kd.order_id = o.id AND kd.status = 'selesai')) AS pks_siap_humas,"
+                . " (SELECT COUNT(*) FROM pks_kontrak kk2 WHERE kk2.order_id = o.id AND kk2.status = 'draft') AS pks_draf_humas,";
         }
         $sql = "SELECT o.*, 
                        c.nmcustomer AS nama_perusahaan, c.pt_cv, 
@@ -2771,10 +2779,10 @@ class OrderLayanan extends \DB\SQL\Mapper {
                     $badge = 'Selesaikan BAST';
                 } elseif (((int) ($r['pks_siap_humas'] ?? 0)) > 0
                     && !in_array((string) ($r['status'] ?? ''), array('selesai', 'ditolak', 'batal'), true)) {
-                    // PKS sudah bisa dikerjakan sejak Tim Mitra ACC, walau PO masih di PPK BLU / menunggu TTD (PO belum Aktif). Tidak bergantung pada posisi PO (po_pemegang): order yang masih di tahap sampel / SPM pun tetap dihitung, sama dengan daftar PKS.
+                    // PKS sudah bisa dikerjakan sejak Surat Penawaran DEAL (sebelum PO terbit). Tidak bergantung pada posisi PO (po_pemegang), sama dengan daftar PKS.
                     $isTask = true;
                     $sudahDraf = (((int) ($r['pks_draf_humas'] ?? 0)) > 0);
-                    $reason = $sudahDraf ? 'Draf PKS sudah disimpan, lanjutkan dan selesaikan PKS' : 'PO sudah diverifikasi Tim Mitra, PKS bisa mulai dibuat';
+                    $reason = $sudahDraf ? 'Draf PKS sudah disimpan, lanjutkan dan selesaikan PKS' : 'Surat penawaran sudah DEAL, PKS bisa mulai dibuat';
                     $badge = $sudahDraf ? 'Lanjut PKS' : 'Buat PKS';
                 }
             } elseif (in_array($userRole, ['ppk', 'ppk_blu', 'pejabat'], true)) {

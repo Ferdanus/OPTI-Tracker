@@ -395,13 +395,6 @@
     .rvw-dock { background: #fff; border-top: 1px solid var(--rvw-border); padding: 12px 18px; padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
     .rvw-dock .hintline { font-size: .8rem; color: var(--rvw-muted); flex: 1 1 200px; }
     .rvw-dock .acts { display: flex; gap: 8px; flex-wrap: wrap; }
-    .rvw-dock .hintline.pjt { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
-    .rvw-pjtchip { display: inline-block; font-size: .74rem; padding: 2px 10px; border-radius: 99px; background: #fff1d6; color: #8a5200; }
-    .rvw-pjtlnk { background: none; border: 0; padding: 0; color: #2b6de0; text-decoration: underline; font-size: .78rem; cursor: pointer; }
-    .rvw-pjtpick { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-    .rvw-pjtpick select { font-size: .8rem; padding: 4px 8px; border: 1px solid var(--rvw-border); border-radius: 8px; background: #fff; }
-    .rvw-pjtchip.ok { background: #d9f1e7; color: #0f6b52; }
-    .rvw-pjtta { width: 100%; min-height: 64px; font-size: .85rem; padding: 8px 10px; border: 1px solid var(--rvw-border); border-radius: 8px; resize: vertical; }
     
     .rvw-dlg { position: fixed; inset: 0; z-index: 1090; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(15,23,42,.55); opacity: 0; transition: opacity .15s; }
     .rvw-dlg.show { opacity: 1; }
@@ -764,7 +757,6 @@
         var BASE = '{{ @BASE }}';
         var CSRF = '{{ @csrf_token }}';
         var ROLE = '{{ @mode }}';
-        var PJT_MODE = '{{ @pjt_mode }}' === '1';   // PJT Lingkungan: slide baca saja + tombol ACC / Kirim masukan
         var DATA = {{ @daftar_po_json | raw }};
         // Mode panel tunggal (dari detail order): panel dibuka langsung, tanpa pindah halaman. Tutup panel = kembali ke detail order.
         var SOLO = document.documentElement.classList.contains('rvw-solo');
@@ -1196,7 +1188,7 @@
             body.append('csrf_token', CSRF);
             Object.keys(data || {}).forEach(function (k) { body.append(k, data[k]); });
             return api(url, { method: 'POST', body: body }).then(function (j) {
-                if (/\/(minta-revisi|setujui|buka-kembali|kirim-revisi|libatkan-pjt|tarik-pjt|pjt-acc|pjt-masukan|pjt-tinjau)$/.test(url)) { berubah = true; }
+                if (/\/(minta-revisi|setujui|buka-kembali|kirim-revisi)$/.test(url)) { berubah = true; }
                 return j;
             });
         }
@@ -1237,18 +1229,18 @@
         /* ---------- Catatan: data ---------- */
         function notes() {
             var a = detail ? detail.catatan : [], p = detail ? detail.po : null;
-            if (LIHAT === 1 && !(PJT_MODE && p && p.pjt_saya)) { return []; }
+            if (LIHAT === 1) { return []; }
             var ppk = !!(p && isPpkRev(p));
             return a.filter(function (n) {
                 // catatan tahap PPK BLU hanya tampil di mode lihat untuk PO yang sedang direvisi PPK BLU (putaran sekarang)
                 if (n.tahap === 'ppk') { return LIHAT === 2 && ppk && n.ronde === p.ronde_ppk; }
                 if (LIHAT === 2 && ppk) { return false; }
-                return !LIHAT || n.state !== 'draf' || !!(PJT_MODE && n.dari_pjt);
+                return !LIHAT || n.state !== 'draf';
             });
         }
         function cnt(st) { return notes().filter(function (n) { return n.state === st; }).length; }
         function curPo() { return detail ? detail.po : rowOf(current); }
-        function canAddNote(p) { return (p.status === 'menunggu_review' || p.status === 'direvisi') && ((!LIHAT && ROLE === 'katim') || (PJT_MODE && !!p.pjt_saya)); }
+        function canAddNote(p) { return (p.status === 'menunggu_review' || p.status === 'direvisi') && (!LIHAT && ROLE === 'katim'); }
         function roundNotes(p) { return notes().filter(function (n) { return n.state !== 'draf' && n.ronde === p.ronde; }); }
     
         /* ---------- Panel: kepala, stepper, tab, banner, dock ---------- */
@@ -1287,8 +1279,7 @@
         }
         function renderBanner(p) {
             var op = cnt('terbuka'), pm = namaRingkas(p.pembuat), km = namaRingkas(p.katim), h;
-            if (PJT_MODE && p.pjt_saya) { h = ['info', 'bi-info-circle', '<b>Anda diminta memberi pandangan sebagai PJT.</b> Beri catatan pada bagian yang perlu diperbaiki lalu tekan <b>Kirim masukan</b>, catatan masuk ke Ketua Tim. Jika sudah sesuai, tekan <b>ACC</b>.']; }
-            else if (LIHAT) { h = ['info', 'bi-eye', 'Tampilan lihat saja. Status PO: <b>' + esc(posisi(p).teks) + '</b>.']; }
+            if (LIHAT) { h = ['info', 'bi-eye', 'Tampilan lihat saja. Status PO: <b>' + esc(posisi(p).teks) + '</b>.']; }
             else if (ROLE === 'katim') {
                 if (p.pic_sendiri && (p.status === 'menunggu_review' || p.status === 'direvisi')) { h = ['info', 'bi-person-check', '<b>PO ini disusun sendiri oleh Ketua Tim selaku PIC.</b> Tahap review Ketua Tim tidak diperlukan. PO dapat langsung diteruskan ke Tim Mitra, dengan konfirmasi terlebih dahulu.']; }
                 else if (p.status === 'menunggu_review') { h = ['info', 'bi-info-circle', 'Beri catatan pada bagian yang perlu diperbaiki. Catatan berstatus <b>draf</b> sampai Anda menekan <b>Minta revisi</b>. Anda dapat mengubah PO, dengan menekan <b>Edit PO</b>. Jika sudah sesuai, tekan tombol <b>Setujui</b>.']; }
@@ -1301,12 +1292,11 @@
             else if (p.status === 'disetujui' && p.ppk_status) { h = ['info', 'bi-clipboard2-check', 'PO ini sedang direvisi atas permintaan PPK BLU. Posisinya terlihat di kolom Status PO saat ini.']; }
             else if (p.status === 'disetujui') { h = ['ok', 'bi-check-circle', 'Disetujui ' + esc(p.katim) + ' pada ' + fmt(p.disetujui_at) + '. PO terkunci dan tidak bisa diedit.']; }
             else { h = ['info', 'bi-hourglass-split', 'Menunggu review <b>' + esc(p.katim) + '</b>' + (p.status === 'direvisi' ? ' atas revisi yang sudah Anda kirim' : '') + '.']; }
-            if (!LIHAT && ROLE === 'katim' && p.pjt_status === 'masukan' && (p.status === 'menunggu_review' || p.status === 'direvisi')) { h = ['warn', 'bi-person-exclamation', '<b>PJT ' + esc(p.pjt_nama || '') + ' memberi ' + notes().filter(function (n) { return n.dari_pjt; }).length + ' catatan</b> (berlabel Dari PJT).<br>Hapus catatan yang tidak ingin diteruskan. Sisanya ikut terkirim saat Anda tekan <b>Minta revisi</b>. Kalau tidak ada yang diteruskan, tekan <b>Sudah ditinjau</b>.']; }
             var catHtml = (p.catatan_humas ? '<div class="rvw-catmitra bawah"><i class="bi bi-chat-left-text"></i><div><div class="k">Catatan Humas</div><div class="t">' + esc(p.catatan_humas) + '</div></div></div>' : '') +
                 (p.catatan_mitra ? '<div class="rvw-catmitra bawah"><i class="bi bi-chat-left-text"></i><div><div class="k">Catatan Tim Mitra</div><div class="t">' + esc(p.catatan_mitra) + '</div></div></div>' : '') +
                 (p.catatan_ppk ? '<div class="rvw-catmitra bawah"><i class="bi bi-chat-left-text"></i><div><div class="k">Catatan PPK BLU</div><div class="t">' + esc(p.catatan_ppk) + '</div></div></div>' : '');
             // kotak status "Disetujui ... PO terkunci" tidak ditampilkan lagi; catatan Humas / Tim Mitra / PPK BLU selalu di bawah dokumen PO
-            $('rvwBanner').innerHTML = ((LIHAT && !(PJT_MODE && p.pjt_saya)) || h[0] === 'ok') ? '' : '<div class="rvw-bn ' + h[0] + '"><i class="bi ' + h[1] + '"></i><div>' + h[2] + '</div></div>';
+            $('rvwBanner').innerHTML = (LIHAT || h[0] === 'ok') ? '' : '<div class="rvw-bn ' + h[0] + '"><i class="bi ' + h[1] + '"></i><div>' + h[2] + '</div></div>';
             if (p.tanpa_deal) { $('rvwBanner').innerHTML += '<div class="rvw-bn warn"><i class="bi bi-shield-exclamation"></i><div><b>Surat Penawaran order ini belum DEAL.</b> PO ini tidak bisa disetujui. Hubungi Superadmin untuk memeriksa datanya.</div></div>'; }
             $('rvwCatBawah').innerHTML = catHtml;
         }
@@ -1348,18 +1338,10 @@
         }
         function renderDock(p) { renderDock0(p); ajuanDock(p); }
         function renderDock0(p) {
-            var op = cnt('terbuka'), dr = cnt('draf'), tot = op + dr, hint = '', btns = '', hintHtml = '';
+            var op = cnt('terbuka'), dr = cnt('draf'), tot = op + dr, hint = '', btns = '';
             if (p.status === 'draft') {   // draft: hanya tombol Edit PO (bila berhak); PO belum dikirim jadi belum ada review
                 $('rvwDock').style.display = '';
                 $('rvwDock').innerHTML = '<div class="hintline">' + (p.pic_sendiri ? 'PO masih draft dan belum dikirim.' : 'PO masih draft dan belum dikirim ke Ketua Tim.') + '</div><div class="acts">' + (EDIT_DRAFT ? '<button type="button" class="rvw-btn pri" data-act="edit"><i class="bi bi-pencil"></i>Edit PO</button>' : '') + '</div>';
-                return;
-            }
-            if (PJT_MODE && p.pjt_saya) {   // PJT: tambah catatan per bagian, lalu ACC atau Kirim masukan ke Ketua Tim
-                var nPjt = notes().filter(function (n) { return n.dari_pjt && n.state === 'draf'; }).length;
-                $('rvwDock').style.display = '';
-                $('rvwDock').innerHTML = '<div class="hintline pjt">' + (nPjt ? nPjt + ' catatan belum dikirim ke Ketua Tim.' : 'Belum ada catatan. Tekan + Catatan di bagian yang perlu diperbaiki, atau ACC kalau sudah sesuai.') + '</div>' +
-                    '<div class="acts"><button type="button" class="rvw-btn"' + (nPjt ? '' : ' disabled') + ' data-act="pjtmasukan"><i class="bi bi-send"></i>Kirim masukan' + (nPjt ? ' (' + nPjt + ')' : '') + '</button>' +
-                    '<button type="button" class="rvw-btn pri"' + (nPjt ? ' disabled title="Kirim atau hapus catatan dulu"' : '') + ' data-act="pjtacc"><i class="bi bi-check2-circle"></i>ACC</button></div>';
                 return;
             }
             if (LIHAT) { $('rvwDock').innerHTML = ''; $('rvwDock').style.display = 'none'; return; }
@@ -1368,20 +1350,9 @@
                     hint = tot ? ((dr ? dr + ' catatan draf belum dikirim' : '') + (dr && op ? ' dan ' : '') + (op ? op + ' catatan dibuka kembali' : '') + '.' + ((dr && !op) ? ' Kalau langsung disetujui, catatan draf dibuang.' : '')) : (p.status === 'direvisi' ? 'Semua catatan sudah diperbaiki.' : 'Belum ada catatan.');
                     btns = '<button type="button" class="rvw-btn" data-act="edit"><i class="bi bi-pencil"></i>Edit PO</button>' +
                            '<button type="button" class="rvw-btn" data-act="minta"' + (tot ? '' : ' disabled') + '><i class="bi bi-send"></i>Minta revisi' + (tot ? ' (' + tot + ')' : '') + '</button>' +
-                           '<button type="button" class="rvw-btn pri" data-act="setujui"' + ((op || p.pjt_status === 'menunggu' || p.pjt_status === 'masukan') ? ' disabled' : '') + ((!op && dr) ? ' title="Catatan draf akan dibuang saat PO disetujui"' : '') + '><i class="bi bi-check2-circle"></i>Setujui</button>';
-                    // Opsi C: pilihan PJT di sisi kiri bar. Sedang dilibatkan = status + Tarik PJT (Setujui terkunci); belum = pilihan nama + Libatkan PJT
-                    if (p.pjt_status === 'menunggu') {
-                        hintHtml = '<span class="rvw-pjtchip">Menunggu PJT: ' + esc(p.pjt_nama || 'PJT') + '</span><button type="button" class="rvw-pjtlnk" data-act="tarikpjt">Tarik PJT</button><span>Setujui terkunci sampai PJT selesai.</span>';
-                    } else if (p.pjt_status === 'masukan') {
-                        hintHtml = '<span class="rvw-pjtchip">Masukan dari PJT: ' + esc(p.pjt_nama || 'PJT') + '</span><button type="button" class="rvw-btn" data-act="tinjaupjt"><i class="bi bi-check2"></i>Sudah ditinjau</button><button type="button" class="rvw-pjtlnk" data-act="tarikpjt">Tarik PJT</button><span>Setujui terkunci sampai masukan ditinjau.</span>';
-                    } else if (p.pjt_status === 'acc' || p.pjt_status === 'ditinjau') {
-                        hintHtml = '<span class="rvw-pjtchip ok">' + (p.pjt_status === 'acc' ? 'PJT ' + esc(p.pjt_nama || '') + ' sudah ACC' : 'Masukan PJT sudah ditinjau') + '</span><span>' + esc(hint) + '</span>' +
-                            ((detail && detail.pjt_opsi && detail.pjt_opsi.length) ? '<span class="rvw-pjtpick"><select id="rvwPjtSel" aria-label="Pilih PJT"><option value="">PJT (opsional)</option>' + detail.pjt_opsi.map(function (o) { return '<option value="' + o.id + '">' + esc(o.nama) + '</option>'; }).join('') + '</select><button type="button" class="rvw-btn" data-act="libatpjt"><i class="bi bi-person-plus"></i>Libatkan lagi</button></span>' : '');
-                    } else if (detail && detail.pjt_opsi && detail.pjt_opsi.length) {
-                        hintHtml = '<span>' + esc(hint) + '</span><span class="rvw-pjtpick"><select id="rvwPjtSel" aria-label="Pilih PJT"><option value="">PJT (opsional)</option>' + detail.pjt_opsi.map(function (o) { return '<option value="' + o.id + '">' + esc(o.nama) + '</option>'; }).join('') + '</select><button type="button" class="rvw-btn" data-act="libatpjt"><i class="bi bi-person-plus"></i>Libatkan PJT</button></span>';
-                    }
-                    if (p.pic_sendiri) {   // Ketua Tim Selulosa = PIC order: tidak ada review, Setujui diganti Disposisi ke Tim Mitra
-                        hintHtml = ''; hint = 'Pembuat PO ini sekaligus pemegangnya, sehingga tombol Setujui tidak tersedia.';
+                           '<button type="button" class="rvw-btn pri" data-act="setujui"' + (op ? ' disabled' : '') + ((!op && dr) ? ' title="Catatan draf akan dibuang saat PO disetujui"' : '') + '><i class="bi bi-check2-circle"></i>Setujui</button>';
+                    if (p.pic_sendiri) {   // Ketua Tim (Selulosa / Lingkungan) = PIC order: tidak ada review, Setujui diganti Disposisi ke Tim Mitra
+                        hint = 'Pembuat PO ini sekaligus pemegangnya, sehingga tombol Setujui tidak tersedia.';
                         btns = '<button type="button" class="rvw-btn" data-act="edit"><i class="bi bi-pencil"></i>Edit PO</button>' +
                                '<button type="button" class="rvw-btn pri" data-act="disposisi"' + (p.tanpa_deal ? ' disabled title="Surat Penawaran order ini belum DEAL"' : '') + '><i class="bi bi-send-check"></i>Disposisi ke Tim Mitra</button>';
                     }
@@ -1396,7 +1367,7 @@
             } else if (p.status === 'disetujui' && p.ppk_status === 'ketupel_kerja') { hint = 'Revisi PPK BLU didisposisikan kepada Anda.'; btns = '<a class="rvw-btn pri" href="' + BASE + '/po-revisi-ppk"><i class="bi bi-clipboard2-check"></i>Buka Revisi PPK BLU</a>'; }
             else if (p.status === 'disetujui') { hint = p.ppk_status ? 'PO sedang direvisi atas permintaan PPK BLU.' : 'PO terkunci. Tidak ada tindakan yang diperlukan.'; }
             else { hint = 'Menunggu review ' + namaRingkas(p.katim) + '.'; }
-            $('rvwDock').innerHTML = '<div class="hintline' + (hintHtml ? ' pjt' : '') + '">' + (hintHtml || esc(hint)) + '</div><div class="acts">' + btns + '</div>';
+            $('rvwDock').innerHTML = '<div class="hintline">' + esc(hint) + '</div><div class="acts">' + btns + '</div>';
         }
     
         /* ---------- Dokumen PO + slot catatan per bagian ---------- */
@@ -1576,15 +1547,14 @@
             var acts = '', skrg = n.ronde === p.ronde;
             var btnUbah = function (jenis) { return '<button type="button" class="rvw-btn link" data-note="' + n.id + '" data-nact="' + jenis + '" title="Ubah catatan ini"><i class="bi bi-pencil-square"></i>Ubah</button>'; };
             var bisaUbah = false, jenisUbah = '';
-            if (PJT_MODE && n.dari_pjt && n.state === 'draf') { acts = btnUbah('pjtubah') + '<button type="button" class="rvw-btn link red" data-note="' + n.id + '" data-nact="pjthapus">Hapus catatan</button>'; bisaUbah = true; jenisUbah = 'pjt'; }
             if (ROLE === 'katim' && n.state === 'draf') { acts = btnUbah('ubah') + '<button type="button" class="rvw-btn link red" data-note="' + n.id + '" data-nact="hapus">Hapus draf</button>'; bisaUbah = true; jenisUbah = 'katim'; }
             if (ROLE === 'katim' && p.status === 'direvisi' && skrg && n.state === 'selesai') { acts = '<button type="button" class="rvw-btn link" data-note="' + n.id + '" data-nact="buka">Buka kembali</button>'; }
             if (ROLE === 'katim' && p.status === 'direvisi' && skrg && n.state === 'terbuka') { acts = '<button type="button" class="rvw-btn link" data-note="' + n.id + '" data-nact="batalbuka">Batal buka kembali</button>'; }
             return '<div class="rvw-note st-' + n.state + '"><div class="rvw-note-top"><span class="rvw-av dark">' + esc(initials(n.oleh)) + '</span><b>' + esc(n.oleh) + '</b><span class="time">' + fmt(n.waktu) + '</span><span class="rvw-tag ' + n.state + '">' + tagTxt + '</span>' + (n.dari_pjt ? '<span class="rvw-tag pjt">Dari PJT</span>' : '') + '</div>' +
-                (bisaUbah && editNid === n.id && (!LIHAT || PJT_MODE)
+                (bisaUbah && editNid === n.id && !LIHAT
                     ? '<div class="rvw-cmp"><textarea id="rvwEdText" maxlength="500" aria-label="Ubah catatan">' + esc(editTeks) + '</textarea><div class="err-msg" id="rvwEdErr" hidden>Catatan tidak boleh kosong.</div>' +
                       '<div class="row2"><button type="button" class="rvw-btn sm" data-note="' + n.id + '" data-nact="ubah-batal">Batal</button><button type="button" class="rvw-btn pri sm" data-note="' + n.id + '" data-nact="ubah-simpan">Simpan perubahan</button></div></div>'
-                    : '<div class="rvw-note-text">' + esc(n.teks) + '</div>' + (acts && (!LIHAT || PJT_MODE) ? '<div class="rvw-note-acts">' + acts + '</div>' : '')) + '</div>';
+                    : '<div class="rvw-note-text">' + esc(n.teks) + '</div>' + (acts && !LIHAT ? '<div class="rvw-note-acts">' + acts + '</div>' : '')) + '</div>';
         }
         function composerHtml() {
             return '<div class="rvw-cmp"><textarea id="rvwCmpText" maxlength="500" placeholder="Tulis catatan revisi untuk bagian ini" aria-label="Catatan revisi"></textarea><div class="err-msg" id="rvwCmpErr" hidden>Catatan tidak boleh kosong.</div>' +
@@ -1737,32 +1707,6 @@
                     if (h !== 'ya') { return; }
                     post(URL_PO(id) + '/setujui', nDraf > 0 ? { buang_draf: 1 } : {}).then(function (j) { selesaiAksi(j, nDraf > 0 ? 'PO disetujui. ' + nDraf + ' catatan draf dibuang.' : 'PO disetujui.'); }).catch(gagal);
                 });
-            } else if (act === 'pjtmasukan') {
-                var nKirim = notes().filter(function (n) { return n.dari_pjt && n.state === 'draf'; }).length;
-                dialog({ judul: 'Kirim masukan ke Ketua Tim?', pesan: nKirim + ' catatan Anda dikirim ke Ketua Tim. Ketua Tim yang memutuskan catatan mana yang diteruskan ke Ketua Pelaksana.', ya: 'Kirim', ikon: 'bi-send', warna: 'ok' }).then(function (h) {
-                    if (h !== 'ya') { return; }
-                    post(URL_PO(id) + '/pjt-masukan', {}).then(function (j) { selesaiAksi(j, 'Masukan dikirim ke Ketua Tim.'); }).catch(gagal);
-                });
-            } else if (act === 'pjtacc') {
-                dialog({ judul: 'ACC PO ini?', pesan: 'PO diteruskan ke Ketua Tim untuk persetujuan akhir.', ya: 'ACC', ikon: 'bi-check2-circle', warna: 'ok' }).then(function (h) {
-                    if (h !== 'ya') { return; }
-                    post(URL_PO(id) + '/pjt-acc', {}).then(function (j) { selesaiAksi(j, 'ACC terkirim ke Ketua Tim.'); }).catch(gagal);
-                });
-            } else if (act === 'tinjaupjt') {
-                post(URL_PO(id) + '/pjt-tinjau', {}).then(function (j) { terapkanDetail(j); toast('Masukan PJT ditandai sudah ditinjau.'); }).catch(gagal);
-            } else if (act === 'libatpjt') {
-                var selPjt = $('rvwPjtSel'), pidPjt = selPjt ? selPjt.value : '';
-                if (!pidPjt) { toast('Pilih nama PJT dulu.', true); return; }
-                var namaPjt = selPjt.options[selPjt.selectedIndex].text;
-                dialog({ judul: 'Libatkan PJT?', pesan: namaPjt + ' akan memberi pandangan atas PO ini. Setujui terkunci sampai PJT selesai atau Anda menariknya kembali.', ya: 'Libatkan', ikon: 'bi-person-plus', warna: 'ok' }).then(function (h) {
-                    if (h !== 'ya') { return; }
-                    post(URL_PO(id) + '/libatkan-pjt', { pjt_id: pidPjt }).then(function (j) { terapkanDetail(j); toast('PJT ' + namaPjt + ' dilibatkan.'); }).catch(gagal);
-                });
-            } else if (act === 'tarikpjt') {
-                dialog({ judul: 'Tarik PJT dari PO ini?', pesan: 'PJT tidak jadi dilibatkan dan tombol Setujui terbuka lagi.', ya: 'Tarik PJT', ikon: 'bi-person-dash', warna: 'warn' }).then(function (h) {
-                    if (h !== 'ya') { return; }
-                    post(URL_PO(id) + '/tarik-pjt', {}).then(function (j) { terapkanDetail(j); toast('PJT ditarik dari PO ini.'); }).catch(gagal);
-                });
             } else if (act === 'bukakembali') {
                 dialog({ judul: 'Buka kembali PO ini?', pesan: 'Persetujuan dan verifikasi Tim Mitra dibatalkan, PO kembali ke tahap review Anda.', ya: 'Ya, buka kembali', ikon: 'bi-unlock', warna: 'warn' }).then(function (h) {
                     if (h !== 'ya') { return; }
@@ -1778,9 +1722,9 @@
         }
         function doNote(nid, aksi) {
             if (!current) { return; }
-            if (aksi === 'ubah' || aksi === 'pjtubah') {   // mulai mengubah isi draf catatan
+            if (aksi === 'ubah') {   // mulai mengubah isi draf catatan
                 var cur = (detail ? (detail.catatan || []) : []).filter(function (n) { return n.id === nid; })[0]; if (!cur) { return; }
-                composer = null; editNid = nid; editTeks = cur.teks; editJenis = aksi === 'pjtubah' ? 'pjt' : 'katim'; renderNotes();
+                composer = null; editNid = nid; editTeks = cur.teks; editJenis = 'katim'; renderNotes();
                 setTimeout(function () { var t = $('rvwEdText'); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); t.scrollIntoView({ block: 'nearest' }); } }, 0);
                 return;
             }
@@ -1789,10 +1733,9 @@
                 var te = $('rvwEdText'); if (!te) { return; }
                 var v = te.value.trim();
                 if (!v) { te.classList.add('err'); $('rvwEdErr').hidden = false; te.focus(); return; }
-                post(URL_PO(current) + (editJenis === 'pjt' ? '/pjt-catatan/' : '/catatan/') + nid, { aksi: 'ubah', teks: v }).then(function (j) { editNid = 0; editTeks = ''; terapkanDetail(j); toast('Catatan diperbarui.'); }).catch(gagal);
+                post(URL_PO(current) + '/catatan/' + nid, { aksi: 'ubah', teks: v }).then(function (j) { editNid = 0; editTeks = ''; terapkanDetail(j); toast('Catatan diperbarui.'); }).catch(gagal);
                 return;
             }
-            if (aksi === 'pjthapus') { post(URL_PO(current) + '/pjt-catatan/' + nid, {}).then(terapkanDetail).catch(gagal); return; }
             post(URL_PO(current) + '/catatan/' + nid, { aksi: aksi }).then(terapkanDetail).catch(gagal);
         }
         function saveNote() {
@@ -1800,7 +1743,7 @@
             var v = t.value.trim();
             if (!v) { t.classList.add('err'); $('rvwCmpErr').hidden = false; t.focus(); return; }
             var bagian = composer;
-            post(URL_PO(current) + (PJT_MODE ? '/pjt-catatan' : '/catatan'), { bagian: bagian, teks: v }).then(function (j) { composer = null; terapkanDetail(j); }).catch(gagal);
+            post(URL_PO(current) + '/catatan', { bagian: bagian, teks: v }).then(function (j) { composer = null; terapkanDetail(j); }).catch(gagal);
         }
     
         /* ---------- Tab Dokumen (surat kesanggupan bayar dan bukti pembayaran, sama seperti tab Berkas di Humas) ---------- */

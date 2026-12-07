@@ -51,6 +51,7 @@ class PksDocx {
 
             $xml = self::terapkanKondisi($xml, $data);
             $xml = self::hapusKeteranganKosong($xml, $data);
+            $xml = self::hapusBaris($xml, isset($data['_hapus_baris']) ? (array) $data['_hapus_baris'] : []);
             $xml = self::ulangParagraf($xml, '{{ruang_lingkup_item}}', isset($data['ruang_lingkup']) ? (array) $data['ruang_lingkup'] : []);
             $xml = self::pasangLogo($zip, $xml, $logoPath);
             foreach (['judul', 'alamat_perusahaan', 'alamat_notif', 'kepala_alamat'] as $kunciRich) {
@@ -93,6 +94,20 @@ class PksDocx {
         return $xml;
     }
 
+    /** Hapus baris tabel (<w:tr>) yang memuat {{kunci}} untuk tiap kunci di daftar (isian opsional yang dikosongkan: barisnya tidak ikut tampil). */
+    protected static function hapusBaris($xml, array $kunci) {
+        foreach ($kunci as $k) {
+            $penanda = '{{' . $k . '}}';
+            $pos = strpos($xml, $penanda);
+            if ($pos === false) { continue; }
+            $awal = max((int) strrpos(substr($xml, 0, $pos), '<w:tr '), (int) strrpos(substr($xml, 0, $pos), '<w:tr>'));
+            $akhir = strpos($xml, '</w:tr>', $pos);
+            if ($awal <= 0 || $akhir === false) { continue; }
+            $xml = substr($xml, 0, $awal) . substr($xml, $akhir + 7);
+        }
+        return $xml;
+    }
+
     /** Paragraf berpenanda {{?kunci}}: hapus paragraf kalau nilainya kosong, kalau ada buang penandanya saja. */
     protected static function terapkanKondisi($xml, array $data) {
         return preg_replace_callback(self::PARAGRAF, function ($m) use ($data) {
@@ -110,23 +125,51 @@ class PksDocx {
      * Paragraf poin bernomor milik template (numId level 0, "(1)") disesuaikan untuk sub-poin:
      * a = level 1 daftar yang sama (a., b., c.; Word mengulang hurufnya tiap poin utama) dan menjorok satu tingkat;
      * b = tanpa penomoran, diawali bullet + tab, menjorok satu tingkat.
+     * $label: penomoran ditulis sebagai teks (format penomoran pilihan pengguna: 1. a. A. i. I.) menggantikan penomoran otomatis Word.
+     * Dipakai untuk poin utama maupun sub-poin huruf; null = pakai penomoran template.
      */
-    protected static function sesuaikanTipe($p, $tp, $penanda) {
-        if ($tp !== 'a' && $tp !== 'b') { return $p; }
-        $p = preg_replace_callback('#<w:ind w:left="(\d+)" w:hanging="(\d+)"/>#', function ($m) {
-            return '<w:ind w:left="' . ((int) $m[1] + (int) $m[2]) . '" w:hanging="' . (int) $m[2] . '"/>';
-        }, $p, 1);
-        if ($tp === 'a') {
+    protected static function sesuaikanTipe($p, $tp, $penanda, $label = null) {
+        if ($tp === 'p') {
+            // paragraf biasa (penomoran dimatikan): tanpa nomor dan tanpa jorokan
+            $p = preg_replace('#<w:numPr>.*?</w:numPr>#s', '', $p, 1);
+            return preg_replace('#<w:ind w:left="\d+" w:hanging="\d+"/>#', '<w:ind w:left="0" w:firstLine="0"/>', $p, 1);
+        }
+        if ($tp !== 'a' && $tp !== 'b' && $label === null) { return $p; }
+        if ($tp === 'a' || $tp === 'b') {
+            $p = preg_replace_callback('#<w:ind w:left="(\d+)" w:hanging="(\d+)"/>#', function ($m) {
+                return '<w:ind w:left="' . ((int) $m[1] + (int) $m[2]) . '" w:hanging="' . (int) $m[2] . '"/>';
+            }, $p, 1);
+        }
+        if ($tp === 'a' && $label === null) {
             return preg_replace('#(<w:numPr><w:ilvl w:val=")0(")#', '${1}1${2}', $p, 1);
         }
+        $teksLabel = ($label !== null) ? $label : "\u{2022}";
         $p = preg_replace('#<w:numPr>.*?</w:numPr>#s', '', $p, 1);
         return preg_replace_callback(
             '#<w:r(?:\s[^>]*)?>((?:<w:rPr>(?:(?!</w:rPr>).)*</w:rPr>)?)<w:t(?:\s[^>]*)?>' . preg_quote($penanda, '#') . '</w:t></w:r>#s',
-            function ($m) {
-                return '<w:r>' . $m[1] . '<w:t xml:space="preserve">' . "\u{2022}" . '</w:t></w:r><w:r>' . $m[1] . '<w:tab/></w:r>' . $m[0];
+            function ($m) use ($teksLabel) {
+                return '<w:r>' . $m[1] . '<w:t xml:space="preserve">' . self::escXml($teksLabel) . '</w:t></w:r><w:r>' . $m[1] . '<w:tab/></w:r>' . $m[0];
             },
             $p, 1
         );
+    }
+
+    /** Label nomor untuk format penomoran pilihan: 1 -> "1.", a -> "a.", A -> "A.", i -> "i.", I -> "I.". */
+    public static function labelNomor($n, $fmt) {
+        $n = max(1, (int) $n);
+        if ($fmt === 'a' || $fmt === 'A') {
+            $h = '';
+            for ($x = $n; $x > 0; $x = intdiv($x - 1, 26)) { $h = chr(97 + (($x - 1) % 26)) . $h; }
+            return ($fmt === 'A' ? strtoupper($h) : $h) . '.';
+        }
+        if ($fmt === 'i' || $fmt === 'I') {
+            $r = ''; $q = $n;
+            foreach ([1000 => 'm', 900 => 'cm', 500 => 'd', 400 => 'cd', 100 => 'c', 90 => 'xc', 50 => 'l', 40 => 'xl', 10 => 'x', 9 => 'ix', 5 => 'v', 4 => 'iv', 1 => 'i'] as $nilai => $rom) {
+                while ($q >= $nilai) { $r .= $rom; $q -= $nilai; }
+            }
+            return ($fmt === 'I' ? strtoupper($r) : $r) . '.';
+        }
+        return $n . '.';
     }
 
     /** Gandakan paragraf yang memuat $penanda, satu per item. Daftar kosong: penanda dibuang (satu baris kosong). */
@@ -142,10 +185,16 @@ class PksDocx {
                 return str_replace($penanda, '', $p);
             }
             $hasil = '';
+            $kUtama = 0; $kHuruf = 0;
             foreach ($items as $item) {
                 if (is_array($item) && isset($item['tp'])) {
                     // poin berjenis: n = bernomor (1), a = sub-poin huruf, b = sub-poin bullet
-                    $hasil .= self::gantiRich(self::sesuaikanTipe($p, $item['tp'], $penanda), trim($penanda, '{}'), [$item['runs']]);
+                    $fmt = isset($item['f']) ? (string) $item['f'] : '';
+                    if ($item['tp'] === 'n') { $kUtama++; $kHuruf = 0; } elseif ($item['tp'] === 'a') { $kHuruf++; }
+                    $label = null;   // format penomoran pilihan: nomor ditulis sebagai teks (bawaan "(1)" tetap memakai penomoran template)
+                    if ($fmt !== '' && $item['tp'] === 'n') { $label = self::labelNomor($kUtama, $fmt); }
+                    elseif ($fmt !== '' && $item['tp'] === 'a') { $label = self::labelNomor($kHuruf, 'a'); }
+                    $hasil .= self::gantiRich(self::sesuaikanTipe($p, $item['tp'], $penanda, $label), trim($penanda, '{}'), [$item['runs']]);
                 } elseif (is_array($item)) {
                     $hasil .= self::gantiRich($p, trim($penanda, '{}'), [$item]);   // satu poin = satu baris berformat
                 } else {
@@ -259,9 +308,10 @@ class PksDocx {
         $v = (string) $v;
         $lines = [];
         $tipe = [];
+        $fmts = [];
         if (!self::adaMarkup($v)) {
             foreach (preg_split('/\R/u', $v) as $b) {
-                $lines[] = [['t' => $b, 'b' => false, 'i' => false, 'u' => false]];
+                $lines[] = [['t' => $b, 'b' => false, 'i' => false, 'u' => false, 'z' => 0]];
                 $tipe[] = 'n';
             }
             return self::rapikanBaris($lines, $tipe);
@@ -269,7 +319,7 @@ class PksDocx {
         if (!class_exists('DOMDocument')) {
             $v = str_ireplace(['</div>', '</p>', '<br>', '<br/>', '<br />'], "\n", $v);
             foreach (preg_split('/\R/u', html_entity_decode(strip_tags($v), ENT_QUOTES, 'UTF-8')) as $b) {
-                $lines[] = [['t' => $b, 'b' => false, 'i' => false, 'u' => false]];
+                $lines[] = [['t' => $b, 'b' => false, 'i' => false, 'u' => false, 'z' => 0]];
                 $tipe[] = 'n';
             }
             return self::rapikanBaris($lines, $tipe);
@@ -285,17 +335,18 @@ class PksDocx {
 
         $cur = null;
         $tpNow = 'n';
-        $ambil = function () use (&$lines, &$tipe, &$cur, &$tpNow) {
-            if ($cur === null) { $lines[] = []; $tipe[] = $tpNow; $cur = count($lines) - 1; }
+        $fNow = '';
+        $ambil = function () use (&$lines, &$tipe, &$fmts, &$cur, &$tpNow, &$fNow) {
+            if ($cur === null) { $lines[] = []; $tipe[] = $tpNow; $fmts[] = $fNow; $cur = count($lines) - 1; }
             return $cur;
         };
-        $walk = function ($node, $b, $i, $u) use (&$walk, &$lines, &$cur, &$tpNow, $ambil) {
+        $walk = function ($node, $b, $i, $u, $z) use (&$walk, &$lines, &$cur, &$tpNow, &$fNow, $ambil) {
             foreach ($node->childNodes as $c) {
                 if ($c->nodeType === XML_TEXT_NODE) {
                     $t = preg_replace('/[\r\n\t]+/', ' ', str_replace("\xC2\xA0", ' ', (string) $c->nodeValue));
                     if ($t === '') { continue; }
                     $k = $ambil();
-                    $lines[$k][] = ['t' => $t, 'b' => $b, 'i' => $i, 'u' => $u];
+                    $lines[$k][] = ['t' => $t, 'b' => $b, 'i' => $i, 'u' => $u, 'z' => $z];
                     continue;
                 }
                 if ($c->nodeType !== XML_ELEMENT_NODE) { continue; }
@@ -305,8 +356,11 @@ class PksDocx {
                 if (in_array($tag, ['div', 'p', 'li', 'ul', 'ol'], true)) {
                     $cur = null;
                     $simpanTp = $tpNow;
+                    $simpanF = $fNow;
+                    $df = ($c instanceof \DOMElement && $c->hasAttribute('data-f')) ? (string) $c->getAttribute('data-f') : '';
+                    if (in_array($df, ['1', 'a', 'A', 'i', 'I'], true)) { $fNow = $df; }
                     $dt = ($c instanceof \DOMElement && $c->hasAttribute('data-t')) ? strtolower((string) $c->getAttribute('data-t')) : '';
-                    if ($dt === 'a' || $dt === 'b' || $dt === 'n') {
+                    if ($dt === 'a' || $dt === 'b' || $dt === 'n' || $dt === 'p') {
                         $tpNow = $dt;
                     } elseif ($tag === 'ul') {
                         $tpNow = 'b';
@@ -314,12 +368,13 @@ class PksDocx {
                         $ty = ($c instanceof \DOMElement) ? strtolower((string) $c->getAttribute('type') . ' ' . (string) $c->getAttribute('style')) : '';
                         $tpNow = (strpos($ty, 'a') === 0 || strpos($ty, 'lower-alpha') !== false) ? 'a' : 'n';
                     }
-                    $walk($c, $b, $i, $u);
+                    $walk($c, $b, $i, $u, $z);
                     $tpNow = $simpanTp;
+                    $fNow = $simpanF;
                     $cur = null;
                     continue;
                 }
-                $nb = $b; $ni = $i; $nu = $u;
+                $nb = $b; $ni = $i; $nu = $u; $nz = $z;
                 if ($tag === 'b' || $tag === 'strong') { $nb = true; }
                 if ($tag === 'i' || $tag === 'em') { $ni = true; }
                 if ($tag === 'u') { $nu = true; }
@@ -328,26 +383,31 @@ class PksDocx {
                     if (preg_match('/font-weight\s*:\s*(bold|[6-9]00)/', $st)) { $nb = true; }
                     if (preg_match('/font-style\s*:\s*italic/', $st)) { $ni = true; }
                     if (preg_match('/text-decoration[^;]*underline/', $st)) { $nu = true; }
+                    if (preg_match('/font-size\s*:\s*([0-9.]+)\s*(pt|px)/', $st, $zm)) {
+                        $zv = (float) $zm[1] * ($zm[2] === 'px' ? 0.75 : 1);
+                        if ($zv >= 6 && $zv <= 72) { $nz = round($zv * 2) / 2; }
+                    }
                 }
-                $walk($c, $nb, $ni, $nu);
+                $walk($c, $nb, $ni, $nu, $nz);
             }
         };
-        $walk($body, false, false, false);
-        return self::rapikanBaris($lines, $tipe);
+        $walk($body, false, false, false, 0);
+        return self::rapikanBaris($lines, $tipe, $fmts);
     }
 
     /**
      * Gabungkan run bergaya sama, rapikan spasi tepi baris, buang baris kosong di ujung.
      * @return array [['tp' => jenis poin, 'runs' => daftar run], ...]
      */
-    protected static function rapikanBaris(array $lines, array $tipe = []) {
+    protected static function rapikanBaris(array $lines, array $tipe = [], array $fmts = []) {
         $hasil = [];
         foreach ($lines as $idx => $runs) {
             $g = [];
             foreach ($runs as $r) {
                 if ($r['t'] === '') { continue; }
                 $n = count($g);
-                if ($n && $g[$n - 1]['b'] === $r['b'] && $g[$n - 1]['i'] === $r['i'] && $g[$n - 1]['u'] === $r['u']) {
+                if (!isset($r['z'])) { $r['z'] = 0; }
+                if ($n && $g[$n - 1]['b'] === $r['b'] && $g[$n - 1]['i'] === $r['i'] && $g[$n - 1]['u'] === $r['u'] && $g[$n - 1]['z'] === $r['z']) {
                     $g[$n - 1]['t'] .= $r['t'];
                 } else {
                     $g[] = $r;
@@ -360,7 +420,7 @@ class PksDocx {
                 $g = array_values(array_filter($g, function ($r) { return $r['t'] !== ''; }));
             }
             $tp = isset($tipe[$idx]) ? $tipe[$idx] : 'n';
-            $hasil[] = ['tp' => ($tp === 'a' || $tp === 'b') ? $tp : 'n', 'runs' => $g];
+            $hasil[] = ['tp' => ($tp === 'a' || $tp === 'b' || $tp === 'p') ? $tp : 'n', 'runs' => $g, 'f' => isset($fmts[$idx]) ? $fmts[$idx] : ''];
         }
         while ($hasil && self::teksBaris($hasil[0]['runs']) === '') { array_shift($hasil); }
         while ($hasil && self::teksBaris($hasil[count($hasil) - 1]['runs']) === '') { array_pop($hasil); }
@@ -375,8 +435,8 @@ class PksDocx {
         $plain = [];
         foreach ($baris as $bt) {
             $plain[] = self::teksBaris($bt['runs']);
-            if ($bt['tp'] !== 'n') { $adaGaya = true; }
-            foreach ($bt['runs'] as $r) { if ($r['b'] || $r['i'] || $r['u']) { $adaGaya = true; } }
+            if ($bt['tp'] !== 'n' || $bt['f'] !== '') { $adaGaya = true; }
+            foreach ($bt['runs'] as $r) { if ($r['b'] || $r['i'] || $r['u'] || $r['z']) { $adaGaya = true; } }
         }
         $teks = implode("\n", $plain);
         if (!$adaGaya && !self::adaMarkup($teks)) {
@@ -390,9 +450,10 @@ class PksDocx {
                 if ($r['u']) { $x = '<u>' . $x . '</u>'; }
                 if ($r['i']) { $x = '<i>' . $x . '</i>'; }
                 if ($r['b']) { $x = '<b>' . $x . '</b>'; }
+                if ($r['z']) { $x = '<span style="font-size:' . rtrim(rtrim(number_format((float) $r['z'], 1, '.', ''), '0'), '.') . 'pt">' . $x . '</span>'; }
                 $isi .= $x;
             }
-            $html .= '<div' . ($bt['tp'] !== 'n' ? ' data-t="' . $bt['tp'] . '"' : '') . '>' . ($isi !== '' ? $isi : '<br>') . '</div>';
+            $html .= '<div' . ($bt['tp'] !== 'n' ? ' data-t="' . $bt['tp'] . '"' : '') . ($bt['f'] !== '' ? ' data-f="' . $bt['f'] . '"' : '') . '>' . ($isi !== '' ? $isi : '<br>') . '</div>';
         }
         if (mb_strlen($html, 'UTF-8') > $maks) {
             return mb_substr($teks, 0, $maks, 'UTF-8');   // terlalu panjang: format dibuang supaya muat di kolom
@@ -401,8 +462,8 @@ class PksDocx {
     }
 
     /** Sisipkan elemen rPr (b/i/u) sesuai urutan skema OOXML. */
-    protected static function rprGaya($rPr, $b, $i, $u) {
-        if (!$b && !$i && !$u) { return $rPr; }
+    protected static function rprGaya($rPr, $b, $i, $u, $z = 0) {
+        if (!$b && !$i && !$u && !$z) { return $rPr; }
         if ($rPr === '') { $rPr = '<w:rPr></w:rPr>'; }
         $sisip = function ($rPr, $tag, array $setelah, $cek) {
             if (preg_match('#<' . $cek . '(?:\s[^>]*)?/?>#', $rPr)) { return $rPr; }
@@ -422,6 +483,18 @@ class PksDocx {
         if ($i) {
             $rPr = $sisip($rPr, '<w:i/>', ['<w:bCs/>', '<w:b/>', '<w:rFonts[^>]*/>', '<w:rStyle[^>]*/>'], 'w:i');
             $rPr = $sisip($rPr, '<w:iCs/>', ['<w:i/>'], 'w:iCs');
+        }
+        if ($z) {
+            // ukuran huruf (setengah poin): ganti sz/szCs milik template, letakkan sebelum highlight/u/dst sesuai urutan skema OOXML
+            $hp = (int) round($z * 2);
+            $rPr = preg_replace('#<w:sz(?:Cs)?\s[^>]*/>#', '', $rPr);
+            $sz = '<w:sz w:val="' . $hp . '"/><w:szCs w:val="' . $hp . '"/>';
+            if (preg_match('#<w:(?:highlight|u|effect|bdr|shd|fitText|vertAlign|rtl|cs|em|lang|eastAsianLayout|specVanish|oMath)\b|<w14:#', $rPr, $mz, PREG_OFFSET_CAPTURE)) {
+                $pz = $mz[0][1];
+                $rPr = substr($rPr, 0, $pz) . $sz . substr($rPr, $pz);
+            } else {
+                $rPr = str_replace('</w:rPr>', $sz . '</w:rPr>', $rPr);
+            }
         }
         if ($u && !preg_match('#<w:u(?:\s[^>]*)?/?>#', $rPr)) {
             if (preg_match('#<w:(?:effect|bdr|shd|fitText|vertAlign|rtl|cs|em|lang|eastAsianLayout|specVanish|oMath)\b|<w14:#', $rPr, $mm, PREG_OFFSET_CAPTURE)) {
@@ -444,7 +517,7 @@ class PksDocx {
         foreach ($baris as $n => $b) {
             if ($n > 0) { $out .= '<w:r>' . $rPr . '<w:br/></w:r>'; }
             foreach ($b as $r) {
-                $out .= '<w:r>' . self::rprGaya($rPr, $r['b'], $r['i'], $r['u']) . '<w:t xml:space="preserve">' . self::escXml($r['t']) . '</w:t></w:r>';
+                $out .= '<w:r>' . self::rprGaya($rPr, $r['b'], $r['i'], $r['u'], isset($r['z']) ? $r['z'] : 0) . '<w:t xml:space="preserve">' . self::escXml($r['t']) . '</w:t></w:r>';
             }
         }
         return $out;
@@ -477,4 +550,4 @@ class PksDocx {
         $s = htmlspecialchars((string) $nilai, ENT_XML1 | ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         return str_replace(["\r\n", "\r", "\n"], '</w:t><w:br/><w:t xml:space="preserve">', $s);
     }
-}
+}

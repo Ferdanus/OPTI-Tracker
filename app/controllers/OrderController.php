@@ -1470,13 +1470,13 @@ class OrderController extends Controller {
             $sisaTxt = 'Rp ' . number_format(max(0, $bayarAcuan - $bayarTotal), 0, ',', '.');
             if (!$isSpmDone && !$bayarTuntas) {
                 $f3->set('po_kunci_badge', 'Terkunci (Menunggu Pelunasan & SPM)');
-                $f3->set('po_kunci_pesan', 'Penerbitan PO dibuka setelah pembayaran <strong>lunas</strong> (atau Surat Kesanggupan Bayar terverifikasi) pada <strong>Tahap 6</strong> dan SPM diaktifkan pada <strong>Tahap 7</strong>.');
+                $f3->set('po_kunci_pesan', 'Penerbitan PO dibuka setelah pembayaran <strong>lunas</strong> (atau Surat Kesanggupan Bayar terverifikasi) pada <strong>Tahap 7</strong> dan SPM diaktifkan pada <strong>Tahap 8</strong>.');
             } elseif (!$bayarTuntas) {
                 $f3->set('po_kunci_badge', 'Terkunci (Menunggu Pelunasan)');
-                $f3->set('po_kunci_pesan', 'Penerbitan PO dibuka setelah pembayaran <strong>lunas</strong> (sisa tagihan: ' . $sisaTxt . ') atau Surat Kesanggupan Bayar terverifikasi pada <strong>Tahap 6</strong>.');
+                $f3->set('po_kunci_pesan', 'Penerbitan PO dibuka setelah pembayaran <strong>lunas</strong> (sisa tagihan: ' . $sisaTxt . ') atau Surat Kesanggupan Bayar terverifikasi pada <strong>Tahap 7</strong>.');
             } else {
                 $f3->set('po_kunci_badge', 'Terkunci (Menunggu SPM)');
-                $f3->set('po_kunci_pesan', 'Pembayaran sudah tuntas. Penerbitan PO dibuka setelah titik awal pengerjaan / SPM diaktifkan pada <strong>Tahap 7</strong>.');
+                $f3->set('po_kunci_pesan', 'Pembayaran sudah tuntas. Penerbitan PO dibuka setelah titik awal pengerjaan / SPM diaktifkan pada <strong>Tahap 8</strong>.');
             }
         } else {
             $f3->set('po_kunci_badge', '');
@@ -1491,7 +1491,25 @@ class OrderController extends Controller {
         $poTtdAda = (!empty($poKegiatan) && !empty($poKegiatan['po_ttd_file']));
         $poTtdWajib = (!empty($poKegiatan) && empty($bast) && ($order['status'] ?? '') !== 'selesai');
         // Setelah PO bertanda tangan diunggah, Laporan Akhir terbuka; BAST baru terbuka setelah PKS dibuat Humas dan Laporan Akhir selesai.
-        $poKontrakAda = (!empty($poKegiatan) && !empty($poKegiatan['kontrak_dibuat_at']));
+        $poKontrakLegacy = (!empty($poKegiatan) && !empty($poKegiatan['kontrak_dibuat_at']));
+        // PKS kini per ORDER dan dibuat setelah Penawaran DEAL (Tahap 6, paralel dengan pembayaran), jadi statusnya dibaca dari pks_kontrak, bukan dari PO.
+        $pksRow = null;
+        try {
+            \PksKontrakController::pastikanSkema($this->db);
+            $pr = $this->db->exec("SELECT * FROM pks_kontrak WHERE order_id = ? ORDER BY (status = 'selesai') DESC, id DESC LIMIT 1", [1 => (int) $id]);
+            $pksRow = !empty($pr) ? $pr[0] : null;
+        } catch (\Throwable $e) { $pksRow = null; }
+        $pksSelesai = ($pksRow !== null && ($pksRow['status'] ?? '') === 'selesai');
+        $poKontrakAda = ($poKontrakLegacy || $pksSelesai);
+        // Waktu penawaran DEAL (terbaru) = saat PKS "masuk" Humas
+        $dealAt = '';
+        foreach ((array) $riwayatPenawaran as $spx) {
+            if (($spx['status'] ?? '') !== 'draft' && ($spx['status_respon_klien'] ?? '') === 'deal') {
+                $tx = trim((string) ($spx['disetujui_klien_at'] ?? ''));
+                if ($tx === '' || strpos($tx, '0000') === 0) { $tx = trim((string) ($spx['updated_at'] ?? '')); }
+                if ($tx !== '' && strpos($tx, '0000') !== 0 && strtotime($tx) && ($dealAt === '' || strtotime($tx) > strtotime($dealAt))) { $dealAt = $tx; }
+            }
+        }
         // PO Aktif = PO sudah disetujui PPK BLU. PO bertanda tangan sekarang opsional (hanya pelengkap berkas), jadi tidak lagi jadi syarat.
         $isPoDone = $poTerbuka && (!empty($order['po_id']) || $poKegiatanAktif) && (
             $poKegiatanAktif ||
@@ -1516,12 +1534,15 @@ class OrderController extends Controller {
         // Form hanya untuk Humas, Admin PKS, dan Superadmin (sama dengan hak akses modul Kontrak).
         $kontrakPoId = (!empty($poKegiatan) && !empty($poKegiatan['id'])) ? (int) $poKegiatan['id'] : 0;
         $kontrakAlur = true;                                                // Selalu aktifkan 10 tahapan alur layanan
-        $kontrakAkses = $poKegiatanAktif || $poKontrakAda;                  // PO Aktif (disetujui PPK BLU) langsung membuka PKS, Laporan Akhir, dan BAST; PO bertanda tangan opsional
+        $kontrakAkses = $poKegiatanAktif || ($poKontrakLegacy && $pksRow === null);   // PO Aktif (disetujui PPK BLU) membuka Laporan Akhir dan BAST; PKS sudah tidak bergantung pada PO (dibuat setelah Penawaran DEAL)
         $kontrakMenunggu = ($kontrakAkses && !$poKontrakAda && empty($bast) && ($order['status'] ?? '') !== 'selesai');
         // PKS (Tahap 9) sudah bisa dikerjakan Humas begitu PO diverifikasi Tim Mitra (sama dengan halaman PKS). PO baru berstatus Aktif setelah PPK BLU ACC dan PO TTD di-upload.
         // $kontrakAkses (PO Aktif penuh) tetap dipakai untuk Laporan Akhir dan BAST, jadi keduanya tidak ikut terbuka lebih awal.
         $mitraAcc = (!empty($poKegiatan) && !empty($poKegiatan['tervalidasi_mitra_at']) && strpos((string) $poKegiatan['tervalidasi_mitra_at'], '0000') !== 0);
-        $pksTerbuka = ($kontrakAkses || $mitraAcc);
+        // PKS terbuka (Tahap 6) begitu Surat Penawaran DEAL (OPTI Selulosa / Lingkungan). Jalur lama (PO aktif / PO diverifikasi Tim Mitra / PKS sudah ada) tetap membuka supaya order lama tidak terkunci.
+        $pksDealBuka = ($hasPenawaranDeal && in_array((string) ($order['jenis_layanan_opti'] ?? ''), array('selulosa', 'lingkungan'), true));
+        $pksTerbuka = ($pksDealBuka || $pksRow !== null || $kontrakAkses || $mitraAcc);
+        $pksDraf = ($pksRow !== null && !$pksSelesai);
         $pksMenunggu = ($pksTerbuka && !$poKontrakAda && empty($bast) && ($order['status'] ?? '') !== 'selesai');
 
         // ===== LAPORAN AKHIR (ditambahkan Kaa): panel Tahap 10 =====
@@ -1533,6 +1554,9 @@ class OrderController extends Controller {
         $laPathFile = dirname(__DIR__, 2) . '/storage/laporan_akhir/' . $laFile;
         $laAda = ($laFile !== '' && basename($laFile) === $laFile && is_file($laPathFile));
         $laBase = $f3->get('BASE') . '/order/' . (int) $id . '/laporan-akhir';
+        // Laporan akhir yang sudah ditandatangani (menyusul): file, nama, waktu unggah, dan lama penandatanganan (dari laporan belum TTD diunggah)
+        $laTtdFile = trim((string) ($order['laporan_akhir_ttd_file'] ?? ''));
+        $laTtdAda = ($laTtdFile !== '' && basename($laTtdFile) === $laTtdFile && is_file(dirname(__DIR__, 2) . '/storage/laporan_akhir/' . $laTtdFile));
         $laTgl = function ($v) { $v = trim((string) $v); return ($v !== '' && strtotime($v)) ? date('d M Y, H:i', strtotime($v)) : ''; };
         $laData = array(
             'id'          => (int) $id,
@@ -1546,6 +1570,14 @@ class OrderController extends Controller {
             'ukuran'      => $laAda ? (int) @filesize($laPathFile) : 0,
             'selesai_oleh' => !empty($order['laporan_akhir_selesai_at']) ? (string) ($order['laporan_akhir_selesai_oleh'] ?? '') : '',
             'selesai_at'  => $laTgl($order['laporan_akhir_selesai_at'] ?? ''),
+            'ttd'         => array(
+                'ada'    => (bool) $laTtdAda,
+                'nama'   => $laTtdAda ? (string) ($order['laporan_akhir_ttd_nama'] ?? '') : '',
+                'ukuran' => $laTtdAda ? (int) @filesize(dirname(__DIR__, 2) . '/storage/laporan_akhir/' . $laTtdFile) : 0,
+                'at'     => $laTtdAda ? $laTgl($order['laporan_akhir_ttd_at'] ?? '') : '',
+                'oleh'   => $laTtdAda ? (string) ($order['laporan_akhir_ttd_oleh'] ?? '') : '',
+                'awal_at' => $laAda ? $laTgl($order['laporan_akhir_at'] ?? '') : '',
+            ),
             'ringkas'     => array(
                 'order'     => (string) ($order['nomor_order'] ?? '-'),
                 'klien'     => (string) ($order['nama_perusahaan'] ?? '-'),
@@ -1555,7 +1587,8 @@ class OrderController extends Controller {
                 'po'        => (string) (!empty($poKegiatan['nomor_po']) ? $poKegiatan['nomor_po'] : (string) ($order['nomor_po'] ?? '-')),
                 'pks'       => ($poKontrakAda && !empty($poKegiatan['kontrak_nomor'])) ? (string) $poKegiatan['kontrak_nomor'] : '',
             ),
-            'url'         => array('lihat' => $laBase, 'unggah' => $laBase . '/unggah', 'hapus' => $laBase . '/hapus', 'selesai' => $laBase . '/selesai'),
+            'url'         => array('lihat' => $laBase, 'unggah' => $laBase . '/unggah', 'hapus' => $laBase . '/hapus', 'selesai' => $laBase . '/selesai',
+                                   'ttd_lihat' => $laBase . '/ttd', 'ttd_unggah' => $laBase . '/ttd/unggah', 'ttd_hapus' => $laBase . '/ttd/hapus'),
             // tab Berkas di slide Lihat laporan: berkas order (dicoba berurutan sesuai hak akses peran) + PKS, PKS ttd, Laporan Akhir, BAST
             'poId'        => (int) $kontrakPoId,
             'base'        => (string) $f3->get('BASE'),
@@ -1565,19 +1598,17 @@ class OrderController extends Controller {
         $laData['json'] = json_encode($laData, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $f3->set('laporan_akhir', $laData);
         $kontrakProg = array('persen' => 0, 'terisi' => 0, 'total' => 0, 'draft' => false);
-        if ($pksMenunggu && !$this->isSuperadmin() && !in_array((string) $this->getUserRole(), array('humas', 'admin_kontrak'), true) && $kontrakPoId > 0) {
-            $kontrakProg = \PksKontrakController::progresPengisian($this->db, $kontrakPoId);
+        if ($pksMenunggu && !$this->isSuperadmin() && !in_array((string) $this->getUserRole(), array('humas', 'admin_kontrak'), true)) {
+            $kontrakProg = \PksKontrakController::progresPengisian($this->db, (int) $id);   // PKS per order
         }
         // Data slide "Lihat PO" (tombol di bar bingkai Tahap 9): PO bertanda tangan + riwayat
         $poSlideJson = '';
         // Tampilan atas slide disamakan dengan slide Lihat PO di halaman PKS (badge status, info divisi dan tanggal, alur langkah). Hanya selama PKS belum selesai.
         $poSlideChrome = null;
         if ($kontrakPoId > 0 && !$poKontrakAda) {
-            $pksDraf = false;
-            try { $pp = \PksKontrakController::progresPengisian($this->db, $kontrakPoId); $pksDraf = !empty($pp['draft']); } catch (\Exception $e) {}
             $bln = array('Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des');
             $tglJam = function ($v) use ($bln) { $v = trim((string) $v); if ($v === '' || strpos($v, '0000') === 0 || !strtotime($v)) { return ''; } $t = strtotime($v); return (int) date('j', $t) . ' ' . $bln[(int) date('n', $t) - 1] . ' ' . date('Y H:i', $t); };
-            $masukHumas = $tglJam(isset($poKegiatan['tervalidasi_mitra_at']) ? $poKegiatan['tervalidasi_mitra_at'] : '');
+            $masukHumas = $tglJam($dealAt !== '' ? $dealAt : (isset($poKegiatan['tervalidasi_mitra_at']) ? $poKegiatan['tervalidasi_mitra_at'] : ''));
             $bacaHumas = '';
             if (!empty($poKegiatan['kontrak_dibaca_at']) && strpos((string) $poKegiatan['kontrak_dibaca_at'], '0000') !== 0
                 && (empty($poKegiatan['tervalidasi_mitra_at']) || strtotime((string) $poKegiatan['kontrak_dibaca_at']) >= strtotime((string) $poKegiatan['tervalidasi_mitra_at']))) {
@@ -1587,11 +1618,11 @@ class OrderController extends Controller {
                 'pill'       => $pksDraf ? 'Draf PKS' : 'Menunggu PKS',
                 'unduhLabel' => 'Unduh PO',
                 'meta'       => 'Divisi <b>' . htmlspecialchars(ucfirst((string) ($order['jenis_layanan_opti'] ?? '-')), ENT_QUOTES, 'UTF-8') . '</b>'
-                                . ($masukHumas !== '' ? ' &middot; PO masuk Humas ' . $masukHumas : '')
+                                . ($masukHumas !== '' ? ' &middot; Masuk Humas ' . $masukHumas : '')
                                 . ($bacaHumas !== '' ? ' &middot; Dibuka Humas ' . $bacaHumas : ''),
-                'steps'      => array('Disetujui Ketua Tim', 'Verifikasi Tim Mitra', 'Verifikasi PPK BLU', 'Buat PKS (Humas)'),
-                'c'          => 4,
-                'note'       => $pksDraf ? 'Draf PKS sudah disimpan. Humas menyelesaikan PKS.' : 'PO sudah disetujui dan ditandatangani. Humas membuat PKS.',
+                'steps'      => array('Penawaran terbit', 'Klien deal', 'Buat PKS (Humas)'),
+                'c'          => 3,
+                'note'       => $pksDraf ? 'Draf PKS sudah disimpan. Humas menyelesaikan PKS.' : 'Penawaran sudah deal. Humas membuat PKS.',
             );
         }
         if ($kontrakPoId > 0) {
@@ -1607,24 +1638,47 @@ class OrderController extends Controller {
                 'riwayat'   => \PksKontrakController::riwayatPo((array) $poKegiatan),
             ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         }
-        // Alur waktu PKS (Tahap 9): didisposisi (Tim Mitra ACC, PKS masuk Humas) > dibuka Humas > PKS dibuat. Hanya bila kartu PKS sudah terbuka.
+        // Alur waktu PKS (Tahap 6): didisposisi (Penawaran DEAL, PKS masuk Humas) > dibuka Humas > PKS dibuat. Hanya bila kartu PKS sudah terbuka.
         $alurPks = '';
-        if (!empty($pksTerbuka) && $kontrakPoId > 0 && is_array($poKegiatan)) {
-            $okWaktu = function ($v) { $v = trim((string) $v); return ($v !== '' && strpos($v, '0000') !== 0 && strtotime($v)) ? $v : ''; };
-            $aDisp = $okWaktu(isset($poKegiatan['tervalidasi_mitra_at']) ? $poKegiatan['tervalidasi_mitra_at'] : '');
+        $okWaktu = function ($v) { $v = trim((string) $v); return ($v !== '' && strpos($v, '0000') !== 0 && strtotime($v)) ? $v : ''; };
+        $aBuka = '';
+        $aLacak = false;
+        if (!empty($pksTerbuka)) {
+            try {
+                $rd = $this->db->exec('SELECT dibaca_at FROM pks_dibaca WHERE order_id = ?', [1 => (int) $id]);
+                $aLacak = true;
+                if (!empty($rd)) { $aBuka = $okWaktu($rd[0]['dibaca_at']); }
+            } catch (\Throwable $e) {}
+            if ($aBuka === '' && is_array($poKegiatan) && array_key_exists('kontrak_dibaca_at', $poKegiatan)) {
+                $aBuka = $okWaktu($poKegiatan['kontrak_dibaca_at']);
+                $aLacak = true;
+            }
+            $aDisp = $okWaktu($dealAt);
+            if ($aDisp === '' && is_array($poKegiatan)) { $aDisp = $okWaktu(isset($poKegiatan['tervalidasi_mitra_at']) ? $poKegiatan['tervalidasi_mitra_at'] : ''); }
+            if ($aBuka !== '' && $aDisp !== '' && strtotime($aBuka) < strtotime($aDisp)) { $aBuka = ''; }   // dibuka sebelum deal ulang: dihitung baru
+            $aSelesai = '';
+            if ($poKontrakAda) {
+                $aSelesai = $pksSelesai ? $okWaktu($pksRow['selesai_at'] ?? '') : '';
+                if ($aSelesai === '' && is_array($poKegiatan)) { $aSelesai = $okWaktu(isset($poKegiatan['kontrak_dibuat_at']) ? $poKegiatan['kontrak_dibuat_at'] : ''); }
+            }
             if ($aDisp !== '') {
-                $aBuka = $okWaktu(isset($poKegiatan['kontrak_dibaca_at']) ? $poKegiatan['kontrak_dibaca_at'] : '');
-                if ($aBuka !== '' && strtotime($aBuka) < strtotime($aDisp)) { $aBuka = ''; }   // dibuka sebelum diverifikasi ulang: dihitung baru
                 $alurPks = json_encode(array(
                     'disp'    => $aDisp,
                     'buka'    => $aBuka,
-                    'selesai' => $poKontrakAda ? $okWaktu(isset($poKegiatan['kontrak_dibuat_at']) ? $poKegiatan['kontrak_dibuat_at'] : '') : '',
-                    'draft'   => (isset($pksDraf) && $pksDraf) || !empty($kontrakProg['draft']),
-                    'lacak'   => array_key_exists('kontrak_dibaca_at', $poKegiatan),
+                    'selesai' => $aSelesai,
+                    'draft'   => $pksDraf || !empty($kontrakProg['draft']),
+                    'lacak'   => $aLacak,
                 ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
             }
         }
-        $kontrakDibuka = (!empty($poKegiatan['kontrak_dibaca_at']) && strpos((string) $poKegiatan['kontrak_dibaca_at'], '0000') !== 0);
+        $kontrakDibuka = ($aBuka !== '');
+        $pksAtRaw = $poKontrakAda ? ($pksSelesai ? $okWaktu($pksRow['selesai_at'] ?? '') : '') : '';
+        if ($poKontrakAda && $pksAtRaw === '' && is_array($poKegiatan)) { $pksAtRaw = $okWaktu(isset($poKegiatan['kontrak_dibuat_at']) ? $poKegiatan['kontrak_dibuat_at'] : ''); }
+        $pksNomorTampil = '';
+        if ($poKontrakAda) {
+            $pksNomorTampil = $pksSelesai ? (string) ($pksRow['nomor_pks'] ?? '') : '';
+            if ($pksNomorTampil === '' && is_array($poKegiatan)) { $pksNomorTampil = (string) (isset($poKegiatan['kontrak_nomor']) ? $poKegiatan['kontrak_nomor'] : ''); }
+        }
         $f3->set('kontrak_panel', array(
             'po_json'   => $poSlideJson,
             'alur_json' => $alurPks,
@@ -1642,11 +1696,13 @@ class OrderController extends Controller {
             'lihat'     => true,
             'unduh'     => ($this->isSuperadmin() || $this->isTimMitra() || $this->isKetuaTim() || in_array((string) $this->getUserRole(), array('humas', 'admin_kontrak'), true)),
             'ada'       => $poKontrakAda,
-            'nomor'     => $poKontrakAda ? (string) (isset($poKegiatan['kontrak_nomor']) ? $poKegiatan['kontrak_nomor'] : '') : '',
-            'oleh'      => $poKontrakAda ? (string) (isset($poKegiatan['kontrak_dibuat_oleh_nama']) ? $poKegiatan['kontrak_dibuat_oleh_nama'] : '') : '',
-            'at'        => ($poKontrakAda && strtotime((string) $poKegiatan['kontrak_dibuat_at'])) ? date('d M Y, H:i', strtotime((string) $poKegiatan['kontrak_dibuat_at'])) : '',
+            'nomor'     => $pksNomorTampil,
+            'oleh'      => $poKontrakAda ? ((is_array($poKegiatan) && !empty($poKegiatan['kontrak_dibuat_oleh_nama'])) ? (string) $poKegiatan['kontrak_dibuat_oleh_nama'] : 'Humas') : '',
+            'at'        => ($pksAtRaw !== '') ? date('d M Y, H:i', strtotime($pksAtRaw)) : '',
             'po_id'     => $kontrakPoId,
-            'embed_url' => $f3->get('BASE') . '/kontrak/' . $kontrakPoId . '/form?embed=1',
+            'order_id'  => (int) $id,
+            'embed_url' => $f3->get('BASE') . '/pks/o/' . (int) $id . '/form?embed=1',
+            'thumb_url' => $f3->get('BASE') . '/pks/o/' . (int) $id . '/form?embed=1&lihat=1',
         ));
 
         // Slide "Lihat BAST" (Detail Order, Tahap 11): isi tab BAST dimuat dari form BAST, tab Berkas memakai kartu yang sama dengan tab Berkas di slide PO
@@ -2094,7 +2150,7 @@ class OrderController extends Controller {
                 $langkahBerikutnya['penanggung_jawab'] = 'Tim Pelaksana Teknis';
                 if ($poTtdWajib && empty($poKegiatan['kontrak_dibuat_at'])) {
                     $langkahBerikutnya['judul'] = 'PO Aktif, Menunggu PKS';
-                    $langkahBerikutnya['deskripsi'] = 'PO sudah aktif. Humas membuat PKS di Tahap 9, dan Laporan Akhir (Tahap 10) sudah terbuka. BAST (Tahap 11) terbuka setelah PKS dibuat dan Laporan Akhir selesai.';
+                    $langkahBerikutnya['deskripsi'] = 'PO sudah aktif. Laporan Akhir (Tahap 10) sudah terbuka. BAST (Tahap 11) terbuka setelah PKS dibuat dan Laporan Akhir selesai.';
                     $langkahBerikutnya['penanggung_jawab'] = 'Humas';
                 }
                 $langkahBerikutnya['role_icon'] = 'bi-gear-wide-connected';
@@ -2118,7 +2174,7 @@ class OrderController extends Controller {
             $langkahBerikutnya['target_card'] = '#cardBast';
             if ($kontrakMenunggu) {
                 $langkahBerikutnya['judul'] = 'Menunggu PKS dari Humas';
-                $langkahBerikutnya['deskripsi'] = 'PO bertanda tangan sudah diunggah. Humas membuat PKS di Tahap 9; BAST (Tahap 11) terbuka setelah PKS dibuat dan Laporan Akhir (Tahap 10) selesai.';
+                $langkahBerikutnya['deskripsi'] = 'PO bertanda tangan sudah diunggah. BAST (Tahap 11) terbuka setelah PKS dibuat dan Laporan Akhir (Tahap 10) selesai.';
                 $langkahBerikutnya['penanggung_jawab'] = 'Humas';
                 $langkahBerikutnya['role_icon'] = 'bi-file-earmark-text-fill';
                 $langkahBerikutnya['tombol_teks'] = 'Buka PKS';
@@ -3980,12 +4036,13 @@ class OrderController extends Controller {
 
     /**
      * Kontrak (PKS) yang sudah berstatus selesai di modul Kontrak tetapi PO-nya belum ditandai (kontrak dibuat sebelum penandaan otomatis ada):
-     * tandai sekarang supaya Detail Order tidak minta kontrak dibuat lagi dan BAST terbuka. Satu PO = satu kontrak (pks_kontrak.po_id).
+     * tandai sekarang supaya Detail Order tidak minta kontrak dibuat lagi dan BAST terbuka. Satu order = satu kontrak (pks_kontrak.order_id).
      */
     protected function sinkronKontrakPks(array $po) {
         if (empty($po['id']) || !empty($po['kontrak_dibuat_at'])) { return $po; }
         try {
-            $r = $this->db->exec("SELECT nomor_pks, selesai_at, updated_at FROM pks_kontrak WHERE po_id = ? AND status = 'selesai' LIMIT 1", array(1 => (int) $po['id']));
+            \PksKontrakController::pastikanSkema($this->db);
+            $r = $this->db->exec("SELECT nomor_pks, selesai_at, updated_at FROM pks_kontrak WHERE order_id = ? AND status = 'selesai' ORDER BY id DESC LIMIT 1", array(1 => (int) ($po['order_id'] ?? 0)));
             if (empty($r)) { return $po; }
             $at = !empty($r[0]['selesai_at']) ? (string) $r[0]['selesai_at'] : (!empty($r[0]['updated_at']) ? (string) $r[0]['updated_at'] : date('Y-m-d H:i:s'));
             $nomor = (string) $r[0]['nomor_pks'];
@@ -4576,7 +4633,7 @@ class OrderController extends Controller {
                 if ($kontrakAda) {
                     $info = $bidang('info', '');   // kontrak sudah dibuat: tidak perlu banner, statusnya tampil di kartu Kontrak
                 } else {
-                    $info = $bidang('info', 'PO disetujui PPK BLU dan langsung aktif. Humas membuat PKS di Tahap 9, dan Laporan Akhir (Tahap 10) sudah terbuka.');
+                    $info = $bidang('info', 'PO disetujui PPK BLU dan langsung aktif. Laporan Akhir (Tahap 10) sudah terbuka, dan BAST (Tahap 11) terbuka setelah PKS (Tahap 6) dibuat dan Laporan Akhir selesai.');
                 }
                 break;
             case 'verif_mitra':
@@ -5089,7 +5146,7 @@ class OrderController extends Controller {
                     'judul'           => $isSpmAktifKp ? 'Tugas Susun PO Kegiatan' : 'Ditunjuk Ketua Pelaksana — Aktivasi SPM',
                     'pesan'           => $isSpmAktifKp
                         ? "Anda ditunjuk sebagai Ketua Pelaksana PO order {$ordLblKp} ({$ptKp}). SPM sudah aktif, silakan susun PO Kegiatan."
-                        : "Anda ditunjuk sebagai Ketua Pelaksana order {$ordLblKp} ({$ptKp}). Silakan aktifkan titik awal SPM (Tahap 7) terlebih dahulu sebelum menyusun PO.",
+                        : "Anda ditunjuk sebagai Ketua Pelaksana order {$ordLblKp} ({$ptKp}). Silakan aktifkan titik awal SPM (Tahap 8) terlebih dahulu sebelum menyusun PO.",
                     'tipe'            => 'primary',
                     'icon'            => 'bi-person-check-fill',
                     'link_url'        => $isSpmAktifKp ? "/po-kegiatan/buat?order_id={$id}" : "/order/{$id}#pane-stage-7",
@@ -5111,7 +5168,7 @@ class OrderController extends Controller {
                     ));
                 }
             } catch (\Exception $eNotif) {}
-            $this->setFlashSuccess('Ketua Pelaksana PO ditetapkan: <strong>' . htmlspecialchars((string) $picNama, ENT_QUOTES, 'UTF-8') . '</strong>. Form PO sekarang tersedia di Tahap 8 untuk yang bersangkutan.');
+            $this->setFlashSuccess('Ketua Pelaksana PO ditetapkan: <strong>' . htmlspecialchars((string) $picNama, ENT_QUOTES, 'UTF-8') . '</strong>. Form PO sekarang tersedia di Tahap 9 untuk yang bersangkutan.');
         } catch (\Exception $e) {
             $this->setFlashError('Gagal menetapkan Ketua Pelaksana: ' . $e->getMessage());
         }
@@ -7521,7 +7578,7 @@ class OrderController extends Controller {
         $spModelKonf = new \SuratPenawaran($this->db);
         $spKonf = $spModelKonf->getByOrderId($id);
         if (!$this->isOrderDealOrSelesai($order, $spKonf) || !in_array($statusKeuKonf, ['menunggu_pembayaran', 'terbayar_sebagian', 'sebagian', 'lunas'], true)) {
-            $this->setFlashError('Tahap 6 belum terbuka: Penawaran harus berstatus DEAL dan sudah didisposisikan ke Tim Keuangan terlebih dahulu.');
+            $this->setFlashError('Tahap 7 belum terbuka: Penawaran harus berstatus DEAL dan sudah didisposisikan ke Tim Keuangan terlebih dahulu.');
             $f3->reroute("/order/{$id}#pane-stage-5");
             return;
         }
@@ -7599,7 +7656,7 @@ class OrderController extends Controller {
                         "UPDATE order_layanan SET status_keuangan = IF(status_keuangan = 'lunas', 'lunas', 'terbayar_sebagian'), disposisi_katim_at = COALESCE(disposisi_katim_at, NOW()), disposisi_katim_oleh = COALESCE(disposisi_katim_oleh, ?) WHERE id = ?",
                         [1 => $userId, 2 => $id]
                     );
-                    $this->setFlashSuccess('Order berhasil dikonfirmasi via Surat Kesanggupan Bayar dan didisposisikan ke Ketua Tim. Tahap 7 (Aktivasi SPM) telah aktif.');
+                    $this->setFlashSuccess('Order berhasil dikonfirmasi via Surat Kesanggupan Bayar dan didisposisikan ke Ketua Tim. Tahap 8 (Aktivasi SPM) telah aktif.');
                     $this->logActivity($id, 'pembayaran', 'verifikasi_pembayaran', "Pencatatan Surat Kesanggupan Bayar (Diverifikasi & Disposisi ke Ketua Tim)");
 
                     // Kirim notifikasi ke Tim Mitra & Ketua Tim OPTI
@@ -7614,7 +7671,7 @@ class OrderController extends Controller {
                             'target_role'    => 'ketua_tim',
                             'target_layanan' => $layananOpti,
                             'judul'          => 'Tunjuk Ketua Pelaksana PO',
-                            'pesan'          => "Order {$nomorOrderStr} ({$namaPt}) terkonfirmasi (Kesanggupan Bayar). Silakan tunjuk Ketua Pelaksana lalu aktifkan SPM (Tahap 7).",
+                            'pesan'          => "Order {$nomorOrderStr} ({$namaPt}) terkonfirmasi (Kesanggupan Bayar). Silakan tunjuk Ketua Pelaksana lalu aktifkan SPM (Tahap 8).",
                             'tipe'           => 'info',
                             'icon'           => 'bi-file-earmark-check',
                             'link_url'       => "/order/{$id}",
@@ -7765,7 +7822,7 @@ class OrderController extends Controller {
                         'judul'          => $isLunas ? 'Pembayaran Lunas' : 'Pembayaran Termin & SKB Dikonfirmasi',
                         'pesan'          => $isLunas
                             ? "Order {$nomorOrderStr} ({$namaPt}) sudah lunas. Silakan tunjuk Ketua Pelaksana lalu aktifkan SPM (Tahap 7)."
-                            : "Pembayaran Termin #{$terminKe} & SKB order {$nomorOrderStr} ({$namaPt}) dikonfirmasi. Silakan tunjuk Ketua Pelaksana lalu aktifkan SPM (Tahap 7).",
+                            : "Pembayaran Termin #{$terminKe} & SKB order {$nomorOrderStr} ({$namaPt}) dikonfirmasi. Silakan tunjuk Ketua Pelaksana lalu aktifkan SPM (Tahap 8).",
                         'tipe'           => 'success',
                         'icon'           => 'bi-cash-coin',
                         'link_url'       => "/order/{$id}",
@@ -8341,4 +8398,4 @@ class OrderController extends Controller {
         $f3->reroute($redirectUrl);
     }
 
-}
+}
