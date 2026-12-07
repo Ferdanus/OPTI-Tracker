@@ -574,7 +574,7 @@ class PenggunaController extends Controller {
         );
 
         $nonOptiRoles = array(
-            'ppk', 'humas',
+            'kepala_balai', 'ppk', 'humas',
             'ketua_tim_pengujian', 'ketua_tim_kalibrasi', 'ketua_tim_sertifikasi',
             'ketua_tim_pendampingan', 'ketua_tim_inspeksi', 'ketua_tim_profisiensi',
             'pic_po_pengujian', 'pic_po_kalibrasi', 'pic_po_sertifikasi',
@@ -645,7 +645,7 @@ class PenggunaController extends Controller {
                 }
 
                 $modul = 'keduanya';
-                if (strpos($rk, 'pic_po_') === 0 || $rk === 'ppk') {
+                if (strpos($rk, 'pic_po_') === 0 || $rk === 'ppk' || $rk === 'kepala_balai') {
                     $modul = 'po';
                 } elseif (strpos($rk, 'tim_kerja_') === 0) {
                     $modul = 'opti';
@@ -1213,7 +1213,7 @@ class PenggunaController extends Controller {
         } elseif ($siOpti === 'kepala_balai') {
             $roleOpti = 'kepala_balai';
             $layanan = 'semua';
-            $aksesOpti = 1;
+            $aksesOpti = 0;
             $aksesPo = 1;
         } elseif ($siOpti === 'ppk') {
             $roleOpti = 'ppk';
@@ -1320,7 +1320,7 @@ class PenggunaController extends Controller {
         } elseif ($siOpti === 'kepala_balai') {
             $roleOpti = 'kepala_balai';
             $layanan = 'semua';
-            $aksesOpti = 1;
+            $aksesOpti = 0;
             $aksesPo = 1;
         } elseif ($siOpti === 'ppk') {
             $roleOpti = 'ppk';
@@ -1382,4 +1382,4 @@ class PenggunaController extends Controller {
             'desc' => '-'
         );
     }
-}
+}
