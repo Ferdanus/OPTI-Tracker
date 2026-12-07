@@ -405,7 +405,7 @@
                                 </label>
                                 <div class="input-group input-group-sm">
                                     <input type="number" min="1" max="365" name="durasi_hari" id="inputDurasiHari" class="form-control fw-semibold font-monospace" 
-                                           value="{{ @durasi_hari ?: \'\' }}" placeholder="Isi jumlah hari" oninput="checkKirimButtonState()" required {{ !@can_edit ? 'disabled' : '' }}>
+                                           value="{{ @durasi_hari ?: '' }}" placeholder="Isi jumlah hari" oninput="checkKirimButtonState()" required {{ !@can_edit ? 'disabled' : '' }}>
                                     <span class="input-group-text bg-light text-secondary">Hari Kerja</span>
                                 </div>
                             </div>
@@ -519,7 +519,7 @@
                         <check if="{{ @can_edit }}">
                             <div class="pt-3 mt-3 border-top">
                                 <!-- Petunjuk Kunci Tombol Kirim (Khusus PIC) -->
-                                <check if="{{ !@is_ketua_selulosa }}">
+                                <check if="{{ !@is_ketua_tim_order }}">
                                 <div class="mb-3 {{ !empty(@proposal.file_proposal) && ((float)(@proposal.estimasi_total_biaya ?: (@order.estimasi_biaya ?: 0)) > 0) && !empty(@durasi_hari) && ((int)@durasi_hari > 0) ? 'd-none' : '' }}" id="hintKirimProposal">
                                     <div class="small text-muted d-flex align-items-center" style="font-size: 0.8rem; gap: 5px;">
                                         <i class="bi bi-info-circle text-primary flex-shrink-0"></i>
@@ -547,17 +547,17 @@
                                         <false>
                                             <button type="submit" name="action_type" value="draft" formnovalidate class="btn-draft-theme">
                                                 <i class="bi bi-bookmark-fill"></i>
-                                                <span>{{ @is_ketua_selulosa ? 'Simpan Draf Perubahan' : 'Simpan Draf' }}</span>
+                                                <span>{{ @is_ketua_tim_order ? 'Simpan Draf Perubahan' : 'Simpan Draf' }}</span>
                                             </button>
 
-                                            <check if="{{ @is_ketua_selulosa && @is_katim_is_pic }}">
+                                            <check if="{{ @is_ketua_tim_order && @is_katim_is_pic }}">
                                                 <button type="button" id="btnSimpanApproveProposal" class="btn btn-primary btn-sm px-4 py-1.5 fw-semibold d-inline-flex align-items-center gap-1.5" onclick="confirmSimpanDanApproveStandalone()">
-                                                    <i class="bi bi-check2-circle"></i>
-                                                    <span>Simpan &amp; Setujui Proposal</span>
+                                                    <i class="bi bi-send-check-fill"></i>
+                                                    <span>Kirim &amp; Setujui</span>
                                                 </button>
                                             </check>
 
-                                            <check if="{{ !@is_ketua_selulosa }}">
+                                            <check if="{{ !@is_ketua_tim_order }}">
                                                 <button type="button" id="btnKirimProposal" class="btn btn-primary btn-sm px-4 py-1.5 fw-semibold d-inline-flex align-items-center gap-1.5" onclick="confirmKirimProposalAction()" {{ empty(@proposal.file_proposal) || ((float)(@proposal.estimasi_total_biaya ?: (@order.estimasi_biaya ?: 0)) <= 0) || empty(@durasi_hari) || ((int)@durasi_hari <= 0) ? 'disabled' : '' }}>
                                                     <i class="bi bi-send-fill"></i>
                                                     <span>Kirim ke Ka. Tim</span>
@@ -584,26 +584,27 @@
                             <input type="hidden" name="redirect" value="proposal">
                             <input type="hidden" name="action_review" id="inputActionReviewKatimStandalone" value="">
                             <set isStandaloneSubmitted="{{ (@proposal && @proposal.status_proposal == 'diajukan') || @order.status_proposal_biaya == 'menunggu_approval' }}" />
-                            <set canApproveDirectStandalone="{{ @isStandaloneSubmitted || @is_katim_is_pic }}" />
-                            <check if="{{ !@canApproveDirectStandalone }}">
+                            <set isStandaloneSubmittedByOtherPic="{{ @isStandaloneSubmitted && (!@is_katim_is_pic || (!empty(@proposal.diajukan_oleh) && @proposal.diajukan_oleh != @user_id)) }}" />
+                            <set isStandaloneReviewLockedSelfPic="{{ @is_katim_is_pic && !@isStandaloneSubmittedByOtherPic }}" />
+                            <check if="{{ !@isStandaloneReviewLockedSelfPic && !@isStandaloneSubmittedByOtherPic }}">
                                 <div class="alert alert-warning border border-warning-subtle p-2.5 mb-3 rounded-2 small d-flex align-items-center gap-2">
                                     <i class="bi bi-lock-fill text-warning-emphasis flex-shrink-0"></i>
                                     <div>Proposal masih berstatus <strong>Draf / Belum Dikirim</strong> oleh PIC. Tombol <strong>Setujui Proposal</strong> terkunci sampai PIC menekan <strong>Kirim ke Ka. Tim</strong>.</div>
                                 </div>
                             </check>
-                            <check if="{{ @canApproveDirectStandalone && @order.jenis_layanan_opti == 'selulosa' && !@proposal_has_file_cost }}">
+                            <check if="{{ @isStandaloneSubmittedByOtherPic && !@proposal_has_file_cost }}">
                                 <div class="alert alert-danger border border-danger-subtle p-2.5 mb-3 rounded-2 small d-flex align-items-center gap-2">
                                     <i class="bi bi-exclamation-circle text-danger flex-shrink-0"></i>
-                                    <div>{{ @is_katim_is_pic && !@isStandaloneSubmitted ? 'Lengkapi estimasi kerja, estimasi biaya (RAB), dan unggah berkas proposal di atas lalu klik Simpan & Setujui Proposal (atau Simpan Draf terlebih dahulu).' : 'PIC belum melengkapi estimasi kerja, estimasi biaya (RAB), atau berkas proposal. Proposal belum dapat disetujui.' }}</div>
+                                    <div>PIC belum melengkapi estimasi kerja, estimasi biaya (RAB), atau berkas proposal. Proposal belum dapat disetujui.</div>
                                 </div>
                             </check>
                             <div class="mb-3">
                                 <label class="form-label small fw-bold text-dark mb-1">Catatan Review / Revisi</label>
-                                <textarea name="catatan_revisi" id="catatanRevisiKatimStandalone" class="form-control form-control-sm p-2.5" rows="3" placeholder="Tuliskan catatan persetujuan atau poin revisi...">{{ @proposal.catatan_revisi }}</textarea>
+                                <textarea name="catatan_revisi" id="catatanRevisiKatimStandalone" class="form-control form-control-sm p-2.5" rows="3" placeholder="Tuliskan catatan persetujuan atau poin revisi..." {{ !@isStandaloneSubmittedByOtherPic ? 'disabled' : '' }}>{{ @proposal.catatan_revisi }}</textarea>
                             </div>
                             
                             <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
-                                <check if="{{ @isStandaloneSubmitted }}">
+                                <check if="{{ @isStandaloneSubmittedByOtherPic }}">
                                     <true>
                                         <button type="button" class="btn btn-outline-danger btn-sm px-3.5 py-1.5 fw-medium d-inline-flex align-items-center gap-1.5" onclick="confirmReviewKatimStandalone('reject')">
                                             <i class="bi bi-arrow-counterclockwise"></i>
@@ -611,22 +612,20 @@
                                         </button>
                                     </true>
                                     <false>
-                                        <check if="{{ !@is_katim_is_pic }}">
-                                            <button type="button" class="btn btn-secondary btn-sm px-3.5 py-1.5 fw-medium d-inline-flex align-items-center gap-1.5" disabled title="Terkunci: Proposal masih berstatus draf dan belum dikirim ke Ka. Tim">
-                                                <i class="bi bi-lock-fill"></i>
-                                                <span>Minta Revisi</span>
-                                            </button>
-                                        </check>
+                                        <button type="button" class="btn btn-secondary btn-sm px-3.5 py-1.5 fw-medium d-inline-flex align-items-center gap-1.5" disabled title="{{ @isStandaloneReviewLockedSelfPic ? 'Terkunci: Anda adalah PIC yang mengerjakan proposal ini' : 'Terkunci: Proposal masih berstatus draf dan belum dikirim ke Ka. Tim' }}">
+                                            <i class="bi bi-lock-fill"></i>
+                                            <span>Minta Revisi</span>
+                                        </button>
                                     </false>
                                 </check>
                                 
-                                <check if="{{ !@canApproveDirectStandalone || (@order.jenis_layanan_opti == 'selulosa' && !@proposal_has_file_cost) }}">
-                                    <button type="button" class="btn btn-secondary btn-sm px-4 py-1.5 fw-medium d-inline-flex align-items-center gap-1.5 ms-auto" disabled title="{{ !@canApproveDirectStandalone ? 'Terkunci: Proposal masih berstatus draf dan belum dikirim ke Ka. Tim' : 'Terkunci: Lengkapi estimasi kerja, biaya, dan berkas proposal terlebih dahulu' }}">
+                                <check if="{{ !@isStandaloneSubmittedByOtherPic || !@proposal_has_file_cost }}">
+                                    <button type="button" class="btn btn-secondary btn-sm px-4 py-1.5 fw-medium d-inline-flex align-items-center gap-1.5 ms-auto" disabled title="{{ @isStandaloneReviewLockedSelfPic ? 'Terkunci: Gunakan tombol Kirim ke Tahap 5 (Siap Penawaran) di atas' : (!@isStandaloneSubmittedByOtherPic ? 'Terkunci: Proposal masih berstatus draf dan belum dikirim ke Ka. Tim' : 'Terkunci: Lengkapi estimasi kerja, biaya, dan berkas proposal terlebih dahulu') }}">
                                         <i class="bi bi-lock-fill"></i>
                                         <span>Setujui Proposal</span>
                                     </button>
                                 </check>
-                                <check if="{{ @canApproveDirectStandalone && (@order.jenis_layanan_opti != 'selulosa' || @proposal_has_file_cost) }}">
+                                <check if="{{ @isStandaloneSubmittedByOtherPic && @proposal_has_file_cost }}">
                                     <button type="button" class="btn btn-primary btn-sm px-4 py-1.5 fw-semibold d-inline-flex align-items-center gap-1.5 ms-auto" onclick="confirmReviewKatimStandalone('approve')">
                                         <i class="bi bi-check2-circle"></i>
                                         <span>Setujui Proposal</span>
@@ -1651,11 +1650,11 @@ function confirmSimpanDanApproveStandalone() {
 
     if (typeof Swal !== 'undefined') {
         Swal.fire({
-            title: 'Setujui Proposal?',
-            text: 'Perubahan dokumen proposal teknis dan biaya akan disimpan serta langsung disetujui untuk membuka tahap penawaran.',
+            title: 'Kirim ke Tahap 5 (Siap Penawaran)?',
+            text: 'Dokumen proposal teknis dan biaya akan disimpan lalu langsung diteruskan ke Tahap 5 (Surat Penawaran) untuk diproses Tim Mitra.',
             icon: 'question',
             showCancelButton: true,
-            confirmButtonText: '<i class="bi bi-check2-circle me-1.5"></i> Ya, Setujui',
+            confirmButtonText: '<i class="bi bi-send-check-fill me-1.5"></i> Ya, Kirim ke Tahap 5',
             cancelButtonText: 'Batal',
             reverseButtons: true
         }).then(function(result) {

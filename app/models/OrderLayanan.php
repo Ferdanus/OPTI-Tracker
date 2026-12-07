@@ -2593,6 +2593,20 @@ class OrderLayanan extends \DB\SQL\Mapper {
                         && ($r['status_penawaran'] ?? '') !== 'deal'
                         && ($r['status'] ?? '') !== 'ditolak';
 
+                    // 3c. Ketua Tim menunjuk dirinya sendiri sebagai PIC Utama atau Wakil PIC Proposal / Tarif
+                    $isAssignedPicSelf = !empty($userId) && (
+                        (int)($r['pic_proposal_id'] ?? 0) === (int)$userId
+                        || (int)($r['pic_proposal_cadangan_id'] ?? 0) === (int)$userId
+                    );
+                    $proposalSelesaiSelf = in_array($r['status_proposal_biaya'] ?? '', ['siap_penawaran', 'disetujui', 'menunggu_approval'], true)
+                        || in_array($r['status_proposal'] ?? '', ['diajukan', 'disetujui', 'disetujui_ketua', 'disetujui_pimpinan'], true)
+                        || in_array($r['status'] ?? '', ['penawaran_deal', 'disetujui', 'selesai', 'ditolak', 'batal'], true)
+                        || ($r['status_penawaran'] ?? '') === 'deal'
+                        || !empty($r['surat_penawaran_id']);
+                    $perluSusunProposalSendiri = $isAssignedPicSelf
+                        && (($r['status_tinjauan'] ?? '') === 'layak')
+                        && !$proposalSelesaiSelf;
+
                     // 4. Penunjukan Pelaksana & Aktivasi SPM setelah DEAL & PEMBAYARAN DIKONFIRMASI / LUNAS
                     $isDeal = in_array($r['status'] ?? '', ['disetujui', 'penawaran_deal'])
                         || ($r['status_penawaran'] ?? '') === 'deal'
@@ -2640,6 +2654,19 @@ class OrderLayanan extends \DB\SQL\Mapper {
                         $isTask = true;
                         $reason = 'Penyusunan parameter uji & estimasi tarif PNBP (Kaji kelayakan selesai)';
                         $badge = 'Hitung Tarif';
+                    } elseif (!empty($perluSusunProposalSendiri)) {
+                        $isTask = true;
+                        $isCadanganSelf = ((int)($r['pic_proposal_cadangan_id'] ?? 0) === (int)$userId && (int)($r['pic_proposal_id'] ?? 0) !== (int)$userId);
+                        $isLingkSelf = (($r['jenis_layanan_opti'] ?? '') === 'lingkungan');
+                        if (($r['status_proposal_biaya'] ?? '') === 'perlu_revisi' || ($r['status_proposal'] ?? '') === 'ditolak') {
+                            $reason = $isLingkSelf ? 'Tarif & parameter perlu revisi sebelum diajukan kembali' : 'Proposal teknis perlu revisi sebelum diajukan kembali';
+                            $badge = $isLingkSelf ? 'Revisi Tarif' : 'Revisi Proposal';
+                        } else {
+                            $reason = $isCadanganSelf
+                                ? ($isLingkSelf ? 'Anda ditunjuk sebagai Wakil PIC penyusunan tarif & parameter' : 'Anda ditunjuk sebagai Wakil PIC penyusunan proposal teknis')
+                                : ($isLingkSelf ? 'Anda ditunjuk sebagai PIC penyusunan tarif & parameter' : 'Anda ditunjuk sebagai PIC penyusunan proposal teknis');
+                            $badge = $isCadanganSelf ? 'Wakil PIC' : ($isLingkSelf ? 'Hitung Tarif' : 'PIC Proposal');
+                        }
                     } elseif ($perluTunjukPelaksana) {
                         $isTask = true;
                         $reason = 'Order sudah deal & pembayaran terkonfirmasi, perlu penunjukan Ketua Pelaksana';

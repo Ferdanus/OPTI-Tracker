@@ -327,7 +327,7 @@ class Controller {
         }
         $this->f3->set('jumlah_notif_surat', $notifSuratCount);
 
-        // Hitung notifikasi Daftar Proposal (Tahap 4 Selulosa) & Daftar Tarif Parameter (Tahap 4 Lingkungan)
+        // Hitung notifikasi Daftar Proposal (Tahap 4 OPTI Selulosa & OPTI Lingkungan — terpadu)
         $notifProposalCount = 0;
         $notifTarifCount = 0;
         try {
@@ -338,58 +338,44 @@ class Controller {
                                 AND NOT EXISTS (SELECT 1 FROM tb_surat_penawaran sp WHERE sp.order_id = o.id AND sp.status_respon_klien = 'deal')";
             $belumDiajukanWhere = "AND COALESCE(o.status_proposal_biaya, '') <> 'menunggu_approval'
                                     AND NOT EXISTS (SELECT 1 FROM opti_proposal_riset pr2 WHERE pr2.order_id = o.id AND pr2.status_proposal = 'diajukan')";
-            if ($role === 'tim_kerja') {
+            if ($role === 'tim_kerja' || $role === 'pjt_lingkungan') {
                 $resProp = $this->db->exec(
-                    "SELECT o.jenis_layanan_opti, COUNT(*) as c
+                    "SELECT COUNT(*) as c
                      FROM order_layanan o
                      WHERE (o.pic_proposal_id = ? OR o.pic_proposal_cadangan_id = ?)
                        AND {$baseTahap4Where}
                        {$belumDiajukanWhere}
-                       AND o.jenis_layanan_opti IN ('selulosa', 'lingkungan')
-                     GROUP BY o.jenis_layanan_opti",
+                       AND o.jenis_layanan_opti IN ('selulosa', 'lingkungan')",
                     array(1 => (int)$userId, 2 => (int)$userId)
                 );
-                foreach ($resProp as $rp) {
-                    if ($rp['jenis_layanan_opti'] === 'selulosa') $notifProposalCount = (int)$rp['c'];
-                    if ($rp['jenis_layanan_opti'] === 'lingkungan') $notifTarifCount = (int)$rp['c'];
-                }
-            } elseif ($role === 'pjt_lingkungan') {
-                $resTarif = $this->db->exec(
-                    "SELECT COUNT(*) as c FROM order_layanan o WHERE o.jenis_layanan_opti = 'lingkungan' AND {$baseTahap4Where} {$belumDiajukanWhere}"
-                );
-                $notifTarifCount = (int)($resTarif[0]['c'] ?? 0);
+                $notifProposalCount = (int)($resProp[0]['c'] ?? 0);
             } elseif ($role === 'ketua_tim' || $role === 'kepala_lab_lingkungan') {
+                $divisiScope = [];
                 if ($layanan === 'selulosa' || $layanan === 'semua' || $layanan === '') {
-                    $resProp = $this->db->exec(
-                        "SELECT COUNT(*) as c FROM order_layanan o
-                         WHERE o.jenis_layanan_opti = 'selulosa' AND {$baseTahap4Where}
-                           AND (o.status_proposal_biaya = 'menunggu_approval'
-                                OR EXISTS (SELECT 1 FROM opti_proposal_riset pr2 WHERE pr2.order_id = o.id AND pr2.status_proposal = 'diajukan')
-                                OR (o.pic_proposal_id IS NULL AND o.pic_proposal_cadangan_id IS NULL))"
-                    );
-                    $notifProposalCount = (int)($resProp[0]['c'] ?? 0);
+                    $divisiScope[] = "'selulosa'";
                 }
                 if ($layanan === 'lingkungan' || $layanan === 'semua' || $layanan === '' || $role === 'kepala_lab_lingkungan') {
-                    $resTarif = $this->db->exec(
+                    $divisiScope[] = "'lingkungan'";
+                }
+                if (!empty($divisiScope)) {
+                    $inDivisi = implode(', ', $divisiScope);
+                    $resProp = $this->db->exec(
                         "SELECT COUNT(*) as c FROM order_layanan o
-                         WHERE o.jenis_layanan_opti = 'lingkungan' AND {$baseTahap4Where}
+                         WHERE o.jenis_layanan_opti IN ({$inDivisi}) AND {$baseTahap4Where}
                            AND (o.status_proposal_biaya = 'menunggu_approval'
-                                OR (o.pic_proposal_id IS NULL AND o.pic_proposal_cadangan_id IS NULL))"
+                                OR EXISTS (SELECT 1 FROM opti_proposal_riset pr2 WHERE pr2.order_id = o.id AND pr2.status_proposal = 'diajukan')
+                                OR (o.pic_proposal_id IS NULL AND o.pic_proposal_cadangan_id IS NULL)
+                                OR ((o.pic_proposal_id = ? OR o.pic_proposal_cadangan_id = ?) {$belumDiajukanWhere}))",
+                        array(1 => (int)$userId, 2 => (int)$userId)
                     );
-                    $notifTarifCount = (int)($resTarif[0]['c'] ?? 0);
+                    $notifProposalCount = (int)($resProp[0]['c'] ?? 0);
                 }
             } elseif ($role === 'superadmin') {
                 $resProp = $this->db->exec(
                     "SELECT COUNT(*) as c FROM order_layanan o
-                     WHERE o.jenis_layanan_opti = 'selulosa' AND {$baseTahap4Where}
-                       AND (o.pic_proposal_id IS NOT NULL OR o.pic_proposal_cadangan_id IS NOT NULL)"
+                     WHERE o.jenis_layanan_opti IN ('selulosa', 'lingkungan') AND {$baseTahap4Where}"
                 );
                 $notifProposalCount = (int)($resProp[0]['c'] ?? 0);
-                $resTarif = $this->db->exec(
-                    "SELECT COUNT(*) as c FROM order_layanan o
-                     WHERE o.jenis_layanan_opti = 'lingkungan' AND {$baseTahap4Where}"
-                );
-                $notifTarifCount = (int)($resTarif[0]['c'] ?? 0);
             }
         } catch (\Exception $eProp) {
             $notifProposalCount = 0;

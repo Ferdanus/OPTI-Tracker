@@ -522,17 +522,15 @@ $daftarPegawai = $arsipUser->find(
                 return;
             }
             $layananOrd = strtolower(trim((string)($ordCheck['jenis_layanan_opti'] ?? '')));
-            if ($layananOrd === 'selulosa') {
+            if (in_array($layananOrd, ['selulosa', 'lingkungan'], true)) {
                 $propCheck = $orderModelCheck->getProposalRiset($orderId);
                 $isTahap4Ok = in_array($propCheck['status_proposal'] ?? '', ['disetujui', 'disetujui_ketua', 'disetujui_pimpinan'], true)
                     || in_array($ordCheck['status_proposal_biaya'] ?? '', ['siap_penawaran', 'disetujui'], true);
-            } elseif ($layananOrd === 'lingkungan') {
-                $isTahap4Ok = in_array($ordCheck['status_proposal_biaya'] ?? '', ['siap_penawaran', 'disetujui'], true);
             } else {
                 $isTahap4Ok = false;
             }
             if (!$isTahap4Ok) {
-                $this->setFlashError('Akses Ditolak: Tahap 4 (Proposal Teknis / Kalkulasi Tarif) harus disetujui Ketua Tim terlebih dahulu sebelum menerbitkan surat penawaran.');
+                $this->setFlashError('Akses Ditolak: Tahap 4 (Proposal Teknis) harus disetujui Ketua Tim terlebih dahulu sebelum menerbitkan surat penawaran.');
                 $f3->reroute("/order/{$orderId}");
                 return;
             }
@@ -813,32 +811,27 @@ $daftarPegawai = $arsipUser->find(
             return;
         }
 
-        // 2. Validasi Prasyarat Tahap 4 (Proposal Selulosa / Kalkulasi Tarif Lingkungan)
-        if ($isSelulosa) {
-            $proposalCheck = $orderModel->getProposalRiset($orderId);
-            $proposalValid = !empty($proposalCheck) && 
-                !empty($proposalCheck['file_proposal']) && 
-                (float)($proposalCheck['estimasi_total_biaya'] ?? 0) > 0;
-            $proposalApproved = $proposalValid && (
-                in_array($order['status_proposal_biaya'] ?? '', ['siap_penawaran', 'disetujui']) ||
-                in_array($proposalCheck['status_proposal'] ?? '', ['disetujui', 'disetujui_ketua', 'disetujui_pimpinan'])
-            );
-
-            if (!$proposalValid || !$proposalApproved) {
-                $this->setFlashError("Gagal: Untuk OPTI Selulosa, dokumen proposal teknis harus diisi, berkas dokumen proposal wajib diunggah, dan telah disetujui (ACC) oleh Ketua Tim OPTI sebelum dapat menerbitkan Surat Penawaran.");
-                $f3->reroute("/order/{$orderId}");
-                return;
-            }
-        } else {
+        // 2. Validasi Prasyarat Tahap 4 (Proposal Teknis Terpadu untuk OPTI Selulosa & OPTI Lingkungan)
+        $proposalCheck = $orderModel->getProposalRiset($orderId);
+        $proposalValid = !empty($proposalCheck) &&
+            !empty($proposalCheck['file_proposal']) &&
+            (float)($proposalCheck['estimasi_total_biaya'] ?? 0) > 0;
+        $proposalApproved = $proposalValid && (
+            in_array($order['status_proposal_biaya'] ?? '', ['siap_penawaran', 'disetujui']) ||
+            in_array($proposalCheck['status_proposal'] ?? '', ['disetujui', 'disetujui_ketua', 'disetujui_pimpinan'])
+        );
+        // Kompatibilitas mundur: order OPTI Lingkungan historis yang sudah selesai via kalkulasi lama
+        $legacyLingkunganApproved = false;
+        if (!$proposalApproved && !$isSelulosa) {
             $kalkulasiLingkungan = $orderModel->getKalkulasiLingkungan($orderId);
-            $lingkunganApproved = !empty($kalkulasiLingkungan)
+            $legacyLingkunganApproved = !empty($kalkulasiLingkungan)
                 && (float)($order['estimasi_biaya'] ?? 0) > 0
                 && in_array($order['status_proposal_biaya'] ?? '', ['siap_penawaran', 'disetujui'], true);
-            if (!$lingkunganApproved) {
-                $this->setFlashError("Gagal: Untuk OPTI Lingkungan, kalkulasi parameter dan tarif uji (Tahap 4) wajib disimpan dan disetujui (Siap Penawaran) sebelum menerbitkan Surat Penawaran.");
-                $f3->reroute("/order/{$orderId}");
-                return;
-            }
+        }
+        if (!$proposalApproved && !$legacyLingkunganApproved) {
+            $this->setFlashError("Gagal: Dokumen proposal teknis (Tahap 4) wajib diisi, berkas proposal harus diunggah, dan telah disetujui (ACC) oleh Ketua Tim OPTI sebelum dapat menerbitkan Surat Penawaran.");
+            $f3->reroute("/order/{$orderId}");
+            return;
         }
 
         // Sinkronisasi data dari Surat Masuk jika order berasal dari klaim surat
@@ -980,7 +973,9 @@ $daftarPegawai = $arsipUser->find(
         $canEdit = ($this->hasPermission('penawaran:create') || $this->hasPermission('penawaran:edit') || $this->isSuperadmin() || $this->isAdminOrder());
 
         $defaultNominal = 0;
-        if ($order['jenis_layanan_opti'] === 'lingkungan' && !empty($kalkulasi)) {
+        if (!empty($proposal) && (float)($proposal['estimasi_total_biaya'] ?? 0) > 0) {
+            $defaultNominal = (float)$proposal['estimasi_total_biaya'];
+        } elseif ($order['jenis_layanan_opti'] === 'lingkungan' && !empty($kalkulasi)) {
             $totalBruto = 0;
             foreach ($kalkulasi as $kIt) {
                 $totalBruto += (float)$kIt['total_biaya_item'];
@@ -1077,13 +1072,15 @@ $daftarPegawai = $arsipUser->find(
         $f3->set('proposal_file', $proposalFile);
         $f3->set('proposal_file_exists', $proposalFileExists);
 
-        $sumberLampiranDefault = 'tanpa';
+        $sumberLampiranDefault = 'proposal';
         if (!empty($lampiranUserExisting)) {
             if ($proposalFileExists && ($lampiranUserExisting === $proposalFile || basename($lampiranUserExisting) === basename($proposalFile))) {
                 $sumberLampiranDefault = 'proposal';
             } else {
                 $sumberLampiranDefault = 'upload';
             }
+        } elseif (!empty($spExisting) && !empty($spExisting['id']) && !$isRevisiBaru) {
+            $sumberLampiranDefault = 'tanpa';
         }
         $f3->set('sumber_lampiran_default', $sumberLampiranDefault);
         $f3->set('kalkulasi', $kalkulasi);
@@ -1183,32 +1180,26 @@ $daftarPegawai = $arsipUser->find(
             return;
         }
 
-        // 2. Validasi Prasyarat Tahap 4 (Proposal Selulosa / Kalkulasi Tarif Lingkungan)
-        if ($isSelulosa) {
-            $proposalCheck = $orderModel->getProposalRiset($orderId);
-            $proposalValid = !empty($proposalCheck) && 
-                !empty($proposalCheck['file_proposal']) && 
-                (float)($proposalCheck['estimasi_total_biaya'] ?? 0) > 0;
-            $proposalApproved = $proposalValid && (
-                in_array($order['status_proposal_biaya'] ?? '', ['siap_penawaran', 'disetujui']) ||
-                in_array($proposalCheck['status_proposal'] ?? '', ['disetujui', 'disetujui_ketua', 'disetujui_pimpinan'])
-            );
-
-            if (!$proposalValid || !$proposalApproved) {
-                $this->setFlashError("Gagal: Dokumen proposal OPTI Selulosa wajib diisi, berkas harus diunggah, dan disetujui Ketua Tim sebelum Surat Penawaran dapat disimpan.");
-                $f3->reroute("/order/{$orderId}");
-                return;
-            }
-        } else {
+        // 2. Validasi Prasyarat Tahap 4 (Proposal Teknis Terpadu untuk OPTI Selulosa & OPTI Lingkungan)
+        $proposalCheck = $orderModel->getProposalRiset($orderId);
+        $proposalValid = !empty($proposalCheck) &&
+            !empty($proposalCheck['file_proposal']) &&
+            (float)($proposalCheck['estimasi_total_biaya'] ?? 0) > 0;
+        $proposalApproved = $proposalValid && (
+            in_array($order['status_proposal_biaya'] ?? '', ['siap_penawaran', 'disetujui']) ||
+            in_array($proposalCheck['status_proposal'] ?? '', ['disetujui', 'disetujui_ketua', 'disetujui_pimpinan'])
+        );
+        $legacyLingkunganApproved = false;
+        if (!$proposalApproved && !$isSelulosa) {
             $kalkulasiLingkungan = $orderModel->getKalkulasiLingkungan($orderId);
-            $lingkunganApproved = !empty($kalkulasiLingkungan)
+            $legacyLingkunganApproved = !empty($kalkulasiLingkungan)
                 && (float)($order['estimasi_biaya'] ?? 0) > 0
                 && in_array($order['status_proposal_biaya'] ?? '', ['siap_penawaran', 'disetujui'], true);
-            if (!$lingkunganApproved) {
-                $this->setFlashError("Gagal: Untuk OPTI Lingkungan, kalkulasi parameter dan tarif uji (Tahap 4) wajib disimpan dan disetujui (Siap Penawaran) sebelum Surat Penawaran dapat disimpan.");
-                $f3->reroute("/order/{$orderId}");
-                return;
-            }
+        }
+        if (!$proposalApproved && !$legacyLingkunganApproved) {
+            $this->setFlashError("Gagal: Dokumen proposal teknis (Tahap 4) wajib diisi, berkas harus diunggah, dan disetujui Ketua Tim sebelum Surat Penawaran dapat disimpan.");
+            $f3->reroute("/order/{$orderId}");
+            return;
         }
 
         $post = $f3->get('POST');

@@ -7,6 +7,12 @@
 class OrderController extends Controller {
     const PO_TTD_MAKS_BYTE = 31457280;   // 30 MB per upload (PDF akhir)
     const PO_TTD_MAKS_FOTO = 10;         // jumlah foto maksimal dalam satu kali upload
+    /**
+     * Feature flag Tahap 4 OPTI Lingkungan:
+     * false = alur 2 tahap: PIC -> Ketua Tim OPTI Lingkungan (ACC) [PJT di-skip sementara]
+     * true  = alur 3 tahap: PIC -> PJT Lingkungan (Review & Edit) -> Ketua Tim (ACC)
+     */
+    private const ENABLE_PJT_LINGKUNGAN_STEP = false;
 
     /**
      * Halaman Notifikasi & Kotak Disposisi Masuk (Dilebur satu pintu ke Daftar Order)
@@ -855,7 +861,7 @@ class OrderController extends Controller {
         $isSpmActive = $orderModel->isTahapSpmReached((int)$id);
 
         $isKetuaTimDivisi = $this->isKetuaTimForOrder($order);
-        $isKetuaSelulosa = ($isKetuaTimDivisi && (($order['jenis_layanan_opti'] ?? '') === 'selulosa'));
+        $isKetuaSelulosa = $isKetuaTimDivisi;
 
         // Cek apakah proposal sedang dalam status/kondisi REVISI (tidak dianggap revisi jika sudah diajukan ulang / disetujui)
         $stPropDetail = (string)($proposal['status_proposal'] ?? '');
@@ -927,32 +933,23 @@ class OrderController extends Controller {
             $canEditProposal = true;
         }
 
-        $isOrderSelulosa = (($order['jenis_layanan_opti'] ?? '') === 'selulosa');
-        // Kunci input proposal jika PIC Proposal belum dipilih / ditetapkan (OPTI Selulosa)
-        if ($isOrderSelulosa && empty($order['pic_proposal_id']) && !$proposalDisetujui && !$canKoreksi) {
+        // Kunci input proposal jika PIC Proposal belum dipilih / ditetapkan (berlaku untuk OPTI Selulosa & Lingkungan)
+        if (in_array($order['jenis_layanan_opti'] ?? '', ['selulosa', 'lingkungan'], true) && empty($order['pic_proposal_id']) && !$proposalDisetujui && !$canKoreksi) {
             $canEditProposal = false;
             $proposalLockMessage = "PIC Peneliti / Penyusun Proposal belum ditentukan. Silakan tetapkan PIC Proposal terlebih dahulu agar pengisian proposal dapat dilakukan.";
         }
 
-        // Parse durasi kegiatan / SPM layanan secara dinamis dan akurat
-        $isOrderSelulosa = (strtolower(trim((string)($order['jenis_layanan_opti'] ?? ''))) === 'selulosa');
-        if ($isOrderSelulosa) {
-            $durasiStr = $proposal['durasi_kegiatan'] ?? '';
-            if (!empty($durasiStr) && preg_match('/^(\d+)/', trim($durasiStr), $matches)) {
-                $durasiNilai = (int)$matches[1];
-                $durasiSatuan = (stripos($durasiStr, 'bulan') !== false) ? 'Bulan' : 'Hari Kerja';
-                $durasiHari = $durasiNilai;
-            } else {
-                // Default estimasi kerja untuk proposal OPTI Selulosa adalah KOSONG / 0
-                $durasiNilai = 0;
-                $durasiSatuan = 'Hari Kerja';
-                $durasiHari = '';
-            }
-        } else {
+        // Parse durasi kegiatan / SPM layanan secara dinamis dan akurat (Proposal Teknis terpadu untuk Selulosa & Lingkungan)
+        $durasiStr = $proposal['durasi_kegiatan'] ?? '';
+        if (!empty($durasiStr) && preg_match('/^(\d+)/', trim($durasiStr), $matches)) {
+            $durasiNilai = (int)$matches[1];
+            $durasiSatuan = (stripos($durasiStr, 'bulan') !== false) ? 'Bulan' : 'Hari Kerja';
+            $durasiHari = $durasiNilai;
+        } elseif (!empty($kalkulasiLingkungan)) {
+            // Kompatibilitas mundur untuk order Lingkungan historis yang memakai tabel kalkulasi lama
             $durasiNilai = !empty($order['durasi_total_nilai']) ? (int)$order['durasi_total_nilai'] : (!empty($order['spm_durasi_nilai']) ? (int)$order['spm_durasi_nilai'] : (!empty($order['durasi_hari_kerja']) ? (int)$order['durasi_hari_kerja'] : 0));
             $durasiSatuan = !empty($order['durasi_satuan_efektif']) ? $order['durasi_satuan_efektif'] : (!empty($order['spm_durasi_satuan']) ? $order['spm_durasi_satuan'] : 'Bulan');
-
-            if (!empty($kalkulasiLingkungan) && $durasiNilai <= 0) {
+            if ($durasiNilai <= 0) {
                 $maxBulan = 0;
                 foreach ($kalkulasiLingkungan as $kIt) {
                     $b = (int)($kIt['durasi_bulan'] ?? ($kIt['durasi_nilai'] ?? 0));
@@ -963,19 +960,12 @@ class OrderController extends Controller {
                     $durasiSatuan = 'Bulan';
                 }
             }
-
-            if ($durasiNilai <= 0 && !empty($order['spm_layanan'])) {
-                if (preg_match('/(\d+)\s*(bulan|hari)/i', $order['spm_layanan'], $m)) {
-                    $durasiNilai = (int)$m[1];
-                    $durasiSatuan = (stripos($m[2], 'bulan') !== false) ? 'Bulan' : 'Hari Kerja';
-                }
-            }
-
-            if ($durasiNilai <= 0) {
-                $durasiNilai = 1;
-            }
-
-            $durasiHari = $durasiNilai;
+            $durasiHari = $durasiNilai > 0 ? $durasiNilai : '';
+        } else {
+            // Default estimasi kerja untuk proposal teknis baru adalah KOSONG / 0
+            $durasiNilai = 0;
+            $durasiSatuan = 'Hari Kerja';
+            $durasiHari = '';
         }
 
         // Jejak audit & riwayat aktivitas khusus proposal teknis
@@ -1022,6 +1012,7 @@ class OrderController extends Controller {
             $f3->set('is_pjt_lingkungan', false);
             $f3->set('is_pic_lingkungan', false);
         }
+        $f3->set('enable_pjt_lingkungan_step', self::ENABLE_PJT_LINGKUNGAN_STEP);
 
         $f3->set('can_koreksi', $canKoreksi);
         $f3->set('is_order_selesai', $isOrderSelesai);
@@ -1049,6 +1040,7 @@ class OrderController extends Controller {
         $f3->set('can_review_proposal', $canReviewProposal);
         $f3->set('is_revisi', $isRevisi);
         $f3->set('is_ketua_selulosa', $isKetuaSelulosa);
+        $f3->set('is_ketua_tim_order', $isKetuaTimDivisi);
         $f3->set('is_katim_is_pic', ($isKetuaTimDivisi && $isPic));
         $f3->set('durasi_nilai', $durasiNilai);
         $f3->set('durasi_satuan', $durasiSatuan);
@@ -1122,7 +1114,9 @@ class OrderController extends Controller {
         $pelaksanaId = !empty($order['ketua_pelaksana_id']) ? (int)$order['ketua_pelaksana_id'] : 0;
         $isPicPo = ($curUserId > 0 && $curUserId === $pelaksanaId);
         $f3->set('is_pic_po', $isPicPo);
-        $f3->set('can_aktif_spm', (($isSuperadmin || $isKetuaTimDivisi || $isPicPo) && (!$isOrderSelesai || $canKoreksi)));
+        // Pemisahan hak Tahap 7: PIC/Tim Teknis hanya catat draf data sampel; Aktivasi SPM eksklusif Ketua Tim OPTI & Superadmin
+        $f3->set('can_input_sampel', (($isSuperadmin || $isKetuaTimDivisi || $isPicPo || $isPic) && (!$isOrderSelesai || $canKoreksi)));
+        $f3->set('can_aktif_spm', (($isSuperadmin || $isKetuaTimDivisi) && (!$isOrderSelesai || $canKoreksi)));
 
         $kalkulasiSpm = null;
         $tglMulaiSpm = !empty($order['tanggal_spm_mulai']) ? $order['tanggal_spm_mulai'] : (!empty($order['tanggal_terima_sampel']) ? $order['tanggal_terima_sampel'] : null);
@@ -1324,7 +1318,7 @@ class OrderController extends Controller {
         $f3->set('proposal_file', $proposalFile);
         $f3->set('proposal_file_exists', $proposalFileExists);
 
-        $sumberLampiranDefault = '';
+        $sumberLampiranDefault = 'proposal';
         if (!empty($lampiranUserExisting)) {
             if ($proposalFileExists && ($lampiranUserExisting === $proposalFile || basename($lampiranUserExisting) === basename($proposalFile))) {
                 $sumberLampiranDefault = 'proposal';
@@ -1356,13 +1350,14 @@ class OrderController extends Controller {
         $tinjauanDisetujui = (($order['status_tinjauan'] ?? '') === 'layak') && (empty($tinjauan) || empty($tinjauan['is_draft']));
         $isTinjauanDone = $isFormPelayananDone && $tinjauanDisetujui;
 
-        // Step 4: Proposal Teknis (Selulosa) / Tarif & Parameter (Lingkungan)
+        // Step 4: Proposal Teknis (Terpadu untuk OPTI Selulosa & OPTI Lingkungan)
         $hasPenawaran = !empty($penawaran);
         $proposalHasFileAndCost = !empty($proposal) && !empty($proposal['file_proposal']) && (float)($proposal['estimasi_total_biaya'] ?? 0) > 0 && !empty($durasiHari) && (int)$durasiHari > 0;
+        $isLegacyKalkulasiApproved = $isLingkungan && !empty($kalkulasiLingkungan) && empty($proposal)
+            && in_array($order['status_proposal_biaya'] ?? '', ['siap_penawaran', 'disetujui'], true);
 
-        if ($isSelulosa) {
-            // Selulosa: Wajib proposal lengkap & ACC Ka. Tim sebelum penawaran
-            $isPropDraftOrPending = in_array($order['status_proposal_biaya'] ?? '', ['draft', 'draft_disimpan', 'menunggu_approval']) ||
+        if ($hasLayanan) {
+            $isPropDraftOrPending = in_array($order['status_proposal_biaya'] ?? '', ['draft', 'draft_disimpan', 'menunggu_pjt', 'menunggu_approval', 'perlu_revisi']) ||
                                     in_array($proposal['status_proposal'] ?? '', ['draft', 'draft_disimpan', 'diajukan', 'ditolak', 'revisi']);
 
             $isProposalApproved = $isTinjauanDone && !$isPropDraftOrPending && (
@@ -1370,14 +1365,10 @@ class OrderController extends Controller {
                     in_array($order['status_proposal_biaya'] ?? '', ['siap_penawaran', 'disetujui']) ||
                     in_array($proposal['status_proposal'] ?? '', ['disetujui', 'disetujui_ketua', 'disetujui_pimpinan'])
                 )) ||
+                $isLegacyKalkulasiApproved ||
                 $hasPenawaran
             );
             $isStep4Done = $isProposalApproved;
-        } elseif ($isLingkungan) {
-            // Lingkungan: Tarif & parameter selesai jika sudah siap penawaran / disetujui atau penawaran sudah terbit
-            $isPropDraftOrPending = in_array($order['status_proposal_biaya'] ?? '', ['draft', 'draft_disimpan', 'menunggu_pjt', 'menunggu_approval', 'perlu_revisi']);
-            $isStep4Done = $isTinjauanDone && !$isPropDraftOrPending && (in_array($order['status_proposal_biaya'] ?? '', ['siap_penawaran', 'disetujui']) || $hasPenawaran);
-            $isProposalApproved = $isStep4Done;
         } else {
             // Layanan belum ditentukan: Step 3 dan Step 4 BELUM SELESAI
             $isProposalApproved = false;
@@ -1462,6 +1453,36 @@ class OrderController extends Controller {
             !empty($order['tanggal_spm_mulai']) ||
             !empty($order['tanggal_terima_sampel'])
         );
+
+        // Indikator 3 Prasyarat Aktivasi SPM (Pembayaran, Data Sampel, Status PKS) untuk verifikasi Ketua Tim
+        $tglSampelInfo = !empty($order['tanggal_spm_mulai'])
+            ? $order['tanggal_spm_mulai']
+            : (!empty($order['tanggal_terima_sampel'])
+                ? $order['tanggal_terima_sampel']
+                : (!empty($order['tanggal_spm_draft']) ? $order['tanggal_spm_draft'] : ''));
+        $isSampelTercatat = !empty($tglSampelInfo)
+            || !empty(trim((string)($order['catatan_trigger_spm'] ?? '')))
+            || !empty($order['file_bukti_sampel']);
+        $pksNomorInfo = !empty($kontrakPks['nomor_pks'])
+            ? trim((string)$kontrakPks['nomor_pks'])
+            : (!empty($poKegiatan['kontrak_nomor']) ? trim((string)$poKegiatan['kontrak_nomor']) : '');
+        $isPksAda = ($pksNomorInfo !== '')
+            || !empty($kontrakPks['id'])
+            || (!empty($poKegiatan['kontrak_status']) && $poKegiatan['kontrak_status'] === 'selesai');
+        $f3->set('spm_prasyarat', [
+            'pembayaran_ok'    => (bool)$bayarTuntas,
+            'pembayaran_label' => $bayarTuntas
+                ? ($bayarStatus === 'lunas' ? 'Lunas Terverifikasi' : 'SKB / Termin Terverifikasi')
+                : 'Belum Terverifikasi',
+            'sampel_ok'        => $isSampelTercatat,
+            'sampel_label'     => $isSampelTercatat
+                ? ($isSpmDone ? 'Sudah Aktif' : ('Tercatat' . (!empty($tglSampelInfo) ? ' (' . date('d M Y', strtotime($tglSampelInfo)) . ')' : '')))
+                : 'Belum Dicatat',
+            'pks_ok'           => $isPksAda,
+            'pks_label'        => $isPksAda
+                ? ($pksNomorInfo !== '' ? ('PKS ' . $pksNomorInfo) : 'PKS Tersedia')
+                : 'Belum Ada PKS (Paralel)',
+        ]);
 
         // PO terbuka kalau pembayaran LUNAS (atau SKB terverifikasi) DAN SPM aktif
         $poTerbuka = ($isSpmDone && $bayarTuntas);
@@ -1759,13 +1780,12 @@ class OrderController extends Controller {
         $f3->set('is_proposal_approved', $isProposalApproved);
 
         $isOrderStage5Blocked = in_array(strtolower((string)($order['status'] ?? '')), ['permintaan_masuk', 'draft', 'draft_disimpan', 'ditolak', 'batal', ''], true);
-        $isTahap4ApprovedStage5 = ($isSelulosa && $isProposalApproved)
-            || ($isLingkungan && in_array($order['status_proposal_biaya'] ?? '', ['siap_penawaran', 'disetujui'], true));
+        $isTahap4ApprovedStage5 = $hasLayanan && $isProposalApproved;
         $canOpenStage5 = (!$isOrderStage5Blocked && $isTinjauanDone && $isTahap4ApprovedStage5) || !empty($penawaran);
         $f3->set('can_open_stage5', $canOpenStage5);
 
-        $perluPenunjukanPicSelulosa = ($isSelulosa && $isTinjauanDone && empty($order['pic_proposal_id']));
-        $perluPenunjukanPicLingkungan = ($isLingkungan && $isTinjauanDone && empty($order['pic_proposal_id']) && !in_array($order['status_proposal_biaya'] ?? '', ['siap_penawaran', 'disetujui'], true));
+        $perluPenunjukanPicSelulosa = ($hasLayanan && $isTinjauanDone && empty($order['pic_proposal_id']) && !$isStep4Done);
+        $perluPenunjukanPicLingkungan = false;
         $f3->set('perlu_penunjukan_pic_selulosa', $perluPenunjukanPicSelulosa);
         $f3->set('perlu_penunjukan_pic_lingkungan', $perluPenunjukanPicLingkungan);
 
@@ -1833,130 +1853,59 @@ class OrderController extends Controller {
             $langkahBerikutnya['tombol_class'] = 'btn-primary';
             $langkahBerikutnya['target_card'] = '#cardKajiKelayakan';
         } elseif ($currentStep === 4) {
-            if ($isLingkungan) {
-                $stBiayaStep4 = strtolower(trim((string)($order['status_proposal_biaya'] ?? '')));
-                $isApprovedLing = in_array($stBiayaStep4, ['siap_penawaran', 'disetujui'], true);
-                if ($isApprovedLing) {
-                    $langkahBerikutnya['judul'] = 'Terbitkan Surat Penawaran Harga Resmi';
-                    $langkahBerikutnya['deskripsi'] = 'Kalkulasi tarif pengujian sebesar Rp ' . number_format($order['estimasi_biaya'] ?? 0, 0, ',', '.') . ' telah disetujui Ketua Tim. Terbitkan surat penawaran resmi untuk dikirimkan ke pelanggan.';
-                    $langkahBerikutnya['penanggung_jawab'] = 'Tim Mitra Industri';
-                    $langkahBerikutnya['role_icon'] = 'bi-send-check-fill';
-                    $langkahBerikutnya['tipe_badge'] = 'primary';
-                    $langkahBerikutnya['tombol_teks'] = 'Terbitkan Surat Penawaran';
-                    $langkahBerikutnya['tombol_url'] = '#cardPenawaran';
-                    $langkahBerikutnya['tombol_icon'] = 'bi-file-earmark-plus-fill';
-                    $langkahBerikutnya['tombol_class'] = 'btn-primary';
-                    $langkahBerikutnya['target_card'] = '#cardPenawaran';
-                } elseif ($stBiayaStep4 === 'menunggu_approval') {
-                    $langkahBerikutnya['judul'] = 'Persetujuan Akhir Tarif Parameter Lingkungan';
-                    $langkahBerikutnya['deskripsi'] = 'Rincian tarif dan parameter pengujian telah diperiksa PJT Lingkungan. Ketua Tim OPTI Lingkungan perlu memberikan keputusan akhir ACC (Setujui) atau meminta revisi.';
-                    $langkahBerikutnya['penanggung_jawab'] = 'Ketua Tim OPTI Lingkungan';
-                    $langkahBerikutnya['role_icon'] = 'bi-shield-check';
-                    $langkahBerikutnya['tipe_badge'] = 'warning';
-                    $langkahBerikutnya['tombol_teks'] = 'Periksa & ACC Tarif';
-                    $langkahBerikutnya['tombol_url'] = '#cardParameterBiaya';
-                    $langkahBerikutnya['tombol_icon'] = 'bi-calculator-fill';
-                    $langkahBerikutnya['tombol_class'] = 'btn-primary';
-                    $langkahBerikutnya['target_card'] = '#cardParameterBiaya';
-                } elseif ($stBiayaStep4 === 'menunggu_pjt') {
-                    $langkahBerikutnya['judul'] = 'Review & Edit Parameter oleh PJT Lingkungan';
-                    $langkahBerikutnya['deskripsi'] = 'PIC Pengujian telah menyusun rincian parameter & tarif. PJT Lingkungan perlu memeriksa, mengedit bila perlu, lalu meneruskan ke Ketua Tim OPTI Lingkungan untuk ACC.';
-                    $langkahBerikutnya['penanggung_jawab'] = 'PJT Lingkungan';
-                    $langkahBerikutnya['role_icon'] = 'bi-clipboard2-check';
-                    $langkahBerikutnya['tipe_badge'] = 'info';
-                    $langkahBerikutnya['tombol_teks'] = 'Review Parameter (PJT)';
-                    $langkahBerikutnya['tombol_url'] = '#cardParameterBiaya';
-                    $langkahBerikutnya['tombol_icon'] = 'bi-pencil-square';
-                    $langkahBerikutnya['tombol_class'] = 'btn-primary';
-                    $langkahBerikutnya['target_card'] = '#cardParameterBiaya';
-                } elseif (empty($order['pic_proposal_id'])) {
-                    $langkahBerikutnya['judul'] = 'Tetapkan PIC Pengujian Lingkungan';
-                    $langkahBerikutnya['deskripsi'] = 'Kaji kelayakan teknis telah disetujui. Ketua Tim OPTI Lingkungan perlu menetapkan PIC Pengujian terlebih dahulu agar pengisian parameter & tarif dapat dimulai.';
-                    $langkahBerikutnya['penanggung_jawab'] = 'Ketua Tim OPTI Lingkungan';
-                    $langkahBerikutnya['role_icon'] = 'bi-person-check-fill';
-                    $langkahBerikutnya['tipe_badge'] = 'warning';
-                    $langkahBerikutnya['tombol_teks'] = 'Tetapkan PIC Pengujian';
-                    $langkahBerikutnya['tombol_url'] = '#cardParameterBiaya';
-                    $langkahBerikutnya['tombol_icon'] = 'bi-person-plus-fill';
-                    $langkahBerikutnya['tombol_class'] = 'btn-warning';
-                    $langkahBerikutnya['target_card'] = '#cardParameterBiaya';
-                } elseif ($stBiayaStep4 === 'perlu_revisi') {
-                    $langkahBerikutnya['judul'] = 'Revisi Rincian Tarif Parameter Lingkungan';
-                    $langkahBerikutnya['deskripsi'] = 'Ketua Tim OPTI Lingkungan meminta revisi pada rincian tarif dan parameter pengujian. Silakan perbaiki dan ajukan kembali.';
-                    $langkahBerikutnya['penanggung_jawab'] = !empty($order['pic_proposal_nama']) ? ('PIC (' . $order['pic_proposal_nama'] . ') / PJT') : 'PJT / Ketua Tim Lingkungan';
-                    $langkahBerikutnya['role_icon'] = 'bi-arrow-repeat';
-                    $langkahBerikutnya['tipe_badge'] = 'danger';
-                    $langkahBerikutnya['tombol_teks'] = 'Perbaiki Tarif Parameter';
-                    $langkahBerikutnya['tombol_url'] = '#cardParameterBiaya';
-                    $langkahBerikutnya['tombol_icon'] = 'bi-pencil-square';
-                    $langkahBerikutnya['tombol_class'] = 'btn-danger';
-                    $langkahBerikutnya['target_card'] = '#cardParameterBiaya';
-                } else {
-                    $langkahBerikutnya['judul'] = 'Pilih Parameter Uji & Hitung Tarif Resmi PNBP';
-                    $langkahBerikutnya['deskripsi'] = 'Kaji kelayakan disetujui. Silakan tentukan parameter pengujian air/udara/emisi dan jumlah sampel untuk menghasilkan rincian biaya sesuai katalog PP 54/2021.';
-                    $langkahBerikutnya['penanggung_jawab'] = !empty($order['pic_proposal_nama']) ? ('PIC (' . $order['pic_proposal_nama'] . ') / PJT') : 'Ketua Tim / PJT Lingkungan';
-                    $langkahBerikutnya['role_icon'] = 'bi-calculator-fill';
-                    $langkahBerikutnya['tipe_badge'] = 'primary';
-                    $langkahBerikutnya['tombol_teks'] = 'Kelola Parameter & Tarif';
-                    $langkahBerikutnya['tombol_url'] = '#cardParameterBiaya';
-                    $langkahBerikutnya['tombol_icon'] = 'bi-calculator-fill';
-                    $langkahBerikutnya['tombol_class'] = 'btn-primary';
-                    $langkahBerikutnya['target_card'] = '#cardParameterBiaya';
-                }
+            $divisiOptiLbl = $isLingkungan ? 'OPTI Lingkungan' : 'OPTI Selulosa';
+            if (empty($order['pic_proposal_id'])) {
+                $langkahBerikutnya['judul'] = "Penetapan PIC Proposal Teknis ({$divisiOptiLbl})";
+                $langkahBerikutnya['deskripsi'] = "Kaji kelayakan permohonan telah disetujui, namun personil PIC Peneliti belum ditetapkan. Ketua Tim {$divisiOptiLbl} perlu menunjuk PIC Proposal agar dokumen proposal teknis dapat mulai disusun.";
+                $langkahBerikutnya['penanggung_jawab'] = "Ketua Tim {$divisiOptiLbl}";
+                $langkahBerikutnya['role_icon'] = 'bi-person-exclamation';
+                $langkahBerikutnya['tipe_badge'] = 'warning';
+                $langkahBerikutnya['tombol_teks'] = 'Tunjuk PIC Proposal';
+                $langkahBerikutnya['tombol_url'] = '#modalTunjukPic';
+                $langkahBerikutnya['tombol_modal'] = '#modalTunjukPic';
+                $langkahBerikutnya['tombol_icon'] = 'bi-person-check-fill';
+                $langkahBerikutnya['tombol_class'] = 'btn-warning text-dark';
+                $langkahBerikutnya['target_card'] = '#pane-stage-4';
+            } elseif ($isRevisi) {
+                $langkahBerikutnya['judul'] = 'Revisi Dokumen Proposal Teknis';
+                $langkahBerikutnya['deskripsi'] = "Ketua Tim {$divisiOptiLbl} meminta revisi pada dokumen proposal teknis" . (!empty($proposal['catatan_revisi']) ? (': "' . $proposal['catatan_revisi'] . '"') : '.') . ' PIC Peneliti perlu memperbarui berkas dan mengajukan kembali.';
+                $langkahBerikutnya['penanggung_jawab'] = 'PIC Peneliti (' . ($order['pic_proposal_nama'] ?? 'PIC') . ')';
+                $langkahBerikutnya['role_icon'] = 'bi-arrow-repeat';
+                $langkahBerikutnya['tipe_badge'] = 'danger';
+                $langkahBerikutnya['tombol_teks'] = 'Perbaiki Proposal';
+                $langkahBerikutnya['tombol_url'] = '#cardParameterBiaya';
+                $langkahBerikutnya['tombol_icon'] = 'bi-pencil-square';
+                $langkahBerikutnya['tombol_class'] = 'btn-danger';
+                $langkahBerikutnya['target_card'] = '#cardParameterBiaya';
+            } elseif (!$proposalHasFileAndCost) {
+                $langkahBerikutnya['judul'] = 'Unggah Dokumen Proposal Teknis & Estimasi Biaya';
+                $langkahBerikutnya['deskripsi'] = 'Kaji kelayakan disetujui. PIC Peneliti (' . ($order['pic_proposal_nama'] ?? 'PIC') . ') perlu mengunggah berkas proposal teknis dan mengisi data estimasi biaya kegiatan.';
+                $langkahBerikutnya['penanggung_jawab'] = 'PIC Peneliti (' . ($order['pic_proposal_nama'] ?? 'PIC') . ')';
+                $langkahBerikutnya['role_icon'] = 'bi-file-earmark-arrow-up-fill';
+                $langkahBerikutnya['tipe_badge'] = 'primary';
+                $langkahBerikutnya['tombol_teks'] = $isTimKerjaNonPic ? 'Lihat Ruang Proposal' : 'Buka Ruang Proposal';
+                $langkahBerikutnya['tombol_url'] = '#cardParameterBiaya';
+                $langkahBerikutnya['tombol_icon'] = 'bi-file-earmark-text-fill';
+                $langkahBerikutnya['tombol_class'] = $isTimKerjaNonPic ? 'btn-outline-primary' : 'btn-primary';
+                $langkahBerikutnya['target_card'] = '#cardParameterBiaya';
+            } elseif (!$isSubmitted) {
+                $langkahBerikutnya['judul'] = "Kirim Proposal Teknis ke Ka. Tim {$divisiOptiLbl}";
+                $langkahBerikutnya['deskripsi'] = "Draf dokumen proposal teknis dan estimasi biaya telah disimpan. PIC proposal perlu meninjau dan mengirimkan proposal ke Ketua Tim {$divisiOptiLbl}.";
+                $langkahBerikutnya['penanggung_jawab'] = 'PIC Proposal';
+                $langkahBerikutnya['role_icon'] = 'bi-send-fill';
+                $langkahBerikutnya['tipe_badge'] = 'primary';
+                $langkahBerikutnya['target_card'] = '#cardParameterBiaya';
             } else {
-                if (empty($order['pic_proposal_id'])) {
-                    $langkahBerikutnya['judul'] = 'Penetapan PIC Proposal Teknis (OPTI Selulosa)';
-                    $langkahBerikutnya['deskripsi'] = 'Kaji kelayakan permohonan telah disetujui, namun personil PIC Peneliti belum ditetapkan. Ketua Tim OPTI Selulosa perlu menunjuk PIC Proposal agar dokumen proposal teknis dapat mulai disusun.';
-                    $langkahBerikutnya['penanggung_jawab'] = 'Ketua Tim OPTI Selulosa';
-                    $langkahBerikutnya['role_icon'] = 'bi-person-exclamation';
-                    $langkahBerikutnya['tipe_badge'] = 'warning';
-                    $langkahBerikutnya['tombol_teks'] = 'Tunjuk PIC Proposal';
-                    $langkahBerikutnya['tombol_url'] = '#modalTunjukPic';
-                    $langkahBerikutnya['tombol_modal'] = '#modalTunjukPic';
-                    $langkahBerikutnya['tombol_icon'] = 'bi-person-check-fill';
-                    $langkahBerikutnya['tombol_class'] = 'btn-warning text-dark';
-                    $langkahBerikutnya['target_card'] = '#pane-stage-4';
-                } elseif ($isRevisi) {
-                    $langkahBerikutnya['judul'] = 'Revisi Dokumen Proposal Teknis';
-                    $langkahBerikutnya['deskripsi'] = 'Ketua Tim OPTI Selulosa meminta revisi pada dokumen proposal teknis' . (!empty($proposal['catatan_revisi']) ? (': "' . $proposal['catatan_revisi'] . '"') : '.') . ' PIC Peneliti perlu memperbarui berkas dan mengajukan kembali.';
-                    $langkahBerikutnya['penanggung_jawab'] = 'PIC Peneliti (' . ($order['pic_proposal_nama'] ?? 'PIC') . ')';
-                    $langkahBerikutnya['role_icon'] = 'bi-arrow-repeat';
-                    $langkahBerikutnya['tipe_badge'] = 'danger';
-                    $langkahBerikutnya['tombol_teks'] = 'Perbaiki Proposal';
-                    $langkahBerikutnya['tombol_url'] = '#cardParameterBiaya';
-                    $langkahBerikutnya['tombol_icon'] = 'bi-pencil-square';
-                    $langkahBerikutnya['tombol_class'] = 'btn-danger';
-                    $langkahBerikutnya['target_card'] = '#cardParameterBiaya';
-                } elseif (!$proposalHasFileAndCost) {
-                    $langkahBerikutnya['judul'] = 'Unggah Dokumen Proposal Teknis & Estimasi Biaya';
-                    $langkahBerikutnya['deskripsi'] = 'Kaji kelayakan disetujui. PIC Peneliti (' . ($order['pic_proposal_nama'] ?? 'PIC') . ') perlu mengunggah berkas proposal teknis dan mengisi data estimasi biaya riset.';
-                    $langkahBerikutnya['penanggung_jawab'] = 'PIC Peneliti (' . ($order['pic_proposal_nama'] ?? 'PIC') . ')';
-                    $langkahBerikutnya['role_icon'] = 'bi-file-earmark-arrow-up-fill';
-                    $langkahBerikutnya['tipe_badge'] = 'primary';
-                    $langkahBerikutnya['tombol_teks'] = $isTimKerjaNonPic ? 'Lihat Ruang Proposal' : 'Buka Ruang Proposal';
-                    $langkahBerikutnya['tombol_url'] = '#cardParameterBiaya';
-                    $langkahBerikutnya['tombol_icon'] = 'bi-file-earmark-text-fill';
-                    $langkahBerikutnya['tombol_class'] = $isTimKerjaNonPic ? 'btn-outline-primary' : 'btn-primary';
-                    $langkahBerikutnya['target_card'] = '#cardParameterBiaya';
-                } elseif (!$isSubmitted) {
-                    $langkahBerikutnya['judul'] = 'Kirim Proposal Teknis ke Ka. Tim Selulosa';
-                    $langkahBerikutnya['deskripsi'] = 'Draf dokumen proposal teknis dan estimasi biaya telah disimpan. PIC proposal perlu meninjau dan mengirimkan proposal ke Ketua Tim Selulosa.';
-                    $langkahBerikutnya['penanggung_jawab'] = 'PIC Proposal';
-                    $langkahBerikutnya['role_icon'] = 'bi-send-fill';
-                    $langkahBerikutnya['tipe_badge'] = 'primary';
-                    $langkahBerikutnya['target_card'] = '#cardParameterBiaya';
-                } else {
-                    $langkahBerikutnya['judul'] = 'Menunggu Persetujuan Proposal dari Ka. Tim Selulosa';
-                    $langkahBerikutnya['deskripsi'] = 'Proposal teknis telah diajukan. Menunggu persetujuan final (ACC) dari Ketua Tim Selulosa sebelum penawaran resmi dapat diterbitkan.';
-                    $langkahBerikutnya['penanggung_jawab'] = 'Ketua Tim Selulosa';
-                    $langkahBerikutnya['role_icon'] = 'bi-shield-check';
-                    $langkahBerikutnya['tipe_badge'] = 'warning';
-                    $langkahBerikutnya['tombol_teks'] = 'Periksa Lembar Proposal';
-                    $langkahBerikutnya['tombol_url'] = '#cardParameterBiaya';
-                    $langkahBerikutnya['tombol_icon'] = 'bi-file-earmark-text-fill';
-                    $langkahBerikutnya['tombol_class'] = 'btn-outline-primary';
-                    $langkahBerikutnya['target_card'] = '#cardParameterBiaya';
-                }
+                $langkahBerikutnya['judul'] = "Menunggu Persetujuan Proposal dari Ka. Tim {$divisiOptiLbl}";
+                $langkahBerikutnya['deskripsi'] = "Proposal teknis telah diajukan. Menunggu persetujuan final (ACC) dari Ketua Tim {$divisiOptiLbl} sebelum penawaran resmi dapat diterbitkan.";
+                $langkahBerikutnya['penanggung_jawab'] = "Ketua Tim {$divisiOptiLbl}";
+                $langkahBerikutnya['role_icon'] = 'bi-shield-check';
+                $langkahBerikutnya['tipe_badge'] = 'warning';
+                $langkahBerikutnya['tombol_teks'] = 'Periksa Lembar Proposal';
+                $langkahBerikutnya['tombol_url'] = '#cardParameterBiaya';
+                $langkahBerikutnya['tombol_icon'] = 'bi-file-earmark-text-fill';
+                $langkahBerikutnya['tombol_class'] = 'btn-outline-primary';
+                $langkahBerikutnya['target_card'] = '#cardParameterBiaya';
             }
         } elseif ($currentStep === 5) {
             if (empty($penawaran)) {
@@ -2818,16 +2767,16 @@ class OrderController extends Controller {
             return;
         }
 
-        // Validasi Khusus OPTI Selulosa: PIC Utama wajib dipilih jika Dapat Dilaksanakan
-        if (!$isDraft && $keputusan === 'dapat_dilaksanakan' && ($order['jenis_layanan_opti'] ?? '') === 'selulosa' && empty($picProposalId)) {
-            $this->setFlashError("Khusus untuk layanan OPTI Selulosa, Penunjukan PIC Utama wajib diisi dan tidak opsional.");
+        // Validasi: PIC Utama wajib dipilih jika Dapat Dilaksanakan (berlaku untuk OPTI Selulosa & OPTI Lingkungan)
+        if (!$isDraft && $keputusan === 'dapat_dilaksanakan' && in_array($order['jenis_layanan_opti'] ?? '', ['selulosa', 'lingkungan'], true) && empty($picProposalId)) {
+            $this->setFlashError("Penunjukan PIC Utama Proposal wajib diisi jika permohonan dinyatakan Dapat Dilaksanakan.");
             $f3->reroute($redirectBack);
             return;
         }
 
-        // Validasi PIC Cadangan tidak boleh sama dengan PIC Utama
+        // Validasi Wakil PIC / Sekretaris tidak boleh sama dengan PIC Utama
         if (!empty($picProposalId) && !empty($picProposalCadanganId) && $picProposalId === $picProposalCadanganId) {
-            $this->setFlashError("PIC Cadangan tidak boleh sama dengan PIC Utama.");
+            $this->setFlashError("Wakil PIC / Sekretaris tidak boleh sama dengan PIC Utama.");
             $f3->reroute($redirectBack);
             return;
         }
@@ -2903,15 +2852,15 @@ class OrderController extends Controller {
                         ]);
                     }
 
-                    // Notif ke PIC Cadangan / Tim Kerja
+                    // Notif ke Wakil PIC / Sekretaris / Tim Kerja
                     if (!empty($post['pic_proposal_cadangan_id']) && (int)$post['pic_proposal_cadangan_id'] !== (int)$post['pic_proposal_id']) {
                         \NotificationService::send($this->db, [
                             'order_id'       => $id,
                             'target_role'    => 'tim_kerja',
                             'target_user_id' => (int)$post['pic_proposal_cadangan_id'],
                             'target_layanan' => $order['jenis_layanan_opti'] ?? 'semua',
-                            'judul'          => $isSelulosaTinjauan ? 'Tugas Susun Proposal (Cadangan)' : 'Tugas Kalkulasi Tarif (Cadangan)',
-                            'pesan'          => "Anda ditunjuk oleh {$actorName} sebagai PIC cadangan untuk order {$orderLabel} ({$namaPt}).",
+                            'judul'          => 'Tugas Susun Proposal (Wakil PIC / Sekretaris)',
+                            'pesan'          => "Anda ditunjuk oleh {$actorName} sebagai Wakil PIC / Sekretaris untuk order {$orderLabel} ({$namaPt}).",
                             'tipe'           => 'primary',
                             'icon'           => 'bi-file-earmark-arrow-up-fill',
                             'link_url'       => "/order/{$id}",
@@ -2956,12 +2905,7 @@ class OrderController extends Controller {
             }
 
             if ($hasil['keputusan'] === 'dapat_dilaksanakan') {
-                $isSelulosaFlash = (strtolower(trim((string)($order['jenis_layanan_opti'] ?? ''))) === 'selulosa');
-                if ($isSelulosaFlash) {
-                    $this->setFlashSuccess("Kaji Kelayakan Teknis disetujui: <strong>Dapat Dilaksanakan</strong>. Permintaan siap dilanjutkan ke penyusunan proposal teknis &amp; estimasi biaya.");
-                } else {
-                    $this->setFlashSuccess("Kaji Kelayakan Teknis disetujui: <strong>Dapat Dilaksanakan</strong>. Permintaan siap dilanjutkan ke perhitungan tarif &amp; parameter uji.");
-                }
+                $this->setFlashSuccess("Kaji Kelayakan Teknis disetujui: <strong>Dapat Dilaksanakan</strong>. Permintaan siap dilanjutkan ke penyusunan proposal teknis &amp; estimasi biaya.");
             } else {
                 $this->setFlashWarning("Kaji Kelayakan Teknis disimpan. Status: <strong>Tidak Dapat Dilaksanakan (Ditolak)</strong>. Alasan penolakan telah dicatat.");
             }
@@ -3018,17 +2962,18 @@ class OrderController extends Controller {
             || (!empty($order['penawaran_id']) && in_array($order['status'] ?? '', ['penawaran', 'negosiasi', 'po_terbit', 'selesai'], true));
         $canBypassLock = ($canKoreksi !== null) ? $canKoreksi : $this->canEditSubmittedData(true, $id);
 
-        // Alur 3 Tahap OPTI Lingkungan:
-        // 1) PIC mengerjakan (draft / draft_disimpan / perlu_revisi) -> ajukan ke PJT (menunggu_pjt)
-        // 2) PJT Lingkungan review & edit (menunggu_pjt) -> ajukan ke Ketua Tim (menunggu_approval) atau minta revisi ke PIC
-        // 3) Ketua Tim OPTI Lingkungan keputusan akhir ACC / Revisi (menunggu_approval -> siap_penawaran / perlu_revisi)
+        $usePjtStep = self::ENABLE_PJT_LINGKUNGAN_STEP;
+
+        // Alur OPTI Lingkungan:
+        // - Mode 2 tahap ($usePjtStep = false): PIC (atau Katim yang merangkap PIC) -> Ketua Tim OPTI Lingkungan (ACC)
+        // - Mode 3 tahap ($usePjtStep = true) : PIC -> PJT Lingkungan (Review & Edit) -> Ketua Tim OPTI Lingkungan (ACC)
         $hasRoleAccess = $hasPic
-            ? ($isPic || $isPjtLingkungan || $isKetuaTimDivisi || $isSuperadmin)
+            ? ($isPic || ($usePjtStep && $isPjtLingkungan) || $isKetuaTimDivisi || $isSuperadmin)
             : ($isKetuaTimDivisi || $isSuperadmin);
 
         $isSubmitted = $isDealLocked || $isApprovedOrPenawaran
-            || ($isMenungguPjt && !$isPjtLingkungan && !$isSuperadmin)
-            || ($isMenungguKatim && !$isSuperadmin);
+            || ($usePjtStep && $isMenungguPjt && !$isPjtLingkungan && !$isSuperadmin)
+            || ($isMenungguKatim && !$isKetuaTimDivisi && !$isSuperadmin);
 
         $canEdit = false;
         $lockMessage = '';
@@ -3036,7 +2981,7 @@ class OrderController extends Controller {
             $namaPic = !empty($order['pic_proposal_nama']) ? $order['pic_proposal_nama'] : 'PIC Pengujian yang ditunjuk';
             $lockMessage = "Kalkulasi tarif dan parameter ini ditugaskan khusus kepada {$namaPic}. Akun Anda bukan PIC yang ditugaskan untuk order ini (Mode Lihat Saja).";
         } elseif ($this->isTimMitra() && !$isSuperadmin) {
-            $lockMessage = "Mode Pratinjau (Read-Only): Tim Mitra hanya dapat memantau rincian tarif dan parameter pengujian yang disusun oleh PIC / PJT.";
+            $lockMessage = "Mode Pratinjau (Read-Only): Tim Mitra hanya dapat memantau rincian tarif dan parameter pengujian yang disusun oleh PIC / Ketua Tim.";
         } elseif (!$hasPic && !$isApprovedOrPenawaran && !$canBypassLock) {
             $lockMessage = "PIC Pengujian belum ditentukan. Silakan tetapkan PIC Pengujian terlebih dahulu agar pengisian parameter & tarif dapat dilakukan.";
         } elseif (!$hasRoleAccess) {
@@ -3045,15 +2990,13 @@ class OrderController extends Controller {
             $lockMessage = "Order telah memasuki tahap Penawaran DEAL / Selesai. Pengeditan kalkulasi tarif dikunci dan hanya dapat dibuka oleh Superadmin.";
         } elseif ($isApprovedOrPenawaran && !$canBypassLock) {
             $lockMessage = "Rincian tarif dan parameter telah disetujui Ketua Tim OPTI Lingkungan (Siap Penawaran). Pengeditan dikunci, silakan hubungi superadmin.";
-        } elseif ($isMenungguKatim && !$canBypassLock) {
-            if ($isKetuaTimDivisi) {
-                $lockMessage = "Rincian parameter & tarif telah diperiksa PJT Lingkungan. Silakan berikan keputusan akhir (Setujui / Minta Revisi) pada panel Review Ketua Tim di atas.";
-            } else {
-                $lockMessage = "Rincian tarif dan parameter telah diteruskan PJT Lingkungan dan sedang menunggu persetujuan akhir (ACC) Ketua Tim OPTI Lingkungan.";
-            }
-        } elseif ($isMenungguPjt && !$isPjtLingkungan && !$isSuperadmin && !$canBypassLock) {
+        } elseif ($isMenungguKatim && !$isKetuaTimDivisi && !$isSuperadmin && !$canBypassLock) {
+            $lockMessage = "Rincian tarif dan parameter telah diajukan dan sedang menunggu persetujuan akhir (ACC) Ketua Tim OPTI Lingkungan.";
+        } elseif ($usePjtStep && $isMenungguKatim && $isKetuaTimDivisi && !$isSuperadmin && !$canBypassLock) {
+            $lockMessage = "Rincian parameter & tarif telah diperiksa PJT Lingkungan. Silakan berikan keputusan akhir (Setujui / Minta Revisi) pada panel Review Ketua Tim di atas.";
+        } elseif ($usePjtStep && $isMenungguPjt && !$isPjtLingkungan && !$isSuperadmin && !$canBypassLock) {
             $lockMessage = "Rincian parameter & tarif telah diajukan oleh PIC dan sedang diperiksa / diedit oleh PJT Lingkungan.";
-        } elseif (!$isMenungguPjt && !$isMenungguKatim && !$isApprovedOrPenawaran && !$isPic && !$isSuperadmin && !$canBypassLock) {
+        } elseif ($usePjtStep && !$isMenungguPjt && !$isMenungguKatim && !$isApprovedOrPenawaran && !$isPic && !$isSuperadmin && !$canBypassLock) {
             $namaPic = !empty($order['pic_proposal_nama']) ? $order['pic_proposal_nama'] : 'PIC Pengujian';
             $lockMessage = "Tahap parameter & tarif wajib diisi terlebih dahulu oleh PIC ({$namaPic}) sebelum diperiksa oleh PJT Lingkungan dan disetujui Ketua Tim.";
         } else {
@@ -3149,8 +3092,12 @@ class OrderController extends Controller {
                 $f3->reroute("/order/{$id}");
                 return;
             }
-            if (!in_array($stBiayaNow, ['menunggu_approval', 'siap_penawaran', 'disetujui'], true)) {
-                $this->setFlashError("Gagal: Kalkulasi tarif belum diperiksa & diajukan oleh PJT Lingkungan ke Ketua Tim (status saat ini bukan Menunggu Persetujuan Ketua Tim).");
+            $allowedApproveStates = self::ENABLE_PJT_LINGKUNGAN_STEP
+                ? ['menunggu_approval', 'siap_penawaran', 'disetujui']
+                : ['menunggu_approval', 'menunggu_pjt', 'siap_penawaran', 'disetujui'];
+            $isKatimPicLing = ($userId > 0 && ($userId === (int)($order['pic_proposal_id'] ?? 0) || $userId === (int)($order['pic_proposal_cadangan_id'] ?? 0)));
+            if (!in_array($stBiayaNow, $allowedApproveStates, true) && !( !self::ENABLE_PJT_LINGKUNGAN_STEP && $isKatimPicLing )) {
+                $this->setFlashError("Gagal: Kalkulasi tarif belum diajukan ke Ketua Tim (status saat ini bukan Menunggu Persetujuan Ketua Tim).");
                 $f3->reroute("/order/{$id}");
                 return;
             }
@@ -3317,11 +3264,9 @@ class OrderController extends Controller {
             return;
         }
 
-        if (($order['jenis_layanan_opti'] ?? '') !== 'lingkungan') {
-            $this->setFlashError("Modul Tarif & Parameter Pengujian khusus untuk order OPTI Lingkungan.");
-            $f3->reroute(($order['jenis_layanan_opti'] ?? '') === 'selulosa' ? "/order/{$id}/proposal" : "/order/{$id}");
-            return;
-        }
+        // Tahap 4 OPTI Lingkungan kini disamakan dengan Proposal Teknis
+        $f3->reroute("/order/{$id}/proposal");
+        return;
 
         if ($this->blockIfOrderTerminated($order, $f3, "/order/{$id}")) {
             return;
@@ -3493,20 +3438,30 @@ class OrderController extends Controller {
             $isPjtActor = $this->isPjtForOrder($orderBefore);
             $isSuperadminActor = $this->isSuperadmin();
 
-            // Alur 3 Tahap OPTI Lingkungan:
-            // - Saat dikerjakan PIC (status draft / draft_disimpan / perlu_revisi): submit non-draft -> 'kirim_pjt' (menunggu_pjt)
-            //   (Kecuali jika yang mengerjakan adalah Superadmin yang memilih aksi khusus)
-            // - Saat direview/diedit PJT (status menunggu_pjt): submit non-draft -> 'kirim_katim' (menunggu_approval)
-            //   dan simpan draf PJT tetap mempertahankan status 'menunggu_pjt' agar tidak mundur ke PIC.
+            $usePjtStepPost = self::ENABLE_PJT_LINGKUNGAN_STEP;
+
+            // Alur OPTI Lingkungan:
+            // - Mode 2 tahap ($usePjtStepPost = false):
+            //   * PIC (non-Katim / non-Superadmin): submit non-draft -> 'kirim_katim' (menunggu_approval)
+            //   * Ketua Tim OPTI Lingkungan (termasuk saat merangkap PIC) & Superadmin: boleh langsung 'siap_penawaran' (ACC)
+            // - Mode 3 tahap ($usePjtStepPost = true):
+            //   * PIC -> 'kirim_pjt' (menunggu_pjt) -> PJT -> 'kirim_katim' (menunggu_approval) -> Katim ACC
             if (!$isDraft && !$isAlreadyApproved) {
-                if ($stBefore === 'menunggu_pjt') {
-                    if (!$isSuperadminActor) {
-                        $actionBtn = 'kirim_katim';
+                if ($usePjtStepPost) {
+                    if ($stBefore === 'menunggu_pjt') {
+                        if (!$isSuperadminActor) {
+                            $actionBtn = 'kirim_katim';
+                        }
+                    } else {
+                        if (!$isSuperadminActor) {
+                            $actionBtn = 'kirim_pjt';
+                        }
                     }
                 } else {
-                    // Dari PIC (draft / draft_disimpan / perlu_revisi) wajib diajukan ke PJT terlebih dahulu
-                    if (!$isSuperadminActor) {
-                        $actionBtn = 'kirim_pjt';
+                    if (!$canApproveLingkungan) {
+                        $actionBtn = 'kirim_katim';
+                    } elseif ($actionBtn === 'kirim_pjt') {
+                        $actionBtn = 'siap_penawaran';
                     }
                 }
             }
@@ -3529,12 +3484,12 @@ class OrderController extends Controller {
                 }
             }
 
-            $isWillBeApproved = !$isDraft && ($isAlreadyApproved || ($isSuperadminActor && in_array($actionBtn, ['siap_penawaran', 'update_biaya'], true)));
+            $canDirectApprove = $usePjtStepPost ? $isSuperadminActor : $canApproveLingkungan;
+            $isWillBeApproved = !$isDraft && ($isAlreadyApproved || ($canDirectApprove && in_array($actionBtn, ['siap_penawaran', 'update_biaya'], true)));
             $statusToSave = 'draft_disimpan';
             if ($isDraft) {
-                // Jika PJT menyimpan hasil koreksi saat status menunggu_pjt, tetap pertahankan status menunggu_pjt
-                $statusToSave = ($stBefore === 'menunggu_pjt') ? 'menunggu_pjt' : 'draft_disimpan';
-            } elseif ($actionBtn === 'kirim_pjt' && !$isAlreadyApproved) {
+                $statusToSave = ($usePjtStepPost && $stBefore === 'menunggu_pjt') ? 'menunggu_pjt' : 'draft_disimpan';
+            } elseif ($usePjtStepPost && $actionBtn === 'kirim_pjt' && !$isAlreadyApproved) {
                 $statusToSave = 'menunggu_pjt';
             } elseif ($actionBtn === 'kirim_katim' && !$isAlreadyApproved) {
                 $statusToSave = 'menunggu_approval';
@@ -5154,34 +5109,46 @@ class OrderController extends Controller {
 
         $post = $f3->get('POST');
         $picId = !empty($post['pic_proposal_id']) ? (int)$post['pic_proposal_id'] : 0;
+        $hasWakilField = array_key_exists('pic_proposal_cadangan_id', $post);
+        $picCadanganId = $hasWakilField
+            ? (!empty($post['pic_proposal_cadangan_id']) ? (int)$post['pic_proposal_cadangan_id'] : null)
+            : (!empty($order['pic_proposal_cadangan_id']) ? (int)$order['pic_proposal_cadangan_id'] : null);
 
         if ($picId <= 0) {
-            $this->setFlashError("Silakan pilih personil PIC Peneliti yang ditugaskan.");
+            $this->setFlashError("Silakan pilih personil PIC Utama yang ditugaskan.");
             $f3->reroute("/order/{$id}");
             return;
         }
 
-        $picCadanganExisting = !empty($post['pic_proposal_cadangan_id'])
-            ? (int)$post['pic_proposal_cadangan_id']
-            : (int)($order['pic_proposal_cadangan_id'] ?? 0);
-        if ($picCadanganExisting > 0 && $picCadanganExisting === $picId) {
-            $this->setFlashError("Gagal: PIC Utama dan PIC Cadangan tidak boleh personil yang sama.");
+        if (!empty($picCadanganId) && $picCadanganId === $picId) {
+            $this->setFlashError("Gagal: PIC Utama dan Wakil PIC / Sekretaris tidak boleh personil yang sama.");
             $f3->reroute("/order/{$id}");
             return;
         }
 
         $userPic = $this->db->exec("SELECT id_user, nama_user FROM tb_arsipuser WHERE id_user = ?", [1 => $picId]);
         if (empty($userPic)) {
-            $this->setFlashError("Gagal: Personil PIC yang dipilih tidak ditemukan di data pengguna.");
+            $this->setFlashError("Gagal: Personil PIC Utama yang dipilih tidak ditemukan di data pengguna.");
             $f3->reroute("/order/{$id}");
             return;
         }
         $picNama = $userPic[0]['nama_user'];
 
+        $picCadanganNama = '';
+        if (!empty($picCadanganId)) {
+            $userWakil = $this->db->exec("SELECT id_user, nama_user FROM tb_arsipuser WHERE id_user = ?", [1 => $picCadanganId]);
+            if (empty($userWakil)) {
+                $this->setFlashError("Gagal: Personil Wakil PIC / Sekretaris yang dipilih tidak ditemukan di data pengguna.");
+                $f3->reroute("/order/{$id}");
+                return;
+            }
+            $picCadanganNama = $userWakil[0]['nama_user'];
+        }
+
         try {
             $this->db->exec(
-                "UPDATE order_layanan SET pic_proposal_id = ? WHERE id = ?",
-                [1 => $picId, 2 => $id]
+                "UPDATE order_layanan SET pic_proposal_id = ?, pic_proposal_cadangan_id = ? WHERE id = ?",
+                [1 => $picId, 2 => $picCadanganId, 3 => $id]
             );
 
             // Update jika sudah ada record di opti_proposal_riset
@@ -5190,12 +5157,11 @@ class OrderController extends Controller {
                 [1 => $picId, 2 => $id]
             );
 
-            $isSelulosaPic = (strtolower(trim((string)($order['jenis_layanan_opti'] ?? ''))) === 'selulosa');
-            $labelRolePic = $isSelulosaPic ? 'PIC Proposal' : 'PIC Pengujian Lingkungan';
             $userNama = $_SESSION['nama_lengkap'] ?? ($_SESSION['nama_user'] ?? 'Ketua Tim OPTI');
-            $this->logActivity($id, $isSelulosaPic ? 'proposal' : 'kalkulasi_lingkungan', 'tunjuk_pic', "Menunjuk {$picNama} sebagai {$labelRolePic}");
+            $logDesc = "Menetapkan PIC Utama: {$picNama}" . ($picCadanganNama !== '' ? " & Wakil PIC / Sekretaris: {$picCadanganNama}" : '');
+            $this->logActivity($id, 'proposal', 'tunjuk_pic', $logDesc);
 
-            // Kirim notifikasi ke PIC yang baru ditunjuk & Tim Mitra
+            // Kirim notifikasi ke PIC Utama & Wakil PIC / Sekretaris yang baru ditunjuk
             try {
                 $orderLabel = \NotificationService::formatOrderLabel($order, $id);
                 $namaPt = !empty($order['nama_perusahaan']) ? $order['nama_perusahaan'] : 'Klien';
@@ -5205,17 +5171,36 @@ class OrderController extends Controller {
                     'target_role'    => 'tim_kerja',
                     'target_user_id' => $picId,
                     'target_layanan' => $order['jenis_layanan_opti'] ?? 'selulosa',
-                    'judul'          => $isSelulosaPic ? 'Tugas Susun Proposal' : 'Tugas Kalkulasi Tarif',
-                    'pesan'          => "Anda ditunjuk untuk order {$orderLabel} ({$namaPt}).",
+                    'judul'          => 'Tugas Susun Proposal',
+                    'pesan'          => "Anda ditunjuk sebagai PIC Utama untuk order {$orderLabel} ({$namaPt}).",
                     'tipe'           => 'primary',
                     'icon'           => 'bi-person-check-fill',
                     'link_url'       => "/order/{$id}",
                     'created_by'     => (int)$this->getUserId(),
                     'created_by_name'=> $userNama
                 ]);
+
+                if (!empty($picCadanganId)) {
+                    \NotificationService::send($this->db, [
+                        'order_id'       => $id,
+                        'target_role'    => 'tim_kerja',
+                        'target_user_id' => $picCadanganId,
+                        'target_layanan' => $order['jenis_layanan_opti'] ?? 'selulosa',
+                        'judul'          => 'Tugas Susun Proposal (Wakil PIC / Sekretaris)',
+                        'pesan'          => "Anda ditunjuk sebagai Wakil PIC / Sekretaris untuk order {$orderLabel} ({$namaPt}).",
+                        'tipe'           => 'primary',
+                        'icon'           => 'bi-person-check-fill',
+                        'link_url'       => "/order/{$id}",
+                        'created_by'     => (int)$this->getUserId(),
+                        'created_by_name'=> $userNama
+                    ]);
+                }
             } catch (\Exception $eNotif) {}
 
-            $this->setFlashSuccess("{$labelRolePic} berhasil ditetapkan: <strong>{$picNama}</strong>. Notifikasi penugasan telah dikirim ke personil terkait.");
+            $flashMsg = "PIC Proposal berhasil diperbarui — PIC Utama: <strong>{$picNama}</strong>"
+                . ($picCadanganNama !== '' ? ", Wakil PIC / Sekretaris: <strong>{$picCadanganNama}</strong>" : '')
+                . ". Notifikasi penugasan telah dikirim.";
+            $this->setFlashSuccess($flashMsg);
         } catch (\Exception $e) {
             $this->setFlashError("Gagal menetapkan PIC: " . $e->getMessage());
         }
@@ -5679,18 +5664,18 @@ class OrderController extends Controller {
      * Route: GET /proposal
      */
     public function proposalIndex($f3) {
-        $this->renderTahap4Index($f3, 'selulosa');
+        $this->renderTahap4Index($f3, 'all');
     }
 
     /**
-     * Halaman Daftar Tarif & Parameter (Tahap 4 OPTI Lingkungan)
+     * Redirect legacy /tarif-parameter ke Daftar Proposal terpadu
      * Route: GET /tarif-parameter
      */
     public function tarifParameterIndex($f3) {
-        $this->renderTahap4Index($f3, 'lingkungan');
+        $f3->reroute('/proposal');
     }
 
-    private function renderTahap4Index($f3, string $mode) {
+    private function renderTahap4Index($f3, string $mode = 'all') {
         $this->requireAuth();
         $userId = (int)$this->getUserId();
         $userRole = $this->getUserRole();
@@ -5701,7 +5686,7 @@ class OrderController extends Controller {
 
         $isTeknisTahap4 = $isSuperadmin || $isKetuaTim || $isTimKerja || $isPjtLingkungan || $this->isKepalaLabLingkungan();
         if (!$isTeknisTahap4) {
-            $this->setFlashError("Akses Ditolak: Halaman ini hanya untuk Tim Kerja (PIC), Ketua Tim OPTI, atau PJT.");
+            $this->setFlashError("Akses Ditolak: Halaman ini hanya untuk Tim Kerja (PIC) atau Ketua Tim OPTI.");
             $f3->reroute('/order');
             return;
         }
@@ -5731,8 +5716,8 @@ class OrderController extends Controller {
         $sql = "SELECT o.id, o.nomor_permintaan, o.nomor_order, c.nmcustomer AS nama_perusahaan, c.pt_cv, o.judul_kegiatan, 
                        o.jenis_layanan_opti, o.spm_layanan, o.tanggal_masuk, o.status,
                        o.pic_proposal_id, o.pic_proposal_cadangan_id, o.status_proposal_biaya,
-                       COALESCE(NULLIF(o.estimasi_biaya, 0), (SELECT SUM(total_biaya_item) FROM opti_kalkulasi_uji_lingkungan WHERE order_id = o.id), p.estimasi_total_biaya, 0) AS estimasi_total_biaya,
-                       COALESCE(NULLIF(o.estimasi_biaya, 0), (SELECT SUM(total_biaya_item) FROM opti_kalkulasi_uji_lingkungan WHERE order_id = o.id), p.estimasi_total_biaya, 0) AS estimasi_biaya,
+                       COALESCE(NULLIF(p.estimasi_total_biaya, 0), NULLIF(o.estimasi_biaya, 0), (SELECT SUM(total_biaya_item) FROM opti_kalkulasi_uji_lingkungan WHERE order_id = o.id), 0) AS estimasi_total_biaya,
+                       COALESCE(NULLIF(p.estimasi_total_biaya, 0), NULLIF(o.estimasi_biaya, 0), (SELECT SUM(total_biaya_item) FROM opti_kalkulasi_uji_lingkungan WHERE order_id = o.id), 0) AS estimasi_biaya,
                        p.id AS proposal_id, p.judul_proposal, p.durasi_kegiatan, 
                        p.file_proposal, p.status_proposal, 
                        p.catatan_revisi, p.disetujui_ketua_at,
@@ -5744,28 +5729,27 @@ class OrderController extends Controller {
                 LEFT JOIN tb_arsipuser u ON o.pic_proposal_id = u.id_user
                 LEFT JOIN tb_arsipuser u_cadangan ON o.pic_proposal_cadangan_id = u_cadangan.id_user
                 WHERE 1=1 
-                  AND o.jenis_layanan_opti = ?
+                  AND o.jenis_layanan_opti IN ('selulosa', 'lingkungan')
                   AND (o.status_tinjauan = 'layak' OR o.id IN (SELECT order_id FROM opti_tinjauan_kelayakan WHERE is_draft = 0 AND keputusan = 'dapat_dilaksanakan'))
                   AND o.status NOT IN ('batal', 'ditolak', 'draft_disimpan', 'permintaan_masuk', 'draft') ";
         
-        $params = [$mode];
+        $params = [];
+        if (in_array($mode, ['selulosa', 'lingkungan'], true)) {
+            $sql .= " AND o.jenis_layanan_opti = ? ";
+            $params[] = $mode;
+        }
 
         // Scope Hak Akses Khusus:
-        if ($isTimKerja && !$isSuperadmin) {
+        if (($isTimKerja || $isPjtLingkungan) && !$isSuperadmin) {
             $sql .= " AND (o.pic_proposal_id = ? OR o.pic_proposal_cadangan_id = ?) ";
             $params[] = $userId;
             $params[] = $userId;
-        } elseif ($mode === 'lingkungan' && ($isPjtLingkungan || $isKetuaTim || $isSuperadmin)) {
-            // Di Lingkungan: Ketua Tim Lingkungan, PJT Lingkungan, dan Superadmin dapat melihat semua order Tahap 4 (termasuk yang belum ditunjuk PIC)
-        } elseif ($isKetuaTim && !$isSuperadmin) {
-            $layanan = $_SESSION['jenis_layanan_opti'] ?? '';
-            if ($layanan) {
+        } elseif (($isKetuaTim || $this->isKepalaLabLingkungan()) && !$isSuperadmin) {
+            $layanan = $this->isKepalaLabLingkungan() ? 'lingkungan' : strtolower(trim((string)($_SESSION['jenis_layanan_opti'] ?? '')));
+            if (in_array($layanan, ['selulosa', 'lingkungan'], true)) {
                 $sql .= " AND o.jenis_layanan_opti = ? ";
                 $params[] = $layanan;
             }
-            $sql .= " AND (o.pic_proposal_id IS NOT NULL OR o.pic_proposal_cadangan_id IS NOT NULL) ";
-        } else {
-            $sql .= " AND (o.pic_proposal_id IS NOT NULL OR o.pic_proposal_cadangan_id IS NOT NULL) ";
         }
 
         // Filter Tahun
@@ -5807,12 +5791,10 @@ class OrderController extends Controller {
 
             $stPropItem  = (string)($pItem['status_proposal'] ?? '');
             $stBiayaItem = (string)($pItem['status_proposal_biaya'] ?? '');
-            $isLingItem  = (($pItem['jenis_layanan_opti'] ?? '') === 'lingkungan');
-            $isAccItem   = $isLingItem
-                ? in_array($stBiayaItem, ['siap_penawaran', 'disetujui'], true)
-                : (in_array($stPropItem, ['disetujui', 'disetujui_ketua', 'disetujui_pimpinan'], true) || in_array($stBiayaItem, ['siap_penawaran', 'disetujui'], true));
-            $isReviewItem = !$isAccItem && ($isLingItem ? in_array($stBiayaItem, ['menunggu_pjt', 'menunggu_approval'], true) : ($stPropItem === 'diajukan' || $stBiayaItem === 'menunggu_approval'));
-            $isRevisiItem = !$isAccItem && !$isReviewItem && ($isLingItem ? ($stBiayaItem === 'perlu_revisi') : ($stPropItem === 'ditolak' || $stBiayaItem === 'perlu_revisi'));
+            $isAccItem   = in_array($stPropItem, ['disetujui', 'disetujui_ketua', 'disetujui_pimpinan'], true)
+                || in_array($stBiayaItem, ['siap_penawaran', 'disetujui'], true);
+            $isReviewItem = !$isAccItem && ($stPropItem === 'diajukan' || in_array($stBiayaItem, ['menunggu_approval', 'menunggu_pjt'], true));
+            $isRevisiItem = !$isAccItem && !$isReviewItem && (in_array($stPropItem, ['ditolak', 'revisi', 'minta_revisi'], true) || $stBiayaItem === 'perlu_revisi');
             $isDraftItem  = !$isAccItem && !$isReviewItem && !$isRevisiItem;
             $isAssignedPic = ($userId > 0 && ((int)($pItem['pic_proposal_id'] ?? 0) === $userId || (int)($pItem['pic_proposal_cadangan_id'] ?? 0) === $userId));
 
@@ -5820,15 +5802,13 @@ class OrderController extends Controller {
             if (!$isAccItem) {
                 if ($isSuperadmin) {
                     $isTaskRow = true;
-                } elseif ($isTimKerja) {
+                } elseif ($isTimKerja || $isPjtLingkungan) {
                     $isTaskRow = ($isDraftItem || $isRevisiItem) && $isAssignedPic;
-                } elseif ($isPjtLingkungan) {
-                    $isTaskRow = $isLingItem && ($stBiayaItem === 'menunggu_pjt' || ($isAssignedPic && ($isDraftItem || $isRevisiItem)));
                 } elseif ($isKetuaTim || $this->isKepalaLabLingkungan()) {
                     if ($this->isKetuaTimForOrder($pItem)) {
-                        $isTaskRow = ($isLingItem ? ($stBiayaItem === 'menunggu_approval') : $isReviewItem)
+                        $isTaskRow = $isReviewItem
                             || ($isAssignedPic && ($isDraftItem || $isRevisiItem))
-                            || ($isLingItem && empty($pItem['pic_proposal_id']) && ($isDraftItem || $isRevisiItem));
+                            || (empty($pItem['pic_proposal_id']) && ($isDraftItem || $isRevisiItem));
                     }
                 }
             }
@@ -5845,28 +5825,15 @@ class OrderController extends Controller {
         foreach ($allProposals as $item) {
             $stProp = $item['status_proposal'] ?? '';
             $stBiaya = $item['status_proposal_biaya'] ?? '';
-            $isLing = (($item['jenis_layanan_opti'] ?? '') === 'lingkungan');
 
-            if ($isLing) {
-                if ($stBiaya === 'siap_penawaran') {
-                    $statDisetujui++;
-                } elseif (in_array($stBiaya, ['menunggu_pjt', 'menunggu_approval'], true)) {
-                    $statDiajukan++;
-                } elseif ($stBiaya === 'perlu_revisi') {
-                    $statDitolak++;
-                } else {
-                    $statDraft++;
-                }
+            if (in_array($stProp, ['disetujui', 'disetujui_ketua', 'disetujui_pimpinan'], true) || in_array($stBiaya, ['siap_penawaran', 'disetujui'], true)) {
+                $statDisetujui++;
+            } elseif ($stProp === 'diajukan' || in_array($stBiaya, ['menunggu_approval', 'menunggu_pjt'], true)) {
+                $statDiajukan++;
+            } elseif (in_array($stProp, ['ditolak', 'revisi', 'minta_revisi'], true) || $stBiaya === 'perlu_revisi') {
+                $statDitolak++;
             } else {
-                if ($stProp === 'diajukan' || $stBiaya === 'menunggu_approval') {
-                    $statDiajukan++;
-                } elseif (in_array($stProp, ['disetujui', 'disetujui_ketua', 'disetujui_pimpinan']) || $stBiaya === 'siap_penawaran') {
-                    $statDisetujui++;
-                } elseif ($stProp === 'ditolak' || $stBiaya === 'perlu_revisi') {
-                    $statDitolak++;
-                } else {
-                    $statDraft++;
-                }
+                $statDraft++;
             }
         }
 
@@ -5877,32 +5844,18 @@ class OrderController extends Controller {
             $listProposal = array_values(array_filter($allProposals, function($item) use ($filterStatus) {
                 $stProp = $item['status_proposal'] ?? '';
                 $stBiaya = $item['status_proposal_biaya'] ?? '';
-                $isLing = (($item['jenis_layanan_opti'] ?? '') === 'lingkungan');
+                $isAcc = in_array($stProp, ['disetujui', 'disetujui_ketua', 'disetujui_pimpinan'], true) || in_array($stBiaya, ['siap_penawaran', 'disetujui'], true);
+                $isRev = !$isAcc && ($stProp === 'diajukan' || in_array($stBiaya, ['menunggu_approval', 'menunggu_pjt'], true));
+                $isRej = !$isAcc && !$isRev && (in_array($stProp, ['ditolak', 'revisi', 'minta_revisi'], true) || $stBiaya === 'perlu_revisi');
 
                 if ($filterStatus === 'draft' || $filterStatus === 'draft_disimpan') {
-                    if ($isLing) {
-                        return in_array($stBiaya, ['draft', 'draft_disimpan', '']) || $stBiaya === null;
-                    } else {
-                        return in_array($stProp, ['draft', 'draft_disimpan', '']) || $stProp === null;
-                    }
+                    return !$isAcc && !$isRev && !$isRej;
                 } elseif ($filterStatus === 'diajukan') {
-                    if ($isLing) {
-                        return in_array($stBiaya, ['menunggu_pjt', 'menunggu_approval'], true);
-                    } else {
-                        return $stProp === 'diajukan' || $stBiaya === 'menunggu_approval';
-                    }
+                    return $isRev;
                 } elseif ($filterStatus === 'disetujui') {
-                    if ($isLing) {
-                        return $stBiaya === 'siap_penawaran';
-                    } else {
-                        return in_array($stProp, ['disetujui', 'disetujui_ketua', 'disetujui_pimpinan']) || $stBiaya === 'siap_penawaran';
-                    }
+                    return $isAcc;
                 } elseif ($filterStatus === 'ditolak') {
-                    if ($isLing) {
-                        return $stBiaya === 'perlu_revisi';
-                    } else {
-                        return $stProp === 'ditolak' || $stBiaya === 'perlu_revisi';
-                    }
+                    return $isRej;
                 }
                 return true;
             }));
@@ -5921,16 +5874,15 @@ class OrderController extends Controller {
         $f3->set('daftar_tahun', $daftarTahun);
         $f3->set('daftar_bulan', $daftarBulan);
         $f3->set('is_tim_kerja', $isTimKerja);
-        $isLingMode = ($mode === 'lingkungan');
-        $f3->set('tahap4_mode', $mode);
-        $f3->set('route_base', $isLingMode ? '/tarif-parameter' : '/proposal');
-        $f3->set('page_heading', $isLingMode ? 'Daftar Tarif & Parameter' : 'Daftar Proposal');
-        $f3->set('page_icon', $isLingMode ? 'bi-calculator' : 'bi-journal-code');
+        $f3->set('tahap4_mode', 'all');
+        $f3->set('route_base', '/proposal');
+        $f3->set('page_heading', 'Daftar Proposal');
+        $f3->set('page_icon', 'bi-journal-code');
 
         $this->render(
             'order/proposal_index.html',
-            $isLingMode ? 'Daftar Tarif & Parameter' : 'Daftar Proposal',
-            $isLingMode ? 'tarif-parameter' : 'proposal'
+            'Daftar Proposal',
+            'proposal'
         );
     }
 
@@ -5947,12 +5899,6 @@ class OrderController extends Controller {
         if (!$order) {
             $this->setFlashError("Order Layanan #{$id} tidak ditemukan.");
             $f3->reroute('/order');
-            return;
-        }
-
-        // Jika order adalah OPTI Lingkungan, arahkan ke modul Tarif & Parameter
-        if (($order['jenis_layanan_opti'] ?? '') === 'lingkungan') {
-            $f3->reroute("/order/{$id}/biaya-lingkungan");
             return;
         }
 
@@ -5985,7 +5931,7 @@ class OrderController extends Controller {
         $efektifLayananTimKerja = ($userDivisi !== '') ? $userDivisi : strtolower(trim((string)$userLayanan));
         $isTimKerjaLayanan = ($this->isTimKerja() && ($efektifLayananTimKerja === strtolower((string)($order['jenis_layanan_opti'] ?? '')) || $efektifLayananTimKerja === 'semua'));
         $isKetuaTimDivisi = $this->isKetuaTimForOrder($order);
-        $isKetuaSelulosa = ($isKetuaTimDivisi && (($order['jenis_layanan_opti'] ?? '') === 'selulosa'));
+        $isKetuaSelulosa = $isKetuaTimDivisi;
 
         // Cek apakah proposal sedang dalam status/kondisi REVISI (tidak dianggap revisi jika sudah diajukan ulang / disetujui)
         $stPropDetail = (string)($proposal['status_proposal'] ?? '');
@@ -6057,9 +6003,8 @@ class OrderController extends Controller {
             $canEdit = true;
         }
 
-        // Kunci input proposal jika PIC Proposal belum dipilih / ditetapkan (OPTI Selulosa)
-        $isOrderSelulosaProposal = (($order['jenis_layanan_opti'] ?? '') === 'selulosa');
-        if ($isOrderSelulosaProposal && empty($order['pic_proposal_id']) && !$proposalDisetujui) {
+        // Kunci input proposal jika PIC Proposal belum dipilih / ditetapkan (OPTI Selulosa & Lingkungan)
+        if (in_array($order['jenis_layanan_opti'] ?? '', ['selulosa', 'lingkungan'], true) && empty($order['pic_proposal_id']) && !$proposalDisetujui) {
             $canEdit = false;
             $lockMessage = "PIC Peneliti / Penyusun Proposal belum ditentukan. Silakan tetapkan PIC Proposal terlebih dahulu agar pengisian proposal dapat dilakukan.";
         }
@@ -6081,48 +6026,17 @@ class OrderController extends Controller {
             } catch (\Exception $e) {}
         }
 
-        // Parse durasi kegiatan / SPM layanan secara dinamis dan akurat
-        $isOrderSelulosa = (strtolower(trim((string)($order['jenis_layanan_opti'] ?? ''))) === 'selulosa');
-        if ($isOrderSelulosa) {
-            $durasiStr = $proposal['durasi_kegiatan'] ?? '';
-            if (!empty($durasiStr) && preg_match('/^(\d+)/', trim($durasiStr), $matches)) {
-                $durasiNilai = (int)$matches[1];
-                $durasiSatuan = (stripos($durasiStr, 'bulan') !== false) ? 'Bulan' : 'Hari Kerja';
-                $durasiHari = $durasiNilai;
-            } else {
-                // Default estimasi kerja untuk proposal OPTI Selulosa adalah KOSONG / 0
-                $durasiNilai = 0;
-                $durasiSatuan = 'Hari Kerja';
-                $durasiHari = '';
-            }
-        } else {
-            $durasiNilai = !empty($order['durasi_total_nilai']) ? (int)$order['durasi_total_nilai'] : (!empty($order['spm_durasi_nilai']) ? (int)$order['spm_durasi_nilai'] : (!empty($order['durasi_hari_kerja']) ? (int)$order['durasi_hari_kerja'] : 0));
-            $durasiSatuan = !empty($order['durasi_satuan_efektif']) ? $order['durasi_satuan_efektif'] : (!empty($order['spm_durasi_satuan']) ? $order['spm_durasi_satuan'] : 'Bulan');
-
-            if (!empty($kalkulasiLingkungan) && $durasiNilai <= 0) {
-                $maxBulan = 0;
-                foreach ($kalkulasiLingkungan as $kIt) {
-                    $b = (int)($kIt['durasi_bulan'] ?? ($kIt['durasi_nilai'] ?? 0));
-                    if ($b > $maxBulan) $maxBulan = $b;
-                }
-                if ($maxBulan > 0) {
-                    $durasiNilai = $maxBulan;
-                    $durasiSatuan = 'Bulan';
-                }
-            }
-
-            if ($durasiNilai <= 0 && !empty($order['spm_layanan'])) {
-                if (preg_match('/(\d+)\s*(bulan|hari)/i', $order['spm_layanan'], $m)) {
-                    $durasiNilai = (int)$m[1];
-                    $durasiSatuan = (stripos($m[2], 'bulan') !== false) ? 'Bulan' : 'Hari Kerja';
-                }
-            }
-
-            if ($durasiNilai <= 0) {
-                $durasiNilai = 1;
-            }
-
+        // Parse durasi kegiatan / SPM layanan secara dinamis dan akurat (terpadu untuk Selulosa & Lingkungan)
+        $durasiStr = $proposal['durasi_kegiatan'] ?? '';
+        if (!empty($durasiStr) && preg_match('/^(\d+)/', trim($durasiStr), $matches)) {
+            $durasiNilai = (int)$matches[1];
+            $durasiSatuan = (stripos($durasiStr, 'bulan') !== false) ? 'Bulan' : 'Hari Kerja';
             $durasiHari = $durasiNilai;
+        } else {
+            // Default estimasi kerja untuk proposal teknis baru adalah KOSONG / 0
+            $durasiNilai = 0;
+            $durasiSatuan = 'Hari Kerja';
+            $durasiHari = '';
         }
 
         // Ambil jejak audit & riwayat aktivitas khusus proposal teknis (Pengerjaan, Revisian, dan ACC antara Ka Tim OPTI & PIC)
@@ -6152,6 +6066,7 @@ class OrderController extends Controller {
         $f3->set('can_review', $canReview);
         $f3->set('is_revisi', $isRevisi);
         $f3->set('is_ketua_selulosa', $isKetuaSelulosa);
+        $f3->set('is_ketua_tim_order', $isKetuaTimDivisi);
         $f3->set('is_katim_is_pic', ($isKetuaTimDivisi && $isPic));
         $f3->set('lock_message', $lockMessage);
         $f3->set('is_proposal_approved', $proposalDisetujui);
@@ -6207,12 +6122,6 @@ class OrderController extends Controller {
             return;
         }
 
-        if (($order['jenis_layanan_opti'] ?? '') === 'lingkungan') {
-            $this->setFlashError("Akses Ditolak: Order OPTI Lingkungan diproses melalui modul Tarif & Parameter Lingkungan, bukan Proposal Teknis Selulosa.");
-            $f3->reroute("/order/{$id}/biaya-lingkungan");
-            return;
-        }
-
         if ($this->blockIfOrderTerminated($order, $f3, "/order/{$id}")) {
             return;
         }
@@ -6232,8 +6141,9 @@ class OrderController extends Controller {
         $isPic = ($userId > 0 && ((int)($order['pic_proposal_id'] ?? 0) === $userId || (int)($order['pic_proposal_cadangan_id'] ?? 0) === $userId));
         $isSuperadmin = $this->isSuperadmin();
         $isKetuaTimDivisi = $this->isKetuaTimForOrder($order);
-        $isSelulosa = (($order['jenis_layanan_opti'] ?? '') === 'selulosa');
-        $isKetuaSelulosa = ($isKetuaTimDivisi && $isSelulosa);
+        $isLingkungan = (($order['jenis_layanan_opti'] ?? '') === 'lingkungan');
+        $divisiOptiLabel = $isLingkungan ? 'OPTI Lingkungan' : 'OPTI Selulosa';
+        $isKetuaSelulosa = $isKetuaTimDivisi;
 
         $existing = $orderModel->getProposalRiset($id);
         $stPropSimpan = (string)($existing['status_proposal'] ?? '');
@@ -6259,7 +6169,7 @@ class OrderController extends Controller {
         if ($hasPicAssigned) {
             $hasRoleAccess = ($isPic || $isKetuaTimDivisi);
         } else {
-            $hasRoleAccess = ($isKetuaTimDivisi || ($isTimKerjaLayanan && !$isSelulosa));
+            $hasRoleAccess = $isKetuaTimDivisi;
         }
         
         if (!$hasRoleAccess) {
@@ -6275,6 +6185,11 @@ class OrderController extends Controller {
             in_array($order['status_proposal_biaya'] ?? '', ['siap_penawaran', 'disetujui'])
         );
         $actionType = $f3->get('POST.action_type') ?? 'draft'; // 'draft', 'simpan_katim', 'simpan_dan_approve', atau 'ajukan'
+
+        // Jika Ketua Tim divisi adalah PIC yang mengerjakan proposal, ajuan langsung diteruskan ke Tahap 5 (tidak dikirim ke diri sendiri)
+        if ($actionType === 'ajukan' && $isKetuaTimDivisi && $isPic) {
+            $actionType = 'simpan_dan_approve';
+        }
 
         if ($actionType === 'simpan_dan_approve' && !$isKetuaTimDivisi) {
             $this->setFlashError("Akses Ditolak: Hanya Ketua Tim OPTI divisi terkait atau Superadmin yang berwenang menyetujui proposal.");
@@ -6301,8 +6216,8 @@ class OrderController extends Controller {
             $actionType = 'simpan_katim';
         }
 
-        // Validasi: Jika Selulosa dan belum ada PIC Proposal, tidak boleh simpan proposal
-        if ($isSelulosa && empty($order['pic_proposal_id'])) {
+        // Validasi: Jika belum ada PIC Proposal, tidak boleh simpan proposal (berlaku untuk Selulosa & Lingkungan)
+        if (empty($order['pic_proposal_id'])) {
             $this->setFlashError("Gagal: PIC Peneliti belum ditentukan. Silakan pilih dan tetapkan PIC Proposal terlebih dahulu.");
             $f3->reroute($redirectUrl);
             return;
@@ -6360,25 +6275,16 @@ class OrderController extends Controller {
 
             $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
 
-            // KHUSUS PROPOSAL SELULOSA: WAJIB WORD (.DOC / .DOCX) & DILARANG PDF
-            if ($isSelulosa) {
-                if ($ext === 'pdf') {
-                    $this->setFlashError('Gagal: Untuk proposal OPTI Selulosa, dokumen WAJIB berformat Word (.doc / .docx) dan TIDAK DIPERBOLEHKAN menggunakan format PDF.');
-                    $f3->reroute($redirectUrl);
-                    return;
-                }
-                if (!in_array($ext, ['doc', 'docx'])) {
-                    $this->setFlashError('Gagal: Format file tidak didukung. Dokumen proposal OPTI Selulosa WAJIB berformat Word (.doc / .docx).');
-                    $f3->reroute($redirectUrl);
-                    return;
-                }
-            } else {
-                $allowed = ['pdf', 'doc', 'docx', 'xls', 'xlsx'];
-                if (!in_array($ext, $allowed)) {
-                    $this->setFlashError('Format file tidak didukung. Harap upload format PDF, Word (DOC/DOCX), atau Excel (XLS/XLSX).');
-                    $f3->reroute($redirectUrl);
-                    return;
-                }
+            // WAJIB WORD (.DOC / .DOCX) & DILARANG PDF untuk seluruh proposal teknis OPTI (Selulosa & Lingkungan)
+            if ($ext === 'pdf') {
+                $this->setFlashError("Gagal: Untuk proposal {$divisiOptiLabel}, dokumen WAJIB berformat Word (.doc / .docx) dan TIDAK DIPERBOLEHKAN menggunakan format PDF.");
+                $f3->reroute($redirectUrl);
+                return;
+            }
+            if (!in_array($ext, ['doc', 'docx'])) {
+                $this->setFlashError("Gagal: Format file tidak didukung. Dokumen proposal {$divisiOptiLabel} WAJIB berformat Word (.doc / .docx).");
+                $f3->reroute($redirectUrl);
+                return;
             }
 
             $uploadDir = 'public/uploads/proposals/';
@@ -6412,17 +6318,15 @@ class OrderController extends Controller {
                 $f3->reroute($redirectUrl);
                 return;
             }
-            if ($isSelulosa) {
-                if ($estimasiBiaya <= 0) {
-                    $this->setFlashError("Gagal: Estimasi total biaya/anggaran wajib diisi dan harus lebih dari Rp 0 sebelum proposal dapat diajukan/disetujui.");
-                    $f3->reroute($redirectUrl);
-                    return;
-                }
-                if (empty($ruangLingkup)) {
-                    $this->setFlashError("Gagal: Ruang lingkup riset/kegiatan wajib diisi sebelum proposal dapat diajukan/disetujui.");
-                    $f3->reroute($redirectUrl);
-                    return;
-                }
+            if ($estimasiBiaya <= 0) {
+                $this->setFlashError("Gagal: Estimasi total biaya/anggaran wajib diisi dan harus lebih dari Rp 0 sebelum proposal dapat diajukan/disetujui.");
+                $f3->reroute($redirectUrl);
+                return;
+            }
+            if (empty($ruangLingkup)) {
+                $this->setFlashError("Gagal: Ruang lingkup kegiatan wajib diisi sebelum proposal dapat diajukan/disetujui.");
+                $f3->reroute($redirectUrl);
+                return;
             }
         }
 
@@ -6548,21 +6452,21 @@ class OrderController extends Controller {
 
             // Audit Trail Activity Log
             if ($actionType === 'simpan_dan_approve') {
-                $this->logActivity($id, 'proposal', 'setujui_proposal', "Ketua Tim OPTI Selulosa memperbarui revisi proposal teknis dan menyetujui (Approved)");
-                \StageAudit::recordDisetujui($this->db, $id, 4, $userId, $userNama, 'Ketua Tim OPTI Selulosa');
+                $this->logActivity($id, 'proposal', 'setujui_proposal', "Ketua Tim {$divisiOptiLabel} memperbarui revisi proposal teknis dan menyetujui (Approved)");
+                \StageAudit::recordDisetujui($this->db, $id, 4, $userId, $userNama, "Ketua Tim {$divisiOptiLabel}");
             } elseif ($actionType === 'ajukan') {
-                $this->logActivity($id, 'proposal', 'ajukan_ke_ketua', "Pengajuan proposal teknis ke Ka. Tim OPTI");
+                $this->logActivity($id, 'proposal', 'ajukan_ke_ketua', "Pengajuan proposal teknis ke Ka. Tim {$divisiOptiLabel}");
                 \StageAudit::recordKirim(
                     $this->db,
                     $id,
                     4,
-                    'Proposal Teknis / Parameter Tarif',
+                    'Proposal Teknis',
                     $userId,
                     $userNama,
                     'PIC Proposal'
                 );
             } else {
-                $actorLabel = $isKetuaSelulosa ? "Ketua Tim OPTI Selulosa" : "PIC Peneliti";
+                $actorLabel = $isKetuaSelulosa ? "Ketua Tim {$divisiOptiLabel}" : "PIC Peneliti";
                 if ($proposalDisetujui || $actionType === 'simpan_katim') {
                     $this->logActivity($id, 'proposal', 'simpan_proposal', "{$actorLabel} memperbarui data proposal teknis (Status: Disetujui)");
                 } else {
@@ -6589,7 +6493,7 @@ class OrderController extends Controller {
                     ]);
                 } catch (\Exception $eNotif) {}
 
-                $this->setFlashSuccess("Dokumen proposal teknis berhasil diperbarui dan <strong>langsung disetujui (Approved)</strong> oleh Ketua Tim OPTI Selulosa. Tim Mitra kini dapat menerbitkan Surat Penawaran resmi.");
+                $this->setFlashSuccess("Dokumen proposal teknis berhasil diperbarui dan <strong>langsung disetujui (Approved)</strong> oleh Ketua Tim {$divisiOptiLabel}. Tim Mitra kini dapat menerbitkan Surat Penawaran resmi.");
                 $f3->reroute("/order/{$id}");
                 return;
             } elseif ($actionType === 'ajukan') {
@@ -6609,14 +6513,14 @@ class OrderController extends Controller {
                     ]);
                 } catch (\Exception $eNotif) {}
 
-                $this->setFlashSuccess("Dokumen proposal teknis berhasil disimpan dan <strong>diajukan ke Ketua Tim OPTI</strong> oleh <strong>{$userNama}</strong> pada " . date('d M Y H:i') . " WIB.");
+                $this->setFlashSuccess("Dokumen proposal teknis berhasil disimpan dan <strong>diajukan ke Ketua Tim {$divisiOptiLabel}</strong> oleh <strong>{$userNama}</strong> pada " . date('d M Y H:i') . " WIB.");
             } else {
                 if ($proposalDisetujui) {
                     $this->setFlashSuccess("Perubahan dokumen proposal teknis berhasil disimpan. Status tetap: <strong>Disetujui Ka. Tim (Siap Penawaran)</strong>.");
                 } elseif ($actionType === 'simpan_katim') {
                     $this->setFlashSuccess("Perubahan dokumen proposal teknis berhasil disimpan.");
                 } else {
-                    $successMsg = $isKetuaSelulosa ? "Perubahan draf/revisi proposal teknis berhasil disimpan oleh Ketua Tim OPTI Selulosa." : "Draf dokumen proposal teknis berhasil disimpan (Status: <strong>Draft Disimpan</strong>).";
+                    $successMsg = $isKetuaSelulosa ? "Perubahan draf/revisi proposal teknis berhasil disimpan oleh Ketua Tim {$divisiOptiLabel}." : "Draf dokumen proposal teknis berhasil disimpan (Status: <strong>Draft Disimpan</strong>).";
                     $this->setFlashSuccess($successMsg);
                 }
             }
@@ -6681,13 +6585,14 @@ class OrderController extends Controller {
         }
 
         $isSelulosa = (($order['jenis_layanan_opti'] ?? '') === 'selulosa');
+        $divisiOptiLabel = $isSelulosa ? 'OPTI Selulosa' : 'OPTI Lingkungan';
 
         if ($this->blockIfOrderTerminated($order, $f3, $redirectUrl)) {
             return;
         }
 
-        if ($isSelulosa && empty($order['pic_proposal_id'])) {
-            $this->setFlashError("Gagal: PIC Peneliti belum ditentukan. Ketua Tim OPTI Selulosa wajib menunjuk PIC Proposal terlebih dahulu.");
+        if (empty($order['pic_proposal_id'])) {
+            $this->setFlashError("Gagal: PIC Peneliti belum ditentukan. Ketua Tim {$divisiOptiLabel} wajib menunjuk PIC Proposal terlebih dahulu.");
             $f3->reroute($redirectUrl);
             return;
         }
@@ -6705,15 +6610,10 @@ class OrderController extends Controller {
                 $stBiayaUpload === 'perlu_revisi' ||
                 ($stBiayaUpload === 'draft' && !empty($existing['direvisi_at']))
             );
-        if ($isSelulosa) {
-            $proposalDisetujui = (
-                ($hasProposalFile && in_array($existing['status_proposal'] ?? '', ['disetujui', 'disetujui_ketua', 'disetujui_pimpinan'])) ||
-                ($hasProposalFile && in_array($order['status_proposal_biaya'] ?? '', ['siap_penawaran', 'disetujui']))
-            );
-        } else {
-            // Lingkungan: Proposal teknis pasca bayar terkunci jika sudah di-ACC Ketua Tim
-            $proposalDisetujui = ($hasProposalFile && in_array($existing['status_proposal'] ?? '', ['disetujui', 'disetujui_ketua', 'disetujui_pimpinan']));
-        }
+        $proposalDisetujui = (
+            ($hasProposalFile && in_array($existing['status_proposal'] ?? '', ['disetujui', 'disetujui_ketua', 'disetujui_pimpinan'])) ||
+            ($hasProposalFile && in_array($order['status_proposal_biaya'] ?? '', ['siap_penawaran', 'disetujui']))
+        );
         $isProposalDiajukan = ($hasProposalFile && !$isRevisi && ($existing['status_proposal'] ?? '') === 'diajukan');
         if (($proposalDisetujui || ($isProposalDiajukan && !$isKetuaTimDivisi) || $this->isOrderDealOrSelesai($order)) && !$this->canEditSubmittedData(true, $id)) {
             $this->setFlashError("Akses Ditolak: Dokumen proposal telah diajukan/disetujui atau order berstatus DEAL/Selesai dan terkunci. Hubungi Superadmin untuk membuka izin edit.");
@@ -6763,25 +6663,16 @@ class OrderController extends Controller {
 
         $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
 
-        // KHUSUS PROPOSAL SELULOSA: WAJIB WORD (.DOC / .DOCX) & DILARANG PDF
-        if ($isSelulosa) {
-            if ($ext === 'pdf') {
-                $this->setFlashError('Gagal: Dokumen proposal OPTI Selulosa WAJIB berformat Word (.doc / .docx) dan TIDAK DIPERBOLEHKAN menggunakan format PDF.');
-                $f3->reroute($redirectUrl);
-                return;
-            }
-            if (!in_array($ext, ['doc', 'docx'])) {
-                $this->setFlashError('Gagal: Format file tidak didukung. Dokumen proposal OPTI Selulosa WAJIB berformat Word (.doc / .docx).');
-                $f3->reroute($redirectUrl);
-                return;
-            }
-        } else {
-            $allowed = ['pdf', 'doc', 'docx', 'xls', 'xlsx'];
-            if (!in_array($ext, $allowed)) {
-                $this->setFlashError('Format file tidak didukung. Harap upload format PDF, Word (DOC/DOCX), atau Excel (XLS/XLSX).');
-                $f3->reroute($redirectUrl);
-                return;
-            }
+        // WAJIB WORD (.DOC / .DOCX) & DILARANG PDF untuk seluruh proposal teknis OPTI (Selulosa & Lingkungan)
+        if ($ext === 'pdf') {
+            $this->setFlashError("Gagal: Dokumen proposal {$divisiOptiLabel} WAJIB berformat Word (.doc / .docx) dan TIDAK DIPERBOLEHKAN menggunakan format PDF.");
+            $f3->reroute($redirectUrl);
+            return;
+        }
+        if (!in_array($ext, ['doc', 'docx'])) {
+            $this->setFlashError("Gagal: Format file tidak didukung. Dokumen proposal {$divisiOptiLabel} WAJIB berformat Word (.doc / .docx).");
+            $f3->reroute($redirectUrl);
+            return;
         }
 
         $targetDir = 'public/uploads/proposals';
@@ -6795,25 +6686,22 @@ class OrderController extends Controller {
         $fullDest = $baseDir . '/' . $dest;
 
         if (move_uploaded_file($file['tmp_name'], $fullDest)) {
-            $initialStatus = (!$isSelulosa) ? 'diajukan' : 'draft';
             if ($existing) {
                 $this->db->exec(
-                    "UPDATE opti_proposal_riset SET file_proposal = ?, status_proposal = IF(? = 'selulosa', status_proposal, 'diajukan'), updated_at = NOW(), updated_by = ? WHERE order_id = ?",
-                    array(1 => $dest, 2 => $order['jenis_layanan_opti'], 3 => $userId, 4 => $id)
+                    "UPDATE opti_proposal_riset SET file_proposal = ?, updated_at = NOW(), updated_by = ? WHERE order_id = ?",
+                    array(1 => $dest, 2 => $userId, 3 => $id)
                 );
             } else {
                 $this->db->exec(
-                    "INSERT INTO opti_proposal_riset (order_id, pic_penyusun_id, spesialisasi, file_proposal, status_proposal, updated_by) VALUES (?, ?, ?, ?, ?, ?)",
-                    array(1 => $id, 2 => $order['pic_proposal_id'] ?: $userId, 3 => $order['jenis_layanan_opti'], 4 => $dest, 5 => $initialStatus, 6 => $userId)
+                    "INSERT INTO opti_proposal_riset (order_id, pic_penyusun_id, spesialisasi, file_proposal, status_proposal, updated_by) VALUES (?, ?, ?, ?, 'draft', ?)",
+                    array(1 => $id, 2 => $order['pic_proposal_id'] ?: $userId, 3 => $order['jenis_layanan_opti'], 4 => $dest, 5 => $userId)
                 );
             }
-            if ($isSelulosa) {
-                // Sinkronkan hanya ke draf surat penawaran yang masih aktif (jangan timpa riwayat SP terbit/DEAL/batal)
-                $this->db->exec(
-                    "UPDATE tb_surat_penawaran SET file_lampiran_user = ?, updated_at = NOW() WHERE order_id = ? AND status = 'draft' AND COALESCE(status_respon_klien, '') NOT IN ('deal', 'batal')",
-                    array(1 => $dest, 2 => $id)
-                );
-            }
+            // Sinkronkan hanya ke draf surat penawaran yang masih aktif (jangan timpa riwayat SP terbit/DEAL/batal)
+            $this->db->exec(
+                "UPDATE tb_surat_penawaran SET file_lampiran_user = ?, updated_at = NOW() WHERE order_id = ? AND status = 'draft' AND COALESCE(status_respon_klien, '') NOT IN ('deal', 'batal')",
+                array(1 => $dest, 2 => $id)
+            );
             $this->logActivity($id, 'proposal', 'upload_file', "Unggah berkas proposal ({$filename})");
             $this->setFlashSuccess('Berkas dokumen proposal berhasil diunggah!');
         } else {
@@ -6841,12 +6729,6 @@ class OrderController extends Controller {
 
         $redirect = $f3->get('POST.redirect');
         $redirectUrl = ($redirect === 'detail') ? "/order/{$id}" : "/order/{$id}/proposal";
-
-        if (($order['jenis_layanan_opti'] ?? '') === 'lingkungan') {
-            $this->setFlashError("Akses Ditolak: Order OPTI Lingkungan diajukan melalui modul Tarif & Parameter Lingkungan, bukan Proposal Teknis Selulosa.");
-            $f3->reroute("/order/{$id}/biaya-lingkungan");
-            return;
-        }
 
         if ($this->blockIfOrderTerminated($order, $f3, "/order/{$id}")) {
             return;
@@ -6899,17 +6781,15 @@ class OrderController extends Controller {
             return;
         }
 
-        // Khusus OPTI Selulosa: Wajib input rincian & upload file dokumen proposal serta durasi kegiatan
+        // Wajib input rincian & upload file dokumen proposal serta durasi kegiatan (berlaku untuk Selulosa & Lingkungan)
         $durasiKirim = 0;
         if (!empty($proposal['durasi_kegiatan']) && preg_match('/^(\d+)/', trim((string)$proposal['durasi_kegiatan']), $mDur)) {
             $durasiKirim = (int)$mDur[1];
         }
-        if (($order['jenis_layanan_opti'] ?? '') === 'selulosa') {
-            if (empty($proposal) || empty($proposal['file_proposal']) || (float)($proposal['estimasi_total_biaya'] ?? 0) <= 0 || empty(trim($proposal['ruang_lingkup'] ?? '')) || $durasiKirim <= 0) {
-                $this->setFlashError("Gagal: Untuk OPTI Selulosa, Anda harus mengisi data proposal (ruang lingkup, estimasi biaya, & durasi kerja) dan mengunggah dokumen proposal sebelum dapat mengajukan ke Ketua Tim.");
-                $f3->reroute($redirectUrl);
-                return;
-            }
+        if (empty($proposal) || empty($proposal['file_proposal']) || (float)($proposal['estimasi_total_biaya'] ?? 0) <= 0 || empty(trim($proposal['ruang_lingkup'] ?? '')) || $durasiKirim <= 0) {
+            $this->setFlashError("Gagal: Anda harus mengisi data proposal (ruang lingkup, estimasi biaya, & durasi kerja) dan mengunggah dokumen proposal sebelum dapat mengajukan ke Ketua Tim.");
+            $f3->reroute($redirectUrl);
+            return;
         }
 
         try {
@@ -6998,12 +6878,6 @@ class OrderController extends Controller {
         $redirect = $f3->get('POST.redirect');
         $redirectUrl = ($redirect === 'detail') ? "/order/{$id}" : "/order/{$id}/proposal";
 
-        if (($order['jenis_layanan_opti'] ?? '') === 'lingkungan') {
-            $this->setFlashError("Akses Ditolak: Review tarif OPTI Lingkungan dilakukan melalui modul Review Tarif Lingkungan, bukan Review Proposal Selulosa.");
-            $f3->reroute("/order/{$id}");
-            return;
-        }
-
         if ($this->blockIfOrderTerminated($order, $f3, "/order/{$id}")) {
             return;
         }
@@ -7032,16 +6906,24 @@ class OrderController extends Controller {
         $propCheck = $orderModel->getProposalRiset($id);
         $isSubmittedProp = (($propCheck['status_proposal'] ?? '') === 'diajukan')
             || (($order['status_proposal_biaya'] ?? '') === 'menunggu_approval');
-        if (!$isSubmittedProp && !($action === 'approve' && $isKatimIsPic)) {
+        $diajukanOleh = (int)($propCheck['diajukan_oleh'] ?? 0);
+        $isSubmittedByOtherPic = $isSubmittedProp && (!$isKatimIsPic || ($diajukanOleh > 0 && $diajukanOleh !== $curUid));
+
+        if ($isKatimIsPic && !$this->isSuperadmin() && !$isSubmittedByOtherPic) {
+            $this->setFlashError("Bagian Review & Persetujuan Ka. Tim dikunci karena Anda adalah PIC yang mengerjakan proposal ini. Gunakan tombol 'Kirim ke Tahap 5 (Siap Penawaran)' pada form proposal.");
+            $f3->reroute($redirectUrl);
+            return;
+        }
+        if (!$isSubmittedProp) {
             $this->setFlashError("Proposal masih berstatus Draf dan belum dikirim oleh PIC ke Ketua Tim. Ketua Tim belum dapat menyetujui atau meminta revisi pada proposal yang masih draft.");
             $f3->reroute($redirectUrl);
             return;
         }
 
-        // Khusus OPTI Selulosa jika approve: Wajib ada input dan upload proposal
-        if ($action === 'approve' && ($order['jenis_layanan_opti'] ?? '') === 'selulosa') {
+        // Wajib ada input dan upload proposal sebelum ACC (berlaku untuk Selulosa & Lingkungan)
+        if ($action === 'approve') {
             if (empty($propCheck) || empty($propCheck['file_proposal']) || (float)($propCheck['estimasi_total_biaya'] ?? 0) <= 0) {
-                $this->setFlashError("Gagal: Dokumen proposal OPTI Selulosa belum lengkap atau file berkas proposal belum diunggah. Proposal belum dapat disetujui (ACC).");
+                $this->setFlashError("Gagal: Dokumen proposal teknis belum lengkap atau file berkas proposal belum diunggah. Proposal belum dapat disetujui (ACC).");
                 $f3->reroute($redirectUrl);
                 return;
             }
@@ -7049,9 +6931,8 @@ class OrderController extends Controller {
 
         try {
             $userNama = $_SESSION['nama_lengkap'] ?? ($_SESSION['nama_user'] ?? 'Ketua Tim OPTI');
-            $isLingkungan = (($order['jenis_layanan_opti'] ?? '') === 'lingkungan');
-            $labelDokumen = $isLingkungan ? 'Kalkulasi tarif pengujian' : 'Proposal teknis';
-            $labelKapital = $isLingkungan ? 'Kalkulasi Tarif Pengujian' : 'Proposal Teknis';
+            $labelDokumen = 'Proposal teknis';
+            $labelKapital = 'Proposal Teknis';
             $linkPic = "/order/{$id}";
 
             if ($action === 'approve') {
@@ -7272,16 +7153,30 @@ class OrderController extends Controller {
                 return;
             }
 
-            // 2. Otoritas: Hanya Ketua Tim divisi terkait, PIC PO yang ditugaskan, atau Superadmin yang boleh mengaktifkan SPM
+            // 2. Otoritas Tahap 7 (Pemisahan Hak):
+            // - Catat / Simpan Draf Data Sampel ($isDraft): Ketua Tim divisi, Superadmin, PIC PO, atau PIC Proposal
+            // - Aktivasi Resmi SPM (!$isDraft): HANYA Ketua Tim OPTI divisi terkait atau Superadmin
             $curUserId = (int)$this->getUserId();
             $isSuperadmin = $this->isSuperadmin();
             $isKetuaTimDivisi = $this->isKetuaTimForOrder($order);
             $isPicPo = ($curUserId > 0 && $curUserId === $pelaksanaId);
+            $isPicProposal = ($curUserId > 0 && (
+                (int)($order['pic_proposal_id'] ?? 0) === $curUserId ||
+                (int)($order['pic_proposal_cadangan_id'] ?? 0) === $curUserId
+            ));
 
-            if (!$isKetuaTimDivisi && !$isPicPo) {
-                $this->setFlashError('Akses Ditolak: Aktivasi titik awal SPM hanya dapat dilakukan oleh Ketua Tim divisi terkait atau PIC PO yang ditugaskan.');
-                $f3->reroute("/order/{$id}#pane-stage-7");
-                return;
+            if ($isDraft) {
+                if (!$isSuperadmin && !$isKetuaTimDivisi && !$isPicPo && !$isPicProposal) {
+                    $this->setFlashError('Akses Ditolak: Pencatatan draf data penerimaan sampel hanya dapat dilakukan oleh PIC / Tim Teknis yang ditugaskan atau Ketua Tim OPTI.');
+                    $f3->reroute("/order/{$id}#pane-stage-7");
+                    return;
+                }
+            } else {
+                if (!$isSuperadmin && !$isKetuaTimDivisi) {
+                    $this->setFlashError('Akses Ditolak: Aktivasi resmi titik awal SPM hanya dapat dilakukan oleh Ketua Tim OPTI divisi terkait atau Superadmin. PIC / Tim Teknis hanya berwenang mencatat draf data penerimaan sampel.');
+                    $f3->reroute("/order/{$id}#pane-stage-7");
+                    return;
+                }
             }
 
             $hasPoKegiatan = false;
@@ -7367,8 +7262,29 @@ class OrderController extends Controller {
                         [1 => $triggerTipe, 2 => (!empty($catatanTrigger) ? $catatanTrigger : null), 3 => $tglDraftSimpan, 4 => $id]
                     );
                 }
-                $this->logActivity($id, 'sampel', 'draft_spm', "Menyimpan draf titik awal SPM ({$labelTrigger})");
-                $this->setFlashSuccess("Draf catatan &amp; tanggal titik awal SPM berhasil disimpan!");
+                $this->logActivity($id, 'sampel', 'draft_spm', "Mencatat draf data penerimaan sampel / titik awal SPM ({$labelTrigger})");
+                if (!$isKetuaTimDivisi && !$isSuperadmin) {
+                    try {
+                        $ordLblDraft = \NotificationService::formatOrderLabel($order, $id);
+                        $ptDraft = !empty($order['nama_perusahaan']) ? $order['nama_perusahaan'] : 'Klien';
+                        $namaPencatat = $_SESSION['nama_lengkap'] ?? ($_SESSION['nama_user'] ?? 'PIC Teknis');
+                        \NotificationService::send($this->db, [
+                            'order_id'        => $id,
+                            'target_role'     => 'ketua_tim',
+                            'target_layanan'  => $order['jenis_layanan_opti'] ?? 'semua',
+                            'judul'           => 'Data Sampel Tercatat — Siap Aktivasi SPM',
+                            'pesan'           => "{$namaPencatat} telah mencatat data sampel untuk order {$ordLblDraft} ({$ptDraft}). Silakan verifikasi dan klik Aktifkan SPM.",
+                            'tipe'            => 'info',
+                            'icon'            => 'bi-box-seam',
+                            'link_url'        => "/order/{$id}#pane-stage-7",
+                            'created_by'      => $curUserId > 0 ? $curUserId : null,
+                            'created_by_name' => $namaPencatat
+                        ]);
+                    } catch (\Throwable $eNotifDraft) {}
+                    $this->setFlashSuccess("Data penerimaan sampel berhasil dicatat (Draf)! Notifikasi telah dikirim ke <strong>Ketua Tim OPTI</strong> untuk verifikasi &amp; aktivasi resmi SPM.");
+                } else {
+                    $this->setFlashSuccess("Draf catatan &amp; tanggal titik awal SPM berhasil disimpan!");
+                }
                 $f3->reroute("/order/{$id}#pane-stage-7");
                 return;
             }

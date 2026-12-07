@@ -417,7 +417,7 @@ function updateTetapkanButtonState() {
         btn.classList.add('disabled');
         btn.style.opacity = '0.55';
         btn.style.cursor = 'not-allowed';
-        btn.setAttribute('title', 'PIC Cadangan tidak boleh sama dengan PIC Utama');
+        btn.setAttribute('title', 'Wakil PIC / Sekretaris tidak boleh sama dengan PIC Utama');
     } else {
         btn.disabled = false;
         btn.classList.remove('disabled');
@@ -559,7 +559,7 @@ function confirmTetapkanKeputusan() {
             if (feedbackPic) feedbackPic.style.display = 'none';
         }
 
-        // Cek duplikasi PIC Utama & PIC Cadangan
+        // Cek duplikasi PIC Utama & Wakil PIC / Sekretaris
         if (selectPic && selectPicCadangan && selectPic.value && selectPicCadangan.value && selectPic.value === selectPicCadangan.value) {
             selectPicCadangan.focus();
             selectPicCadangan.classList.add('is-invalid');
@@ -571,8 +571,8 @@ function confirmTetapkanKeputusan() {
                 Swal.fire({
                     icon: 'warning',
                     iconColor: '#f59e0b',
-                    title: 'PIC Cadangan Tidak Boleh Sama',
-                    html: 'PIC Cadangan tidak boleh orang yang sama dengan PIC Utama. Silakan pilih personil yang berbeda atau kosongkan jika tidak ada cadangan.',
+                    title: 'Wakil PIC / Sekretaris Tidak Boleh Sama',
+                    html: 'Wakil PIC / Sekretaris tidak boleh orang yang sama dengan PIC Utama. Silakan pilih personil yang berbeda atau kosongkan jika tidak ada.',
                     confirmButtonText: 'Perbaiki Pilihan',
                     customClass: {
                         popup: 'bg-white rounded-3 shadow border p-4',
@@ -583,7 +583,7 @@ function confirmTetapkanKeputusan() {
                     buttonsStyling: false
                 });
             } else {
-                alert('PIC Cadangan tidak boleh sama dengan PIC Utama.');
+                alert('Wakil PIC / Sekretaris tidak boleh sama dengan PIC Utama.');
             }
             return;
         } else if (selectPicCadangan) {
