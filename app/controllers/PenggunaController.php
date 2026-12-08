@@ -274,7 +274,9 @@ class PenggunaController extends Controller {
                 'badge_style' => '',
                 'icon' => 'bi-award-fill',
                 'category' => 'pejabat',
-                'desc' => 'Kepala Balai Besar (Ka BB) — Pimpinan Balai'
+                'desc' => 'Kepala Balai Besar (Ka BB) — Pimpinan Balai',
+                'akses_opti' => 0,
+                'akses_po' => 1
             ),
             'ppk' => array(
                 'label' => 'PPK',
@@ -577,7 +579,7 @@ class PenggunaController extends Controller {
         );
 
         $nonOptiRoles = array(
-            'ppk', 'humas',
+            'kepala_balai', 'ppk', 'humas',
             'ketua_tim_pengujian', 'ketua_tim_kalibrasi', 'ketua_tim_sertifikasi',
             'ketua_tim_pendampingan', 'ketua_tim_inspeksi', 'ketua_tim_profisiensi',
             'pic_po_pengujian', 'pic_po_kalibrasi', 'pic_po_sertifikasi',
@@ -648,7 +650,7 @@ class PenggunaController extends Controller {
                 }
 
                 $modul = 'keduanya';
-                if (strpos($rk, 'pic_po_') === 0 || $rk === 'ppk') {
+                if (strpos($rk, 'pic_po_') === 0 || $rk === 'ppk' || $rk === 'kepala_balai') {
                     $modul = 'po';
                 } elseif (strpos($rk, 'tim_kerja_') === 0) {
                     $modul = 'opti';
