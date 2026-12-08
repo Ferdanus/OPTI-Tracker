@@ -302,7 +302,7 @@ class OrderLayanan extends \DB\SQL\Mapper {
         $sisaHari = null;
         $durasiTampil = $durasiAwalLabel;
         $durasiShortLabel = $durasiDitentukan
-            ? "Target: {$durasiAwalLabel}"
+            ? $durasiAwalLabel
             : '-';
         $durasiLabelPrefix = 'Target SPM:';
         $durasiIconClass = 'bi-hourglass-split';
@@ -335,7 +335,7 @@ class OrderLayanan extends \DB\SQL\Mapper {
             $tglDeadlineFmt = date('d/m/Y', strtotime($deadlineEfektif));
             if ($sisaHari > 0) {
                 $durasiTampil = "{$sisaHari} {$satuanPendek}";
-                $durasiShortLabel = "Sisa: {$sisaHari} {$satuanPendek}";
+                $durasiShortLabel = "Sisa {$sisaHari} Hari";
                 if ($sisaHari <= 3) {
                     $badgeClass = 'bg-warning-subtle text-warning-emphasis border border-warning-subtle';
                     $durasiIconClass = 'bi-exclamation-triangle-fill';
@@ -352,7 +352,7 @@ class OrderLayanan extends \DB\SQL\Mapper {
             } else {
                 $lewat = abs($sisaHari);
                 $durasiTampil = "Lewat {$lewat} {$satuanPendek}";
-                $durasiShortLabel = "Lewat {$lewat} {$satuanPendek}";
+                $durasiShortLabel = "Lewat {$lewat} Hari";
                 $badgeClass = 'bg-danger-subtle text-danger border border-danger-subtle';
                 $durasiIconClass = 'bi-exclamation-circle-fill';
                 $tooltip = "Melewati batas waktu {$lewat} {$satuanPendek} (Target: {$tglDeadlineFmt})";

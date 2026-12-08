@@ -301,6 +301,10 @@ class SuratPenawaranController extends Controller
 
         $canActPenawaran = ($this->isTimMitra() || $this->isAdminOrder() || $this->isSuperadmin());
         foreach ($allRows as $r) {
+            $perihalRaw = trim((string)($r['perihal'] ?? ''));
+            $perihalClean = preg_replace('/^Penawaran\s+(?:Pengujian\s+Lingkungan|Layanan\s+Jasa\s+OPTI(?:\s+(?:Selulosa|Lingkungan))?)\s*[-–—:]\s*/iu', '', $perihalRaw);
+            $r['perihal_tampil'] = ($perihalClean !== null && trim($perihalClean) !== '') ? trim($perihalClean) : $perihalRaw;
+
             $isBatal = ($r['status_respon_klien'] === 'batal' || $r['status_respon_klien'] === 'tolak' || $r['status'] === 'batal' || $r['status'] === 'nonaktif');
             $ordKey = !empty($r['order_id']) ? (int)$r['order_id'] : 0;
             $isOldReplaced = ($ordKey > 0 && isset($latestIdsPerOrder[$ordKey]) && (int)$r['id'] !== $latestIdsPerOrder[$ordKey]);

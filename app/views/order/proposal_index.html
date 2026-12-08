@@ -358,7 +358,7 @@
                                             <div class="mt-1">
                                                 <check if="{{ @row.durasi_ditentukan }}">
                                                     <true>
-                                                        <span class="badge d-inline-flex align-items-center {{ @row.durasi_badge_class ?: 'bg-light text-secondary border' }}" style="gap: 0.3rem; padding: 0.28rem 0.55rem; font-size: 0.7rem; font-weight: 600; border-radius: 6px;" title="{{ @row.durasi_tooltip }}">
+                                                        <span class="badge d-inline-flex align-items-center justify-content-center {{ @row.durasi_badge_class ?: 'bg-light text-secondary border' }}" style="gap: 0.3rem; padding: 0.28rem 0.55rem; min-width: 118px; font-size: 0.7rem; font-weight: 600; border-radius: 6px;" title="{{ @row.durasi_tooltip }}">
                                                             <i class="bi {{ @row.durasi_icon_class ?: 'bi-hourglass-split' }}"></i>
                                                             <span>{{ @row.durasi_short_label ?: @row.durasi_tampil }}</span>
                                                         </span>

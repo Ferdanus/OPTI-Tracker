@@ -618,10 +618,19 @@
                                             <span class="text-secondary fw-medium" style="font-size: 0.84rem;">{{ @grp.divisi_title }}</span>
                                         </td>
                                         <td>
-                                            <div class="roles-badge-container d-flex flex-wrap align-items-center gap-1.5">
+                                            <div class="roles-badge-container d-flex flex-wrap align-items-center gap-2">
                                                 <repeat group="{{ @grp.leader.roles_list }}" value="{{ @rb }}">
                                                     <span class="role-badge" data-modul="{{ @rb.modul }}" data-label-default="{{ @rb.label }}" data-label-opti="{{ @rb.label_opti ?: @rb.label }}" data-label-po="{{ @rb.label_po ?: @rb.label }}">{{ @rb.label }}</span>
                                                 </repeat>
+                                                <check if="{{ @grp.leader.is_kepala_balai }}">
+                                                    <true>
+                                                        <form method="POST" action="{{ @BASE }}/pengguna/verifikasi-kabalai" class="form-verif-kabalai m-0 d-inline-flex align-items-center gap-2" onclick="event.stopPropagation();" title="Nyalakan / matikan verifikasi PO oleh Kepala Balai">
+                                                            <input type="hidden" name="nyala" value="{{ @kabalai_verifikasi_nyala ? '0' : '1' }}">
+                                                            <div class="form-check form-switch m-0 p-0 d-flex align-items-center"><input class="form-check-input m-0" type="checkbox" role="switch" aria-label="Verifikasi PO oleh Kepala Balai" {{ @kabalai_verifikasi_nyala ? 'checked' : '' }} onchange="this.form.submit();"></div>
+                                                            <span class="verif-kabalai-label text-nowrap">Verifikasi PO</span>
+                                                        </form>
+                                                    </true>
+                                                </check>
                                             </div>
                                         </td>
                                         <td class="text-end">
@@ -633,15 +642,6 @@
                                                         </span>
                                                     </true>
                                                     <false>
-<check if="{{ @grp.leader.is_kepala_balai }}">
-<true>
-<form method="POST" action="{{ @BASE }}/pengguna/verifikasi-kabalai" class="form-verif-kabalai m-0 d-inline-flex align-items-center gap-2" onclick="event.stopPropagation();" title="Nyalakan / matikan verifikasi PO oleh Kepala Balai">
-<input type="hidden" name="nyala" value="{{ @kabalai_verifikasi_nyala ? '0' : '1' }}">
-<span class="small text-muted text-nowrap">Verifikasi PO</span>
-<div class="form-check form-switch m-0 p-0 d-flex align-items-center"><input class="form-check-input m-0" type="checkbox" role="switch" aria-label="Verifikasi PO oleh Kepala Balai" {{ @kabalai_verifikasi_nyala ? 'checked' : '' }} onchange="this.form.submit();"></div>
-</form>
-</true>
-</check>
                                                         <button type="button" 
                                                                 class="btn btn-outline-secondary btn-sm px-2.5 py-1.5 btn-ubah-role d-inline-flex align-items-center gap-1.5" 
                                                                 title="Ubah Role"
@@ -699,25 +699,25 @@
                                             </td>
                                             <td>
                                                 <div class="subtim-cell-inner">
-                                                    <div class="roles-badge-container d-flex flex-wrap align-items-center gap-1.5">
+                                                    <div class="roles-badge-container d-flex flex-wrap align-items-center gap-2">
                                                         <repeat group="{{ @sub.roles_list }}" value="{{ @rb }}">
                                                             <span class="role-badge" data-modul="{{ @rb.modul }}" data-label-default="{{ @rb.label }}" data-label-opti="{{ @rb.label_opti ?: @rb.label }}" data-label-po="{{ @rb.label_po ?: @rb.label }}">{{ @rb.label }}</span>
                                                         </repeat>
+                                                        <check if="{{ @sub.is_kepala_balai }}">
+                                                            <true>
+                                                                <form method="POST" action="{{ @BASE }}/pengguna/verifikasi-kabalai" class="form-verif-kabalai m-0 d-inline-flex align-items-center gap-2" onclick="event.stopPropagation();" title="Nyalakan / matikan verifikasi PO oleh Kepala Balai">
+                                                                    <input type="hidden" name="nyala" value="{{ @kabalai_verifikasi_nyala ? '0' : '1' }}">
+                                                                    <div class="form-check form-switch m-0 p-0 d-flex align-items-center"><input class="form-check-input m-0" type="checkbox" role="switch" aria-label="Verifikasi PO oleh Kepala Balai" {{ @kabalai_verifikasi_nyala ? 'checked' : '' }} onchange="this.form.submit();"></div>
+                                                                    <span class="verif-kabalai-label text-nowrap">Verifikasi PO</span>
+                                                                </form>
+                                                            </true>
+                                                        </check>
                                                     </div>
                                                 </div>
                                             </td>
                                             <td class="text-end">
                                                 <div class="subtim-cell-inner">
                                                     <div class="d-inline-flex align-items-center justify-content-end gap-2">
-<check if="{{ @sub.is_kepala_balai }}">
-<true>
-<form method="POST" action="{{ @BASE }}/pengguna/verifikasi-kabalai" class="form-verif-kabalai m-0 d-inline-flex align-items-center gap-2" onclick="event.stopPropagation();" title="Nyalakan / matikan verifikasi PO oleh Kepala Balai">
-<input type="hidden" name="nyala" value="{{ @kabalai_verifikasi_nyala ? '0' : '1' }}">
-<span class="small text-muted text-nowrap">Verifikasi PO</span>
-<div class="form-check form-switch m-0 p-0 d-flex align-items-center"><input class="form-check-input m-0" type="checkbox" role="switch" aria-label="Verifikasi PO oleh Kepala Balai" {{ @kabalai_verifikasi_nyala ? 'checked' : '' }} onchange="this.form.submit();"></div>
-</form>
-</true>
-</check>
                                                         <button type="button" 
                                                                 class="btn btn-outline-secondary btn-sm px-2.5 py-1.5 btn-ubah-role d-inline-flex align-items-center gap-1.5" 
                                                                 title="Ubah Role"
@@ -1105,9 +1105,11 @@
 </div>
 
 <style>
-.form-verif-kabalai .form-check-input{width:2.5em;height:1.3em;cursor:pointer;border-color:#111;}
-.form-verif-kabalai .form-check-input:checked{background-color:#111;border-color:#111;}
-.form-verif-kabalai .form-check-input:focus{box-shadow:0 0 0 .2rem rgba(0,0,0,.15);}
+.form-verif-kabalai{height:28px;padding:0 10px 0 8px;border-radius:999px;background:#ffffff;border:1px solid #cbd5e1;box-shadow:0 1px 2px rgba(15,23,42,.04);}
+.form-verif-kabalai .verif-kabalai-label{font-size:0.74rem;font-weight:600;color:#334155;line-height:1;}
+.form-verif-kabalai .form-check-input{width:2.05em;height:1.1em;cursor:pointer;border-color:#94a3b8;}
+.form-verif-kabalai .form-check-input:checked{background-color:#1e293b;border-color:#1e293b;}
+.form-verif-kabalai .form-check-input:focus{box-shadow:0 0 0 .2rem rgba(30,41,59,.15);}
 </style>
 <script>
 document.addEventListener('DOMContentLoaded', function() {

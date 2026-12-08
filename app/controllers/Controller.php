@@ -298,18 +298,28 @@ class Controller {
                 if ($role === 'ketua_tim_mitra' || $role === 'superadmin') {
                     $sqlAktifSp = "SELECT COUNT(DISTINCT sp.id) as c FROM tb_surat_penawaran sp
                                    LEFT JOIN order_layanan o ON o.id = sp.order_id
-                                   WHERE (sp.status_respon_klien IN ('draft', 'terkirim', 'menunggu', 'nego') OR sp.status_respon_klien IS NULL OR sp.status_respon_klien = '')
+                                   WHERE (
+                                           sp.status = 'draft'
+                                           OR (
+                                               (sp.status_respon_klien IN ('draft', 'terkirim', 'menunggu', 'nego') OR sp.status_respon_klien IS NULL OR sp.status_respon_klien = '')
+                                               AND (sp.status_respon_klien NOT IN ('deal', 'batal', 'tolak') OR sp.status_respon_klien IS NULL)
+                                           )
+                                         )
                                      AND sp.status NOT IN ('batal', 'nonaktif', 'deal', 'disetujui')
-                                     AND (sp.status_respon_klien NOT IN ('deal', 'batal', 'tolak') OR sp.status_respon_klien IS NULL)
                                      AND (o.status IS NULL OR o.status NOT IN ('batal', 'ditolak', 'selesai', 'penawaran_deal', 'disetujui'))";
                     $resAktifSp = $this->db->exec($sqlAktifSp);
                     $notifPenawaranCount = (int)($resAktifSp[0]['c'] ?? 0);
                 } else {
                     $sqlAktifSp = "SELECT COUNT(DISTINCT sp.id) as c FROM tb_surat_penawaran sp
                                    LEFT JOIN order_layanan o ON o.id = sp.order_id
-                                   WHERE (sp.status_respon_klien IN ('draft', 'terkirim', 'menunggu', 'nego') OR sp.status_respon_klien IS NULL OR sp.status_respon_klien = '')
+                                   WHERE (
+                                           sp.status = 'draft'
+                                           OR (
+                                               (sp.status_respon_klien IN ('draft', 'terkirim', 'menunggu', 'nego') OR sp.status_respon_klien IS NULL OR sp.status_respon_klien = '')
+                                               AND (sp.status_respon_klien NOT IN ('deal', 'batal', 'tolak') OR sp.status_respon_klien IS NULL)
+                                           )
+                                         )
                                      AND sp.status NOT IN ('batal', 'nonaktif', 'deal', 'disetujui')
-                                     AND (sp.status_respon_klien NOT IN ('deal', 'batal', 'tolak') OR sp.status_respon_klien IS NULL)
                                      AND (o.status IS NULL OR o.status NOT IN ('batal', 'ditolak', 'selesai', 'penawaran_deal', 'disetujui'))
                                      AND sp.dibuat_oleh = ?";
                     $resAktifSp = $this->db->exec($sqlAktifSp, [1 => (int)$userId]);
@@ -341,7 +351,7 @@ class Controller {
                                 AND o.status NOT IN ('batal', 'ditolak', 'selesai', 'draft_disimpan', 'permintaan_masuk', 'draft', 'penawaran_deal', 'disetujui')
                                 AND COALESCE(o.status_proposal_biaya, '') NOT IN ('siap_penawaran', 'disetujui')
                                 AND NOT EXISTS (SELECT 1 FROM opti_proposal_riset pr WHERE pr.order_id = o.id AND pr.status_proposal IN ('disetujui', 'disetujui_ketua', 'disetujui_pimpinan'))
-                                AND NOT EXISTS (SELECT 1 FROM tb_surat_penawaran sp WHERE sp.order_id = o.id AND sp.status_respon_klien = 'deal')";
+                                AND NOT EXISTS (SELECT 1 FROM tb_surat_penawaran sp WHERE sp.order_id = o.id AND sp.status != 'draft' AND sp.status_respon_klien = 'deal')";
             $belumDiajukanWhere = "AND COALESCE(o.status_proposal_biaya, '') <> 'menunggu_approval'
                                     AND NOT EXISTS (SELECT 1 FROM opti_proposal_riset pr2 WHERE pr2.order_id = o.id AND pr2.status_proposal = 'diajukan')";
             if ($role === 'tim_kerja' || $role === 'pjt_lingkungan') {

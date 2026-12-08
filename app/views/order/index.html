@@ -694,7 +694,7 @@ tr.row-user-task:hover > td {
                                                 <div class="mt-1">
                                                     <check if="{{ @ord.durasi_ditentukan }}">
                                                         <true>
-                                                            <span class="badge d-inline-flex align-items-center {{ @ord.durasi_badge_class ?: 'bg-light text-secondary border' }}" style="gap: 0.3rem; padding: 0.28rem 0.55rem; font-size: 0.7rem; font-weight: 600; border-radius: 6px;" title="{{ @ord.durasi_tooltip }}">
+                                                            <span class="badge d-inline-flex align-items-center justify-content-center {{ @ord.durasi_badge_class ?: 'bg-light text-secondary border' }}" style="gap: 0.3rem; padding: 0.28rem 0.55rem; min-width: 118px; font-size: 0.7rem; font-weight: 600; border-radius: 6px;" title="{{ @ord.durasi_tooltip }}">
                                                                 <i class="bi {{ @ord.durasi_icon_class ?: 'bi-hourglass-split' }}"></i>
                                                                 <span>{{ @ord.durasi_short_label ?: @ord.durasi_tampil }}</span>
                                                             </span>

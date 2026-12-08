@@ -1397,12 +1397,12 @@
         mk.push(['Status', 'Selesai', 'n']);
         if (p.kontrak_oleh) { mk.push(['Dibuat oleh', p.kontrak_oleh, 'n']); }
         if (p.kontrak_at) { mk.push(['Tanggal selesai', f(p.kontrak_at), 'n']); }
-        return dokKartu({ kunci: 'po_ttd', ikon: 'bi-pen-fill', warna: 'success', label: 'PO Bertanda Tangan', sub: 'PO yang sudah ditandatangani Ketua Tim, diunggah dari Tahap 8 detail order',
+        return dokKartu({ kunci: 'po_ttd', ikon: 'bi-pen-fill', warna: 'success', label: 'PO Bertanda Tangan', sub: 'PO yang sudah ditandatangani (opsional, arsip berkas fisik dari Tahap 9 detail order)',
                 ada: adaTtd, badge: 'Sudah ditandatangani', kosong: 'Belum ditandatangani', bukaAwal: true, url: adaTtd ? (p.url_ttd || '') : '',
-                ket: adaTtd ? '' : 'Menunggu Ketua Tim meng-upload PO yang sudah ditandatangani (Tahap 8 detail order). Setelah itu PO diteruskan ke Humas untuk dibuatkan kontrak.', meta: mt }) +
-            dokKartu({ kunci: 'pks', ikon: 'bi-journal-text', warna: 'primary', label: 'Kontrak (PKS)', sub: 'Perjanjian Kerja Sama yang dibuat Humas dari PO ini',
+                ket: adaTtd ? '' : 'PO sudah aktif setelah disetujui PPK BLU. Unggah berkas PO bertanda tangan bersifat opsional bila diperlukan sebagai arsip fisik.', meta: mt }) +
+            dokKartu({ kunci: 'pks', ikon: 'bi-journal-text', warna: 'primary', label: 'Kontrak (PKS)', sub: 'Perjanjian Kerja Sama yang dibuat Humas untuk order ini (Tahap 6)',
                 ada: adaKon, badge: 'PKS Telah Dibuat', kosong: 'Belum Dibuat', bukaAwal: true, url: adaKon ? (p.kontrak_url || '') : '',
-                ket: adaKon ? '' : (adaTtd ? 'PO sudah ditandatangani. Menunggu Humas membuat kontrak (PKS) di menu Kontrak.' : 'Kontrak (PKS) bisa dibuat Humas setelah PO diverifikasi Tim Mitra.'), meta: adaKon ? mk : [] });
+                ket: adaKon ? '' : 'Kontrak (PKS) dibuat oleh Humas melalui menu PKS setelah penawaran DEAL (Tahap 6).', meta: adaKon ? mk : [] });
     }
     function mapKartu(p) {
         return dokKartu({ kunci: 'mapkendali', ikon: 'bi-diagram-3-fill', warna: 'indigo', label: 'Map Kendali', sub: 'Form F.PJT-12-03/1: lembar kendali tahap proses (verifikasi dan validasi) untuk PO ini',
