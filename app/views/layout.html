@@ -2106,7 +2106,8 @@
                 </li>
 
                 <!-- 1. ALUR PELAYANAN / KEMITRAAN -->
-                <check if="{{ !@is_ppk }}"><li class="sidebar-section-label">Alur Pelayanan</li></check>
+                <!-- Label hanya tampil kalau ada menu di bawahnya: Tim PO Kalibrasi/Pendampingan tidak punya Daftar Order maupun Daftar Proposal -->
+                <check if="{{ !@is_ppk && (@boleh_daftar_order || @is_ketua_tim) }}"><li class="sidebar-section-label">Alur Pelayanan</li></check>
                 
                 <!-- Surat Masuk (Admin Order, Tim Mitra, Sekretaris, Superadmin) -->
                 <check if="{{ @is_superadmin || @is_admin_order || @is_sekretaris }}">
@@ -2124,7 +2125,7 @@
 
                 <!-- Daftar Order (Dapat diakses semua user login sebagai read-only, aksi edit tetap sesuai hak akses) -->
                 <!-- PPK BLU & Keuangan tidak memakai menu Daftar Order (permintaan Kaa) -->
-                <check if="{{ !@is_ppk && !@is_keuangan }}">
+                <check if="{{ !@is_ppk && !@is_keuangan && @boleh_daftar_order }}">
                 <li>
                     <a class="sidebar-link {{ @active_menu == 'order' || @active_menu == 'disposisi_masuk' ? 'active' : '' }}" href="{{ @BASE }}/order" title="Daftar Order Layanan">
                         <i class="bi bi-inbox"></i> <span>Daftar Order</span>
@@ -2221,7 +2222,7 @@
               
 
                 <!-- 2. PELAKSANAAN TEKNIS -->
-                <check if="{{ @is_superadmin || @is_ketua_tim || @is_tim_kerja || @is_tim_pengujian || @is_role_sertifikasi || @is_tim_pendampingan }}">
+                <check if="{{ @is_superadmin || @is_ketua_tim || @is_tim_kerja || @is_tim_pengujian || @is_role_sertifikasi || @is_tim_pendampingan || @is_tim_kalibrasi }}">
                     <li class="sidebar-section-label">Pelaksanaan Teknis</li>
                     
 
@@ -2262,7 +2263,15 @@
                     <!-- Tim PO Pendampingan Teknis (role layanan): Daftar PO terkunci ke layanan Pendampingan Teknis -->
                     <check if="{{ @is_tim_pendampingan }}">
                         <li>
-                            <a class="sidebar-link {{ @active_menu == 'po_layanan' ? 'active' : '' }}" href="{{ @BASE }}/petunjuk-operasional" title="Daftar PO Pendampingan Teknis">
+                            <a class="sidebar-link {{ @active_menu == 'po_layanan' || @active_menu == 'po_pendampingan' ? 'active' : '' }}" href="{{ @BASE }}/petunjuk-operasional" title="Daftar PO Pendampingan Teknis">
+                                <i class="bi bi-clipboard-check"></i> <span>Daftar PO</span>
+                            </a>
+                        </li>
+                    </check>
+                    <!-- Tim PO Kalibrasi (role layanan): Daftar PO terkunci ke layanan Kalibrasi -->
+                    <check if="{{ @is_tim_kalibrasi }}">
+                        <li>
+                            <a class="sidebar-link {{ @active_menu == 'po_layanan' || @active_menu == 'po_kalibrasi' ? 'active' : '' }}" href="{{ @BASE }}/petunjuk-operasional" title="Daftar PO Kalibrasi">
                                 <i class="bi bi-clipboard-check"></i> <span>Daftar PO</span>
                             </a>
                         </li>
@@ -2545,8 +2554,9 @@
                                     <check if="{{ @SESSION.role == 'ketua_tim' }}">Ketua Tim {{ @SESSION.jenis_layanan_opti == 'selulosa' ? 'Selulosa' : (@SESSION.jenis_layanan_opti == 'lingkungan' ? 'Lingkungan' : (@SESSION.jenis_layanan_opti == 'sertifikasi' ? 'Sertifikasi' : (@SESSION.jenis_layanan_opti == 'pengujian' ? 'Pengujian' : (@SESSION.jenis_layanan_opti == 'kalibrasi' ? 'Kalibrasi' : (@SESSION.jenis_layanan_opti == 'inspeksi' ? 'Inspeksi' : (@SESSION.jenis_layanan_opti == 'pendampingan' ? 'Pendampingan Teknis' : (@SESSION.jenis_layanan_opti == 'profisiensi' ? 'Uji Profisiensi' : 'OPTI'))))))) }}</check>
                                     <check if="{{ @SESSION.role == 'ketua_tim_keuangan' }}">Ketua Tim Keuangan</check>
                                     <check if="{{ @SESSION.role == 'keuangan' }}">Staf Keuangan</check>
-                                    <check if="{{ @SESSION.role == 'tim_kerja' && !@is_tim_pendampingan }}">Tim Analis / Peneliti</check>
+                                    <check if="{{ @SESSION.role == 'tim_kerja' && !@is_tim_pendampingan && !@is_tim_kalibrasi }}">Tim Analis / Peneliti</check>
                                     <check if="{{ @is_tim_pendampingan }}">Tim PO Pendampingan Teknis</check>
+                                    <check if="{{ @is_tim_kalibrasi }}">Tim PO Kalibrasi</check>
                                     <check if="{{ @SESSION.role == 'tim_kerja_pengujian' }}">Tim Kerja Pengujian</check>
                                     <check if="{{ @is_tim_sertifikasi }}">Tim Kerja Sertifikasi</check>
                                     <check if="{{ @SESSION.role == 'admin_kontrak' }}">Admin PKS</check>

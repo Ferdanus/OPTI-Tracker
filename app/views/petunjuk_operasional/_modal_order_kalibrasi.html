@@ -10,7 +10,7 @@
             <div class="modal-header">
                 <div>
                     <h5 class="modal-title fw-bold mb-0" id="modalOrderKalLabel">Pilih Order Kalibrasi</h5>
-                    <div class="small text-muted">Satu order untuk satu PO. Klik order di kiri untuk melihat rinciannya.</div>
+                    <div class="small text-muted">Satu order untuk satu PO. Klik order di kiri untuk melihat rinciannya. Order yang sudah selesai disembunyikan, ketik di kolom cari untuk menampilkannya.</div>
                 </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
             </div>
@@ -41,17 +41,22 @@
     #modalOrderKal .kal-tools .form-control { flex: 1 1 260px; min-width: 0; }
     #modalOrderKal .kal-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 14px; align-items: start; }
     #modalOrderKal .kal-list { display: grid; gap: 6px; align-content: start; }
-    #modalOrderKal .kal-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; text-align: left; width: 100%; border: 1px solid #e2e8f0; background: #fff; border-radius: 10px; padding: 9px 11px; transition: border-color .15s, background .15s; }
+    #modalOrderKal .kal-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: stretch; text-align: left; width: 100%; border: 1px solid #e2e8f0; background: #fff; border-radius: 10px; padding: 9px 11px; transition: border-color .15s, background .15s; }
     #modalOrderKal .kal-item:hover { border-color: #94a3b8; }
     #modalOrderKal .kal-item.cur { border-color: #334155; background: #f1f5f9; box-shadow: inset 3px 0 0 #1e293b; }
     #modalOrderKal .kal-item:focus-visible { outline: 2px solid #1e293b; outline-offset: 2px; }
     #modalOrderKal .kal-item .mitra { display: block; font-weight: 700; font-size: .88rem; overflow-wrap: anywhere; }
     #modalOrderKal .kal-item .no { font-family: ui-monospace, Consolas, monospace; font-size: .76rem; font-weight: 600; color: #475569; }
     #modalOrderKal .kal-item .ur { display: block; font-size: .8rem; color: #64748b; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-    #modalOrderKal .kal-item .meta { text-align: right; font-size: .76rem; color: #64748b; white-space: nowrap; }
+    #modalOrderKal .kal-item .meta { display: flex; flex-direction: column; align-items: flex-end; justify-content: flex-end; gap: 6px; text-align: right; font-size: .76rem; color: #64748b; white-space: nowrap; }
     #modalOrderKal .kal-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
     #modalOrderKal .kal-tags span { font-size: .7rem; padding: 1px 9px; border-radius: 999px; background: #f8fafc; border: 1px solid #e2e8f0; color: #475569; white-space: nowrap; }
     #modalOrderKal .kal-tags span.dk { background: #1e293b; border-color: #1e293b; color: #fff; }
+    /* badge status order: merah kalem = belum selesai, hijau muda = selesai */
+    #modalOrderKal .st-sel, #modalOrderKal .st-blm { display: inline-block; font-size: .7rem; font-weight: 600; padding: 2px 10px; border-radius: 999px; border: 1px solid; white-space: nowrap; }
+    #modalOrderKal .kal-tags span.st-sel, #modalOrderKal .kal-tags span.st-blm { font-size: .7rem; font-weight: 600; padding: 2px 10px; border-radius: 999px; }
+    #modalOrderKal .st-blm, #modalOrderKal .kal-tags span.st-blm { background: #f9e9e9; border-color: #e2b4b4; color: #9a3030; }
+    #modalOrderKal .st-sel, #modalOrderKal .kal-tags span.st-sel { background: #e6f4ea; border-color: #b4dcc0; color: #2d6a44; }
     #modalOrderKal .kal-det { position: sticky; top: 0; border: 1px solid #e2e8f0; border-radius: 12px; background: #f8fafc; padding: 14px; display: grid; gap: 12px; align-content: start; }
     #modalOrderKal .kal-det h6 { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
     #modalOrderKal .kal-kv { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; font-size: .85rem; }
@@ -69,6 +74,9 @@
     #modalOrderKal .kal-buat:hover:not(:disabled) { background: #0f172a; border-color: #0f172a; color: #fff; }
     #modalOrderKal .kal-buat:disabled { background: #1e293b; border-color: #1e293b; color: #fff; opacity: .4; }
     #modalOrderKal #stateOrderKal:empty { display: none; }
+    #modalOrderKal .kal-warn { display: flex; gap: 10px; align-items: flex-start; text-align: left; background: #fff8e6; border: 1px solid #f0d58a; color: #7a5a10; border-radius: 10px; padding: 11px 14px; font-size: .85rem; margin: 4px 0 10px; }
+    #modalOrderKal .kal-warn i { font-size: 1.05rem; line-height: 1.3; flex: none; }
+    #modalOrderKal .kal-warn b { color: #5f4508; }
     @media (max-width: 767px) { #modalOrderKal .kal-two { grid-template-columns: 1fr; } #modalOrderKal .kal-det { position: static; } }
 </style>
 
@@ -106,6 +114,11 @@ document.addEventListener('DOMContentLoaded', function () {
         var head = elKal('div');
         head.appendChild(elKal('h6', '', o.mitra || '(mitra tidak ditemukan)'));
         head.appendChild(elKal('div', 'no text-muted small', o.nomor || '-'));
+        if (o.selesai === true || o.selesai === false) {
+            var stTags = elKal('div', 'kal-tags');
+            stTags.appendChild(elKal('span', o.selesai ? 'st-sel' : 'st-blm', o.selesai ? 'Order selesai' : 'Order belum selesai'));
+            head.appendChild(stTags);
+        }
         detEl.appendChild(head);
 
         var kv = elKal('div', 'kal-kv');
@@ -165,7 +178,14 @@ document.addEventListener('DOMContentLoaded', function () {
             tags.appendChild(elKal('span', '', (o.alat ? o.alat.length : 0) + ' alat'));
             kiri.appendChild(tags);
             b.appendChild(kiri);
-            if (o.tgl_order) { b.appendChild(elKal('div', 'meta', 'Order ' + tgl(o.tgl_order))); }
+            // kanan: tulisan "Order tanggal" dan badge status order (sejajar dengan badge jumlah alat di kiri)
+            if (o.tgl_order || o.selesai === true || o.selesai === false) {
+                var meta = elKal('div', 'meta');
+                if (o.tgl_order) { meta.appendChild(elKal('span', '', 'Order ' + tgl(o.tgl_order))); }
+                if (o.selesai === true) { meta.appendChild(elKal('span', 'st-sel', 'Order selesai')); }
+                else if (o.selesai === false) { meta.appendChild(elKal('span', 'st-blm', 'Order belum selesai')); }
+                b.appendChild(meta);
+            }
             b.addEventListener('click', function () { cur = o.id; gambarList(); gambarDetail(); if (window.innerWidth < 768 && detEl.scrollIntoView) { detEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } });
             listEl.appendChild(b);
         });
@@ -175,10 +195,21 @@ document.addEventListener('DOMContentLoaded', function () {
         buatEl.disabled = rows.length === 0;
         var q = (cariEl.value || '').trim();
         stateEl.className = 'text-center text-muted small py-4';
+        stateEl.innerHTML = '';
         if (!data.length) {
-            stateEl.textContent = q ? 'Tidak ada order yang cocok dengan pencarian.' : 'Tidak ada order kalibrasi yang perlu dibuatkan PO.';
-        } else {
-            stateEl.textContent = '';
+            if (q) {
+                // peringatan: pencarian tidak menemukan order apa pun
+                stateEl.className = 'kal-warn';
+                var ik = document.createElement('i'); ik.className = 'bi bi-exclamation-triangle-fill';
+                var tx = document.createElement('div');
+                var jd = elKal('b', '', 'Order tidak ditemukan.');
+                tx.appendChild(jd);
+                tx.appendChild(document.createElement('br'));
+                tx.appendChild(document.createTextNode('Tidak ada order yang cocok dengan "' + q + '". Periksa lagi penulisan nomor order, nama mitra, atau uraian. Order yang sudah dibuatkan PO tidak ditampilkan lagi.'));
+                stateEl.appendChild(ik); stateEl.appendChild(tx);
+            } else {
+                stateEl.textContent = 'Tidak ada order kalibrasi yang belum selesai dan perlu dibuatkan PO. Order yang sudah selesai bisa dicari lewat kolom cari.';
+            }
         }
         jmlEl.textContent = rows.length ? rows.length + ' order' + (data.length >= 100 && !q ? ' terbaru. Ketik di kolom cari untuk menemukan order lain.' : '') : '';
     }

@@ -29,6 +29,12 @@ class PksKontrakController extends Controller {
         'lingkungan' => 'pks_selulosa_template.docx',
     ];
     const TEMPLATE_DEFAULT = 'pks_selulosa_template.docx';
+    /** Template untuk PKS yang BBSPJIS-nya berposisi PIHAK PERTAMA (hasil tukar peran dari template di atas). Berkasnya wajib ada (dibuat dari template biasa). */
+    const TEMPLATE_PERTAMA = [
+        'selulosa'   => 'pks_selulosa_template_pertama.docx',
+        'lingkungan' => 'pks_selulosa_template_pertama.docx',
+    ];
+    const TEMPLATE_PERTAMA_DEFAULT = 'pks_selulosa_template_pertama.docx';
     const LOGO_MAKS  = 2097152;           // 2 MB
 
     /** Data BBSPJIS (Pihak Kedua): nilai awal; disimpan per kontrak dan boleh diubah di form. */
@@ -75,6 +81,8 @@ class PksKontrakController extends Controller {
         'kedTelepon'        => ['ked_telepon',         'teks', 60,   true,  'Telepon Pihak Kedua'],
         'kedWa'             => ['ked_wa',              'teks', 60,   false, 'Whats App Pihak Kedua'],
         'kedEmail'          => ['ked_email',           'teks', 150,  true,  'Email Pihak Kedua'],
+        // Posisi BBSPJIS di perjanjian: 'kedua' (bawaan, klien = Pihak Pertama) atau 'pertama' (BBSPJIS = Pihak Pertama, klien = Pihak Kedua)
+        'posisi'            => ['posisi',              'teks', 10,   false, 'Posisi BBSPJIS'],
     ];
 
     const HARI   = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
@@ -413,6 +421,7 @@ class PksKontrakController extends Controller {
         }
 
         $vals = $this->bacaInput($f3);
+        self::pastikanKolomPosisi($this->db);
         $lama = $this->ambilKontrak($poId);
 
         // Tanggal perjanjian OTOMATIS (bukan input): hari kontrak diselesaikan/disimpan; kalau nomor sudah terbit, tanggalnya ikut terkunci.
@@ -487,7 +496,9 @@ class PksKontrakController extends Controller {
 
         $kolom = [];
         $nilai = [];
+        $adaPosisi = self::pastikanKolomPosisi($this->db);
         foreach (self::FIELDS as $fid => $def) {
+            if ($fid === 'posisi' && !$adaPosisi) { continue; }   // kolom gagal dibuat: simpan tanpa posisi, jangan menggagalkan simpan
             $kolom[] = $def[0];
             $nilai[] = $this->keNilaiDb($vals[$fid], $def[1]);
         }
@@ -554,8 +565,8 @@ class PksKontrakController extends Controller {
         $poId = $this->idOrder($params);
         $this->izinkanBaca($poId, false, true);
         $k = $this->ambilKontrak($poId);
-        if (!$k || $k['status'] !== 'selesai') {
-            $f3->error(404, 'PKS belum berstatus selesai, jadi belum bisa diunduh.');
+        if (!$k) {   // PKS yang masih disusun (belum diselesaikan) juga boleh diunduh Humas / Admin PKS; izin baca tetap diatur izinkanBaca
+            $f3->error(404, 'PKS belum dibuat, jadi belum bisa diunduh.');
             return;
         }
 
@@ -583,8 +594,8 @@ class PksKontrakController extends Controller {
         $poId = $this->idOrder($params);
         $this->izinkanBaca($poId, false, true);
         $k = $this->ambilKontrak($poId);
-        if (!$k || $k['status'] !== 'selesai') {
-            $f3->error(404, 'PKS belum berstatus selesai, jadi belum bisa diunduh.');
+        if (!$k) {
+            $f3->error(404, 'PKS belum dibuat, jadi belum bisa diunduh.');
             return;
         }
 
@@ -674,14 +685,17 @@ class PksKontrakController extends Controller {
             $p = $this->dirLogo() . '/' . basename((string) $k['logo_file']);
             if (is_file($p)) { $logoPath = $p; }
         }
-        return PksDocx::buat($this->pathTemplate($this->divisiPo($poId)), $this->susunDataDocx($vals, $this->nomorTerbit($k)), $logoPath);
+        $pertama = (isset($vals['posisi']) && $vals['posisi'] === 'pertama');
+        $tpl = $this->pathTemplate($this->divisiPo($poId), $pertama);
+        return PksDocx::buat($tpl, $this->susunDataDocx($vals, $this->nomorTerbit($k)), $logoPath);
     }
 
     /** Nama berkas unduhan: PKS_<nomor>_<perusahaan>.<ext>, atau <awal>_<perusahaan>.<ext> untuk berkas lain (mis. Logo). */
     protected function namaBerkas($k, array $vals, $ext, $awal = 'PKS') {
         $per = trim(preg_replace('/[^A-Za-z0-9]+/', '-', $this->hapusAwalan(isset($vals['perusahaan']) ? $vals['perusahaan'] : '')), '-');
         if ($awal === 'PKS') {
-            return 'PKS_' . trim(preg_replace('/[^A-Za-z0-9]+/', '-', (string) $k['nomor_pks']), '-') . '_' . $per . '.' . $ext;
+            $no = trim(preg_replace('/[^A-Za-z0-9]+/', '-', (string) $k['nomor_pks']), '-');
+            return 'PKS_' . ($no !== '' ? $no . '_' : '') . ($per !== '' ? $per : 'dokumen') . '.' . $ext;
         }
         return $awal . '_' . $per . '.' . $ext;
     }
@@ -1101,6 +1115,21 @@ class PksKontrakController extends Controller {
      * Skema PKS per order: kolom pks_kontrak.order_id (po_id boleh kosong, karena PKS dibuat sebelum PO), isi order_id dari PO untuk PKS lama,
      * dan tabel penanda "dibuka Humas" per order. Dijalankan otomatis (sekali per permintaan), tidak perlu SQL manual.
      */
+    /** Kolom pks_kontrak.posisi (posisi BBSPJIS: kedua | pertama). Dibuat otomatis sekali, PKS lama tetap 'kedua'. */
+    public static function pastikanKolomPosisi($db) {
+        static $ada = null;
+        if ($ada !== null) { return $ada; }
+        $ada = false;
+        try {
+            $r = $db->exec("SHOW COLUMNS FROM pks_kontrak LIKE 'posisi'");
+            if (empty($r)) { $db->exec("ALTER TABLE pks_kontrak ADD COLUMN `posisi` VARCHAR(10) NOT NULL DEFAULT 'kedua'"); }
+            $ada = true;
+        } catch (\Throwable $e) {
+            error_log('[PKS] kolom posisi gagal dibuat: ' . $e->getMessage());
+        }
+        return $ada;
+    }
+
     public static function pastikanSkema($db) {
         static $siap = null;
         if ($siap !== null) { return $siap; }
@@ -1125,6 +1154,7 @@ class PksKontrakController extends Controller {
                 `dibaca_oleh_nama` VARCHAR(150) NOT NULL DEFAULT '',
                 PRIMARY KEY (`order_id`)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+            self::pastikanKolomPosisi($db);
             $siap = true;
         } catch (\Throwable $e) {
             error_log('[PKS] pastikanSkema gagal: ' . $e->getMessage());
@@ -1305,7 +1335,7 @@ class PksKontrakController extends Controller {
     protected function nilaiAwal(array $db) {
         return $db + [
             'nomorUrut' => '', 'nomorPihakPertama' => '', 'tanggal' => date('Y-m-d'),
-            'ttdNama' => '', 'ttdJabatan' => '', 'sampel' => false, 'upJabatan' => '', 'whatsapp' => '',
+            'ttdNama' => '', 'ttdJabatan' => '', 'sampel' => false, 'upJabatan' => '', 'whatsapp' => '', 'posisi' => 'kedua',
         ];
     }
 
@@ -1381,6 +1411,7 @@ class PksKontrakController extends Controller {
             $hasil[$fid] = $this->bersihkan($mentah, $def[1], $def[2]);
         }
         $hasil['nomorUrut'] = $this->urutBersih($hasil['nomorUrut']);   // angka saja, tanpa nol di depan
+        $hasil['posisi'] = $hasil['posisi'] === 'pertama' ? 'pertama' : 'kedua';   // hanya dua nilai ini
         return $hasil;
     }
 
@@ -1439,6 +1470,7 @@ class PksKontrakController extends Controller {
                 default:     $vals[$fid] = (string) $v;
             }
         }
+        $vals['posisi'] = (isset($vals['posisi']) && $vals['posisi'] === 'pertama') ? 'pertama' : 'kedua';   // kolom belum ada / kosong = bawaan Pihak Kedua
         return $vals;
     }
 
@@ -1456,10 +1488,16 @@ class PksKontrakController extends Controller {
         return dirname(__DIR__, 2) . '/storage/pks_logo';
     }
 
-    protected function pathTemplate($divisi = '') {
+    protected function pathTemplate($divisi = '', $pertama = false) {
         $d = strtolower(trim((string) $divisi));
         $berkas = isset(self::TEMPLATE[$d]) ? self::TEMPLATE[$d] : self::TEMPLATE_DEFAULT;
-        return dirname(__DIR__, 2) . '/storage/templates/' . $berkas;
+        $dir = dirname(__DIR__, 2) . '/storage/templates/';
+        if ($pertama) {
+            $bp = isset(self::TEMPLATE_PERTAMA[$d]) ? self::TEMPLATE_PERTAMA[$d] : self::TEMPLATE_PERTAMA_DEFAULT;
+            if (!is_file($dir . $bp)) { throw new \RuntimeException('Template PKS untuk posisi Pihak Pertama belum ada: storage/templates/' . $bp); }
+            return $dir . $bp;
+        }
+        return $dir . $berkas;
     }
 
     /** Divisi sebuah order (untuk memilih template). */
@@ -1888,7 +1926,7 @@ class PksKontrakController extends Controller {
             'ttd_nama'            => $bersih($v['ttdNama']),
             'ttd_jabatan'         => $bersih($v['ttdJabatan']),
             '_hapus_baris'        => array_values(array_filter(['whatsapp', 'email'], function ($k) use ($v) { return trim((string) $v[$k]) === ''; })),   // WhatsApp / Email Pihak Pertama kosong: barisnya tidak ikut tampil di Word
-            '_hapus_ket_jika_kosong' => ['nomor_pihak_pertama' => '    (Nomor Pihak Pertama)'],   // teks keterangan di template yang ikut dibuang bila nilainya kosong
+            '_hapus_ket_jika_kosong' => ['nomor_pihak_pertama' => (isset($v['posisi']) && $v['posisi'] === 'pertama') ? '    (Nomor Pihak Kedua)' : '    (Nomor Pihak Pertama)'],   // teks keterangan di template yang ikut dibuang bila nilainya kosong
             'alamat_perusahaan'   => $v['alamatPerusahaan'],
             'kepala_nama'         => $v['kepalaNama'],
             'kepala_jabatan'      => $v['kepalaJabatan'],

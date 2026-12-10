@@ -168,7 +168,10 @@ class PoKalibrasi
         $i = 1;
         // Tolerant: hanya buang yang jelas disembunyikan / sudah selesai (nilai persisnya tidak diasumsikan)
         if (isset($kol['showhide'])) { $sql .= " AND (k.showhide IS NULL OR LOWER(k.showhide) NOT IN ('hide', 'hidden', 'sembunyi'))"; }
-        // order berstatus selesai TIDAK lagi disembunyikan: tabel order kalibrasi berisi banyak order lama dan semuanya perlu bisa dipilih
+        // Order yang sudah selesai (status_order_selesai = 'Y') disembunyikan dari daftar bawaan; baru muncul kalau dicari (kolom cari terisi).
+        // Order dengan status N / kosong tetap tampil. Kolom tidak ada = tidak ada penyaringan.
+        $sembunyikanSelesai = (isset($kol['status_order_selesai']) && $id <= 0 && trim((string) $q) === '');
+        if ($sembunyikanSelesai) { $sql .= " AND (k.status_order_selesai IS NULL OR UPPER(TRIM(k.status_order_selesai)) <> 'Y')"; }
 
         if ($id > 0) {
             $sql .= ' AND k.id_arsip_kalibrasi = ?';
@@ -457,6 +460,8 @@ class PoKalibrasi
             'berangkat'=> self::tanggal($f('tanggal_kalibrasi_berangkat')),
             'pulang'   => self::tanggal($f('tanggal_kalibrasi_pulang')),
             'target'   => self::tanggal($f('tanggal_selesai_target')),
+            // status order: true = selesai (Y), false = belum selesai (N / kosong), null = kolom status_order_selesai tidak ada di tabel
+            'selesai'  => array_key_exists('status_order_selesai', $r) ? (strtoupper(trim((string) $r['status_order_selesai'])) === 'Y') : null,
             'jml_teknisi' => count($ids),
             'teknisi'  => (count($nm) === count($ids)) ? $nm : array(),
             'biaya'    => array('kerjasama' => $ks, 'petugas' => $pt, 'insitu' => $ins, 'transportasi' => $tr, 'pembulatan' => $bl, 'total' => $tot, 'bayar_kerjasama' => $byk, 'bayar_petugas' => $byp),

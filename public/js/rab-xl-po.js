@@ -26,6 +26,19 @@ if (typeof window.rupiah !== 'function') { window.rupiah = function (n) { return
 // Judul angka total: layanan tertentu (mis. Pendampingan) hanya memuat biaya operasional di tabel Excelnya, jadi labelnya disesuaikan lewat adapter.
 function rabXlLabelTotal() { var A = rabXlAdapter(); return (A && A.labelTotal) ? String(A.labelTotal) : 'Total RAB'; }
 function rabXlTanpaKontrak() { var A = rabXlAdapter(); return !!(A && A.tanpaKontrak); }
+// Halaman tanpa pembanding kontrak yang tetap mencocokkan SATU angka: Nilai Kontrak di Excel vs Nilai Kontrak di bagian A form (adapter.nilaiKontrak). Dipakai PO Kalibrasi.
+function rabXlCekNilaiKontrak() { var A = rabXlAdapter(); return !!(A && A.nilaiKontrak); }
+function rabXlNilaiKontrakForm() { var A = rabXlAdapter(); return (A && A.nilaiKontrak) ? (Number(A.nilaiKontrak()) || 0) : 0; }
+function rabXlTileKontrak(hs) {
+    if (!rabXlCekNilaiKontrak() || !hs) return '';
+    var nk = (hs.nilai_kontrak === null || hs.nilai_kontrak === undefined) ? null : Number(hs.nilai_kontrak), pf = rabXlNilaiKontrakForm();
+    if (nk === null || !isFinite(nk)) { return '<div class="rabxl-tile warn"><div class="l">Nilai Kontrak di Excel</div><div class="v">-</div><div class="s">tidak ditemukan di Excel</div></div>'; }
+    var cocok = pf > 0 && Math.abs(nk - pf) < 1;
+    var sub = pf <= 0 ? 'Nilai kontrak di bagian A belum terisi' : (cocok ? 'Sama dengan Nilai Kontrak di bagian A' : 'Beda ' + rupiah(Math.abs(nk - pf)) + ' dengan Nilai Kontrak di bagian A (' + rupiah(pf) + ')');
+    return '<div class="rabxl-tile ' + (cocok ? 'ok' : 'warn') + '"><div class="l">Nilai Kontrak di Excel</div><div class="v">' + rupiah(nk) + '</div><div class="s">' + sub + '</div></div>';
+}
+// Dipanggil halaman saat Nilai Kontrak di bagian A diubah: segarkan catatan & kartu bila Excel sedang ditinjau.
+function rabXlSegarkanKontrak() { try { if (typeof rabXl !== 'undefined' && rabXl && rabXl.hasil) { rabXlSegar(); } } catch (e) { if (window.console) console.error('[RabXl] segarkan kontrak', e); } }
 function rabXlHitungUlang() {
     var A = rabXlAdapter();
     if (A) {
@@ -77,7 +90,18 @@ function rabXlInit(sumber) {
 }
 function rabXlPilihMode(m) {
     if (rabXl.mode === m) return;
+    var A0 = rabXlAdapter();
+    // Halaman yang punya adapter lengkap (PO Kalibrasi): file Excel yang sudah diterapkan diingat saat pindah ke Isi manual, lalu dipulihkan waktu kembali ke Excel.
+    var bisaIngat = !!(A0 && A0.salinKel && A0.pulihkanKel && A0.sumberSekarang && A0.setSumber);
+    if (m === 'manual' && bisaIngat && rabXl.tahap === 'terapkan' && rabXl.token) { rabXl.stash = { sumber: A0.sumberSekarang(), kel: A0.salinKel() }; }
     rabXl.mode = m; rabXl.galat = '';
+    if (m === 'excel' && bisaIngat && rabXl.stash && rabXl.stash.sumber && rabXl.stash.sumber.token) {
+        var sm0 = rabXl.stash.sumber, kel0 = rabXl.stash.kel; rabXl.stash = null;
+        rabXl.tahap = 'terapkan'; rabXl.token = sm0.token; rabXl.nama = sm0.nama || 'RAB.xlsx'; rabXl.waktu = sm0.waktu || '';
+        rabXl.koreksi = sm0.koreksi || []; rabXl.masalah = sm0.masalah || []; rabXl.sheetsPakai = sm0.sheets || [];
+        rabXl.dipakai = (sm0.kategori || []).map(function (k) { return { nama: k.nama, rekap: (k.rekap === null || k.rekap === undefined) ? null : k.rekap }; });
+        A0.pulihkanKel(kel0); A0.setSumber(sm0);
+    }
     if (m === 'manual') {
         // lepas dari Excel: isi kategori di bawah tetap ada dan bisa dilanjutkan manual
         rabXl.tahap = 'kosong'; rabXl.hasil = null; rabXl.token = ''; rabXl.nama = ''; rabXl.dipakai = []; rabXl.koreksi = []; rabXl.masalah = [];
@@ -274,6 +298,13 @@ function rabXlCatatan() {
         if (pk > 0 && Math.abs(pk - hs.nilai_kontrak) < 1) { oke.push({ t: 'ok', h: 'Nilai Kontrak di Excel <b>' + rupiah(hs.nilai_kontrak) + '</b> sama dengan Nilai Kontrak di form.', w: 'Nilai Kontrak' }); }
         else if (pk > 0) { perlu.push({ t: 'warn', h: 'Nilai Kontrak di Excel <b>' + rupiah(hs.nilai_kontrak) + '</b> beda dengan Nilai Kontrak di form (' + rupiah(pk) + '). Periksa dulu sebelum diterapkan.', w: 'Nilai Kontrak' }); }
     }
+    if (rabXlTanpaKontrak() && rabXlCekNilaiKontrak()) {
+        var nkx = (hs.nilai_kontrak === null || hs.nilai_kontrak === undefined) ? null : Number(hs.nilai_kontrak), pkx = rabXlNilaiKontrakForm();
+        if (nkx === null || !isFinite(nkx)) { perlu.push({ t: 'warn', h: 'Nilai Kontrak tidak ditemukan di Excel, jadi belum bisa dicocokkan dengan Nilai Kontrak di bagian A (' + rupiah(pkx) + ').', w: 'Nilai Kontrak' }); }
+        else if (pkx > 0 && Math.abs(pkx - nkx) < 1) { oke.push({ t: 'ok', h: 'Nilai Kontrak di Excel <b>' + rupiah(nkx) + '</b> sama dengan Nilai Kontrak di bagian A.', w: 'Nilai Kontrak' }); }
+        else if (pkx > 0) { perlu.push({ t: 'warn', h: 'Nilai Kontrak di Excel <b>' + rupiah(nkx) + '</b> beda dengan Nilai Kontrak di bagian A (' + rupiah(pkx) + '). Periksa dulu sebelum diterapkan.', w: 'Nilai Kontrak' }); }
+        else { perlu.push({ t: 'warn', h: 'Nilai Kontrak di Excel <b>' + rupiah(nkx) + '</b>, sedangkan Nilai Kontrak di bagian A belum terisi.', w: 'Nilai Kontrak' }); }
+    }
     if (hs.cocok_rekap === true) { oke.push({ t: 'ok', sh: rekapSheet || null, h: 'Total hasil baca <b>' + rupiah(hs.total) + '</b> sama dengan sheet Rekap.', w: 'Pengecekan total' }); }
     else if (hs.cocok_rekap === false) { perlu.push({ t: 'warn', sh: rekapSheet || null, h: 'Total hasil baca <b>' + rupiah(hs.total) + '</b> beda dengan sheet Rekap (' + rupiah(hs.total_rekap) + ').', w: 'Pengecekan total' }); }
     (hs.kategori || []).forEach(function (k) {
@@ -440,6 +471,7 @@ function rabXlRingkasIsi() {
     h += '<div class="rabxl-tiles">'
         + '<div class="rabxl-tile"><div class="l">Kategori terbaca</div><div class="v">' + kat.length + '</div></div>'
         + '<div class="rabxl-tile"><div class="l">Total hasil baca</div><div class="v">' + rupiah(hs.total || 0) + '</div></div>'
+        + rabXlTileKontrak(hs)
         + (pk > 0 ? '<div class="rabxl-tile ' + (Math.abs(selisih) < 1 ? 'ok' : 'warn') + '"><div class="l">Nilai Kontrak di form</div><div class="v">' + rupiah(pk) + '</div><div class="s">' + (Math.abs(selisih) < 1 ? 'Seimbang dengan total Excel' : ((selisih > 0 ? 'Kurang ' : 'Lebih ') + rupiah(Math.abs(selisih)) + ' dari Nilai Kontrak')) + '</div></div>' : '')
         + '</div>';
     h += '<h6>Kategori yang akan dimasukkan ke RAB</h6>';
@@ -567,6 +599,7 @@ function rabXlTerapIsi() {
     var tilesH = '<div class="rabxl-tiles">' +
         ((rabXlAdapter() && rabXlAdapter().tanpaKartuTotal) ? '' : '<div class="rabxl-tile"><div class="l">' + rabXlLabelTotal() + '</div><div class="v">' + rupiah(hs.total) + '</div><div class="s">' + nKat + ' kategori' + (nItem ? ' · ' + nItem + ' item' : '') + '</div></div>') +
         rabXlTilePemasukan(hs, tk) +
+        rabXlTileKontrak(hs) +
         (tk ? '' : '<div class="rabxl-tile"><div class="l">Nilai Kontrak</div><div class="v">' + (banding === null ? '-' : rupiah(banding)) + '</div><div class="s">' + ((nk !== null && nk !== undefined) ? 'dari file Excel' : 'dari penerimaan di form') + '</div></div>') +
         (tk ? '' : '<div class="rabxl-tile ' + selKls + '"><div class="l">Selisih</div><div class="v">' + (sel === null ? '-' : (Math.abs(sel) < 1 ? 'Seimbang' : (sel > 0 ? '+' : '-') + rupiah(Math.abs(sel)))) + '</div><div class="s">' + (sel === null ? '' : (Math.abs(sel) < 1 ? 'RAB sama dengan Nilai Kontrak' : (sel > 0 ? 'RAB lebih besar dari kontrak' : 'RAB kurang dari kontrak'))) + '</div></div>') +
         '<div class="rabxl-tile ' + (perlu ? 'bad' : 'ok') + '"><div class="l">Pengecekan</div><div class="v">' + (perlu ? perlu + ' perlu dicek' : 'Semua sesuai') + '</div><div class="s">' + (perlu ? 'buka tombol "perlu dicek" untuk rinciannya' : 'tidak ada catatan') + '</div></div></div>';

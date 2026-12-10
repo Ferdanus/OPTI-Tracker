@@ -733,6 +733,60 @@ input[type=number] {
 }
 
 /* Bar tombol bawah form: satu baris (Kembali kiri, Simpan Draft + Kirim kanan), turun baris hanya kalau benar-benar sempit */
+    /* pengalih tampilan (Split / Form / Preview) berupa tombol bulat melayang; pengalih lama disembunyikan, tombolnya tetap dipakai di belakang layar */
+    body.pf-aktif .po-view-switcher { display: none !important; }
+    .pf-w { position: fixed; right: 22px; bottom: 96px; width: 54px; height: 54px; z-index: 1035; }
+    .pf-scrim { position: fixed; inset: 0; z-index: 1034; background: rgba(17,24,39,.10); opacity: 0; pointer-events: none; transition: opacity .3s; }
+    body.pf-open .pf-scrim { opacity: 1; pointer-events: auto; }
+    .pf-fab { position: absolute; inset: 0; border-radius: 50%; border: 0; background: #111827; color: #fff; box-shadow: 0 10px 28px rgba(15,23,42,.38); display: grid; place-items: center; transition: transform .25s cubic-bezier(.34,1.56,.64,1); z-index: 3; padding: 0; cursor: pointer; }
+    .pf-fab:hover { transform: scale(1.07); } .pf-fab:active { transform: scale(.94); }
+    .pf-fab .l { position: absolute; display: grid; place-items: center; font-size: 1.4rem; line-height: 1; transition: transform .4s cubic-bezier(.34,1.56,.64,1), opacity .25s; }
+    .pf-fab .cur { opacity: 1; } .pf-fab .xx { opacity: 0; transform: rotate(-90deg) scale(.5); }
+    .pf-w.open .pf-fab .cur { opacity: 0; transform: rotate(90deg) scale(.5); } .pf-w.open .pf-fab .xx { opacity: 1; transform: none; }
+    .pf-fab::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid #111827; opacity: 0; pointer-events: none; }
+    .pf-w.hello .pf-fab { animation: pfPop .7s cubic-bezier(.34,1.56,.64,1) both; }
+    .pf-w.hello .pf-fab::after { animation: pfRing 1.6s ease-out .8s 2; }
+    @keyframes pfPop { 0% { transform: scale(0) rotate(-120deg); opacity: 0; } 60% { opacity: 1; } 100% { transform: scale(1) rotate(0); } }
+    @keyframes pfRing { 0% { transform: scale(1); opacity: .55; } 100% { transform: scale(1.9); opacity: 0; } }
+    .pf-fab.swap .cur { animation: pfSwap .5s cubic-bezier(.34,1.56,.64,1); }
+    @keyframes pfSwap { 0% { transform: rotate(-180deg) scale(.2); opacity: 0; } 100% { transform: none; opacity: 1; } }
+    .pf-mi { position: absolute; right: 0; top: 7px; height: 40px; display: flex; align-items: center; gap: 8px; white-space: nowrap; border: 1px solid rgba(15,23,42,.1); background: #fff; color: #111827; border-radius: 999px; padding: 0 16px 0 13px; font-weight: 600; font-size: .82rem; box-shadow: 0 8px 22px rgba(15,23,42,.2); opacity: 0; pointer-events: none; transform: translate(0,0) scale(.3); transform-origin: right center; z-index: 2; cursor: pointer; transition: transform .3s cubic-bezier(.4,0,.2,1), opacity .2s, background .2s, color .2s; }
+    .pf-w.open .pf-mi { opacity: 1; pointer-events: auto; transform: translate(var(--x), var(--y)) scale(1); transition: transform .55s cubic-bezier(.34,1.56,.64,1), opacity .25s, background .2s, color .2s; }
+    .pf-w.open .pf-mi:nth-of-type(1) { transition-delay: 0s; } .pf-w.open .pf-mi:nth-of-type(2) { transition-delay: .06s; } .pf-w.open .pf-mi:nth-of-type(3) { transition-delay: .12s; }
+    .pf-w:not(.open) .pf-mi:nth-of-type(1) { transition-delay: .1s; } .pf-w:not(.open) .pf-mi:nth-of-type(2) { transition-delay: .05s; }
+    .pf-mi:hover { border-color: #111827; } .pf-mi.on { background: #111827; color: #fff; border-color: #111827; }
+    .pf-mi .ck { width: 7px; height: 7px; border-radius: 50%; margin-left: 2px; opacity: 0; transform: scale(0); transition: .3s; background: #4ade80; } .pf-mi.on .ck { opacity: 1; transform: scale(1); }
+    .pf-mi:nth-of-type(1) { --x: -70px; --y: -74px; } .pf-mi:nth-of-type(2) { --x: -108px; --y: 0px; } .pf-mi:nth-of-type(3) { --x: -70px; --y: 74px; }
+    .pf-toast { position: fixed; right: 92px; bottom: 107px; z-index: 1033; background: #111827; color: #fff; border-radius: 999px; padding: 7px 14px; font-size: .78rem; font-weight: 600; opacity: 0; transform: translateX(12px); pointer-events: none; transition: opacity .25s, transform .35s cubic-bezier(.34,1.56,.64,1); }
+    .pf-toast.show { opacity: 1; transform: none; }
+    @media (max-width: 575.98px) { .pf-w { right: 14px; bottom: 84px; } .pf-toast { right: 80px; bottom: 95px; } }
+    @media print { .pf-w, .pf-scrim, .pf-toast { display: none !important; } }
+    @media (prefers-reduced-motion: reduce) { .pf-fab, .pf-mi, .pf-fab .l { transition: none !important; animation: none !important; } }
+    /* pengingat isian wajib di sisi kanan, tepat di bawah tombol bulat ganti tampilan: bulatan angka, klik untuk melebar */
+    .pk-dock { position: fixed; right: 22px; bottom: 30px; height: 54px; width: 54px; z-index: 1035; display: flex; flex-direction: row-reverse; align-items: center; background: #111827; color: #fff; border-radius: 999px; overflow: hidden; box-shadow: 0 10px 28px rgba(15,23,42,.38); cursor: pointer; transition: width .55s cubic-bezier(.34,1.25,.64,1), background .3s, color .3s, opacity .25s; animation: pkPop .7s cubic-bezier(.34,1.56,.64,1) backwards; font-family: inherit; }
+    @keyframes pkPop { 0% { transform: scale(0) rotate(-90deg); opacity: 0; } 100% { transform: none; opacity: 1; } }
+    body.pf-open .pk-dock { opacity: 0; pointer-events: none; }
+    .pk-dock .rg { width: 54px; height: 54px; flex: none; display: grid; place-items: center; position: relative; }
+    .pk-dock .rg svg { transform: rotate(-90deg); } .pk-dock .rg circle { fill: none; stroke-width: 4; }
+    .pk-dock .rg .bg { stroke: #374151; } .pk-dock .rg .fg { stroke: #fff; stroke-linecap: round; transition: stroke-dashoffset .6s cubic-bezier(.34,1.2,.64,1); }
+    .pk-dock .rg b { position: absolute; font-size: 10.5px; font-weight: 700; letter-spacing: -.2px; }
+    .pk-dock .isi { display: flex; align-items: center; gap: 12px; white-space: nowrap; padding-left: 18px; opacity: 0; transform: translateX(14px); transition: opacity .25s, transform .45s cubic-bezier(.34,1.3,.64,1); }
+    .pk-dock.open .isi { opacity: 1; transform: none; transition-delay: .12s; }
+    .pk-dock .t { font-size: 13px; font-weight: 600; line-height: 1.25; } .pk-dock .t small { display: block; font-weight: 500; color: #9ca3af; font-size: 11px; }
+    .pk-dock button { border: 0; background: #fff; color: #111827; border-radius: 999px; padding: 7px 15px; font-size: 12.5px; font-weight: 700; cursor: pointer; margin-right: 2px; transition: transform .15s; }
+    .pk-dock button:active { transform: scale(.93); }
+    .pk-dock:not(.open):not(.done)::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid #111827; animation: pkRing 2.2s ease-out infinite; pointer-events: none; }
+    @keyframes pkRing { 0% { transform: scale(1); opacity: .5; } 100% { transform: scale(1.55); opacity: 0; } }
+    .pk-dock.done { background: #fff; color: #111827; border: 1px solid #e5e7eb; }
+    .pk-dock.done .rg .bg { stroke: #e5e7eb; } .pk-dock.done .rg .fg { stroke: #111827; }
+    .pk-dock.done:not(.open) .rg b { font-size: 15px; }
+    .pk-dock.done .t small { color: #6b7280; }
+    .pk-pulse { animation: pkPulse 1.4s ease-out 1; }
+    @keyframes pkPulse { 0% { box-shadow: 0 0 0 0 rgba(17,24,39,.55); } 100% { box-shadow: 0 0 0 14px rgba(17,24,39,0); } }
+    #btnKirim:disabled { cursor: not-allowed; }
+    @media (max-width: 575.98px) { .pk-dock { right: 14px; bottom: 18px; } }
+    @media print { .pk-dock { display: none !important; } }
+    @media (prefers-reduced-motion: reduce) { .pk-dock, .pk-dock .isi, .pk-dock .rg .fg, .pk-pulse { transition: none !important; animation: none !important; } }
 .po-sticky-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .6rem 1rem; margin-top: 1.25rem; }
 .po-sticky-bar > div { display: flex; align-items: center; gap: .5rem; flex-wrap: nowrap; }
 .po-sticky-bar .btn { white-space: nowrap; }
@@ -5613,31 +5667,72 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    // ---- Tombol Kirim nonaktif sampai semua kolom wajib terisi ----
+    // ---- Tombol Kirim nonaktif sampai semua kolom wajib terisi; penghitung berupa bulatan di sisi kanan (di bawah tombol ganti tampilan) ----
     (function () {
         var btn = el('btnKirim');
         if (!btn) { return; }
-        var hint = document.createElement('span');
-        hint.id = 'poKirimHint';
-        hint.className = 'small fw-semibold text-danger d-none';
-        hint.style.whiteSpace = 'nowrap';
-        hint.innerHTML = '<span id="poKirimHintTx"></span> <a href="#" id="poKirimHintLink" class="text-danger">Tunjukkan</a>';
-        btn.insertAdjacentElement('beforebegin', hint);
-        var tx = hint.querySelector('#poKirimHintTx'), lastN = -1, tm = null;
+        var BASE_TAMBAHAN = 7, total = 0, lastN = -1, idx = -1, dock = null, tm = null, tmClose = null;
         function hitung() {
             window.POSENYAP = (window.POSENYAP || 0) + 1;       // senyap: tidak mengubah tampilan form sama sekali
             try { return validasiFieldWajib().concat(validasiTambahan()).length; } catch (e) { return -1; } finally { window.POSENYAP--; }
+        }
+        function hitungTotal() {
+            var c = 0;
+            Array.prototype.forEach.call(document.querySelectorAll('[data-wajib="1"]'), function (x) { if ('value' in x && (x.closest('.po-editor-wrap') || x).offsetParent !== null) { c++; } });
+            return c + BASE_TAMBAHAN;
+        }
+        function pasangDock() {
+            if (modeLihat || document.getElementById('pkDock')) { return; }
+            dock = document.createElement('div');
+            dock.className = 'pk-dock'; dock.id = 'pkDock'; dock.setAttribute('role', 'button'); dock.tabIndex = 0;
+            dock.setAttribute('aria-label', 'Kelengkapan isian wajib'); dock.setAttribute('aria-expanded', 'false');
+            dock.innerHTML = '<div class="rg"><svg width="40" height="40"><circle class="bg" cx="20" cy="20" r="16"/><circle class="fg" cx="20" cy="20" r="16" stroke-dasharray="100.5" stroke-dashoffset="100.5"/></svg><b></b></div>' +
+                '<div class="isi"><div class="t"><span data-t></span><small data-s></small></div><button type="button" data-tj>Tunjukkan &rsaquo;</button></div>';
+            document.body.appendChild(dock);
+            dock.addEventListener('click', function (e) {
+                if (e.target.closest('[data-tj]')) { tunjukkan(); return; }
+                buka(!dock.classList.contains('open'));
+            });
+            dock.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); buka(!dock.classList.contains('open')); } });
+            document.addEventListener('pointerdown', function (e) { if (dock.classList.contains('open') && !dock.contains(e.target)) { buka(false); } });
+            document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { buka(false); } });
+        }
+        function lebar() { var isi = dock.querySelector('.isi'); return Math.min(54 + isi.scrollWidth + 4, window.innerWidth - 44); }
+        function buka(o) {
+            if (!dock) { return; }
+            dock.classList.toggle('open', o); dock.setAttribute('aria-expanded', o ? 'true' : 'false');
+            dock.style.width = o ? lebar() + 'px' : '54px';
+            clearTimeout(tmClose);
+            if (o && !dock.classList.contains('done')) { tmClose = setTimeout(function () { buka(false); }, 7000); }
+        }
+        function tunjukkan() {
+            var bad = urutkanDomOrder(validasiFieldWajib().concat(validasiTambahan()));   // tidak senyap: kolom yang kurang ikut ditandai merah
+            if (!bad.length) { return; }
+            idx = (idx + 1) % bad.length;
+            var t = bad[idx];
+            buka(false);
+            t.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            var f = (t.matches && t.matches('input,textarea,select')) ? t : (t.querySelector ? t.querySelector('input,textarea,select,[contenteditable="true"]') : null);
+            if (f && f.focus) { try { f.focus({ preventScroll: true }); } catch (x) {} }
+            t.classList.remove('pk-pulse'); void t.offsetWidth; t.classList.add('pk-pulse');
+            setTimeout(function () { t.classList.remove('pk-pulse'); }, 1500);
         }
         function perbarui() {
             var n = hitung();
             if (n < 0) { return; }   // state form belum siap, coba lagi nanti
             btn.disabled = n > 0;
             btn.title = n > 0 ? 'Lengkapi dulu ' + n + ' kolom wajib sebelum mengirim' : '';
-            if (n !== lastN) {
-                lastN = n;
-                hint.classList.toggle('d-none', n === 0);
-                tx.textContent = n + ' kolom wajib belum terisi';
-            }
+            if (!dock) { return; }
+            total = Math.max(total, hitungTotal(), n);
+            var isi = total - n, lengkap = n === 0;
+            dock.classList.toggle('done', lengkap);
+            dock.querySelector('.fg').style.strokeDashoffset = String(100.5 - 100.5 * (isi / total));
+            dock.querySelector('b').textContent = lengkap ? '\u2713' : isi + '/' + total;
+            dock.querySelector('[data-t]').textContent = lengkap ? 'Semua wajib terisi' : n + ' kolom wajib belum terisi';
+            dock.querySelector('[data-s]').textContent = lengkap ? 'Siap dikirim' : 'Sudah diisi ' + isi + ' dari ' + total;
+            dock.querySelector('[data-tj]').style.display = lengkap ? 'none' : '';
+            if (dock.classList.contains('open')) { dock.style.width = lebar() + 'px'; }
+            lastN = n;
         }
         function jadwal() { clearTimeout(tm); tm = setTimeout(perbarui, 250); }
         var f = document.getElementById('formPo') || document;
@@ -5645,16 +5740,64 @@ document.addEventListener('DOMContentLoaded', function () {
         f.addEventListener('change', jadwal, true);
         f.addEventListener('click', jadwal, true);
         if (window.MutationObserver && f.nodeType === 1) { new MutationObserver(jadwal).observe(f, { childList: true, subtree: true }); }
+        window.addEventListener('resize', jadwal);
         setInterval(perbarui, 1200);
-        hint.querySelector('#poKirimHintLink').addEventListener('click', function (e) {
-            e.preventDefault();
-            var bad = urutkanDomOrder(validasiFieldWajib().concat(validasiTambahan()));
-            if (bad.length) {
-                bad[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
-                if (bad[0].focus) { try { bad[0].focus({ preventScroll: true }); } catch (x) {} }
-            }
-        });
+        pasangDock();
         perbarui();
+        if (dock) { setTimeout(function () { if (!dock.classList.contains('done')) { buka(true); } }, 1400); }   // sekali di awal: terbuka sebentar lalu menciut jadi bulatan
+    })();
+
+    // Pengalih tampilan jadi tombol bulat melayang Pengalih bawaan tetap ada tapi disembunyikan; tombol ini memanggil switchPoViewMode(), jadi semua perilaku lama (simpan pilihan, ukur ulang preview) tetap jalan.
+    (function () {
+        if (modeLihat) { return; }
+        var MODES = [['split', 'Split View', 'bi-layout-split'], ['form', 'Form Saja', 'bi-pencil-square'], ['preview', 'Preview Saja', 'bi-file-earmark-pdf']];
+        var sw = null, root = null, tm = null;
+        function modeSaatIni() { var a = sw && sw.querySelector('.po-mode-btn.active'); return a ? ({ btnModeForm: 'form', btnModePreview: 'preview' }[a.id] || 'split') : 'split'; }
+        function ikon(m) { for (var i = 0; i < MODES.length; i++) { if (MODES[i][0] === m) { return MODES[i][2]; } } return MODES[0][2]; }
+        function nama(m) { for (var i = 0; i < MODES.length; i++) { if (MODES[i][0] === m) { return MODES[i][1]; } } return ''; }
+        function tutup() { var w = document.getElementById('pfW'); if (!w) { return; } w.classList.remove('open'); document.body.classList.remove('pf-open'); document.getElementById('pfFab').setAttribute('aria-expanded', 'false'); }
+        function sinkron(animasi) {
+            var m = modeSaatIni(), cur = document.getElementById('pfCur'), fab = document.getElementById('pfFab');
+            if (!cur) { return; }
+            var kelas = 'bi ' + ikon(m);
+            if (cur.firstChild && cur.firstChild.className === kelas) { return; }
+            cur.innerHTML = '<i class="' + kelas + '"></i>';
+            Array.prototype.forEach.call(document.querySelectorAll('#pfW .pf-mi'), function (b) { b.classList.toggle('on', b.getAttribute('data-m') === m); });
+            if (animasi) { fab.classList.remove('swap'); void fab.offsetWidth; fab.classList.add('swap'); }
+        }
+        function pasang() {
+            sw = document.querySelector('.po-view-switcher');
+            if (!sw) { return false; }
+            if (document.getElementById('pfW')) { return true; }
+            root = document.createElement('div');
+            root.innerHTML = '<div class="pf-w hello" id="pfW">' +
+                MODES.map(function (x) { return '<button type="button" class="pf-mi" data-m="' + x[0] + '"><i class="bi ' + x[2] + '"></i><span>' + x[1] + '</span><i class="ck"></i></button>'; }).join('') +
+                '<button type="button" class="pf-fab" id="pfFab" aria-label="Ganti tampilan" aria-expanded="false" title="Ganti tampilan"><span class="l cur" id="pfCur"></span><span class="l xx"><i class="bi bi-x-lg"></i></span></button></div>' +
+                '<div class="pf-scrim" id="pfScrim"></div><div class="pf-toast" id="pfToast" role="status"></div>';
+            while (root.firstChild) { document.body.appendChild(root.firstChild); }
+            document.body.classList.add('pf-aktif');
+            var w = document.getElementById('pfW'), fab = document.getElementById('pfFab'), toast = document.getElementById('pfToast');
+            fab.addEventListener('click', function () {
+                var o = !w.classList.contains('open'); w.classList.toggle('open', o); document.body.classList.toggle('pf-open', o); fab.setAttribute('aria-expanded', o ? 'true' : 'false');
+            });
+            document.getElementById('pfScrim').addEventListener('click', tutup);
+            document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { tutup(); } });
+            Array.prototype.forEach.call(w.querySelectorAll('.pf-mi'), function (b) {
+                b.addEventListener('click', function () {
+                    var m = b.getAttribute('data-m');
+                    if (modeSaatIni() !== m) { window.switchPoViewMode(m); }
+                    sinkron(true); tutup();
+                    toast.textContent = 'Tampilan: ' + nama(m); toast.classList.add('show'); clearTimeout(tm); tm = setTimeout(function () { toast.classList.remove('show'); }, 1500);
+                });
+            });
+            // tampilan juga bisa berubah dari tempat lain (mis. tombol Lihat Preview di bawah form): ikuti
+            if (window.MutationObserver) { new MutationObserver(function () { sinkron(true); }).observe(sw, { attributes: true, subtree: true, attributeFilter: ['class'] }); }
+            sinkron(false);
+            return true;
+        }
+        if (!pasang()) {
+            var n = 0, iv = setInterval(function () { if (pasang() || ++n > 40) { clearInterval(iv); } }, 250);
+        }
     })();
 
     // ---- Tab "Perlu diisi" / "Terisi otomatis" (komponen bersama PoTabs). Mode Lihat PO (hanya preview) tidak ditabkan. ----

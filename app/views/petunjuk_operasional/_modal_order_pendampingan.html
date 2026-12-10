@@ -89,6 +89,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var URL_BUAT_PEN = '{{ @BASE }}/petunjuk-operasional/pendampingan/create?order=';
     var timer = null, reqId = 0;
     var data = [];           // order hasil pencarian terakhir
+    var jmlAsli = 0;         // jumlah order dari server sebelum yang sudah dibuatkan PO disaring
     var cur = '';            // id order yang rinciannya tampil
 
     function elPen(tag, cls, txt) { var e = document.createElement(tag); if (cls) { e.className = cls; } if (txt != null) { e.textContent = txt; } return e; }
@@ -199,8 +200,8 @@ document.addEventListener('DOMContentLoaded', function () {
         perbaruiTombol();
         var q = (cariEl.value || '').trim();
         stateEl.className = 'text-center text-muted small py-4';
-        stateEl.textContent = data.length ? '' : (q ? 'Tidak ada order yang cocok dengan pencarian.' : 'Belum ada data di tabel order pendampingan.');
-        jmlEl.textContent = data.length ? data.length + ' order' + (data.length >= 100 && !q ? ' terbaru. Ketik di kolom cari untuk menemukan order lain.' : '') : '';
+        stateEl.textContent = data.length ? '' : (q ? 'Tidak ada order yang cocok dengan pencarian (order yang sudah dibuatkan PO tidak ditampilkan).' : (jmlAsli ? 'Semua order sudah dibuatkan PO.' : 'Belum ada data di tabel order pendampingan.'));
+        jmlEl.textContent = data.length ? data.length + ' order' + (jmlAsli >= 100 && !q ? ' terbaru. Ketik di kolom cari untuk menemukan order lain.' : '') : '';
     }
 
     function muat() {
@@ -213,8 +214,10 @@ document.addEventListener('DOMContentLoaded', function () {
             .then(function (j) {
                 if (mine !== reqId) { return; }
                 if (!j || !j.ok) { throw new Error((j && j.message) || 'Gagal memuat data.'); }
-                data = j.data || [];
                 terpakai = j.terpakai || {};
+                jmlAsli = (j.data || []).length;
+                // order yang sudah dibuatkan PO (atau sudah ada di form ini) tidak ditampilkan lagi
+                data = (j.data || []).filter(function (o) { return !statusOrder(o); });
                 var c = j.catatan || [];
                 catEl.classList.toggle('d-none', c.length === 0);
                 catEl.textContent = c.join(' ');

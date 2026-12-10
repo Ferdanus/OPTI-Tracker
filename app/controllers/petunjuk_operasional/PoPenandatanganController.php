@@ -20,7 +20,7 @@ class PoPenandatanganController extends \Controller {
         header('Cache-Control: no-store');
         try {
             $layanan = strtolower(trim((string) $f3->get('GET.layanan')));
-            if (!in_array($layanan, array('selulosa', 'lingkungan'), true)) {
+            if (!in_array($layanan, array('selulosa', 'lingkungan', 'kalibrasi'), true)) {
                 $layanan = strtolower((string) $this->getUserLayanan());
             }
             $out = array('ok' => true, 'layanan' => $layanan, 'ketua' => $this->namaKetuaTim($layanan));
@@ -37,6 +37,9 @@ class PoPenandatanganController extends \Controller {
 
     /** Nama Ketua Tim aktif untuk satu layanan (opti_user_map). Layanan khusus didahulukan; 'semua' hanya bila tidak ada. */
     protected function namaKetuaTim($layanan) {
+        if ($layanan === 'kalibrasi') {
+            return $this->namaKetuaKalibrasi();
+        }
         if (!in_array($layanan, array('selulosa', 'lingkungan'), true)) {
             return array();
         }
@@ -58,6 +61,30 @@ class PoPenandatanganController extends \Controller {
                 error_log('[PoPenandatangan] ketua tim: ' . $e->getMessage());
             }
             if ($nama) { break; }
+        }
+        return $nama;
+    }
+
+    /** Nama Ketua Tim Kalibrasi aktif: jabatan struktural 150, si_opti ketua_tim_kalibrasi, atau role aktif di opti_user_map. */
+    protected function namaKetuaKalibrasi() {
+        $nama = array();
+        try {
+            $rows = $this->db->exec(
+                "SELECT DISTINCT u.nama_user FROM tb_arsipuser u
+                  WHERE (u.status = 1 OR u.status = '1' OR u.status = 'aktif')
+                    AND (u.id_struktural_tim = 150
+                         OR u.si_opti LIKE '%ketua_tim_kalibrasi%' OR u.si_opti LIKE '%katim_kalibrasi%'
+                         OR u.id_user IN (SELECT m.id_user FROM opti_user_map m
+                                           WHERE m.is_active = 1 AND m.status_tampil = 'show'
+                                             AND (m.role IN ('ketua_tim_kalibrasi', 'katim_kalibrasi')
+                                                  OR (m.role = 'ketua_tim' AND m.jenis_layanan = 'kalibrasi'))))"
+            );
+            foreach ($rows as $r) {
+                $n = trim((string) $r['nama_user']);
+                if ($n !== '') { $nama[] = $n; }
+            }
+        } catch (\Throwable $e) {
+            error_log('[PoPenandatangan] ketua tim kalibrasi: ' . $e->getMessage());
         }
         return $nama;
     }

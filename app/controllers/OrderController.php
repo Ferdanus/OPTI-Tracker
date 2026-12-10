@@ -30,6 +30,11 @@ class OrderController extends Controller {
      */
     public function index($f3) {
         // PPK BLU boleh membuka Daftar Order (hanya lihat, hak order:view). Tugas PPK BLU tetap diberi tanda 'Giliran Anda' dan aksinya mengikuti role seperti biasa.
+        if (!$this->bolehDaftarOrder()) {
+            $this->setFlashError('Daftar Order hanya tersedia untuk OPTI.');
+            $this->f3->reroute('/po');
+            exit;
+        }
         $this->requirePermission('order:view', '/po');
 
         $currentYear  = date('Y');
@@ -1652,15 +1657,24 @@ class OrderController extends Controller {
                 $bacaHumas = $tglJam($poKegiatan['kontrak_dibaca_at']);
             }
             $poSlideChrome = array(
-                'pill'       => $pksDraf ? 'Draf PKS' : 'Menunggu PKS',
+                'pill'       => $pksDraf ? 'Penyusunan PKS' : 'Menunggu PKS',
                 'unduhLabel' => 'Unduh PO',
                 'meta'       => 'Divisi <b>' . htmlspecialchars(ucfirst((string) ($order['jenis_layanan_opti'] ?? '-')), ENT_QUOTES, 'UTF-8') . '</b>'
                                 . ($masukHumas !== '' ? ' &middot; Masuk Humas ' . $masukHumas : '')
                                 . ($bacaHumas !== '' ? ' &middot; Dibuka Humas ' . $bacaHumas : ''),
                 'steps'      => array('Penawaran terbit', 'Klien deal', 'Buat PKS (Humas)'),
                 'c'          => 3,
-                'note'       => $pksDraf ? 'Draf PKS sudah disimpan. Humas menyelesaikan PKS.' : 'Penawaran sudah deal. Humas membuat PKS.',
+                'note'       => $pksDraf ? 'PKS sedang disusun. Humas menyelesaikan PKS.' : 'Penawaran sudah deal. Humas membuat PKS.',
             );
+            // PKS yang sedang disusun: tombol Unduh PKS di dock slide (hanya Humas / Admin PKS / Superadmin; PKS yang belum selesai tidak dibuka untuk peran lain)
+            if ($pksDraf && ($this->isSuperadmin() || in_array((string) $this->getUserRole(), array('humas', 'admin_kontrak'), true))) {
+                $poSlideChrome['dock'] = array(
+                    'hint'   => '<i class="bi bi-hourglass-split"></i> PKS sedang disusun. Unduh untuk memeriksa isinya.',
+                    'href2'  => $f3->get('BASE') . '/pks/o/' . (int) $id . '/unduh',
+                    'label2' => 'Unduh PKS',
+                    'icon2'  => 'bi-download',
+                );
+            }
         }
         if ($kontrakPoId > 0) {
             $poSlideJson = json_encode(array(
@@ -1739,6 +1753,7 @@ class OrderController extends Controller {
             'ttd_url'   => ($pksSelesai && !empty($pksRow['pks_ttd_file'])) ? ($f3->get('BASE') . '/pks-mitra/o/' . (int) $id . '/ttd') : '',
             'unduh'     => ($this->isSuperadmin() || $this->isTimMitra() || $this->isKetuaTim() || in_array((string) $this->getUserRole(), array('humas', 'admin_kontrak'), true)),
             'ada'       => $poKontrakAda,
+            'sedang_disusun' => (bool) $pksDraf,   // PKS tersimpan tapi belum diselesaikan Humas
             'nomor'     => $pksNomorTampil,
             'oleh'      => $poKontrakAda ? ((is_array($poKegiatan) && !empty($poKegiatan['kontrak_dibuat_oleh_nama'])) ? (string) $poKegiatan['kontrak_dibuat_oleh_nama'] : 'Humas') : '',
             'at'        => ($pksAtRaw !== '') ? date('d M Y, H:i', strtotime($pksAtRaw)) : '',

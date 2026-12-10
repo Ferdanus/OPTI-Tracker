@@ -26,7 +26,7 @@
         </div>
 
       
-        <form action="{{ @BASE }}/pembayaran/{{ @bayar.id }}/update" method="POST" enctype="multipart/form-data" id="formEditPembayaran">
+        <form action="{{ @BASE }}/pembayaran/{{ @bayar.id }}/update" method="POST" enctype="multipart/form-data" id="formEditPembayaran" data-awal-sah="{{ substr(@bayar.tanggal_pengesahan, 0, 10) }}" data-awal-ket="{{ @bayar.keterangan }}">
             <input type="hidden" name="csrf_token" value="{{ @csrf_token }}">
             <input type="hidden" name="tab" value="{{ @tab }}">
             <input type="hidden" name="konfirmasi" id="inputKonfirmasi" value="0">
@@ -146,6 +146,51 @@
     .ol-kotak b { font-weight: 600; font-size: 14.5px; color: #1e293b; font-variant-numeric: tabular-nums; }
     @media (max-width: 700px) { .ol-panel { grid-template-columns: repeat(2, 1fr); } }
     @media (prefers-reduced-motion: reduce) { .ol-body, .ol-chev { transition: none !important; } }
+
+/* ===== Dialog konfirmasi simpan (gaya "Sebelum -> sesudah") ===== */
+.swal2-popup.sw-konf { width: 30rem; max-width: calc(100vw - 24px); border-radius: 16px; padding: 1.4rem 1.3rem 1.1rem; }
+.sw-konf .swal2-title { font-size: 1.2rem; font-weight: 700; color: #0f172a; padding: .2rem 0 0; }
+.sw-konf .swal2-html-container { margin: .3rem 0 0; padding: 0; font-size: .9rem; color: #475569; }
+.sw-konf .swal2-icon { width: 4.2em; height: 4.2em; margin: .4rem auto .6rem; border-color: #cbd5e1; color: #475569; }
+.sw-konf .swal2-icon .swal2-icon-content { font-size: 2.6em; }
+.sw-konf .swal2-actions { margin-top: 1.1rem; gap: .6rem; }
+.sw-konf .swal2-styled { border-radius: 8px; font-weight: 600; font-size: .85rem; padding: .55rem 1.4rem; min-width: 8rem; }
+.sw-konf .swal2-cancel { background: #fff !important; color: #0f172a !important; border: 1px solid #cbd5e1 !important; }
+.sw-sub { margin: 0 0 .2rem; }
+.sw-ba { display: grid; grid-template-columns: 1fr 28px 1fr; gap: 8px; align-items: stretch; margin: .9rem 0 .3rem; text-align: left; }
+.sw-ba .sw-k { border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px 12px; background: #f8fafc; min-width: 0; }
+.sw-ba .sw-k small { display: block; font-size: .66rem; letter-spacing: .05em; text-transform: uppercase; color: #64748b; font-weight: 700; }
+.sw-ba .sw-k b { display: block; font-size: .95rem; margin-top: 2px; color: #0f172a; overflow-wrap: anywhere; }
+.sw-ba .sw-k i { display: block; font-style: normal; font-size: .72rem; color: #64748b; min-height: 1em; }
+.sw-ba .sw-k.sw-baru { background: #1e293b; border-color: #1e293b; animation: swGeser .5s .2s both; }
+.sw-ba .sw-k.sw-baru small, .sw-ba .sw-k.sw-baru i { color: #cbd5e1; }
+.sw-ba .sw-k.sw-baru b { color: #fff; }
+.sw-ba .sw-ar { display: grid; place-items: center; font-size: 1.2rem; color: #64748b; animation: swGeser .4s .15s both; }
+.sw-mini { text-align: left; color: #64748b; font-size: .78rem; margin-top: .4rem; }
+.sw-chg { text-align: left; margin: .8rem 0 0; display: flex; flex-direction: column; gap: 6px; }
+.sw-chg .sw-r { display: grid; grid-template-columns: 112px 1fr; gap: 8px; border: 1px solid #e2e8f0; border-radius: 10px; padding: 7px 11px; animation: swGeser .4s both; }
+.sw-chg .sw-r small { color: #64748b; font-weight: 600; font-size: .68rem; text-transform: uppercase; letter-spacing: .04em; padding-top: 2px; }
+.sw-chg .sw-r s { color: #94a3b8; }
+.sw-chg .sw-r b { color: #0f172a; overflow-wrap: anywhere; }
+.sw-warn { text-align: left; margin-top: .7rem; border: 1px solid #fecaca; background: #fff5f5; border-radius: 10px; padding: 9px 12px; color: #b91c1c; font-size: .8rem; animation: swGeser .4s .15s both; }
+.sw-warn b.sw-wt { display: block; margin-bottom: 2px; }
+.sw-warn ul { margin: 0; padding-left: 1.1rem; }
+.sw-warn li { margin-bottom: .3rem; }
+@keyframes swGeser { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+@media (max-width: 575px) {
+    .sw-ba { grid-template-columns: 1fr; }
+    .sw-ba .sw-ar { transform: rotate(90deg); }
+    .sw-chg .sw-r { grid-template-columns: 1fr; gap: 2px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .sw-ba .sw-k.sw-baru, .sw-ba .sw-ar, .sw-chg .sw-r, .sw-warn { animation: none; }
+}
+
+/* Toast info ringan (tidak mengunci scroll halaman) */
+.tst-info { position: fixed; top: 16px; left: 50%; transform: translate(-50%, -16px); z-index: 1090; display: flex; align-items: center; gap: 12px; max-width: min(92vw, 420px); background: #fff; color: #0f172a; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 18px; box-shadow: 0 10px 30px rgba(15,23,42,.18); font-size: .9rem; font-weight: 500; opacity: 0; pointer-events: none; overflow: hidden; transition: opacity .25s, transform .25s; }
+.tst-info.on { opacity: 1; transform: translate(-50%, 0); }
+.tst-info .tst-ic { flex: 0 0 auto; width: 24px; height: 24px; border-radius: 50%; background: #3b82c4; color: #fff; display: grid; place-items: center; font: italic 700 14px serif; }
+@media (prefers-reduced-motion: reduce) { .tst-info { transition: none; } }
 </style>
 <script>
 (function () {
@@ -312,18 +357,99 @@ document.addEventListener('DOMContentLoaded', function () {
         return w;
     }
 
-    function konfirmasiSimpan(daftar, lanjut) {
+    // ===== Ringkasan perubahan (dipakai dialog konfirmasi) =====
+    var sahAwal = form ? (form.getAttribute('data-awal-sah') || '') : '';
+    var ketAwal = form ? (form.getAttribute('data-awal-ket') || '').trim() : '';
+
+    function esc(t) { return String(t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+    function hariPanjang(s) {
+        if (!s) { return ''; }
+        var d = new Date(s + 'T00:00:00');
+        if (isNaN(d.getTime())) { return ''; }
+        return ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'][d.getDay()];
+    }
+    function tglLabel(s, kosong) {
+        if (!s) { return { u: kosong, s: '' }; }
+        return { u: tglIndo(s), s: hariPanjang(s) };
+    }
+
+    function kumpulPerubahan() {
+        var c = {};
+        var angka = parseInt(hidden.value, 10) || 0;
+        var tb = document.getElementById('inputTglBayar').value;
+        var ts = document.getElementById('inputTglPengesahan').value;
+        var termin = parseInt(document.getElementById('selectTermin').value, 10);
+        var ket = document.getElementById('inputKeterangan').value.trim();
+        var fileBukti = document.getElementById('inputBukti');
+        c.sah = (ts !== sahAwal) ? { lama: sahAwal, baru: ts } : null;
+        c.lain = [];
+        if (!kunci) {
+            if (termin !== awal.termin) { c.lain.push({ k: 'Termin', lama: 'Termin ' + awal.termin, baru: 'Termin ' + termin }); }
+            if (tb !== awal.tgl) { c.lain.push({ k: 'Tanggal bayar', lama: awal.tgl ? tglIndo(awal.tgl) : '-', baru: tb ? tglIndo(tb) : '-' }); }
+            if (angka !== awal.jumlah) { c.lain.push({ k: 'Nominal', lama: rupiah(awal.jumlah), baru: rupiah(angka) }); }
+            if (ket !== ketAwal) { c.lain.push({ k: 'Keterangan', lama: ketAwal ? 'ada catatan' : 'kosong', baru: ket ? 'diubah' : 'dikosongkan' }); }
+            if (fileBukti && fileBukti.files && fileBukti.files[0]) { c.lain.push({ k: 'Bukti bayar', lama: 'file lama', baru: fileBukti.files[0].name }); }
+        }
+        c.total = c.lain.length + (c.sah ? 1 : 0);
+        return c;
+    }
+
+    // Toast ringan buatan sendiri (bukan Swal) supaya halaman tetap bisa di-scroll saat toast tampil
+    var toastTimer = null;
+    function infoToast(teks) {
+        var el = document.getElementById('tstInfo');
+        if (!el) {
+            el = document.createElement('div');
+            el.id = 'tstInfo';
+            el.className = 'tst-info';
+            el.setAttribute('role', 'status');
+            el.innerHTML = '<span class="tst-ic">i</span><span class="tst-tx"></span>';
+            document.body.appendChild(el);
+        }
+        el.querySelector('.tst-tx').textContent = teks;
+        el.classList.remove('on');
+        void el.offsetWidth;
+        el.classList.add('on');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { el.classList.remove('on'); }, 3000);
+    }
+
+    function konfirmasiSimpan(c, daftar, lanjut) {
+        var nomor = (document.querySelector('.ol-no') || {}).textContent || '';
+        var termin = document.getElementById('selectTermin').value;
+        var sub = (nomor ? esc(nomor.trim()) + ' &middot; ' : '') + 'Termin ' + esc(termin);
+        var judul, isi = '';
+        if (c.sah) {
+            var a = tglLabel(c.sah.lama, 'belum diisi'), b = tglLabel(c.sah.baru, 'dikosongkan');
+            judul = c.sah.baru ? 'Ubah tanggal pengesahan?' : 'Kosongkan tanggal pengesahan?';
+            isi += '<p class="sw-sub">' + sub + '</p>' +
+                '<div class="sw-ba"><div class="sw-k"><small>Sekarang</small><b>' + esc(a.u) + '</b><i>' + (c.sah.lama ? esc(a.s) : '(otomatis = tanggal bayar)') + '&nbsp;</i></div>' +
+                '<div class="sw-ar">&rarr;</div>' +
+                '<div class="sw-k sw-baru"><small>Menjadi</small><b>' + esc(b.u) + '</b><i>' + (c.sah.baru ? esc(b.s) : '(otomatis = tanggal bayar)') + '&nbsp;</i></div></div>';
+            if (c.lain.length) {
+                isi += '<div class="sw-mini">Ada ' + c.lain.length + ' perubahan isian lain yang ikut tersimpan: ' + c.lain.map(function (x) { return esc(x.k.toLowerCase()); }).join(', ') + '.</div>';
+            }
+        } else {
+            judul = 'Simpan perubahan?';
+            isi += '<p class="sw-sub">' + sub + '</p><div class="sw-chg">' + c.lain.map(function (x, n) {
+                return '<div class="sw-r" style="animation-delay:' + (n * 0.07) + 's"><small>' + esc(x.k) + '</small><div><s>' + esc(x.lama) + '</s> &rarr; <b>' + esc(x.baru) + '</b></div></div>';
+            }).join('') + '</div>';
+        }
+        if (daftar.length) {
+            isi += '<div class="sw-warn"><b class="sw-wt">Perlu dicek</b><ul>' + daftar.map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ul></div>';
+        }
         if (window.Swal) {
-            var html = '<ul style="text-align:left;margin:0;padding-left:1.1rem;">' +
-                daftar.map(function (t) { return '<li style="margin-bottom:.45rem;">' + t + '</li>'; }).join('') + '</ul>';
             Swal.fire({
-                icon: 'warning', title: 'Cek lagi sebelum disimpan', html: html,
-                showCancelButton: true, reverseButtons: true, focusCancel: true,
-                confirmButtonText: 'Tetap Simpan', cancelButtonText: 'Periksa Lagi', confirmButtonColor: '#1e293b'
+                icon: 'question', title: judul, html: isi,
+                showCancelButton: true, reverseButtons: true, focusCancel: !!daftar.length,
+                confirmButtonText: 'Ya, Simpan', cancelButtonText: 'Periksa Lagi', confirmButtonColor: '#1e293b',
+                customClass: { popup: 'sw-konf' }
             }).then(function (r) { if (r.isConfirmed) { lanjut(); } });
         } else {
-            var teks = daftar.map(function (t) { return '- ' + t.replace(/<[^>]+>/g, ''); }).join('\n');
-            if (confirm('Cek lagi sebelum disimpan:\n' + teks + '\n\nTetap simpan?')) { lanjut(); }
+            var teks = (c.sah ? ['- Tanggal pengesahan: ' + (c.sah.lama ? tglIndo(c.sah.lama) : 'kosong') + ' -> ' + (c.sah.baru ? tglIndo(c.sah.baru) : 'kosong')] : [])
+                .concat(c.lain.map(function (x) { return '- ' + x.k + ': ' + x.lama + ' -> ' + x.baru; }))
+                .concat(daftar.map(function (t) { return '! ' + t.replace(/<[^>]+>/g, ''); })).join('\n');
+            if (confirm('Simpan perubahan?\n' + teks)) { lanjut(); }
         }
     }
 
@@ -345,10 +471,11 @@ document.addEventListener('DOMContentLoaded', function () {
                 btnSimpan.disabled = true;
                 form.submit();
             }
+            var perubahan = kumpulPerubahan();
+            if (perubahan.total === 0) { infoToast('Belum ada perubahan untuk disimpan.'); return; }
             var daftar = kumpulPeringatan();
-            if (daftar.length === 0) { kirim(); return; }
-            konfirmasiSimpan(daftar, function () {
-                document.getElementById('inputKonfirmasi').value = '1';
+            konfirmasiSimpan(perubahan, daftar, function () {
+                if (daftar.length) { document.getElementById('inputKonfirmasi').value = '1'; }
                 kirim();
             });
         });
