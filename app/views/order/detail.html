@@ -7785,6 +7785,7 @@ function pksAlurHtml(w) {
                                         <false><a href="{{ @BASE }}/order/{{ @order.id }}/bast/buat" class="kt-btn pri" data-bast-slide data-no-loader="true"><i class="bi bi-eye"></i>Lihat BAST</a></false>
                                     </check>
                                 </div>
+                                <include href="order/_bast_ttd_box.html" />
                             </div>
                         </div>
                         </true>
@@ -7848,6 +7849,7 @@ function pksAlurHtml(w) {
                                         <button type="button" class="kt-btn btn-preview-pdf" data-preview-pdf="{{ @BASE }}/{{ @bast.file_dokumen_bast }}" data-title="Dokumen BAST" data-subtitle="Nomor: {{ @bast.nomor_bast }}"><i class="bi bi-file-earmark-pdf"></i>Berkas BAST</button>
                                     </check>
                                 </div>
+                                <include href="order/_bast_ttd_box.html" />
                             </div>
                         </div>
                         <script>

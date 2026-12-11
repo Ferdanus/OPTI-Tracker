@@ -500,6 +500,7 @@ if ($isKesanggupan) {
             $this->disposisiKatimOtomatis($orderId);
 
             // Order dicatat sebagai Kesanggupan Bayar & diteruskan ke Ketua Tim (tanpa spam notif ke Tim Mitra).
+            \NotificationService::kabariHumasPembayaran($this->db, $orderId, 0, 0.0, null, true, $this->getUserId(), $_SESSION['nama_lengkap'] ?? ($_SESSION['nama_user'] ?? 'Bagian Keuangan'));   // Humas tetap diberi tahu
             $this->setFlashSuccess('Order dicatat sebagai Kesanggupan Bayar & diteruskan ke Ketua Tim. Order masuk ke tab "Sedang Berjalan".');
         } else {
             $this->logActivity($orderId, 'pembayaran', 'simpan_draf_kesanggupan', "Simpan Draf Surat Kesanggupan Bayar");
@@ -594,6 +595,9 @@ if ($sisaSebelumBayar !== null && $jumlah > $sisaSebelumBayar) {
             $statusBaru = $this->recalcStatusKeuangan($orderId);
 
             $this->logActivity($orderId, 'pembayaran', 'verifikasi_pembayaran', "Verifikasi pembayaran Termin #{$terminKe} Rp " . number_format($jumlah, 0, ',', '.') . " (" . strtoupper(str_replace('_', ' ', $metode)) . ") - " . ucfirst((string)$statusBaru));
+
+            // Humas selalu diberi tahu tiap pembayaran dicatat (termin berapa pun, termasuk lunas)
+            \NotificationService::kabariHumasPembayaran($this->db, $orderId, (int)$terminKe, (float)$jumlah, ($statusBaru === 'lunas'), false, $this->getUserId(), $_SESSION['nama_lengkap'] ?? ($_SESSION['nama_user'] ?? 'Bagian Keuangan'));
 
             // Cek apakah order memiliki Surat Kesanggupan Bayar (SKB)
             $skbSpRows = $this->safeQuery("SELECT COUNT(*) AS c FROM tb_surat_penawaran WHERE order_id = ? AND surat_kesanggupan_bayar IS NOT NULL AND surat_kesanggupan_bayar <> ''", [$orderId]);
@@ -1282,6 +1286,7 @@ $this->setFlashSuccess($pesanSukses);
 
     /** Order baru menjadi lunas lewat edit nominal: perlakuannya sama dengan pembayaran yang melunasi (notifikasi + disposisi Ketua Tim). */
     protected function lanjutKeKetuaTimSetelahLunas(int $orderId): void {
+        \NotificationService::kabariHumasPembayaran($this->db, $orderId, 0, 0.0, true, false, $this->getUserId(), $_SESSION['nama_lengkap'] ?? ($_SESSION['nama_user'] ?? 'Bagian Keuangan'));   // Humas ikut diberi tahu order jadi lunas
         try {
             $rowsO = $this->safeQuery("SELECT o.nomor_order, o.nomor_permintaan, o.jenis_layanan_opti, c.nmcustomer AS nama_perusahaan FROM order_layanan o JOIN tb_customer c ON o.id_customer = c.id_customer WHERE o.id = ?", [$orderId]);
             $oInfo = !empty($rowsO) ? $rowsO[0] : [];

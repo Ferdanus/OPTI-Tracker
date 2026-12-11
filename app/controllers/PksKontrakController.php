@@ -929,6 +929,29 @@ class PksKontrakController extends Controller {
                 } catch (\Throwable $e) { $orderSelesai = []; }
             }
         } catch (\Throwable $e) { $info = []; }
+        // Rincian termin per order (kolom Pembayaran): Termin ke-N, tanggal bayar, jumlah. Baris Surat Kesanggupan Bayar ditandai sendiri.
+        $petaTermin = [];
+        try {
+            $idsT = [];
+            foreach ($hasil as $h) { if (!empty($h['order_id'])) { $idsT[(int) $h['order_id']] = true; } }
+            if ($idsT) {
+                $in = implode(',', array_map('intval', array_keys($idsT)));
+                try {
+                    $rt = $this->db->exec("SELECT order_id, termin_ke, tanggal_bayar, jumlah, is_kesanggupan_bayar FROM opti_pembayaran WHERE order_id IN (" . $in . ") ORDER BY order_id ASC, termin_ke ASC, id ASC");
+                } catch (\Throwable $e1) {
+                    $rt = $this->db->exec("SELECT order_id, termin_ke, tanggal_bayar, jumlah, 0 AS is_kesanggupan_bayar FROM opti_pembayaran WHERE order_id IN (" . $in . ") ORDER BY order_id ASC, termin_ke ASC, id ASC");
+                }
+                foreach ((array) $rt as $t) {
+                    $tg = trim((string) ($t['tanggal_bayar'] ?? ''));
+                    $petaTermin[(int) $t['order_id']][] = [
+                        'skb'    => !empty($t['is_kesanggupan_bayar']),
+                        'termin' => (int) $t['termin_ke'],
+                        'tgl'    => ($tg !== '' && strpos($tg, '0000') !== 0 && strtotime($tg)) ? date('d/m/Y', strtotime($tg)) : '',
+                        'jumlah' => number_format((float) $t['jumlah'], 0, ',', '.'),
+                    ];
+                }
+            }
+        } catch (\Throwable $e) { $petaTermin = []; }
         $petaMedia = [
             'whatsapp' => ['WhatsApp', 'bi-chat-dots'], 'telepon' => ['Telepon', 'bi-telephone'], 'email' => ['E-mail', 'bi-envelope-at'],
             'fax' => ['Fax', 'bi-printer'], 'datang_langsung' => ['Datang Langsung', 'bi-building'], 'website' => ['Website', 'bi-laptop'],
@@ -962,6 +985,18 @@ class PksKontrakController extends Controller {
             $h['eb_terbayar']      = $bayar > 0 ? number_format($bayar, 0, ',', '.') : '';
             $h['eb_lunas']         = $lunas;
             $h['eb_sisa']          = (!$lunas && $bayar > 0 && $ro) ? number_format((float) ($ro['sisa_tagihan_order'] ?? 0), 0, ',', '.') : '';
+            // Kolom Pembayaran: status + terbayar dari total + persen (data sama dengan menu Pembayaran / Daftar Order)
+            $skbAda = $ro ? !empty($ro['punya_kesanggupan']) : false;
+            $h['by_status']   = $lunas ? 'lunas' : ($bayar > 0 ? 'sebagian' : ($skbAda ? 'skb' : 'belum'));
+            $h['by_skb']      = $skbAda;
+            $h['by_termin']   = isset($petaTermin[(int) ($h['order_id'] ?? 0)]) ? $petaTermin[(int) $h['order_id']] : [];
+            $h['by_terbayar'] = number_format($bayar, 0, ',', '.');
+            $h['by_persen']   = $acuan > 0 ? (int) min(100, round($bayar / $acuan * 100)) : ($lunas ? 100 : 0);
+            // Kolom Sampel datang: titik awal SPM (tanggal sampel diterima / kick-off / TTD PKS), sama dengan Detail Order
+            $tglMulaiSpm = $ro ? trim((string) (($ro['tanggal_spm_mulai'] ?? '') ?: ($ro['tanggal_terima_sampel'] ?? ''))) : '';
+            $tipeSpm = $ro ? trim((string) ($ro['spm_trigger_tipe'] ?? '')) : '';
+            $h['sampel_tipe'] = in_array($tipeSpm, ['kick_off', 'tanda_tangan_pks'], true) ? $tipeSpm : 'sampel_diterima';
+            $h['sampel_tgl']  = ($tglMulaiSpm !== '' && strpos($tglMulaiSpm, '0000') !== 0 && strtotime($tglMulaiSpm)) ? date('d/m/Y', strtotime($tglMulaiSpm)) : '';
         }
         unset($h);
         return $hasil;

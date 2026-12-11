@@ -7898,6 +7898,7 @@ class OrderController extends Controller {
                     );
                     $this->setFlashSuccess('Order berhasil dikonfirmasi via Surat Kesanggupan Bayar dan didisposisikan ke Ketua Tim. Tahap 8 (Aktivasi SPM) telah aktif.');
                     $this->logActivity($id, 'pembayaran', 'verifikasi_pembayaran', "Pencatatan Surat Kesanggupan Bayar (Diverifikasi & Disposisi ke Ketua Tim)");
+                    \NotificationService::kabariHumasPembayaran($this->db, $id, 0, 0.0, null, true, $userId, $_SESSION['nama_lengkap'] ?? 'Tim Keuangan');   // Humas selalu diberi tahu
 
                     // Kirim notifikasi ke Tim Mitra & Ketua Tim OPTI
                     try {
@@ -8053,6 +8054,7 @@ class OrderController extends Controller {
                 ? "Verifikasi pembayaran lunas (Rp " . number_format($jumlah, 0, ',', '.') . ")"
                 : "Verifikasi pembayaran Termin #{$terminKe} (Rp " . number_format($jumlah, 0, ',', '.') . ")";
             $this->logActivity($id, 'pembayaran', 'verifikasi_pembayaran', $logLabelPay);
+            \NotificationService::kabariHumasPembayaran($this->db, $id, (int)$terminKe, (float)$jumlah, ($statusBaru === 'lunas'), false, $userId, $namaPetugas);   // Humas selalu diberi tahu
 
             // Audit Tahap 6: Pembayaran diverifikasi / diunggah (FIRST TIME ONLY)
             $currentUserId = (int)$this->getUserId();

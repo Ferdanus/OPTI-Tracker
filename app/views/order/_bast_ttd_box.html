@@ -1,0 +1,61 @@
+<check if="{{ @bast_mode == 'humas' || @bast_mode == 'penuh' }}">
+<style>
+    .bt-ttd { margin-top:12px; padding:10px 12px; border:1px dashed #cbd5e1; border-radius:10px; background:#f8fafc; display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; }
+    .bt-ttd .st { flex:1 1 220px; min-width:0; font-size:.8rem; color:#475569; line-height:1.35; }
+    .bt-ttd .st b { color:#0f172a; display:block; font-size:.82rem; }
+    .bt-ttd .st a { color:#1d4ed8; text-decoration:none; word-break:break-all; }
+    .bt-ttd .st .er { color:#b91c1c; font-weight:600; }
+    .bt-ttd .bt { display:flex; gap:6px; flex-wrap:wrap; }
+</style>
+<div class="bt-ttd" id="btTtd" data-url="{{ @BASE }}/order/{{ @order.id }}/bast/ttd" data-csrf="{{ @csrf_token }}" data-base="{{ @BASE }}">
+    <div class="st" id="btTtdSt">
+        <check if="{{ @bast.file_dokumen_bast }}">
+            <true><b><i class="bi bi-pen-fill me-1"></i>BAST bertanda tangan sudah diunggah</b><a href="{{ @BASE }}/{{ @bast.file_dokumen_bast }}" target="_blank" rel="noopener">{{ basename(@bast.file_dokumen_bast) }}</a></true>
+            <false><b><i class="bi bi-pen me-1"></i>BAST bertanda tangan</b>Belum diunggah. Upload BAST yang sudah ditandatangani (PDF, maksimal 10 MB).</false>
+        </check>
+    </div>
+    <div class="bt">
+        <input type="file" id="btTtdFile" accept=".pdf,application/pdf" hidden>
+        <button type="button" class="kt-btn" id="btTtdPilih"><i class="bi bi-upload"></i><span>{{ @bast.file_dokumen_bast ? 'Ganti BAST bertanda tangan' : 'Upload BAST bertanda tangan' }}</span></button>
+        <button type="button" class="kt-btn pri" id="btTtdSimpan" hidden><i class="bi bi-check2"></i>Simpan</button>
+        <button type="button" class="kt-btn" id="btTtdBatal" hidden>Batal</button>
+    </div>
+</div>
+<script>
+(function () {
+    var box = document.getElementById('btTtd'); if (!box) { return; }
+    var st = document.getElementById('btTtdSt'), inp = document.getElementById('btTtdFile'), bP = document.getElementById('btTtdPilih'), bS = document.getElementById('btTtdSimpan'), bB = document.getElementById('btTtdBatal');
+    var MAKS = 10 * 1048576, awal = st.innerHTML, file = null, sibuk = false;
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+    function ukuran(b) { return b >= 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
+    function reset() { file = null; inp.value = ''; bS.hidden = true; bB.hidden = true; bP.hidden = false; bS.disabled = false; }
+    bP.addEventListener('click', function () { inp.click(); });
+    inp.addEventListener('change', function () {
+        var f = inp.files && inp.files[0]; if (!f) { return; }
+        var pdf = /\.pdf$/i.test(f.name) || f.type === 'application/pdf';
+        if (!pdf) { st.innerHTML = '<span class="er">Berkas harus berformat PDF.</span> Yang dipilih: ' + esc(f.name); reset(); return; }
+        if (f.size > MAKS) { st.innerHTML = '<span class="er">Ukuran ' + ukuran(f.size) + ' melebihi batas 10 MB.</span>'; reset(); return; }
+        file = f; st.innerHTML = '<b>Siap disimpan</b>' + esc(f.name) + ' (' + ukuran(f.size) + ')' + (box.querySelector('a') ? '<br><span class="er">Dokumen yang sudah ada akan diganti.</span>' : '');
+        bP.hidden = true; bS.hidden = false; bB.hidden = false;
+    });
+    bB.addEventListener('click', function () { if (sibuk) { return; } st.innerHTML = awal; reset(); });
+    bS.addEventListener('click', function () {
+        if (!file || sibuk) { return; }
+        sibuk = true; bS.disabled = true; bB.hidden = true; st.innerHTML = '<b>Menyimpan...</b>' + esc(file.name);
+        var fd = new FormData(); fd.append('csrf_token', box.getAttribute('data-csrf')); fd.append('file_bast', file);
+        fetch(box.getAttribute('data-url'), { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+            .then(function (res) { return res.json().catch(function () { return { ok: false, pesan: 'Respons server tidak terbaca (kode ' + res.status + ').' }; }); })
+            .then(function (j) {
+                sibuk = false;
+                if (j && j.ok) {
+                    st.innerHTML = '<b><i class="bi bi-pen-fill me-1"></i>BAST bertanda tangan sudah diunggah</b><a href="' + esc(j.url) + '" target="_blank" rel="noopener">' + esc(j.file) + '</a>';
+                    awal = st.innerHTML; reset(); bP.querySelector('span').textContent = 'Ganti BAST bertanda tangan';
+                } else {
+                    st.innerHTML = '<span class="er">' + esc((j && j.pesan) || 'Gagal menyimpan dokumen.') + '</span>'; bS.disabled = false; bB.hidden = false;
+                }
+            })
+            .catch(function () { sibuk = false; st.innerHTML = '<span class="er">Gagal terhubung ke server. Coba lagi.</span>'; bS.disabled = false; bB.hidden = false; });
+    });
+})();
+</script>
+</check>

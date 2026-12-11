@@ -975,10 +975,46 @@
         }
         // Kolom Estimasi Biaya: nilai, terbayar, sisa (sama dengan Daftar Order)
         function biayaCell(p) {
-            var h = '<div class="fw-bold text-dark small">Rp ' + esc(p.eb_acuan || '0') + '</div>';
-            if (p.eb_terbayar) { h += '<div class="text-success" style="font-size: 0.725rem;">' + (p.eb_lunas ? '<i class="bi bi-check2 me-1"></i>' : '') + 'Terbayar Rp ' + esc(p.eb_terbayar) + '</div>'; }
-            if (p.eb_sisa) { h += '<div class="text-danger fw-semibold" style="font-size: 0.725rem;">Sisa Rp ' + esc(p.eb_sisa) + '</div>'; }
-            return h;
+            return '<div class="fw-bold text-dark small">Rp ' + esc(p.eb_acuan || '0') + '</div>';   // rincian terbayar / sisa pindah ke kolom Pembayaran
+        }
+        // Kolom Pembayaran: status, terbayar dari total, bar progres
+        function bayarChip(p) {
+            var s = p.by_status || 'belum';
+            if (s === 'lunas') { return '<span class="badge rounded-pill bg-success-subtle text-success border border-success-subtle px-2 py-1 fw-semibold text-nowrap" style="font-size:.72rem;"><i class="bi bi-check2-circle me-1"></i>Lunas</span>'; }
+            if (s === 'sebagian') { return '<span class="badge rounded-pill bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2 py-1 fw-semibold text-nowrap" style="font-size:.72rem;">Sebagian' + (p.by_skb ? ' + SKB' : '') + '</span>'; }
+            if (s === 'skb') { return '<span class="badge rounded-pill bg-info-subtle text-info-emphasis border border-info-subtle px-2 py-1 fw-semibold text-nowrap" style="font-size:.72rem;">Kesanggupan Bayar</span>'; }
+            return '<span class="badge rounded-pill bg-light text-secondary border px-2 py-1 fw-semibold text-nowrap" style="font-size:.72rem;">Belum bayar</span>';
+        }
+        // Rincian termin yang sudah dicatat Keuangan: Termin 1 - 12/12/2026 - Rp ...
+        function terminHtml(p) {
+            var t = p.by_termin || [];
+            if (!t.length) { return ''; }
+            var maks = 4, h = '<div style="margin-top:5px;border-top:1px dashed #e2e8f0;padding-top:4px;font-size:.7rem;line-height:1.35;white-space:nowrap;">';
+            t.slice(0, maks).forEach(function (x) {
+                h += '<div style="display:flex;justify-content:space-between;gap:10px;"><span class="text-secondary">' + (x.skb ? 'SKB' : 'Termin ' + esc(x.termin)) + (x.tgl ? ' &middot; ' + esc(x.tgl) : '') + '</span>' +
+                    '<span class="fw-semibold text-dark">' + (x.skb && (!x.jumlah || x.jumlah === '0') ? '-' : 'Rp ' + esc(x.jumlah)) + '</span></div>';
+            });
+            if (t.length > maks) { h += '<div class="text-muted">+' + (t.length - maks) + ' pembayaran lain</div>'; }
+            return h + '</div>';
+        }
+        function bayarCell(p) {
+            var pr = Math.max(0, Math.min(100, parseInt(p.by_persen, 10) || 0)), lunas = p.by_status === 'lunas';
+            return '<div style="font-weight:400;">' + bayarChip(p) +
+                '<div class="text-muted" style="font-size:.725rem;margin-top:3px;white-space:nowrap;">Rp ' + esc(p.by_terbayar || '0') + ' dari Rp ' + esc(p.eb_acuan || '0') + '</div>' +
+                '<div style="height:5px;border-radius:3px;background:#e2e8f0;margin-top:4px;overflow:hidden;min-width:110px;"><i style="display:block;height:100%;width:' + pr + '%;background:' + (lunas ? '#16a34a' : '#f59e0b') + ';"></i></div>' +
+                terminHtml(p) +
+                (p.eb_sisa ? '<div class="text-danger fw-semibold" style="font-size:.725rem;margin-top:3px;">Sisa Rp ' + esc(p.eb_sisa) + '</div>' : '') + '</div>';
+        }
+        // Kolom Sampel datang: titik awal SPM (sama dengan Detail Order)
+        function sampelCell(p) {
+            var t = p.sampel_tipe || 'sampel_diterima', tgl = p.sampel_tgl || '';
+            var nama = { sampel_diterima: 'Sudah datang', kick_off: 'Kick-off', tanda_tangan_pks: 'TTD PKS' };
+            if (tgl) {
+                return '<div style="font-weight:400;"><span class="badge rounded-pill bg-success-subtle text-success border border-success-subtle px-2 py-1 fw-semibold text-nowrap" style="font-size:.72rem;">' + nama[t] + '</span>' +
+                    '<div class="text-muted" style="font-size:.725rem;margin-top:3px;white-space:nowrap;">' + esc(tgl) + '</div></div>';
+            }
+            return '<div style="font-weight:400;"><span class="badge rounded-pill bg-light text-secondary border px-2 py-1 fw-semibold text-nowrap" style="font-size:.72rem;">' + (t === 'sampel_diterima' ? 'Belum datang' : 'Belum dimulai') + '</span>' +
+                (t === 'sampel_diterima' ? '' : '<div class="text-muted" style="font-size:.725rem;margin-top:3px;">Titik awal: ' + (t === 'kick_off' ? 'Kick-off' : 'TTD PKS') + '</div>') + '</div>';
         }
         // Kolom No. PKS
         function poCell(p) {   // kolom No. PKS (nomor PKS; belum ada sebelum PKS disimpan)
@@ -1116,7 +1152,7 @@
 
             var alur = true;   // kolom Keterangan tampil di semua tab
             var punyaStatus = (tab !== 'tindakan' && tab !== 'baru' && tab !== 'draft');   // tab Perlu Tindakan: tanpa kolom Status Alur; Keterangan fokus ke PKS
-            var tabel = '<div class="dpk-desk dpk-tw"><table class="table table-hover align-middle mb-0 dpk-table"><thead class="bg-light"><tr><th class="dpk-c" style="width:44px;min-width:44px;">No</th><th style="width:155px;min-width:155px;">No. &amp; Tgl Order</th><th style="width:190px;min-width:190px;">No. PKS</th><th style="min-width:260px;">Judul Kegiatan &amp; Klien</th><th class="dpk-c" style="width:110px;min-width:110px;">Divisi OPTI</th><th style="width:150px;min-width:150px;text-align:right;">Estimasi Biaya</th>' + (alur ? (punyaStatus ? '<th class="dpk-c" style="width:150px;">Status Alur</th>' : '') + '<th style="min-width:190px;">Keterangan</th>' : '') + '<th class="dpk-c" style="width:220px;">Aksi</th></tr></thead><tbody>' +
+            var tabel = '<div class="dpk-desk dpk-tw"><table class="table table-hover align-middle mb-0 dpk-table"><thead class="bg-light"><tr><th class="dpk-c" style="width:44px;min-width:44px;">No</th><th style="width:155px;min-width:155px;">No. &amp; Tgl Order</th><th style="width:190px;min-width:190px;">No. PKS</th><th style="min-width:260px;">Judul Kegiatan &amp; Klien</th><th class="dpk-c" style="width:110px;min-width:110px;">Divisi OPTI</th><th style="width:150px;min-width:150px;text-align:right;">Estimasi Biaya</th><th style="width:215px;min-width:215px;">Pembayaran</th><th style="width:120px;min-width:120px;">Sampel datang</th>' + (alur ? (punyaStatus ? '<th class="dpk-c" style="width:150px;">Status Alur</th>' : '') + '<th style="min-width:190px;">Keterangan</th>' : '') + '<th class="dpk-c" style="width:220px;">Aksi</th></tr></thead><tbody>' +
                 pg.map(function (p, i) {
                     return '<tr class="' + (belumDibuka(p) ? 'dpk-unread po-unread' : '') + '"><td class="dpk-c dpk-sub">' + (mulai + i + 1) + '</td>' +
                         '<td>' + orderCell(p) + '</td>' +
@@ -1124,6 +1160,7 @@
                         '<td>' + judulCell(p) + '</td>' +
                         '<td class="dpk-c"><span class="badge rounded-pill bg-light text-dark border px-2 py-1 fw-semibold text-nowrap" style="font-size:.75rem;">' + esc(namaLayanan(p) || 'Belum Ditentukan') + '</span></td>' +
                         '<td style="white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;">' + biayaCell(p) + '</td>' +
+                        '<td>' + bayarCell(p) + '</td><td>' + sampelCell(p) + '</td>' +
                         (alur ? (punyaStatus ? '<td class="dpk-c dpk-stat">' + pillOrderHtml(p) + '</td>' : '') + '<td class="dpk-ket">' + (tab === 'tindakan' ? ketTindakanHtml(p) : ketOrderHtml(p)) + '</td>' : '') + '<td class="dpk-c">' + aksiHtml(p) + '</td></tr>';
                 }).join('') + '</tbody></table></div>';
             var kartu = '<div class="dpk-mob">' + pg.map(function (p) {
@@ -1131,6 +1168,7 @@
                     '<div class="dpk-mitra" style="margin-top:4px;">' + esc(p.mitra) + '</div>' +
                     '<div class="dpk-judul" style="min-width:0;max-width:none;margin:2px 0 6px;">' + esc(p.judul) + '</div>' +
                     '<div class="dpk-sub" style="margin-bottom:8px;">Rp ' + rp(p.biaya) + '</div>' +
+                    '<div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:10px;"><div>' + bayarCell(p) + '</div><div>' + sampelCell(p) + '</div></div>' +
                     statusHtml(p) + '<div class="foot">' + aksiHtml(p) + '</div></div>';
             }).join('') + '</div>';
             $('dpkList').innerHTML = tabel + kartu;
