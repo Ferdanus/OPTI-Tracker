@@ -329,6 +329,17 @@ tr.row-user-task:hover > td {
     color: #1e293b !important;
 }
 </style>
+<style>
+.row-order-terlambat > td {
+    background-color: #fef2f2 !important;
+}
+.row-order-terlambat:hover > td {
+    background-color: #fee2e2 !important;
+}
+.row-order-terlambat > td:first-child {
+    box-shadow: inset 3.5px 0 0 #dc2626;
+}
+</style>
 
 <div class="container-fluid px-0">
     <!-- Header -->
@@ -559,9 +570,8 @@ tr.row-user-task:hover > td {
                                                         </button>
                                                     </check>
                                                 </div>
-                                                <div class="fw-semibold text-dark d-flex align-items-start gap-1.5 mb-1">
-                                                    <i class="bi bi-building text-secondary flex-shrink-0 mt-0.5" style="font-size: 0.85rem;"></i>
-                                                    <span style="line-height: 1.35;">{{ @ord.nama_perusahaan }}</span>
+                                                <div class="fw-semibold text-dark mb-1" style="line-height: 1.35;">
+                                                    {{ @ord.nama_perusahaan }}
                                                 </div>
                                                 <div class="small text-secondary" style="line-height: 1.4;" title="{{ !empty(@ord.judul_kegiatan_tampil) ? @ord.judul_kegiatan_tampil : @ord.judul_kegiatan }}">
                                                     {{ !empty(@ord.judul_kegiatan_tampil) ? @ord.judul_kegiatan_tampil : @ord.judul_kegiatan }}
@@ -649,34 +659,34 @@ tr.row-user-task:hover > td {
                                 <thead class="bg-light">
                                     <tr>
                                         <th class="text-center" style="width: 36px;">No</th>
-                                        <th style="width: 132px;">No. &amp; Tgl Order</th>
-                                        <th style="min-width: 235px;">
+                                        <th class="text-nowrap" style="min-width: 158px;">No. &amp; Tgl Order</th>
+                                        <th style="min-width: 210px;">
                                             <check if="{{ @filter_tab == 'berlangsung' || @filter_tab == 'selesai' }}">
                                                 <true>Judul Kegiatan &amp; Klien</true>
                                                 <false>Klien &amp; Judul Permohonan</false>
                                             </check>
                                         </th>
-                                        <th class="text-center" style="width: 92px;">Divisi OPTI</th>
-                                        <th class="text-end text-nowrap" style="width: 145px;">Estimasi Biaya</th>
-                                        <th class="text-center" style="width: 118px;">Status Alur</th>
-                                        <th style="min-width: 190px; max-width: 250px; width: 230px;">Keterangan</th>
-                                        <th class="text-center" style="width: 100px;">Aksi</th>
+                                        <th class="text-center text-nowrap" style="min-width: 112px;">Divisi OPTI</th>
+                                        <th class="text-end text-nowrap" style="min-width: 130px;">Estimasi Biaya</th>
+                                        <th class="text-center text-nowrap" style="min-width: 122px;">Status Alur</th>
+                                        <th style="min-width: 185px; max-width: 245px;">Keterangan</th>
+                                        <th class="text-center text-nowrap" style="width: 1%;">Aksi</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     <repeat group="{{ @daftar_order }}" value="{{ @ord }}" counter="{{ @ctr }}">
-                                        <tr class="{{ @ord.giliran_anda && @ord.po_baca_status != 'sudah' ? 'order-belum-baca' : '' }} {{ @ord.is_user_task ? 'row-user-task' : '' }}">
+                                        <tr class="{{ @ord.giliran_anda && @ord.po_baca_status != 'sudah' ? 'order-belum-baca' : '' }} {{ @ord.is_user_task ? 'row-user-task' : '' }} {{ !empty(@ord.is_terlambat_sla) ? 'row-order-terlambat' : '' }}">
                                             <td class="text-center text-muted small">
                                                 {{ @ctr }}
                                             </td>
-                                            <td>
+                                            <td class="text-nowrap">
                                                 <check if="{{ !empty(@ord.nomor_order) }}">
                                                     <true>
-                                                        <div class="fw-bold text-primary small font-monospace">{{ @ord.nomor_order }}</div>
-                                                        <div class="text-muted font-monospace" style="font-size: 0.72rem;">{{ @ord.nomor_permintaan }}</div>
+                                                        <div class="fw-bold text-primary small font-monospace text-nowrap">{{ @ord.nomor_order }}</div>
+                                                        <div class="text-muted font-monospace text-nowrap" style="font-size: 0.72rem;">{{ @ord.nomor_permintaan }}</div>
                                                     </true>
                                                     <false>
-                                                        <div class="fw-bold text-dark small font-monospace">{{ @ord.nomor_permintaan ?: ('REQ-' . @ord.id) }}</div>
+                                                        <div class="fw-bold text-dark small font-monospace text-nowrap">{{ @ord.nomor_permintaan ?: ('REQ-' . @ord.id) }}</div>
                                                     </false>
                                                 </check>
                                                 <div class="text-muted" style="font-size: 0.75rem;">
@@ -750,8 +760,7 @@ tr.row-user-task:hover > td {
                                                         </button>
                                                     </check>
                                                 </div>
-                                                <div class="fw-semibold text-dark d-flex align-items-start gap-1.5 mb-1">
-                                                    <i class="bi bi-building text-secondary flex-shrink-0 mt-0.5" style="font-size: 0.85rem;"></i>
+                                                <div class="fw-semibold text-dark mb-1" style="line-height: 1.35;">
                                                     <check if="{{ @mask_client_name }}">
                                                         <true>
                                                             {~ 
@@ -983,23 +992,40 @@ tr.row-user-task:hover > td {
                                                 
 
                                                 <!-- Card Rincian Pelanggan Terpilih -->
-                                                <div id="manualCustPreviewCard" class="p-2.5 rounded-3 border bg-light mt-2.5 d-none" style="font-size: 0.8rem;">
-                                                    <div class="d-flex align-items-center justify-content-between mb-1.5 pb-1 border-bottom">
+                                                <div id="manualCustPreviewCard" class="p-3 rounded-3 border bg-light mt-3 d-none" style="font-size: 0.82rem;">
+                                                    <div class="d-flex align-items-center justify-content-between gap-2 mb-2 pb-2 border-bottom">
                                                         <span class="fw-bold text-dark font-display" id="mcNamaPerusahaan">-</span>
                                                         <span class="badge bg-secondary-subtle text-secondary border font-monospace" id="mcKode">-</span>
                                                     </div>
-                                                    <div class="row g-2 text-muted">
+                                                    <div class="row g-3 text-muted">
                                                         <div class="col-sm-6">
-                                                            <span class="d-block" style="font-size:0.72rem;">Kontak / PIC:</span>
+                                                            <span class="d-block mb-1" style="font-size:0.72rem;">PIC Perusahaan</span>
                                                             <strong class="text-dark" id="mcPic">-</strong>
                                                         </div>
                                                         <div class="col-sm-6">
-                                                            <span class="d-block" style="font-size:0.72rem;">No. Kontak:</span>
-                                                            <span class="text-dark" id="mcTelp">-</span>
+                                                            <span class="d-block mb-1" style="font-size:0.72rem;">No. HP / WA</span>
+                                                            <span class="text-dark fw-medium" id="mcTelp">-</span>
                                                         </div>
                                                         <div class="col-12">
-                                                            <span class="d-block" style="font-size:0.72rem;">Alamat:</span>
+                                                            <span class="d-block mb-1" style="font-size:0.72rem;">Alamat</span>
                                                             <span class="text-secondary" id="mcAlamat">-</span>
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                <!-- Inputan PIC Permohonan (Wajib) -->
+                                                <div class="border-top mt-3 pt-3">
+                                                    <div class="small fw-semibold text-dark d-flex align-items-center gap-1 mb-2" style="font-size:0.8rem;">
+                                                        <i class="bi bi-person-badge text-primary"></i> PIC Permohonan
+                                                    </div>
+                                                    <div class="row g-3 small">
+                                                        <div class="col-sm-6">
+                                                            <label class="text-muted d-block mb-1" style="font-size:0.72rem;" for="inpManualPicNama">Nama <span class="text-danger">*</span></label>
+                                                            <input type="text" name="pic_klien" id="inpManualPicNama" class="form-control form-control-sm" placeholder="Nama PIC" required>
+                                                        </div>
+                                                        <div class="col-sm-6">
+                                                            <label class="text-muted d-block mb-1" style="font-size:0.72rem;" for="inpManualPicTelp">No. HP / WA <span class="text-danger">*</span></label>
+                                                            <input type="text" name="telepon_pic_klien" id="inpManualPicTelp" class="form-control form-control-sm" placeholder="08xxxxxxxxxx" required>
                                                         </div>
                                                     </div>
                                                 </div>
@@ -2086,5 +2112,16 @@ document.addEventListener('DOMContentLoaded', function () {
     min-height: 38px !important;
     padding: 0.4rem 0.75rem !important;
     border-color: #cbd5e1 !important;
+}
+</style>
+<style>
+.row-order-terlambat > td {
+    background-color: #fef2f2 !important;
+}
+.row-order-terlambat:hover > td {
+    background-color: #fee2e2 !important;
+}
+.row-order-terlambat > td:first-child {
+    box-shadow: inset 3.5px 0 0 #dc2626;
 }
 </style>

@@ -165,6 +165,10 @@ class StageAudit {
      */
     public static function recordDibaca(\DB\SQL $db, int $orderId, int $tahap, ?int $userId = null, string $userNama = '', string $userRole = '', ?string $waktuDibaca = null): bool {
         if ($orderId <= 0 || $tahap <= 0) return false;
+        $sessRole = strtolower(trim((string)($_SESSION['role'] ?? ($_SESSION['user']['role'] ?? ''))));
+        if (strtolower(trim($userRole)) === 'superadmin' || $sessRole === 'superadmin') {
+            return false;
+        }
         self::ensureTable($db);
 
         $now = $waktuDibaca ?: date('Y-m-d H:i:s');
@@ -1058,27 +1062,17 @@ class StageAudit {
                     'waktu'      => $waktuDisposisiVal,
                     'status'     => $statusDisposisi
                 ];
-                $hasPic = $isStarted && !empty($order['pic_proposal_nama']);
                 $milestones[] = [
                     'urutan'     => 2,
-                    'judul'      => $isLingkungan ? 'Penunjukan PIC Pengujian' : 'Penunjukan PIC Proposal',
-                    'deskripsi'  => $hasPic ? ('Penanggung jawab penyusunan ditugaskan kepada ' . $order['pic_proposal_nama'] . '.') : 'Dikerjakan langsung oleh Ketua Tim OPTI.',
-                    'pelaku'     => $isStarted ? $pelakuTunjukPicT4 : $fallbackKatimT4,
-                    'role'       => 'Ketua Tim OPTI',
-                    'waktu'      => ($isDone || $hasPic) ? (!empty($order['pic_proposal_at']) ? $order['pic_proposal_at'] : (!empty($auditStages[4]['waktu_dibaca']) ? $auditStages[4]['waktu_dibaca'] : null)) : null,
-                    'status'     => ($isDone || $hasPic || (!empty($auditStages[4]['waktu_kirim']) && $isStarted)) ? 'done' : ($isCurrent ? 'current' : 'waiting')
-                ];
-                $milestones[] = [
-                    'urutan'     => 3,
                     'judul'      => $isLingkungan ? 'Penyusunan Parameter & Tarif Uji' : 'Penyusunan Proposal & Estimasi Biaya',
                     'deskripsi'  => $isLingkungan ? 'Menentukan parameter uji, metode standar, serta menghitung estimasi biaya pengujian.' : 'Menyusun dokumen proposal teknis, jadwal pengerjaan, dan estimasi biaya.',
                     'pelaku'     => $isStarted ? $pelakuPenyusunT4 : $picDefault,
-                    'role'       => 'Penyusun Teknis',
+                    'role'       => 'PIC Proposal',
                     'waktu'      => ($isDone || (!empty($auditStages[4]['waktu_kirim']) && $isStarted)) ? $auditStages[4]['waktu_kirim'] : null,
                     'status'     => (!empty($auditStages[4]['waktu_kirim']) && $isStarted) || $isDone ? 'done' : ($isCurrent ? 'current' : 'waiting')
                 ];
                 $milestones[] = [
-                    'urutan'     => 4,
+                    'urutan'     => 3,
                     'judul'      => 'Persetujuan Ketua Tim',
                     'deskripsi'  => 'Rincian biaya dan dokumen teknis sudah disetujui Ketua Tim, siap dibuatkan surat penawaran.',
                     'pelaku'     => $isStarted ? $pelakuApprovalT4 : $fallbackKatimT4,

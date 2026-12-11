@@ -306,11 +306,11 @@ p {
     <!-- ======================================================== -->
     <?php
     $ketentuan = [
-        'Persetujuan terhadap biaya pengujian mohon disampaikan secara tertulis melalui email.',
-        'Pengujian dilaksanakan setelah pembayaran biaya dilakukan dan sampel kami terima.',
-        'Pembayaran biaya pengujian dilakukan dengan transfer melalui <i>virtual account bank</i>.',
-        'Untuk informasi lebih lanjut dapat menghubungi Bagian Layanan nomor: 0813 8686 6808/ 0856 5908 8926.',
-        'Dilarang memberi gratifikasi dalam bentuk apapun atas layanan jasa yang kami berikan, jika terdapat pemberian dan penerimaan gratifikasi mohon dapat dilaporkan ke : http://bbs.kemenperin.go.id/kontak-kami/pengaduan-gratifikasi.'
+        'Persetujuan terhadap biaya pekerjaan mohon disampaikan secara tertulis melalui email.',
+        'Pekerjaan dilaksanakan setelah pembayaran biaya dilakukan dan sampel kami terima.',
+        'Pembayaran biaya pekerjaan dilakukan dengan transfer melalui <i>virtual account bank</i>.',
+        'Untuk informasi lebih lanjut, dapat menghubungi Bagian Pemasaran pada nomor: 0813 8686 6808.',
+        'Dilarang memberi gratifikasi dalam bentuk apapun atas layanan jasa yang kami berikan, jika terdapat pemberian dan penerimaan gratifikasi mohon dapat dilaporkan ke: http://bbs.kemenperin.go.id/kontak-kami/pengaduan-gratifikasi.'
     ];
     ?>
     <?php foreach ($ketentuan as $kIdx => $kText): ?>

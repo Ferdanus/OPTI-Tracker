@@ -405,8 +405,12 @@
                                 </label>
                                 <div class="input-group input-group-sm">
                                     <input type="number" min="1" max="365" name="durasi_hari" id="inputDurasiHari" class="form-control fw-semibold font-monospace" 
-                                           value="{{ @durasi_hari ?: '' }}" placeholder="Isi jumlah hari" oninput="checkKirimButtonState()" required {{ !@can_edit ? 'disabled' : '' }}>
-                                    <span class="input-group-text bg-light text-secondary">Hari Kerja</span>
+                                           value="{{ @durasi_hari ?: '' }}" placeholder="Isi durasi" oninput="checkKirimButtonState()" required {{ !@can_edit ? 'disabled' : '' }}>
+                                    <select name="durasi_satuan" id="selectDurasiSatuan" class="form-select bg-light text-dark fw-semibold" style="max-width: 122px;" onchange="checkKirimButtonState()" {{ !@can_edit ? 'disabled' : '' }}>
+                                        <option value="Hari Kerja" {{ (!@durasi_satuan || @durasi_satuan == 'Hari Kerja') ? 'selected' : '' }}>Hari Kerja</option>
+                                        <option value="Bulan" {{ @durasi_satuan == 'Bulan' ? 'selected' : '' }}>Bulan</option>
+                                        <option value="Tahun" {{ @durasi_satuan == 'Tahun' ? 'selected' : '' }}>Tahun</option>
+                                    </select>
                                 </div>
                             </div>
                             <div class="col-md-6">

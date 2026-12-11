@@ -184,7 +184,8 @@ class NotificationService
     protected static function buildTargetCondition(int $userId, string $role, string $layanan = 'semua'): array
     {
         if ($role === 'superadmin') {
-            return ['1=1', []];
+            // Superadmin tidak menerima notifikasi operasional karena bukan pihak yang dituju dalam alur layanan
+            return ['1=0', []];
         }
 
         $params = [];

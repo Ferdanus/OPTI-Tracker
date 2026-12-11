@@ -102,20 +102,20 @@ class Customer extends \DB\SQL\Mapper {
             $r['nmcustomer_murni'] = self::cleanNamaPerusahaan($r['nmcustomer'] ?? '', $r['pt_cv'] ?? '');
             $r['nama_perusahaan_bersih'] = self::formatNamaPerusahaan($r['pt_cv'] ?? '', $r['nmcustomer'] ?? '');
 
-            // PIC bersih
-            $pic = trim($r['contactperson'] ?? '');
+            // PIC bersih (prioritaskan contactperson_opti khusus layanan OPTI)
+            $pic = trim($r['contactperson_opti'] ?? '');
             if (empty($pic) || $pic === '-') {
-                $pic = trim($r['contactperson_opti'] ?? '');
+                $pic = trim($r['contactperson'] ?? '');
             }
             if (empty($pic) || $pic === '-') {
                 $pic = trim($r['nama_pribadi'] ?? '');
             }
             $r['pic_bersih'] = !empty($pic) ? $pic : '-';
 
-            // No HP / WA
-            $hp = trim($r['nohpcontactperson'] ?? '');
+            // No HP / WA (prioritaskan nohpcontactperson_opti khusus layanan OPTI)
+            $hp = trim($r['nohpcontactperson_opti'] ?? '');
             if (empty($hp) || $hp === '-') {
-                $hp = trim($r['nohpcontactperson_opti'] ?? '');
+                $hp = trim($r['nohpcontactperson'] ?? '');
             }
             $r['hp_bersih'] = !empty($hp) ? $hp : '-';
 

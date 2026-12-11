@@ -2079,19 +2079,6 @@ $f3->set('jadwal_auto_json', json_encode($jadwalAuto, JSON_UNESCAPED_UNICODE | J
             $statusBaru = (string) $po->status;
         } catch (\Exception $e) {
             $this->lepasNomorBaru();
-            // [DEBUG-SEMENTARA] Nyatet detail lengkap pas gagal simpan PO -- POST
-            // data + pesan error + trace -- ke file log biar gampang dilacak akar
-            // masalahnya. Aman dihapus abis kelar debug (lihat storage/debug_po.log).
-            try {
-                $dir = $f3->get('ROOT') . '/storage';
-                if (!is_dir($dir)) { @mkdir($dir, 0755, true); }
-                $isi = "===== " . date('Y-m-d H:i:s') . " =====\n"
-                     . "PESAN: " . $e->getMessage() . "\n"
-                     . "POST : " . json_encode($f3->get('POST'), JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT) . "\n"
-                     . "TRACE: " . $e->getTraceAsString() . "\n\n";
-                @file_put_contents($dir . '/debug_po.log', $isi, FILE_APPEND);
-            } catch (\Exception $e2) {}
-
             $this->setFlashError('Gagal menyimpan PO: ' . $e->getMessage());
         }
 

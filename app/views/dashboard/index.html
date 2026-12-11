@@ -1,581 +1,803 @@
 <style>
 /* =========================================================
-   MINIMALIST & CLEAN EXECUTIVE DASHBOARD STYLING
+   EXECUTIVE DASHBOARD — CLEAN SLATE DESIGN (SILOPTI BBSPJIS)
    ========================================================= */
-/* Utility Colors & Fonts */
-.text-slate-900 { color: #0f172a !important; }
-.text-slate-800 { color: #1e293b !important; }
-.text-slate-700 { color: #334155 !important; }
-.text-slate-600 { color: #475569 !important; }
-.text-slate-500 { color: #64748b !important; }
-.text-slate-400 { color: #94a3b8 !important; }
-.bg-slate-50    { background-color: #f8fafc !important; }
-.bg-slate-100   { background-color: #f1f5f9 !important; }
-.bg-slate-200   { background-color: #e2e8f0 !important; }
-.border-slate-100 { border-color: #f1f5f9 !important; }
-.border-slate-200 { border-color: #e2e8f0 !important; }
-.font-display   { font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif !important; }
-.text-xs        { font-size: 0.75rem !important; }
-
+:root {
+    --opti-sel: #dc2626;
+    --opti-ling: #0d9488;
+    --opti-danger: #dc2626;
+}
+.dash-wrap {
+    color: #0f172a;
+    container-type: inline-size;
+    container-name: dash;
+}
+/* Responsive KPI Grid berbasis lebar area konten (adaptif terhadap sidebar & resolusi layar) */
+.dash-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    gap: 0.75rem;
+}
+.dash-skp-grid {
+    display: grid;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    gap: 0.75rem;
+}
+@container dash (min-width: 480px) {
+    .dash-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .dash-skp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container dash (min-width: 760px) {
+    .dash-kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container dash (min-width: 920px) {
+    .dash-skp-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@container dash (max-width: 1179px) {
+    .dash-kpi-card {
+        padding: 1.15rem 1.3rem;
+    }
+    .dash-kpi-card .dash-kpi-label {
+        font-size: 0.85rem;
+    }
+    .dash-kpi-card .dash-kpi-label i {
+        font-size: 0.95rem !important;
+    }
+    .dash-kpi-card .dash-kpi-num {
+        font-size: 2.25rem;
+    }
+    .dash-kpi-card .dash-kpi-footer {
+        font-size: 0.82rem;
+        margin-top: 14px;
+        padding-top: 10px;
+    }
+    .dash-kpi-card .kpi-solid-pill {
+        font-size: 0.76rem;
+        padding: 0.16rem 0.55rem;
+    }
+}
+@container dash (min-width: 1180px) {
+    .dash-kpi-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+.dash-kpi-card {
+    padding: 1rem 1.05rem;
+    min-width: 0;
+    overflow: hidden;
+}
+/* Solid colorful card tones (card berwarna cerah modern, teks putih bersih) */
+.kpi-solid {
+    border: none !important;
+    color: #ffffff !important;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.10);
+}
+.kpi-solid:hover {
+    box-shadow: 0 8px 22px rgba(15, 23, 42, 0.16);
+    transform: translateY(-2px);
+}
+.kpi-solid .dash-kpi-label,
+.kpi-solid .dash-kpi-num,
+.kpi-solid i,
+.kpi-solid strong {
+    color: #ffffff !important;
+}
+.kpi-solid .dash-kpi-label {
+    opacity: 0.92;
+}
+.kpi-solid .dash-kpi-footer,
+.kpi-solid .dash-skp-footer {
+    border-top: 1px solid rgba(255, 255, 255, 0.22);
+    color: rgba(255, 255, 255, 0.92) !important;
+}
+.kpi-solid .dash-dot {
+    box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.92);
+}
+.kpi-solid-pill {
+    background: rgba(255, 255, 255, 0.2);
+    color: #ffffff !important;
+    padding: 0.12rem 0.45rem;
+    border-radius: 9999px;
+    font-size: 0.68rem;
+    font-weight: 700;
+}
+.kpi-tone-slate   { background: linear-gradient(135deg, #1e3a5f 0%, #0f172a 100%) !important; }
+.kpi-tone-emerald { background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important; }
+.kpi-tone-blue    { background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%) !important; }
+.kpi-tone-red     { background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%) !important; }
+.kpi-tone-amber   { background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%) !important; }
+.kpi-tone-violet  { background: linear-gradient(135deg, #ec4899 0%, #be185d 100%) !important; }
+.kpi-tone-sky     { background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%) !important; }
+.kpi-tone-teal    { background: linear-gradient(135deg, #14b8a6 0%, #0d9488 100%) !important; }
 .dash-card {
     background: #ffffff;
     border: 1px solid #e2e8f0;
-    border-radius: 12px;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    border-radius: 14px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
 }
 .dash-card:hover {
     border-color: #cbd5e1;
-    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.05);
 }
-.dash-label {
+.dash-card-clickable {
+    cursor: pointer;
+}
+.dash-card-clickable:hover {
+    transform: translateY(-2px);
+    border-color: #cbd5e1;
+}
+.dash-kpi-label {
     font-size: 0.72rem;
     font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
     color: #64748b;
+    letter-spacing: 0.01em;
 }
-.dash-value {
-    font-size: 1.85rem;
+.dash-kpi-num {
+    font-size: 1.9rem;
     font-weight: 700;
     color: #0f172a;
     line-height: 1.15;
-    font-family: var(--font-display, inherit);
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
 }
-.dash-subtext {
-    font-size: 0.75rem;
-    color: #64748b;
-}
-.dash-table th {
-    font-size: 0.72rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: #64748b;
-    background-color: #f8fafc;
-    border-bottom: 1px solid #e2e8f0;
-    padding: 0.75rem 1rem;
-}
-.dash-table td {
-    padding: 0.85rem 1rem;
-    border-bottom: 1px solid #f1f5f9;
-    color: #1e293b;
-}
-.dash-table tr:last-child td {
-    border-bottom: none;
-}
-
-/* Live Real-Time Header Badge (Pixel-Perfect Symmetrical & Clean) */
-.dash-live-badge {
-    display: inline-flex;
+.dash-kpi-footer {
+    display: flex;
     align-items: center;
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
-    padding: 6px 14px;
-    border-radius: 9999px;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-    gap: 12px;
-    font-size: 0.835rem;
-    transition: border-color 0.15s ease;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    margin-top: 12px;
+    padding-top: 9px;
+    border-top: 1px solid rgba(15, 23, 42, 0.08);
+    font-size: 0.7rem;
+    color: #475569;
 }
-.dash-live-badge:hover {
-    border-color: #cbd5e1;
-}
-.dash-live-item {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    line-height: 1;
-}
-.dash-live-item i.bi {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    vertical-align: 0 !important;
-    font-size: 0.88rem;
-    line-height: 1;
-    color: #94a3b8;
-}
-.dash-live-divider {
-    width: 1px;
-    height: 14px;
-    background: #e2e8f0;
+.dash-dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
     flex-shrink: 0;
 }
-.dash-live-date {
-    font-size: 0.835rem;
-    font-weight: 600;
-    color: #334155;
-    line-height: 1;
-    white-space: nowrap;
-    display: inline-flex;
-    align-items: center;
-}
-.dash-live-clock {
-    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, monospace;
-    font-size: 0.875rem;
+.dash-dot-sel  { background: var(--opti-sel); }
+.dash-dot-ling { background: var(--opti-ling); }
+
+.dash-section-title {
+    font-size: 0.9rem;
     font-weight: 700;
     color: #0f172a;
-    letter-spacing: 0.02em;
-    font-variant-numeric: tabular-nums;
-    line-height: 1;
-    display: inline-flex;
-    align-items: center;
+    margin: 0;
 }
-.dash-live-wib {
-    font-size: 0.68rem;
-    font-weight: 600;
+.dash-section-sub {
+    font-size: 0.74rem;
     color: #64748b;
-    background: #f1f5f9;
-    border: 1px solid #e2e8f0;
-    padding: 2.5px 5.5px;
-    border-radius: 4px;
-    letter-spacing: 0.04em;
-    line-height: 1;
+    margin-top: 2px;
+}
+
+/* Header Controls */
+.dash-year-pill {
     display: inline-flex;
     align-items: center;
-    justify-content: center;
+    gap: 6px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    padding: 5px 12px;
+    font-size: 0.8rem;
+}
+.dash-year-pill select {
+    border: none;
+    background: transparent;
+    font-weight: 700;
+    color: #0f172a;
+    outline: none;
+    cursor: pointer;
+}
+.dash-clock-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 6px 12px;
+    font-size: 0.78rem;
+    color: #475569;
+}
+.dash-clock-time {
+    font-weight: 700;
+    color: #0f172a;
+    font-variant-numeric: tabular-nums;
 }
 
-@media (max-width: 576px) {
-    .dash-live-badge {
-        width: 100%;
-        justify-content: space-between;
-        padding: 0.35rem 0.65rem;
-        gap: 6px;
-    }
-    .dash-live-date {
-        font-size: 0.76rem;
-    }
-    .dash-live-clock {
-        font-size: 0.82rem;
-        min-width: 54px;
-    }
+/* Revenue Bar */
+.rev-bar-track {
+    height: 8px;
+    border-radius: 9999px;
+    background: #f1f5f9;
+    overflow: hidden;
+    display: flex;
 }
+.rev-bar-sel  { background: var(--opti-sel); height: 100%; transition: width 0.4s ease; }
+.rev-bar-ling { background: var(--opti-ling); height: 100%; transition: width 0.4s ease; }
 
-/* Modern Division Badges - Harmonized with Corporate Slate & Minimalist Theme */
-.badge-selulosa {
-    background-color: #f1f5f9 !important;
-    color: #1e293b !important;
+/* Table */
+.dash-table thead th {
+    font-size: 0.69rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.045em;
+    color: #475569;
+    background: #f1f5f9;
+    border-top: none;
+    border-bottom: 1.5px solid #e2e8f0;
+    padding: 0.72rem 0.9rem;
+    white-space: nowrap;
+    vertical-align: middle;
+}
+.dash-table tbody td {
+    padding: 0.78rem 0.9rem;
+    border-bottom: 1px solid #f1f5f9;
+    color: #1e293b;
+    font-size: 0.82rem;
+    vertical-align: middle;
+}
+.dash-table thead th:first-child,
+.dash-table tbody td:first-child { padding-left: 1.1rem; }
+.dash-table thead th:last-child,
+.dash-table tbody td:last-child  { padding-right: 1.1rem; }
+.dash-table tbody tr:last-child td { border-bottom: none; }
+.dash-table tbody tr:hover > td { background-color: #f8fafc; }
+.row-dash-terlambat > td { background-color: #fef2f2 !important; }
+.row-dash-terlambat:hover > td { background-color: #fee2e2 !important; }
+.row-dash-terlambat > td:first-child { box-shadow: inset 3.5px 0 0 #dc2626; }
+.row-dash-selesai > td { background-color: #f0fdf4 !important; }
+.row-dash-selesai:hover > td { background-color: #dcfce7 !important; }
+.row-dash-selesai > td:first-child { box-shadow: inset 3.5px 0 0 #16a34a; }
+.dash-filter-control,
+.dash-filter-group .input-group-text,
+.dash-filter-group .form-control {
+    height: 36px !important;
+    min-height: 36px !important;
+    font-size: 0.8rem !important;
+    border-color: #e2e8f0 !important;
+    box-shadow: none !important;
+}
+.dash-filter-group .input-group-text {
+    border-radius: 8px 0 0 8px !important;
+    padding: 0 0.65rem;
+}
+.dash-filter-group .form-control {
+    border-radius: 0 8px 8px 0 !important;
+}
+.dash-filter-control {
+    border-radius: 8px !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+}
+.dash-modal-tab-btn {
+    background: #ffffff !important;
+    color: #334155 !important;
     border: 1px solid #cbd5e1 !important;
-    border-radius: 9999px !important;
-    font-weight: 600 !important;
-    font-size: 0.72rem !important;
-    padding: 0.24rem 0.65rem !important;
-    display: inline-flex !important;
-    align-items: center !important;
-    gap: 6px !important;
-    letter-spacing: 0.01em !important;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
-    white-space: nowrap !important;
+    font-weight: 500;
+    gap: 0 !important;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
-.badge-selulosa::before {
-    content: "" !important;
-    display: inline-block !important;
-    width: 6px !important;
-    height: 6px !important;
-    border-radius: 50% !important;
-    background-color: #475569 !important;
-    flex-shrink: 0 !important;
+.dash-modal-tab-btn:hover {
+    background: #f1f5f9 !important;
+    color: #0f172a !important;
+    border-color: #94a3b8 !important;
 }
-.badge-lingkungan {
-    background-color: #f0fdfa !important;
-    color: #0f766e !important;
-    border: 1px solid #ccfbf1 !important;
-    border-radius: 9999px !important;
-    font-weight: 600 !important;
-    font-size: 0.72rem !important;
-    padding: 0.24rem 0.65rem !important;
-    display: inline-flex !important;
-    align-items: center !important;
-    gap: 6px !important;
-    letter-spacing: 0.01em !important;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
-    white-space: nowrap !important;
+.dash-modal-tab-btn.active,
+.dash-modal-tab-btn.active:hover {
+    background: #1e293b !important;
+    color: #ffffff !important;
+    border-color: #1e293b !important;
 }
-.badge-lingkungan::before {
-    content: "" !important;
-    display: inline-block !important;
-    width: 6px !important;
-    height: 6px !important;
-    border-radius: 50% !important;
-    background-color: #0d9488 !important;
-    flex-shrink: 0 !important;
+/* Compact modal table agar semua kolom muat rapi tanpa terpotong */
+.dash-modal-table thead th {
+    padding: 0.68rem 0.7rem;
+    font-size: 0.67rem;
+}
+.dash-modal-table tbody td {
+    padding: 0.68rem 0.7rem;
+    font-size: 0.78rem;
+}
+.dash-modal-table thead th:first-child,
+.dash-modal-table tbody td:first-child { padding-left: 1rem; }
+.dash-modal-table thead th:last-child,
+.dash-modal-table tbody td:last-child  { padding-right: 1rem; }
+.dash-pay-summary-tile {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 0.65rem 0.9rem;
+}
+
+/* Output Dokumen SKP Mini-Cards */
+.dash-skp-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 1rem 1.2rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.dash-skp-card:hover {
+    border-color: #cbd5e1;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.05);
+}
+.dash-skp-footer {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    margin-top: 12px;
+    padding-top: 9px;
+    border-top: 1px solid rgba(15, 23, 42, 0.08);
+    font-size: 0.72rem;
+    color: #475569;
+}
+.dash-realisasi-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 0.25rem 0.65rem;
+    border-radius: 9999px;
+    font-variant-numeric: tabular-nums;
 }
 </style>
 
-<div class="container-fluid px-0">
+<div class="container-fluid px-0 dash-wrap">
 
-    <!-- ======================= HEADER HALAMAN (CLEAN & MINIMALIST) ======================= -->
-    <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-4 pb-3 border-bottom border-slate-200">
+    <!-- ======================= HEADER ======================= -->
+    <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-4">
         <div>
-            <div class="d-flex align-items-center gap-2 mb-1.5 text-xs text-muted flex-wrap">
-                <span class="badge bg-slate-100 text-slate-700 border border-slate-200 fw-semibold text-uppercase tracking-wider px-2 py-1" style="font-size: 0.68rem; letter-spacing: 0.06em;">
-                    <i class="bi bi-shield-check text-primary me-1"></i>SILOPTI BBSPJIS
-                </span>
-            </div>
-            <h4 class="fw-bold mb-0 text-slate-900 font-display" style="font-size: 1.55rem; letter-spacing: -0.02em;">Dashboard Monitoring Layanan</h4>
+            <h4 class="fw-bold mb-0" style="font-size: 1.4rem; letter-spacing: -0.02em; color: #0f172a;">
+                Dashboard Eksekutif
+            </h4>
         </div>
-        <div class="d-flex align-items-center">
-            <!-- Clean Live Date & Clock -->
-            <div class="dash-live-badge">
-                <!-- Tanggal -->
-                <div class="dash-live-item">
-                    <i class="bi bi-calendar3 text-slate-400" style="font-size: 0.85rem;"></i>
-                    <span id="liveDateDisplay" class="dash-live-date">{{ @tanggal_hari_ini }}</span>
+
+        <div class="d-flex align-items-center flex-wrap gap-2">
+            <form method="GET" action="{{ @BASE }}/dashboard" id="formFilterTahunDash" class="m-0">
+                <div class="dash-year-pill">
+                    <i class="bi bi-calendar3 text-secondary" style="font-size: 0.82rem;"></i>
+                    <span class="text-muted">Tahun</span>
+                    <select name="tahun" id="selectTahunDashboard" onchange="document.getElementById('formFilterTahunDash').submit()">
+                        <repeat group="{{ @daftar_tahun }}" value="{{ @thn }}">
+                            <option value="{{ @thn }}" {{ @thn == @tahun_aktif ? 'selected' : '' }}>{{ @thn }}</option>
+                        </repeat>
+                    </select>
                 </div>
-                <!-- Divider -->
-                <div class="dash-live-divider"></div>
-                <!-- Jam Real-Time -->
-                <div class="dash-live-item">
-                    <i class="bi bi-clock text-slate-400" style="font-size: 0.85rem;"></i>
-                    <span id="liveClockDisplay" class="dash-live-clock">--:--:--</span>
-                    <span class="dash-live-wib">WIB</span>
+            </form>
+
+            <div class="dash-clock-pill d-none d-sm-inline-flex">
+                <span id="liveDateDisplay">{{ @tanggal_hari_ini }}</span>
+                <span style="color: #cbd5e1;">|</span>
+                <span id="liveClockDisplay" class="dash-clock-time">--:--:--</span>
+                <span style="font-size: 0.68rem; color: #64748b; font-weight: 600;">WIB</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ======================= BARIS 1: 6 KPI OPERASIONAL (RESPONSIF OTOMATIS) ======================= -->
+    <div class="dash-kpi-grid mb-4">
+        <!-- 1. Total Order -->
+        <div class="dash-card dash-kpi-card dash-card-clickable kpi-solid kpi-tone-slate h-100 d-flex flex-column justify-content-between"
+             onclick="scrollToDashExplore('')"
+             title="Klik untuk melihat semua order di tabel bawah">
+            <div>
+                <div class="d-flex align-items-center justify-content-between gap-1 mb-2" style="min-height: 20px;">
+                    <span class="dash-kpi-label d-inline-flex align-items-center gap-1.5 text-nowrap">
+                        <i class="bi bi-layers" style="font-size: 0.85rem;"></i>Total Order
+                    </span>
+                </div>
+                <div class="dash-kpi-num">{{ @stat_total.total_order ?: 0 }}</div>
+            </div>
+            <div class="dash-kpi-footer">
+                <span>Selulosa <strong>{{ @stat_selulosa.total_order ?: 0 }}</strong></span>
+                <span>Lingkungan <strong>{{ @stat_lingkungan.total_order ?: 0 }}</strong></span>
+            </div>
+        </div>
+
+        <!-- 2. Order Selesai -->
+        <div class="dash-card dash-kpi-card dash-card-clickable kpi-solid kpi-tone-emerald h-100 d-flex flex-column justify-content-between"
+             onclick="scrollToDashExplore('selesai_semua')"
+             title="Klik untuk memfilter order selesai di tabel bawah">
+            <div>
+                <div class="d-flex align-items-center justify-content-between gap-1 mb-2" style="min-height: 20px;">
+                    <span class="dash-kpi-label d-inline-flex align-items-center gap-1.5 text-nowrap">
+                        <i class="bi bi-check2-circle" style="font-size: 0.85rem;"></i>Order Selesai
+                    </span>
+                </div>
+                <div class="d-flex align-items-baseline justify-content-between gap-2">
+                    <div class="dash-kpi-num">{{ @stat_total.selesai ?: 0 }}</div>
+                    <span class="kpi-solid-pill text-nowrap"
+                          title="{{ @stat_total.selesai ?: 0 }} dari {{ @stat_total.total_aktif_order ?: 0 }} order aktif">{{ @stat_total.selesai_pct }}%</span>
+                </div>
+            </div>
+            <div class="dash-kpi-footer">
+                <span>Selulosa <strong>{{ @stat_selulosa.selesai ?: 0 }}</strong></span>
+                <span>Lingkungan <strong>{{ @stat_lingkungan.selesai ?: 0 }}</strong></span>
+            </div>
+        </div>
+
+        <!-- 3. Dalam Proses -->
+        <div class="dash-card dash-kpi-card dash-card-clickable kpi-solid kpi-tone-blue h-100 d-flex flex-column justify-content-between"
+             onclick="scrollToDashExplore('proses_semua')"
+             title="Klik untuk memfilter order dalam proses di tabel bawah">
+            <div>
+                <div class="d-flex align-items-center justify-content-between gap-1 mb-2" style="min-height: 20px;">
+                    <span class="dash-kpi-label d-inline-flex align-items-center gap-1.5 text-nowrap">
+                        <i class="bi bi-arrow-repeat" style="font-size: 0.85rem;"></i>Dalam Proses
+                    </span>
+                </div>
+                <div class="d-flex align-items-baseline justify-content-between gap-2">
+                    <div class="dash-kpi-num">{{ @stat_total.berjalan ?: 0 }}</div>
+                    <span class="kpi-solid-pill text-nowrap"
+                          title="{{ @stat_total.berjalan ?: 0 }} dari {{ @stat_total.total_aktif_order ?: 0 }} order aktif">{{ @stat_total.proses_pct }}%</span>
+                </div>
+            </div>
+            <div class="dash-kpi-footer">
+                <span>Selulosa <strong>{{ @stat_selulosa.berjalan ?: 0 }}</strong></span>
+                <span>Lingkungan <strong>{{ @stat_lingkungan.berjalan ?: 0 }}</strong></span>
+            </div>
+        </div>
+
+        <!-- 4. Order Terlambat (SLA/SPM) — Klikable Drill-Down SKP -->
+        <div class="dash-card dash-kpi-card kpi-solid kpi-tone-red dash-card-clickable h-100 d-flex flex-column justify-content-between"
+             data-bs-toggle="modal" data-bs-target="#modalOrderTerlambat"
+             title="Klik untuk melihat rincian keterlambatan (SKP)">
+            <div>
+                <div class="d-flex align-items-center justify-content-between gap-1 mb-2" style="min-height: 20px;">
+                    <span class="dash-kpi-label d-inline-flex align-items-center gap-1.5 text-nowrap">
+                        <i class="bi bi-exclamation-triangle" style="font-size: 0.85rem;"></i>Terlambat
+                    </span>
+                </div>
+                <div class="d-flex align-items-baseline justify-content-between gap-2">
+                    <div class="dash-kpi-num">{{ @stat_total.terlambat ?: 0 }}</div>
+                    <span class="kpi-solid-pill text-nowrap"
+                          title="Kepatuhan SLA tepat waktu: {{ @stat_total.sla_pct }}%">SLA {{ @stat_total.sla_pct }}%</span>
+                </div>
+            </div>
+            <div class="dash-kpi-footer">
+                <span>Selulosa <strong>{{ @stat_selulosa.terlambat ?: 0 }}</strong></span>
+                <span>Lingkungan <strong>{{ @stat_lingkungan.terlambat ?: 0 }}</strong></span>
+            </div>
+        </div>
+
+        <!-- 5. Order Ditolak / Batal -->
+        <div class="dash-card dash-kpi-card dash-card-clickable kpi-solid kpi-tone-amber h-100 d-flex flex-column justify-content-between"
+             onclick="scrollToDashExplore('ditolak')"
+             title="Klik untuk memfilter order ditolak / batal di tabel bawah">
+            <div>
+                <div class="d-flex align-items-center justify-content-between gap-1 mb-2" style="min-height: 20px;">
+                    <span class="dash-kpi-label d-inline-flex align-items-center gap-1.5 text-nowrap">
+                        <i class="bi bi-x-circle" style="font-size: 0.85rem;"></i>Ditolak / Batal
+                    </span>
+                </div>
+                <div class="dash-kpi-num">{{ @stat_total.ditolak ?: 0 }}</div>
+            </div>
+            <div class="dash-kpi-footer">
+                <span>Selulosa <strong>{{ @stat_selulosa.ditolak ?: 0 }}</strong></span>
+                <span>Lingkungan <strong>{{ @stat_lingkungan.ditolak ?: 0 }}</strong></span>
+            </div>
+        </div>
+
+        <!-- 6. Total Pelanggan (Klikable Drill-Down Daftar & Cek Pelanggan OPTI) -->
+        <div class="dash-card dash-kpi-card kpi-solid kpi-tone-violet dash-card-clickable h-100 d-flex flex-column justify-content-between"
+             data-bs-toggle="modal" data-bs-target="#modalCekPerusahaan"
+             onclick="initModalCekPerusahaan()"
+             title="Klik untuk melihat daftar & cek status order pelanggan OPTI">
+            <div>
+                <div class="d-flex align-items-center justify-content-between gap-1 mb-2" style="min-height: 20px;">
+                    <span class="dash-kpi-label d-inline-flex align-items-center gap-1.5 text-nowrap">
+                        <i class="bi bi-building" style="font-size: 0.85rem;"></i>Total Pelanggan
+                    </span>
+                </div>
+                <div class="dash-kpi-num">{{ @stat_total.pelanggan ?: 0 }}</div>
+            </div>
+            <div class="dash-kpi-footer">
+                <span>Selulosa <strong>{{ @stat_selulosa.pelanggan ?: 0 }}</strong></span>
+                <span>Lingkungan <strong>{{ @stat_lingkungan.pelanggan ?: 0 }}</strong></span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ======================= BARIS 2: PENDAPATAN + PERGERAKAN ORDER BULANAN ======================= -->
+    <div class="row g-3 mb-4">
+        <!-- Kiri: Ringkasan & Proporsi Pendapatan (Klikable Drill-Down Lunas / Belum Lunas) -->
+        <div class="col-lg-5">
+            <div class="dash-card dash-card-clickable p-4 h-100 d-flex flex-column justify-content-between"
+                 data-bs-toggle="modal" data-bs-target="#modalStatusPembayaran"
+                 title="Klik untuk melihat rincian order yang sudah lunas & belum lunas">
+                <div>
+                    <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
+                        <h6 class="dash-section-title">Pendapatan Terverifikasi</h6>
+                        <span class="dash-realisasi-badge"
+                              style="background: {{ @stat_total.realisasi_pct >= 80 ? '#ecfdf5' : (@stat_total.realisasi_pct >= 40 ? '#fffbeb' : '#f1f5f9') }};
+                                     color: {{ @stat_total.realisasi_pct >= 80 ? '#047857' : (@stat_total.realisasi_pct >= 40 ? '#b45309' : '#475569') }};"
+                              title="Persentase kas masuk terverifikasi terhadap total nilai kontrak/penawaran tahun {{ @tahun_aktif }}">
+                            <i class="bi bi-pie-chart-fill" style="font-size: 0.72rem;"></i>
+                            Realisasi {{ @stat_total.realisasi_pct }}%
+                        </span>
+                    </div>
+
+                    <div class="fw-bold mb-3" style="font-size: 1.85rem; letter-spacing: -0.02em; color: #0f172a; font-variant-numeric: tabular-nums;">
+                        Rp {{ number_format(@stat_total.uang_diterima ?: 0, 0, ',', '.') }}
+                    </div>
+
+                    <!-- Stacked Share Bar -->
+                    <div class="rev-bar-track mb-3">
+                        <div class="rev-bar-sel" style="width: {{ @pct_selulosa }}%;"></div>
+                        <div class="rev-bar-ling" style="width: {{ @pct_lingkungan }}%;"></div>
+                    </div>
+
+                    <!-- Rincian Per Divisi + Mini Doughnut -->
+                    <div class="row align-items-center g-3 pt-1">
+                        <div class="col-5">
+                            <div style="position: relative; height: 145px; width: 100%;">
+                                <canvas id="chartProporsiPendapatan"></canvas>
+                            </div>
+                        </div>
+                        <div class="col-7">
+                            <div class="d-flex flex-column gap-2.5">
+                                <div class="pb-2.5 border-bottom" style="border-color: #f1f5f9 !important;">
+                                    <div class="d-flex align-items-center justify-content-between mb-0.5" style="font-size: 0.76rem;">
+                                        <span class="d-inline-flex align-items-center gap-1.5 text-secondary fw-medium">
+                                            <span class="dash-dot dash-dot-sel"></span>OPTI Selulosa
+                                        </span>
+                                        <span class="fw-bold" style="color: var(--opti-sel);">{{ @pct_selulosa }}%</span>
+                                    </div>
+                                    <div class="fw-bold font-monospace text-dark" style="font-size: 0.88rem; padding-left: 13px;">
+                                        Rp {{ number_format(@stat_selulosa.uang_diterima ?: 0, 0, ',', '.') }}
+                                    </div>
+                                </div>
+                                <div>
+                                    <div class="d-flex align-items-center justify-content-between mb-0.5" style="font-size: 0.76rem;">
+                                        <span class="d-inline-flex align-items-center gap-1.5 text-secondary fw-medium">
+                                            <span class="dash-dot dash-dot-ling"></span>OPTI Lingkungan
+                                        </span>
+                                        <span class="fw-bold" style="color: var(--opti-ling);">{{ @pct_lingkungan }}%</span>
+                                    </div>
+                                    <div class="fw-bold font-monospace text-dark" style="font-size: 0.88rem; padding-left: 13px;">
+                                        Rp {{ number_format(@stat_lingkungan.uang_diterima ?: 0, 0, ',', '.') }}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Ringkasan Nilai Kontrak vs Sisa Belum Terbayar -->
+                <div class="dash-kpi-footer mt-3 pt-2.5" style="font-size: 0.73rem;">
+                    <span>
+                        Nilai Kontrak: <strong class="text-dark font-monospace">Rp {{ number_format(@stat_total.nilai_kontrak ?: 0, 0, ',', '.') }}</strong>
+                    </span>
+                    <span>
+                        Belum Terbayar: <strong class="font-monospace" style="color: {{ @stat_total.sisa_piutang > 0 ? '#b45309' : '#059669' }};">Rp {{ number_format(@stat_total.sisa_piutang ?: 0, 0, ',', '.') }}</strong>
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Kanan: Pergerakan Order Bulanan (Smooth Line/Area Chart) -->
+        <div class="col-lg-7">
+            <div class="dash-card p-4 h-100 d-flex flex-column">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                    <h6 class="dash-section-title">Pergerakan Order Bulanan</h6>
+                    <div class="d-flex align-items-center gap-3" style="font-size: 0.75rem; color: #475569;">
+                        <span class="d-inline-flex align-items-center gap-1.5 fw-medium">
+                            <span class="dash-dot dash-dot-sel"></span>OPTI Selulosa
+                        </span>
+                        <span class="d-inline-flex align-items-center gap-1.5 fw-medium">
+                            <span class="dash-dot dash-dot-ling"></span>OPTI Lingkungan
+                        </span>
+                    </div>
+                </div>
+                <div class="flex-grow-1" style="position: relative; min-height: 240px; width: 100%;">
+                    <canvas id="chartOrderBulanan"></canvas>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- ======================= 4 METRIK UTAMA (CLEAN TYPOGRAPHY) ======================= -->
+    <!-- ======================= BARIS 3: REKAP TAHUNAN + SALURAN PERMOHONAN ======================= -->
     <div class="row g-3 mb-4">
-        <!-- 1. Total Order Aktif -->
-        <div class="col-6 col-lg-3">
-            <a href="{{ @BASE }}/order?tab=aktif" class="text-decoration-none d-block h-100">
-                <div class="dash-card p-3 p-md-3.5 h-100">
-                    <div class="d-flex align-items-center justify-content-between mb-2">
-                        <span class="dash-label">Order Aktif</span>
-                        <i class="bi bi-folder2 text-slate-400" style="font-size: 1rem;"></i>
+        <!-- Rekap Perbandingan Tahunan -->
+        <div class="col-lg-6">
+            <div class="dash-card p-4 h-100 d-flex flex-column">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                    <h6 class="dash-section-title">Rekap Perbandingan Tahunan</h6>
+                    <div class="d-flex align-items-center gap-3" style="font-size: 0.75rem; color: #475569;">
+                        <span class="d-inline-flex align-items-center gap-1.5 fw-medium">
+                            <span class="dash-dot dash-dot-sel"></span>Selulosa
+                        </span>
+                        <span class="d-inline-flex align-items-center gap-1.5 fw-medium">
+                            <span class="dash-dot dash-dot-ling"></span>Lingkungan
+                        </span>
                     </div>
-                    <div class="dash-value mb-1">{{ @stat_total.aktif ?: 0 }}</div>
-                    <div class="dash-subtext">Sedang dalam alur proses</div>
                 </div>
-            </a>
+                <div class="flex-grow-1" style="position: relative; min-height: 220px; width: 100%;">
+                    <canvas id="chartRekapTahunan"></canvas>
+                </div>
+            </div>
         </div>
 
-        <!-- 2. Perlu Tindakan / Disposisi -->
-        <div class="col-6 col-lg-3">
-            <a href="{{ @BASE }}/order" class="text-decoration-none d-block h-100">
-                <div class="dash-card p-3 p-md-3.5 h-100">
-                    <div class="d-flex align-items-center justify-content-between mb-2">
-                        <span class="dash-label">Perlu Tindakan</span>
-                        <i class="bi bi-clock-history text-slate-400" style="font-size: 1rem;"></i>
+        <!-- Saluran / Media Permohonan -->
+        <div class="col-lg-6">
+            <div class="dash-card p-4 h-100 d-flex flex-column">
+                <div class="d-flex align-items-center justify-content-between mb-3">
+                    <h6 class="dash-section-title">Saluran Permohonan</h6>
+                    <i class="bi bi-broadcast text-muted"></i>
+                </div>
+                <div class="row align-items-center g-3 my-auto">
+                    <div class="col-sm-5">
+                        <div style="position: relative; height: 195px; width: 100%;">
+                            <canvas id="chartMediaPermohonan"></canvas>
+                        </div>
                     </div>
-                    <div class="dash-value mb-1 {{ @stat_total.pending > 0 ? 'text-warning-emphasis' : '' }}">
-                        {{ @stat_total.pending ?: 0 }}
-                    </div>
-                    <div class="dash-subtext">
-                        <check if="{{ @stat_total.pending > 0 }}">
+                    <div class="col-sm-7">
+                        <check if="{{ !empty(@media_dist_list) }}">
                             <true>
-                                <span class="fw-semibold text-warning-emphasis"><i class="bi bi-dot"></i>{{ @stat_total.pending }} menunggu kaji</span>
+                                <div class="d-flex flex-column">
+                                    <repeat group="{{ @media_dist_list }}" value="{{ @m }}">
+                                        <div class="d-flex align-items-center justify-content-between py-2 border-bottom" style="border-color: #f1f5f9 !important; font-size: 0.8rem;">
+                                            <span class="d-inline-flex align-items-center gap-2 text-dark fw-medium">
+                                                <span style="width: 8px; height: 8px; border-radius: 50%; background: {{ @m.color }}; flex-shrink: 0;"></span>
+                                                {{ @m.label }}
+                                            </span>
+                                            <span class="font-monospace d-inline-flex align-items-center justify-content-end" style="font-variant-numeric: tabular-nums;">
+                                                <strong class="text-dark text-end" style="min-width: 28px;">{{ @m.total }}</strong>
+                                                <span class="text-muted text-end ms-1" style="font-size: 0.74rem; min-width: 58px;">({{ @m.pct }}%)</span>
+                                            </span>
+                                        </div>
+                                    </repeat>
+                                </div>
                             </true>
                             <false>
-                                <span>Menunggu telaah / disposisi</span>
+                                <div class="text-center text-muted small py-4">Belum ada data permohonan pada tahun {{ @tahun_aktif }}.</div>
                             </false>
                         </check>
                     </div>
                 </div>
-            </a>
-        </div>
-
-        <!-- 3. Pelaksanaan Pengujian Lab -->
-        <div class="col-6 col-lg-3">
-            <a href="{{ @BASE }}/order" class="text-decoration-none d-block h-100">
-                <div class="dash-card p-3 p-md-3.5 h-100">
-                    <div class="d-flex align-items-center justify-content-between mb-2">
-                        <span class="dash-label">Pengujian Lab</span>
-                        <i class="bi bi-flask text-slate-400" style="font-size: 1rem;"></i>
-                    </div>
-                    <div class="dash-value mb-1">{{ @stat_total.berjalan ?: 0 }}</div>
-                    <div class="dash-subtext">Dalam analisis laboratorium</div>
-                </div>
-            </a>
-        </div>
-
-        <!-- 4. Layanan Selesai (BAST) -->
-        <div class="col-6 col-lg-3">
-            <a href="{{ @BASE }}/order" class="text-decoration-none d-block h-100">
-                <div class="dash-card p-3 p-md-3.5 h-100">
-                    <div class="d-flex align-items-center justify-content-between mb-2">
-                        <span class="dash-label">Selesai (BAST)</span>
-                        <i class="bi bi-check2-circle text-slate-400" style="font-size: 1rem;"></i>
-                    </div>
-                    <div class="dash-value mb-1">{{ @stat_total.selesai ?: 0 }}</div>
-                    <div class="dash-subtext">Dokumen BAST &amp; LHU tuntas</div>
-                </div>
-            </a>
-        </div>
-    </div>
-
-    <!-- ======================= REKAP KEUANGAN & BEBAN KERJA ======================= -->
-    <div class="row g-3 mb-4">
-        <!-- Total Pembayaran Masuk (Murni Data Uang dari ke-2 OPTI) -->
-        <div class="col-lg-5">
-            <div class="dash-card p-4 h-100 d-flex flex-column justify-content-between">
-                <div>
-                    <div class="d-flex align-items-center justify-content-between mb-1">
-                        <span class="dash-label">Total Pembayaran Masuk</span>
-                        <i class="bi bi-wallet2 text-slate-400"></i>
-                    </div>
-                    <div class="h3 fw-bold text-slate-900 mb-1 font-display" style="font-size: 1.85rem;">
-                        Rp {{ number_format(@stat_total.uang_diterima ?: 0, 0, ',', '.') }}
-                    </div>
-                    <div class="dash-subtext mb-3">Akumulasi pembayaran layanan yang telah diterima</div>
-
-                    <!-- Breakdown Uang per OPTI -->
-                    <div class="rounded-3 p-2" style="background-color: #f8fafc; border: 1px solid #e2e8f0;">
-                        <div class="d-flex align-items-center justify-content-between py-2 px-2 border-bottom" style="border-color: #f1f5f9 !important;">
-                            <span class="badge badge-selulosa">OPTI Selulosa</span>
-                            <span class="fw-bold text-slate-800 text-xs font-monospace">
-                                Rp {{ number_format(@stat_selulosa.uang_diterima ?: 0, 0, ',', '.') }}
-                            </span>
-                        </div>
-                        <div class="d-flex align-items-center justify-content-between py-2 px-2">
-                            <span class="badge badge-lingkungan">OPTI Lingkungan</span>
-                            <span class="fw-bold text-slate-800 text-xs font-monospace">
-                                Rp {{ number_format(@stat_lingkungan.uang_diterima ?: 0, 0, ',', '.') }}
-                            </span>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="pt-3 mt-3 border-top d-flex align-items-center justify-content-between text-xs text-muted">
-                    <span><i class="bi bi-check-circle-fill text-success me-1"></i>Pembayaran Terverifikasi</span>
-                    <span class="fw-semibold text-slate-600">2 Divisi OPTI</span>
-                </div>
-            </div>
-        </div>
-
-        <!-- Beban Kerja Antar Divisi (Tabel Ringkas) -->
-        <div class="col-lg-7">
-            <div class="dash-card p-4 h-100 d-flex flex-column justify-content-between">
-                <div>
-                    <div class="d-flex align-items-center justify-content-between mb-2">
-                        <div>
-                            <h6 class="fw-bold mb-0 text-slate-900">Beban Kerja Antar Divisi</h6>
-                            </div>
-                    </div>
-
-                    <div class="table-responsive">
-                        <table class="table table-sm align-middle mb-0 no-pagination" data-no-paginate="true" style="font-size: 0.82rem;">
-                            <thead>
-                                <tr class="text-muted border-bottom" style="font-size: 0.72rem; letter-spacing: 0.04em;">
-                                    <th class="py-2.5 fw-semibold text-uppercase text-nowrap" style="min-width: 170px;">Divisi Layanan</th>
-                                    <th class="py-2.5 text-center fw-semibold text-uppercase text-nowrap" style="width: 75px;">Diterima</th>
-                                    <th class="py-2.5 text-center fw-semibold text-uppercase text-nowrap" style="width: 75px;">Uji Lab</th>
-                                    <th class="py-2.5 text-center fw-semibold text-uppercase text-nowrap" style="width: 75px;">Pending</th>
-                                    <th class="py-2.5 text-center fw-semibold text-uppercase text-nowrap" style="width: 75px;">Ditolak</th>
-                                    <th class="py-2.5 text-end fw-semibold text-uppercase text-nowrap" style="width: 80px;">Aksi</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr class="border-bottom">
-                                    <td class="py-2.5 text-nowrap">
-                                        <span class="badge badge-selulosa">OPTI Selulosa</span>
-                                    </td>
-                                    <td class="text-center fw-bold text-slate-800">{{ @stat_selulosa.diterima ?: 0 }}</td>
-                                    <td class="text-center fw-bold text-slate-800">{{ @stat_selulosa.berjalan ?: 0 }}</td>
-                                    <td class="text-center">
-                                        <check if="{{ @stat_selulosa.pending > 0 }}">
-                                             <true>
-                                                 <span class="badge rounded-pill px-2 py-0.5" style="background-color: #fef3c7; color: #92400e;">{{ @stat_selulosa.pending }}</span>
-                                             </true>
-                                             <false>
-                                                 <span class="text-muted">0</span>
-                                             </false>
-                                        </check>
-                                    </td>
-                                    <td class="text-center text-muted">{{ @stat_selulosa.ditolak ?: 0 }}</td>
-                                    <td class="text-end text-nowrap">
-                                        <a href="{{ @BASE }}/order?jenis_layanan=selulosa" class="btn btn-xs btn-outline-secondary rounded-pill px-2.5 py-0.5 text-xs bg-white">
-                                            Buka <i class="bi bi-chevron-right ms-0.5"></i>
-                                        </a>
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <td class="py-2.5 text-nowrap">
-                                        <span class="badge badge-lingkungan">OPTI Lingkungan</span>
-                                    </td>
-                                    <td class="text-center fw-bold text-slate-800">{{ @stat_lingkungan.diterima ?: 0 }}</td>
-                                    <td class="text-center fw-bold text-slate-800">{{ @stat_lingkungan.berjalan ?: 0 }}</td>
-                                    <td class="text-center">
-                                        <check if="{{ @stat_lingkungan.pending > 0 }}">
-                                             <true>
-                                                 <span class="badge rounded-pill px-2 py-0.5" style="background-color: #fef3c7; color: #92400e;">{{ @stat_lingkungan.pending }}</span>
-                                             </true>
-                                             <false>
-                                                 <span class="text-muted">0</span>
-                                             </false>
-                                        </check>
-                                    </td>
-                                    <td class="text-center text-muted">{{ @stat_lingkungan.ditolak ?: 0 }}</td>
-                                    <td class="text-end text-nowrap">
-                                        <a href="{{ @BASE }}/order?jenis_layanan=lingkungan" class="btn btn-xs btn-outline-secondary rounded-pill px-2.5 py-0.5 text-xs bg-white">
-                                            Buka <i class="bi bi-chevron-right ms-0.5"></i>
-                                        </a>
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <div class="mt-3 pt-2 border-top text-xs text-muted d-flex align-items-center justify-content-between">
-                    <span>Data tersinkronisasi otomatis dengan status kaji permohonan.</span>
-                    <a href="{{ @BASE }}/order" class="text-decoration-none fw-semibold" style="color: var(--color-primary, #334155);">Semua Order &rarr;</a>
-                </div>
             </div>
         </div>
     </div>
 
-    <!-- ======================= DIAGRAM BEBAN KERJA & PERBANDINGAN UANG ======================= -->
-    <div class="row g-3 mb-4">
-        <!-- Status Beban Kerja Layanan -->
-        <div class="col-lg-7">
-            <div class="dash-card p-4 h-100 d-flex flex-column justify-content-between">
-                <div>
-                    <div class="d-flex align-items-center justify-content-between mb-3">
-                        <div>
-                            <h6 class="fw-bold mb-0 text-slate-900">Status Beban Kerja Permohonan</h6>
-                            </div>
-                    </div>
-                    <div style="position: relative; height: 230px; width: 100%;">
-                        <canvas id="chartStatusOrder"></canvas>
+    <!-- ======================= BARIS 4: EKSPLORASI & PENCARIAN DATA ORDER ======================= -->
+    <div class="dash-card overflow-hidden mb-4" id="sectionDashExplore">
+        <div class="p-4 border-bottom" style="border-color: #f1f5f9 !important;">
+            <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-2 mb-3">
+                <h6 class="dash-section-title">Eksplorasi Data Order ({{ @tahun_aktif }})</h6>
+                <div class="d-flex align-items-center gap-2.5">
+                    <span class="text-muted fw-medium" id="dashExploreCount" style="font-size: 0.78rem;">
+                        {{ count(@daftar_order_eksplorasi) }} order
+                    </span>
+                    <button type="button" class="btn btn-sm btn-outline-success fw-semibold d-inline-flex align-items-center gap-1.5 rounded-2 text-nowrap" style="font-size: 0.75rem; height: 32px; padding: 0 0.75rem;" onclick="exportDashExploreCsv()">
+                        <i class="bi bi-download"></i> Export CSV
+                    </button>
+                </div>
+            </div>
+
+            <div class="row g-2 align-items-center">
+                <div class="col-md-4">
+                    <div class="input-group dash-filter-group">
+                        <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>
+                        <input type="text" id="dashFilterKeyword" class="form-control border-start-0" placeholder="Cari No. Order, Perusahaan, Judul..." oninput="filterDashExplore()">
                     </div>
                 </div>
-                <div class="mt-2 pt-2 border-top d-flex align-items-center justify-content-between text-xs text-muted">
-                    <span><i class="bi bi-info-circle me-1"></i>Menampilkan order aktif per tahap verifikasi</span>
-                    <a href="{{ @BASE }}/order" class="text-decoration-none fw-semibold" style="color: var(--color-primary, #334155);">Daftar Lengkap &rarr;</a>
+                <div class="col-6 col-md-2">
+                    <select id="dashFilterDivisi" class="form-select dash-filter-control" onchange="filterDashExplore()">
+                        <option value="">Semua Divisi</option>
+                        <option value="selulosa">OPTI Selulosa</option>
+                        <option value="lingkungan">OPTI Lingkungan</option>
+                    </select>
+                </div>
+                <div class="col-6 col-md-3">
+                    <select id="dashFilterMedia" class="form-select dash-filter-control" onchange="filterDashExplore()">
+                        <option value="">Semua Saluran</option>
+                        <option value="surat">Surat Resmi</option>
+                        <option value="email">Email</option>
+                        <option value="whatsapp">WhatsApp</option>
+                        <option value="website">Website</option>
+                        <option value="fax">Fax</option>
+                        <option value="telepon">Telepon</option>
+                        <option value="datang_langsung">Datang Langsung</option>
+                    </select>
+                </div>
+                <div class="col-12 col-md-3">
+                    <select id="dashFilterSla" class="form-select dash-filter-control" onchange="filterDashExplore()">
+                        <option value="">Semua Status</option>
+                        <option value="selesai_semua">Order Selesai</option>
+                        <option value="proses_semua">Dalam Proses</option>
+                        <option value="terlambat">Terlambat (Lewat Deadline)</option>
+                        <option value="selesai">Selesai Tepat Waktu</option>
+                        <option value="ditolak">Ditolak / Batal</option>
+                    </select>
                 </div>
             </div>
         </div>
 
-        <!-- Perbandingan Uang Masuk Antar OPTI (Murni Data Keuangan) -->
-        <div class="col-lg-5">
-            <div class="dash-card p-4 h-100 d-flex flex-column justify-content-between">
-                <div>
-                    <div class="d-flex align-items-center justify-content-between mb-2">
-                        <div>
-                            <h6 class="fw-bold mb-0 text-slate-900">Perbandingan Uang Masuk</h6>
-                            </div>
-                    </div>
-
-                    <!-- Donut Chart with Center Metric Overlay -->
-                    <div style="position: relative; height: 175px; width: 100%;" class="d-flex align-items-center justify-content-center my-1">
-                        <canvas id="chartUangDiterima"></canvas>
-                        <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; pointer-events: none;">
-                            <span class="text-muted text-uppercase fw-semibold" style="font-size: 0.65rem; letter-spacing: 0.05em; display: block;">Total Masuk</span>
-                            <span class="fw-bold text-slate-900 font-monospace" style="font-size: 0.95rem; display: block; line-height: 1.2;">
-                                Rp {{ number_format(@stat_total.uang_diterima ?: 0, 0, ',', '.') }}
-                            </span>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Rich Breakdown Cards with Percentages -->
-                <div class="row g-2 mt-2 pt-2 border-top">
-                    <div class="col-6">
-                        <div class="p-2 rounded-2" style="background-color: #f8fafc; border: 1px solid #e2e8f0;">
-                            <div class="d-flex align-items-center justify-content-between mb-1">
-                                <span class="badge badge-selulosa" style="font-size: 0.68rem; padding: 0.16rem 0.48rem;">OPTI Selulosa</span>
-                                <span class="fw-bold text-xs text-slate-700 font-monospace">{{ @pct_selulosa }}%</span>
-                            </div>
-                            <div class="fw-bold text-slate-900 text-xs font-monospace text-truncate" title="Rp {{ number_format(@stat_selulosa.uang_diterima ?: 0, 0, ',', '.') }}">
-                                Rp {{ number_format(@stat_selulosa.uang_diterima ?: 0, 0, ',', '.') }}
-                            </div>
-                            <div class="progress mt-1.5" style="height: 4px; background-color: #e2e8f0; border-radius: 999px;">
-                                <div class="progress-bar" style="width: {{ @pct_selulosa }}%; background-color: #334155; border-radius: 999px;"></div>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-6">
-                        <div class="p-2 rounded-2" style="background-color: #f0fdfa; border: 1px solid #ccfbf1;">
-                            <div class="d-flex align-items-center justify-content-between mb-1">
-                                <span class="badge badge-lingkungan" style="font-size: 0.68rem; padding: 0.16rem 0.48rem;">OPTI Lingkungan</span>
-                                <span class="fw-bold text-xs text-teal-700 font-monospace">{{ @pct_lingkungan }}%</span>
-                            </div>
-                            <div class="fw-bold text-slate-900 text-xs font-monospace text-truncate" title="Rp {{ number_format(@stat_lingkungan.uang_diterima ?: 0, 0, ',', '.') }}">
-                                Rp {{ number_format(@stat_lingkungan.uang_diterima ?: 0, 0, ',', '.') }}
-                            </div>
-                            <div class="progress mt-1.5" style="height: 4px; background-color: #ccfbf1; border-radius: 999px;">
-                                <div class="progress-bar" style="width: {{ @pct_lingkungan }}%; background-color: #0d9488; border-radius: 999px;"></div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-
-    <!-- ======================= ORDER LAYANAN TERKINI (TABEL MINIMALIS) ======================= -->
-    <div class="dash-card overflow-hidden mb-4">
-        <div class="p-3 px-4 d-flex align-items-center justify-content-between border-bottom">
-            <div>
-                <h6 class="fw-bold mb-0 text-slate-900">Order Layanan Terkini</h6>
-                </div>
-            <a href="{{ @BASE }}/order" class="btn btn-sm btn-outline-secondary rounded-pill px-3 py-1 text-xs bg-white">
-                Lihat Semua Order <i class="bi bi-arrow-right ms-1"></i>
-            </a>
-        </div>
         <div class="table-responsive">
-            <table class="table dash-table align-middle mb-0">
+            <table class="table dash-table mb-0" id="tableDashExplore" data-paginate="true" data-page-size="10">
                 <thead>
                     <tr>
-                        <th style="width: 150px;">Nomor Order</th>
-                        <th>Mitra Industri & Proyek</th>
-                        <th style="width: 130px;">Divisi</th>
-                        <th style="width: 120px;">Tgl Masuk</th>
-                        <th style="width: 180px;">Status Alur</th>
-                        <th class="text-center" style="width: 100px;">Aksi</th>
+                        <th>No. Order &amp; Tgl</th>
+                        <th>Perusahaan &amp; Kegiatan</th>
+                        <th>Divisi</th>
+                        <th>Saluran</th>
+                        <th>Status SLA</th>
+                        <th class="text-end">Terbayar (Rp)</th>
+                        <th class="text-center">Aksi</th>
                     </tr>
                 </thead>
-                <tbody>
-                    <check if="{{ count(@daftar_order_terbaru ?: []) > 0 }}">
+                <tbody id="tbodyDashExplore">
+                    <check if="{{ !empty(@daftar_order_eksplorasi) }}">
                         <true>
-                            <repeat group="{{ @daftar_order_terbaru }}" value="{{ @ord }}">
-                                <tr>
-                                    <td>
-                                        <a href="{{ @BASE }}/order/{{ @ord.id }}" class="fw-bold font-monospace text-decoration-none" style="color: var(--color-primary, #334155);">
-                                            {{ @ord.nomor_order }}
-                                        </a>
+                            <repeat group="{{ @daftar_order_eksplorasi }}" value="{{ @row }}">
+                                <tr class="dash-explore-row {{ @row.is_terlambat ? 'row-dash-terlambat' : ((!@row.is_ditolak && @row.is_selesai) ? 'row-dash-selesai' : '') }}"
+                                    data-filtered="1"
+                                    data-divisi="{{ @row.jenis_layanan_opti }}"
+                                    data-media="{{ @row.media_key }}"
+                                    data-sla="{{ @row.sla_key }}"
+                                    data-status="{{ @row.is_ditolak ? 'ditolak' : (@row.is_selesai ? 'selesai' : 'proses') }}"
+                                    data-search="{{ strtolower((@row.nomor_order ?: @row.nomor_permintaan) . ' ' . @row.nama_perusahaan . ' ' . @row.judul_kegiatan) }}">
+                                    <td class="text-nowrap">
+                                        <div class="fw-bold text-dark font-monospace" style="font-size: 0.78rem;">{{ @row.nomor_order ?: @row.nomor_permintaan }}</div>
+                                        <div style="font-size: 0.72rem; color: #64748b;">{{ !empty(@row.tanggal_masuk) ? date('d/m/Y', strtotime(@row.tanggal_masuk)) : '-' }}</div>
                                     </td>
-                                    <td>
-                                        <div class="fw-semibold text-slate-900">
-                                            <check if="{{ @mask_client_name }}">
-                                                <true>
-                                                    {{ substr(@ord.nama_perusahaan, 0, 3) . str_repeat('*', max(0, strlen(@ord.nama_perusahaan) - 3)) }}
-                                                </true>
-                                                <false>
-                                                    {{ @ord.nama_perusahaan }}
-                                                </false>
-                                            </check>
-                                        </div>
-                                        <div class="text-muted text-xs">
-                                            {{ @ord.judul_kegiatan ?: 'Pengujian Laboratorium Standar' }}
-                                        </div>
+                                    <td style="min-width: 240px;">
+                                        <div class="fw-semibold text-dark" style="line-height: 1.3;">{{ @row.nama_perusahaan }}</div>
+                                        <div class="text-truncate" style="max-width: 340px; font-size: 0.75rem; color: #64748b;" title="{{ @row.judul_kegiatan }}">{{ @row.judul_kegiatan }}</div>
                                     </td>
-                                    <td>
-                                        <check if="{{ @ord.jenis_layanan_opti == 'selulosa' }}">
-                                            <span class="badge badge-selulosa">OPTI Selulosa</span>
+                                    <td class="text-nowrap">
+                                        <check if="{{ @row.jenis_layanan_opti == 'selulosa' }}">
+                                            <span class="d-inline-flex align-items-center gap-1.5 fw-semibold" style="font-size: 0.76rem; color: #b91c1c;">
+                                                <span class="dash-dot dash-dot-sel"></span>Selulosa
+                                            </span>
                                         </check>
-                                        <check if="{{ @ord.jenis_layanan_opti == 'lingkungan' }}">
-                                            <span class="badge badge-lingkungan">OPTI Lingkungan</span>
+                                        <check if="{{ @row.jenis_layanan_opti == 'lingkungan' }}">
+                                            <span class="d-inline-flex align-items-center gap-1.5 fw-semibold" style="font-size: 0.76rem; color: #0f766e;">
+                                                <span class="dash-dot dash-dot-ling"></span>Lingkungan
+                                            </span>
                                         </check>
-                                        <check if="{{ @ord.jenis_layanan_opti != 'selulosa' && @ord.jenis_layanan_opti != 'lingkungan' }}">
-                                            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Belum Ditentukan</span>
+                                        <check if="{{ @row.jenis_layanan_opti != 'selulosa' && @row.jenis_layanan_opti != 'lingkungan' }}">
+                                            <span class="text-muted" style="font-size: 0.76rem;">Belum ditentukan</span>
                                         </check>
                                     </td>
-                                    <td class="text-muted text-xs">
-                                        {{ @ord.tanggal_masuk ? date('d M Y', strtotime(@ord.tanggal_masuk)) : '-' }}
+                                    <td class="text-nowrap" style="font-size: 0.78rem; color: #475569;">
+                                        {{ ucfirst(str_replace('_', ' ', @row.media_key)) }}
                                     </td>
-                                    <td>
-                                        <span class="{{ @ord.stage_class }}">
-                                            <i class="bi {{ @ord.stage_icon }}"></i>
-                                            <span>{{ @ord.stage_label_html ?: @ord.stage_label | raw }}</span>
-                                        </span>
+                                    <td class="text-nowrap">
+                                        <check if="{{ @row.is_ditolak }}">
+                                            <span class="badge bg-secondary-subtle text-secondary">Ditolak</span>
+                                        </check>
+                                        <check if="{{ !@row.is_ditolak && @row.is_terlambat }}">
+                                            <span class="badge bg-danger text-white fw-semibold">
+                                                <i class="bi bi-exclamation-triangle-fill me-1"></i>Terlambat +{{ @row.hari_terlambat }} hari
+                                            </span>
+                                        </check>
+                                        <check if="{{ !@row.is_ditolak && !@row.is_terlambat && @row.is_selesai }}">
+                                            <span class="badge bg-success-subtle text-success fw-semibold">Selesai</span>
+                                        </check>
+                                        <check if="{{ !@row.is_ditolak && !@row.is_terlambat && !@row.is_selesai }}">
+                                            <span class="badge bg-light text-dark border">Dalam Proses</span>
+                                        </check>
+                                        <check if="{{ !empty(@row.tanggal_deadline_spm) }}">
+                                            <div style="font-size: 0.71rem; margin-top: 2px;" class="{{ @row.is_terlambat ? 'text-danger fw-semibold' : 'text-muted' }}">
+                                                Batas: {{ date('d/m/Y', strtotime(@row.tanggal_deadline_spm)) }}
+                                            </div>
+                                        </check>
                                     </td>
-                                    <td class="text-center">
-                                        <a href="{{ @BASE }}/order/{{ @ord.id }}" class="btn btn-xs btn-outline-secondary rounded-pill px-3 py-1 text-xs">
+                                    <td class="text-end font-monospace fw-semibold text-dark text-nowrap">
+                                        Rp {{ number_format(@row.total_terbayar ?: 0, 0, ',', '.') }}
+                                    </td>
+                                    <td class="text-center text-nowrap">
+                                        <a href="{{ @BASE }}/order/{{ @row.id }}" class="btn btn-sm btn-light border text-dark px-2.5 py-1" style="font-size: 0.74rem;">
                                             Detail
                                         </a>
                                     </td>
@@ -584,8 +806,8 @@
                         </true>
                         <false>
                             <tr>
-                                <td colspan="6" class="text-center py-4 text-muted small">
-                                    Belum ada order layanan aktif.
+                                <td colspan="7" class="text-center text-muted py-5">
+                                    Belum ada data order pada tahun <strong>{{ @tahun_aktif }}</strong>.
                                 </td>
                             </tr>
                         </false>
@@ -597,68 +819,434 @@
 
 </div>
 
-<!-- ======================= CHART.JS SCRIPTS ======================= -->
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<!-- ======================= MODAL DRILL-DOWN ORDER TERLAMBAT (BUKTI SKP) ======================= -->
+<div class="modal fade" id="modalOrderTerlambat" tabindex="-1" aria-labelledby="modalOrderTerlambatLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header px-4 py-3 border-bottom bg-white">
+                <h6 class="modal-title fw-bold text-dark mb-0" id="modalOrderTerlambatLabel">
+                    <i class="bi bi-exclamation-triangle-fill text-danger me-2"></i>Rincian Order Terlambat SLA/SPM ({{ @tahun_aktif }})
+                </h6>
+                <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Tutup"></button>
+            </div>
+            <div class="modal-body p-4" style="background: #f8fafc;">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                    <div class="btn-group btn-group-sm" role="group">
+                        <button type="button" class="btn dash-modal-tab-btn active" onclick="filterModalTerlambat('all', this)">
+                            Semua ({{ @stat_total.terlambat ?: 0 }})
+                        </button>
+                        <button type="button" class="btn dash-modal-tab-btn" onclick="filterModalTerlambat('selulosa', this)">
+                            OPTI Selulosa ({{ @stat_selulosa.terlambat ?: 0 }})
+                        </button>
+                        <button type="button" class="btn dash-modal-tab-btn" onclick="filterModalTerlambat('lingkungan', this)">
+                            OPTI Lingkungan ({{ @stat_lingkungan.terlambat ?: 0 }})
+                        </button>
+                    </div>
+                    <span class="d-inline-flex align-items-center gap-2 bg-white border rounded-pill shadow-2xs" style="padding: 0.36rem 0.85rem; font-size: 0.76rem; color: #475569; border-color: #e2e8f0 !important;">
+                        <i id="modalSlaIcon" class="bi {{ @stat_total.terlambat > 0 ? 'bi-exclamation-circle-fill text-danger' : 'bi-shield-check text-success' }}" style="font-size: 0.85rem;"></i>
+                        <span id="modalSlaLabel">Kepatuhan SLA {{ @tahun_aktif }}</span>
+                        <span id="modalSlaPct" class="fw-bold font-monospace" style="color: {{ @stat_total.terlambat > 0 ? '#dc2626' : '#059669' }};">{{ @stat_total.sla_pct }}%</span>
+                    </span>
+                </div>
+
+                <div class="bg-white border rounded-3 overflow-hidden">
+                    <div class="table-responsive">
+                        <table class="table dash-table dash-modal-table mb-0" id="tableModalTerlambat" data-paginate="true" data-page-size="10">
+                            <thead>
+                                <tr>
+                                    <th>No. Order</th>
+                                    <th>Perusahaan &amp; Kegiatan</th>
+                                    <th>Divisi</th>
+                                    <th class="text-center">Mulai SPM</th>
+                                    <th class="text-center">Deadline SPM</th>
+                                    <th class="text-center">Keterlambatan</th>
+                                    <th>Status</th>
+                                    <th class="text-center">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbodyModalTerlambat">
+                                <check if="{{ !empty(@daftar_order_terlambat) }}">
+                                    <true>
+                                        <repeat group="{{ @daftar_order_terlambat }}" value="{{ @late }}">
+                                            <tr class="modal-late-row row-dash-terlambat" data-divisi="{{ @late.jenis_layanan_opti }}">
+                                                <td class="font-monospace fw-bold text-dark text-nowrap">{{ @late.nomor_order ?: @late.nomor_permintaan }}</td>
+                                                <td>
+                                                    <div class="fw-semibold text-dark">{{ @late.nama_perusahaan }}</div>
+                                                    <div style="font-size: 0.74rem; color: #64748b;">{{ @late.judul_kegiatan }}</div>
+                                                </td>
+                                                <td class="text-nowrap">
+                                                    <check if="{{ @late.jenis_layanan_opti == 'selulosa' }}">
+                                                        <span class="d-inline-flex align-items-center gap-1.5 fw-semibold" style="font-size: 0.76rem; color: #b91c1c;">
+                                                            <span class="dash-dot dash-dot-sel"></span>Selulosa
+                                                        </span>
+                                                    </check>
+                                                    <check if="{{ @late.jenis_layanan_opti == 'lingkungan' }}">
+                                                        <span class="d-inline-flex align-items-center gap-1.5 fw-semibold" style="font-size: 0.76rem; color: #0f766e;">
+                                                            <span class="dash-dot dash-dot-ling"></span>Lingkungan
+                                                        </span>
+                                                    </check>
+                                                </td>
+                                                <td class="text-center text-nowrap" style="font-size: 0.76rem;">{{ !empty(@late.tanggal_spm_mulai) ? date('d/m/Y', strtotime(@late.tanggal_spm_mulai)) : '-' }}</td>
+                                                <td class="text-center text-nowrap fw-semibold text-danger" style="font-size: 0.76rem;">{{ !empty(@late.tanggal_deadline_spm) ? date('d/m/Y', strtotime(@late.tanggal_deadline_spm)) : '-' }}</td>
+                                                <td class="text-center text-nowrap">
+                                                    <span class="badge bg-danger text-white">+{{ @late.hari_terlambat }} hari</span>
+                                                </td>
+                                                <td class="text-nowrap" style="font-size: 0.76rem;">{{ @late.status_sla_label }}</td>
+                                                <td class="text-center text-nowrap">
+                                                    <a href="{{ @BASE }}/order/{{ @late.id }}" class="btn btn-sm btn-light border px-2.5 py-0.5" style="font-size: 0.74rem;">Buka</a>
+                                                </td>
+                                            </tr>
+                                        </repeat>
+                                    </true>
+                                    <false>
+                                        <tr>
+                                            <td colspan="8" class="text-center py-5">
+                                                <i class="bi bi-check-circle-fill text-success fs-3 d-block mb-2"></i>
+                                                <div class="fw-semibold text-dark">Tidak ada order terlambat pada tahun {{ @tahun_aktif }}</div>
+                                                <div style="font-size: 0.76rem; color: #64748b; margin-top: 2px;">Seluruh layanan berjalan sesuai target SLA/SPM.</div>
+                                            </td>
+                                        </tr>
+                                    </false>
+                                </check>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ======================= MODAL DRILL-DOWN STATUS PEMBAYARAN (LUNAS VS BELUM LUNAS) ======================= -->
+<div class="modal fade" id="modalStatusPembayaran" tabindex="-1" aria-labelledby="modalStatusPembayaranLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 16px; overflow: hidden;">
+            <div class="modal-header bg-white border-bottom py-3 px-4 d-flex align-items-center justify-content-between">
+                <div>
+                    <h5 class="modal-title fw-bold mb-0 d-flex align-items-center gap-2 text-dark" id="modalStatusPembayaranLabel" style="font-size: 1.05rem;">
+                        <i class="bi bi-wallet2 text-success"></i>
+                        Rincian Status Pembayaran Order ({{ @tahun_aktif }})
+                    </h5>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <button type="button" class="btn btn-sm btn-outline-success d-inline-flex align-items-center gap-1 fw-semibold text-nowrap" onclick="exportModalPembayaranCsv()" title="Ekspor data sesuai filter aktif ke CSV">
+                        <i class="bi bi-download"></i>
+                        <span>Export CSV</span>
+                    </button>
+                    <button type="button" class="btn-close shadow-none m-0" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                </div>
+            </div>
+            <div class="modal-body p-4" style="background: #f8fafc;">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                    <div class="btn-group btn-group-sm" role="group">
+                        <button type="button" class="btn dash-modal-tab-btn text-nowrap active" onclick="filterModalPembayaran('all', this)">Semua&nbsp;(<span id="payTabAllCount">{{ count(@daftar_pembayaran_tahun) }}</span>)</button>
+                        <button type="button" class="btn dash-modal-tab-btn text-nowrap" onclick="filterModalPembayaran('lunas', this)">Lunas&nbsp;(<span id="payTabLunasCount">{{ @pembayaran_count_lunas ?: 0 }}</span>)</button>
+                        <button type="button" class="btn dash-modal-tab-btn text-nowrap" onclick="filterModalPembayaran('belum', this)">Belum Lunas&nbsp;(<span id="payTabBelumCount">{{ @pembayaran_count_belum ?: 0 }}</span>)</button>
+                    </div>
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <select id="modalPembayaranDivisi" class="form-select dash-filter-control" style="width: auto; min-width: 145px; padding-right: 2.1rem;" onchange="applyModalPembayaranFilter()">
+                            <option value="all">Semua Divisi</option>
+                            <option value="selulosa">Selulosa</option>
+                            <option value="lingkungan">Lingkungan</option>
+                        </select>
+                        <div class="input-group dash-filter-group" style="width: 245px;">
+                            <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>
+                            <input type="text" id="modalPembayaranSearch" class="form-control border-start-0" placeholder="Cari no. order / perusahaan..." oninput="applyModalPembayaranFilter()">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Ringkasan Nominal -->
+                <div class="row g-2 mb-3">
+                    <div class="col-sm-4">
+                        <div class="dash-pay-summary-tile">
+                            <div style="font-size: 0.7rem; color: #64748b; font-weight: 600;">Total Nilai Kontrak</div>
+                            <div id="paySumKontrak" class="fw-bold font-monospace text-dark" style="font-size: 0.95rem;">
+                                Rp {{ number_format(@stat_total.nilai_kontrak ?: 0, 0, ',', '.') }}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-sm-4">
+                        <div class="dash-pay-summary-tile" style="border-color: #bbf7d0; background: #f0fdf4;">
+                            <div id="paySumMasukLabel" style="font-size: 0.7rem; color: #15803d; font-weight: 600;">Terverifikasi Masuk ({{ @stat_total.realisasi_pct }}%)</div>
+                            <div id="paySumMasuk" class="fw-bold font-monospace text-success" style="font-size: 0.95rem;">
+                                Rp {{ number_format(@stat_total.uang_diterima ?: 0, 0, ',', '.') }}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-sm-4">
+                        <div id="paySumSisaCard" class="dash-pay-summary-tile" style="border-color: {{ @stat_total.sisa_piutang > 0 ? '#fde68a' : '#e2e8f0' }}; background: {{ @stat_total.sisa_piutang > 0 ? '#fffbeb' : '#ffffff' }};">
+                            <div id="paySumSisaLabel" style="font-size: 0.7rem; color: {{ @stat_total.sisa_piutang > 0 ? '#b45309' : '#64748b' }}; font-weight: 600;">Belum Terbayar</div>
+                            <div id="paySumSisa" class="fw-bold font-monospace" style="font-size: 0.95rem; color: {{ @stat_total.sisa_piutang > 0 ? '#b45309' : '#059669' }};">
+                                Rp {{ number_format(@stat_total.sisa_piutang ?: 0, 0, ',', '.') }}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white border rounded-3 overflow-hidden">
+                    <div class="table-responsive">
+                        <table class="table dash-table dash-modal-table mb-0" id="tableModalPembayaran" data-paginate="true" data-page-size="10">
+                            <thead>
+                                <tr>
+                                    <th>No. Order &amp; Tgl</th>
+                                    <th>Perusahaan &amp; Kegiatan</th>
+                                    <th>Divisi</th>
+                                    <th class="text-end">Kontrak</th>
+                                    <th class="text-end">Terbayar</th>
+                                    <th class="text-end">Sisa</th>
+                                    <th class="text-center">Status</th>
+                                    <th class="text-center">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <check if="{{ !empty(@daftar_pembayaran_tahun) }}">
+                                    <true>
+                                        <repeat group="{{ @daftar_pembayaran_tahun }}" value="{{ @pay }}">
+                                            <tr class="modal-pay-row"
+                                                data-lunas="{{ @pay.is_lunas ? 'lunas' : 'belum' }}"
+                                                data-divisi="{{ strtolower(@pay.jenis_layanan_opti ?: '') }}"
+                                                data-nomor="{{ @pay.nomor_order ?: @pay.nomor_permintaan }}"
+                                                data-tanggal="{{ !empty(@pay.tanggal_masuk) ? date('d/m/Y', strtotime(@pay.tanggal_masuk)) : '-' }}"
+                                                data-perusahaan="{{ @pay.nama_perusahaan }}"
+                                                data-kegiatan="{{ @pay.judul_kegiatan }}"
+                                                data-kontrak="{{ (float)(@pay.nilai_kontrak ?: 0) }}"
+                                                data-terbayar="{{ (float)(@pay.total_bayar ?: 0) }}"
+                                                data-sisa="{{ (float)(@pay.sisa_bayar ?: 0) }}"
+                                                data-status-label="{{ @pay.pay_state == 'lunas' ? 'Lunas' : (@pay.pay_state == 'sebagian' ? 'Sebagian' : 'Belum Bayar') }}"
+                                                data-search="{{ strtolower((@pay.nomor_order ?: @pay.nomor_permintaan) . ' ' . @pay.nama_perusahaan . ' ' . @pay.judul_kegiatan) }}">
+                                                <td class="text-nowrap">
+                                                    <div class="fw-bold text-dark font-monospace" style="font-size: 0.74rem;">{{ @pay.nomor_order ?: @pay.nomor_permintaan }}</div>
+                                                    <div style="font-size: 0.69rem; color: #64748b;">{{ !empty(@pay.tanggal_masuk) ? date('d/m/Y', strtotime(@pay.tanggal_masuk)) : '-' }}</div>
+                                                </td>
+                                                <td style="max-width: 215px;">
+                                                    <div class="fw-semibold text-dark text-truncate" title="{{ @pay.nama_perusahaan }}">{{ @pay.nama_perusahaan }}</div>
+                                                    <div class="text-truncate" style="font-size: 0.71rem; color: #64748b;" title="{{ @pay.judul_kegiatan }}">{{ @pay.judul_kegiatan }}</div>
+                                                </td>
+                                                <td class="text-nowrap">
+                                                    <check if="{{ @pay.jenis_layanan_opti == 'selulosa' }}">
+                                                        <span class="d-inline-flex align-items-center gap-1 fw-semibold" style="font-size: 0.73rem; color: #b91c1c;">
+                                                            <span class="dash-dot dash-dot-sel"></span>Selulosa
+                                                        </span>
+                                                    </check>
+                                                    <check if="{{ @pay.jenis_layanan_opti == 'lingkungan' }}">
+                                                        <span class="d-inline-flex align-items-center gap-1 fw-semibold" style="font-size: 0.73rem; color: #0f766e;">
+                                                            <span class="dash-dot dash-dot-ling"></span>Lingkungan
+                                                        </span>
+                                                    </check>
+                                                </td>
+                                                <td class="text-end font-monospace text-nowrap" style="font-size: 0.75rem;">Rp {{ number_format(@pay.nilai_kontrak ?: 0, 0, ',', '.') }}</td>
+                                                <td class="text-end font-monospace fw-semibold text-success text-nowrap" style="font-size: 0.75rem;">Rp {{ number_format(@pay.total_bayar ?: 0, 0, ',', '.') }}</td>
+                                                <td class="text-end font-monospace fw-semibold text-nowrap" style="font-size: 0.75rem; color: {{ @pay.sisa_bayar > 0 ? '#b45309' : '#94a3b8' }};">
+                                                    Rp {{ number_format(@pay.sisa_bayar ?: 0, 0, ',', '.') }}
+                                                </td>
+                                                <td class="text-center text-nowrap">
+                                                    <check if="{{ @pay.pay_state == 'lunas' }}">
+                                                        <span class="badge bg-success-subtle text-success fw-semibold px-2">Lunas</span>
+                                                    </check>
+                                                    <check if="{{ @pay.pay_state == 'sebagian' }}">
+                                                        <span class="badge bg-warning-subtle text-warning-emphasis fw-semibold px-2">Sebagian</span>
+                                                    </check>
+                                                    <check if="{{ @pay.pay_state == 'belum' }}">
+                                                        <span class="badge bg-danger-subtle text-danger fw-semibold px-2">Belum Bayar</span>
+                                                    </check>
+                                                </td>
+                                                <td class="text-center text-nowrap">
+                                                    <a href="{{ @BASE }}/order/{{ @pay.id }}" class="btn btn-sm btn-light border text-dark px-2 py-1" style="font-size: 0.72rem;">
+                                                        Detail
+                                                    </a>
+                                                </td>
+                                            </tr>
+                                        </repeat>
+                                    </true>
+                                    <false>
+                                        <tr>
+                                            <td colspan="8" class="text-center text-muted py-5">
+                                                Belum ada data order pada tahun <strong>{{ @tahun_aktif }}</strong>.
+                                            </td>
+                                        </tr>
+                                    </false>
+                                </check>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ======================= MODAL DAFTAR & CEK STATUS PELANGGAN OPTI ======================= -->
+<div class="modal fade" id="modalCekPerusahaan" tabindex="-1" aria-labelledby="modalCekPerusahaanLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header px-4 py-3 border-bottom bg-white d-flex align-items-center justify-content-between">
+                <h6 class="modal-title fw-bold text-dark mb-0 d-flex align-items-center gap-2" id="modalCekPerusahaanLabel">
+                    <i class="bi bi-building text-secondary"></i>
+                    <span>Daftar Pelanggan OPTI</span>
+                </h6>
+                <div class="d-flex align-items-center gap-2">
+                    <button type="button" class="btn btn-sm btn-outline-success d-inline-flex align-items-center gap-1 fw-semibold text-nowrap" onclick="exportCekPerusahaanCsv()" title="Ekspor seluruh data pelanggan sesuai filter aktif ke CSV">
+                        <i class="bi bi-download"></i>
+                        <span>Export CSV</span>
+                    </button>
+                    <button type="button" class="btn-close shadow-none m-0" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                </div>
+            </div>
+            <div class="modal-body p-4" style="background: #f8fafc;">
+                <!-- Filter Controls -->
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                    <div class="btn-group btn-group-sm" role="group" id="cekCustStatusBtns">
+                        <button type="button" class="btn dash-modal-tab-btn text-nowrap active" onclick="setCekCustStatus('all', this)">Semua</button>
+                        <button type="button" class="btn dash-modal-tab-btn text-nowrap" onclick="setCekCustStatus('sudah', this)">Sudah Order</button>
+                        <button type="button" class="btn dash-modal-tab-btn text-nowrap" onclick="setCekCustStatus('belum', this)">Belum Order</button>
+                    </div>
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <select id="cekCustDivisi" class="form-select dash-filter-control" style="width: auto; min-width: 142px; padding-right: 2.1rem;" onchange="loadCekPerusahaan(1)">
+                            <option value="">Semua Divisi</option>
+                            <option value="selulosa">OPTI Selulosa</option>
+                            <option value="lingkungan">OPTI Lingkungan</option>
+                        </select>
+                        <select id="cekCustTahun" class="form-select dash-filter-control" style="width: auto; min-width: 128px; padding-right: 2.1rem;" onchange="loadCekPerusahaan(1)">
+                            <repeat group="{{ @daftar_tahun }}" value="{{ @thn }}">
+                                <option value="{{ @thn }}" {{ @thn == @tahun_aktif ? 'selected' : '' }}>Tahun {{ @thn }}</option>
+                            </repeat>
+                        </select>
+                        <select id="cekCustBulan" class="form-select dash-filter-control" style="width: auto; min-width: 142px; padding-right: 2.1rem;" onchange="loadCekPerusahaan(1)">
+                            <option value="0">Semua Bulan</option>
+                            <option value="1">Januari</option>
+                            <option value="2">Februari</option>
+                            <option value="3">Maret</option>
+                            <option value="4">April</option>
+                            <option value="5">Mei</option>
+                            <option value="6">Juni</option>
+                            <option value="7">Juli</option>
+                            <option value="8">Agustus</option>
+                            <option value="9">September</option>
+                            <option value="10">Oktober</option>
+                            <option value="11">November</option>
+                            <option value="12">Desember</option>
+                        </select>
+                        <div class="input-group dash-filter-group" style="width: 215px;">
+                            <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>
+                            <input type="text" id="cekCustKeyword" class="form-control border-start-0" placeholder="Cari perusahaan OPTI..." oninput="debounceCekPerusahaan()">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white border rounded-3 overflow-hidden">
+                    <!-- Top Pagination Bar -->
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 table-pagination-nav table-pagination-nav-top">
+                        <div id="cekCustInfoTop" class="text-muted small">Memuat data pelanggan OPTI...</div>
+                        <div id="cekCustNavTop" class="d-flex align-items-center gap-1"></div>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="table dash-table dash-modal-table mb-0" data-no-paginate="true">
+                            <thead>
+                                <tr>
+                                    <th style="width: 50px;" class="text-center">No</th>
+                                    <th>Nama Perusahaan / Instansi</th>
+                                    <th style="width: 125px;" class="text-center">Status</th>
+                                    <th style="width: 115px;" class="text-center">Total Order</th>
+                                    <th style="width: 90px;" class="text-center">Selulosa</th>
+                                    <th style="width: 95px;" class="text-center">Lingkungan</th>
+                                    <th style="width: 155px;" class="text-end">Terbayar (Rp)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbodyCekPerusahaan">
+                                <tr>
+                                    <td colspan="7" class="text-center text-muted py-5">Memuat daftar pelanggan OPTI...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Bottom Pagination Bar -->
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 table-pagination-nav table-pagination-nav-bottom">
+                        <div id="cekCustInfoBot" class="text-muted small"></div>
+                        <div id="cekCustNavBot" class="d-flex align-items-center gap-1"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-    // Clean, minimalist slate color palette
-    var colorSelulosa = '#334155'; // Slate dark
-    var colorLingkungan = '#0d9488'; // Teal slate
+    var colorSel  = '#dc2626';
+    var colorLing = '#0d9488';
 
-    // ---- Bar Chart: Status Beban Kerja Permohonan ----
-    var ctxStatus = document.getElementById('chartStatusOrder');
-    if (ctxStatus) {
-        new Chart(ctxStatus.getContext('2d'), {
-            type: 'bar',
+    var dataBulanan = {{ @chart_bulanan_json | raw }};
+    var dataTahunan = {{ @chart_tahunan_json | raw }};
+    var dataMedia   = {{ @chart_media_json | raw }};
+
+    // ---- 1. Pergerakan Order Bulanan (Smooth Area Line Chart) ----
+    var ctxBulanan = document.getElementById('chartOrderBulanan');
+    if (ctxBulanan && typeof Chart !== 'undefined') {
+        var ctx2d = ctxBulanan.getContext('2d');
+        var gradSel = ctx2d.createLinearGradient(0, 0, 0, 240);
+        gradSel.addColorStop(0, 'rgba(220, 38, 38, 0.16)');
+        gradSel.addColorStop(1, 'rgba(220, 38, 38, 0.00)');
+
+        var gradLing = ctx2d.createLinearGradient(0, 0, 0, 240);
+        gradLing.addColorStop(0, 'rgba(13, 148, 136, 0.16)');
+        gradLing.addColorStop(1, 'rgba(13, 148, 136, 0.00)');
+
+        new Chart(ctx2d, {
+            type: 'line',
             data: {
-                labels: ['Diterima', 'Uji Lab Berjalan', 'Perlu Tindakan', 'Ditolak'],
+                labels: dataBulanan.labels || [],
                 datasets: [
                     {
                         label: 'OPTI Selulosa',
-                        backgroundColor: colorSelulosa,
-                        borderRadius: 6,
-                        borderSkipped: false,
-                        data: [
-                            {{ @stat_selulosa.diterima ?: 0 }},
-                            {{ @stat_selulosa.berjalan ?: 0 }},
-                            {{ @stat_selulosa.pending ?: 0 }},
-                            {{ @stat_selulosa.ditolak ?: 0 }}
-                        ]
+                        data: dataBulanan.selulosa || [],
+                        borderColor: colorSel,
+                        backgroundColor: gradSel,
+                        borderWidth: 2.2,
+                        fill: true,
+                        tension: 0.35,
+                        pointRadius: 3.5,
+                        pointHoverRadius: 5.5,
+                        pointBackgroundColor: colorSel,
+                        pointBorderColor: '#ffffff',
+                        pointBorderWidth: 1.8
                     },
                     {
                         label: 'OPTI Lingkungan',
-                        backgroundColor: colorLingkungan,
-                        borderRadius: 6,
-                        borderSkipped: false,
-                        data: [
-                            {{ @stat_lingkungan.diterima ?: 0 }},
-                            {{ @stat_lingkungan.berjalan ?: 0 }},
-                            {{ @stat_lingkungan.pending ?: 0 }},
-                            {{ @stat_lingkungan.ditolak ?: 0 }}
-                        ]
+                        data: dataBulanan.lingkungan || [],
+                        borderColor: colorLing,
+                        backgroundColor: gradLing,
+                        borderWidth: 2.2,
+                        fill: true,
+                        tension: 0.35,
+                        pointRadius: 3.5,
+                        pointHoverRadius: 5.5,
+                        pointBackgroundColor: colorLing,
+                        pointBorderColor: '#ffffff',
+                        pointBorderWidth: 1.8
                     }
                 ]
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
+                interaction: { mode: 'index', intersect: false },
                 plugins: {
-                    legend: {
-                        position: 'top',
-                        align: 'end',
-                        labels: {
-                            usePointStyle: true,
-                            boxWidth: 8,
-                            padding: 14,
-                            font: { size: 11, family: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" }
-                        }
-                    },
+                    legend: { display: false },
                     tooltip: {
+                        backgroundColor: '#0f172a',
                         padding: 10,
-                        cornerRadius: 6,
+                        cornerRadius: 8,
                         callbacks: {
-                            label: function (ctx) {
-                                return ' ' + ctx.dataset.label + ': ' + (ctx.parsed.y || 0) + ' Order';
+                            label: function (ctx) { return ' ' + ctx.dataset.label + ': ' + (ctx.parsed.y || 0) + ' Order'; },
+                            footer: function (items) {
+                                var sum = 0;
+                                (items || []).forEach(function (it) { sum += (it.parsed && it.parsed.y) ? it.parsed.y : 0; });
+                                return 'Total Order: ' + sum + ' Order';
                             }
                         }
                     }
@@ -666,59 +1254,140 @@ document.addEventListener('DOMContentLoaded', function () {
                 scales: {
                     x: {
                         grid: { display: false },
-                        ticks: { font: { size: 11 } }
+                        border: { display: false },
+                        ticks: { color: '#64748b', font: { size: 11 } }
                     },
                     y: {
                         beginAtZero: true,
-                        ticks: { precision: 0, font: { size: 11 } },
-                        grid: { color: 'rgba(226, 232, 240, 0.7)' }
+                        suggestedMax: 5,
+                        border: { display: false },
+                        ticks: { precision: 0, stepSize: 1, color: '#94a3b8', font: { size: 11 } },
+                        grid: { color: '#f1f5f9' }
                     }
                 }
             }
         });
     }
 
-    // ---- Donut Chart: Perbandingan Uang Masuk Antar OPTI ----
-    var ctxUang = document.getElementById('chartUangDiterima');
-    if (ctxUang) {
-        var valSelulosa = {{ @stat_selulosa.uang_diterima ?: 0 }};
-        var valLingkungan = {{ @stat_lingkungan.uang_diterima ?: 0 }};
-        var totalUang = valSelulosa + valLingkungan;
+    // ---- 2. Rekap Perbandingan Tahunan (Smooth Area Line Chart) ----
+    var ctxTahunan = document.getElementById('chartRekapTahunan');
+    if (ctxTahunan && typeof Chart !== 'undefined') {
+        var ctxTahunan2d = ctxTahunan.getContext('2d');
+        var gradSelThn = ctxTahunan2d.createLinearGradient(0, 0, 0, 230);
+        gradSelThn.addColorStop(0, 'rgba(220, 38, 38, 0.16)');
+        gradSelThn.addColorStop(1, 'rgba(220, 38, 38, 0.00)');
 
-        var chartData = totalUang > 0 ? [valSelulosa, valLingkungan] : [1];
-        var chartColors = totalUang > 0 ? [colorSelulosa, colorLingkungan] : ['#e2e8f0'];
-        var chartLabels = totalUang > 0 ? ['OPTI Selulosa', 'OPTI Lingkungan'] : ['Belum Ada Pembayaran'];
+        var gradLingThn = ctxTahunan2d.createLinearGradient(0, 0, 0, 230);
+        gradLingThn.addColorStop(0, 'rgba(13, 148, 136, 0.16)');
+        gradLingThn.addColorStop(1, 'rgba(13, 148, 136, 0.00)');
 
-        new Chart(ctxUang.getContext('2d'), {
+        new Chart(ctxTahunan2d, {
+            type: 'line',
+            data: {
+                labels: dataTahunan.labels || [],
+                datasets: [
+                    {
+                        label: 'OPTI Selulosa',
+                        data: dataTahunan.selulosa || [],
+                        borderColor: colorSel,
+                        backgroundColor: gradSelThn,
+                        borderWidth: 2.2,
+                        fill: true,
+                        tension: 0.35,
+                        pointRadius: 4.5,
+                        pointHoverRadius: 6.5,
+                        pointBackgroundColor: colorSel,
+                        pointBorderColor: '#ffffff',
+                        pointBorderWidth: 2
+                    },
+                    {
+                        label: 'OPTI Lingkungan',
+                        data: dataTahunan.lingkungan || [],
+                        borderColor: colorLing,
+                        backgroundColor: gradLingThn,
+                        borderWidth: 2.2,
+                        fill: true,
+                        tension: 0.35,
+                        pointRadius: 4.5,
+                        pointHoverRadius: 6.5,
+                        pointBackgroundColor: colorLing,
+                        pointBorderColor: '#ffffff',
+                        pointBorderWidth: 2
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: { mode: 'index', intersect: false },
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        backgroundColor: '#0f172a',
+                        padding: 10,
+                        cornerRadius: 8,
+                        callbacks: {
+                            label: function (ctx) { return ' ' + ctx.dataset.label + ': ' + (ctx.parsed.y || 0) + ' Order'; },
+                            footer: function (items) {
+                                var sum = 0;
+                                (items || []).forEach(function (it) { sum += (it.parsed && it.parsed.y) ? it.parsed.y : 0; });
+                                return 'Total Order: ' + sum + ' Order';
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: { display: false },
+                        border: { display: false },
+                        ticks: { color: '#334155', font: { size: 12, weight: '600' } }
+                    },
+                    y: {
+                        beginAtZero: true,
+                        suggestedMax: 5,
+                        border: { display: false },
+                        ticks: { precision: 0, stepSize: 1, color: '#94a3b8', font: { size: 11 } },
+                        grid: { color: '#f1f5f9' }
+                    }
+                }
+            }
+        });
+    }
+
+    // ---- 3. Mini Doughnut Proporsi Pendapatan ----
+    var ctxPendapatan = document.getElementById('chartProporsiPendapatan');
+    if (ctxPendapatan && typeof Chart !== 'undefined') {
+        var valSel  = {{ @stat_selulosa.uang_diterima ?: 0 }};
+        var valLing = {{ @stat_lingkungan.uang_diterima ?: 0 }};
+        var totalRev = valSel + valLing;
+        new Chart(ctxPendapatan.getContext('2d'), {
             type: 'doughnut',
             data: {
-                labels: chartLabels,
+                labels: totalRev > 0 ? ['OPTI Selulosa', 'OPTI Lingkungan'] : ['Belum Ada Pendapatan'],
                 datasets: [{
-                    backgroundColor: chartColors,
+                    data: totalRev > 0 ? [valSel, valLing] : [1],
+                    backgroundColor: totalRev > 0 ? [colorSel, colorLing] : ['#e2e8f0'],
                     borderWidth: 2,
                     borderColor: '#ffffff',
-                    borderRadius: totalUang > 0 ? 5 : 0,
-                    spacing: totalUang > 0 ? 3 : 0,
-                    data: chartData
+                    borderRadius: totalRev > 0 ? 4 : 0
                 }]
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
-                cutout: '76%',
+                cutout: '72%',
                 plugins: {
-                    legend: {
-                        display: false
-                    },
+                    legend: { display: false },
                     tooltip: {
-                        enabled: totalUang > 0,
+                        enabled: totalRev > 0,
+                        backgroundColor: '#0f172a',
                         padding: 10,
-                        cornerRadius: 6,
+                        cornerRadius: 8,
                         callbacks: {
                             label: function (ctx) {
-                                var val = ctx.parsed || 0;
-                                var pct = totalUang > 0 ? ((val / totalUang) * 100).toFixed(1) : 0;
-                                return ' ' + ctx.label + ': Rp ' + val.toLocaleString('id-ID') + ' (' + pct + '%)';
+                                var v = ctx.parsed || 0;
+                                var pct = totalRev > 0 ? ((v / totalRev) * 100).toFixed(1) : 0;
+                                return ' ' + ctx.label + ': Rp ' + v.toLocaleString('id-ID') + ' (' + pct + '%)';
                             }
                         }
                     }
@@ -727,33 +1396,498 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    // Live Real-Time Clock & Date
+    // ---- 4. Doughnut Saluran Permohonan ----
+    var ctxMedia = document.getElementById('chartMediaPermohonan');
+    if (ctxMedia && typeof Chart !== 'undefined') {
+        var hasMedia = Array.isArray(dataMedia) && dataMedia.length > 0;
+        new Chart(ctxMedia.getContext('2d'), {
+            type: 'doughnut',
+            data: {
+                labels: hasMedia ? dataMedia.map(function (m) { return m.label; }) : ['Belum Ada Data'],
+                datasets: [{
+                    data: hasMedia ? dataMedia.map(function (m) { return m.total; }) : [1],
+                    backgroundColor: hasMedia ? dataMedia.map(function (m) { return m.color; }) : ['#e2e8f0'],
+                    borderWidth: 2,
+                    borderColor: '#ffffff',
+                    borderRadius: hasMedia ? 4 : 0
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: '72%',
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        enabled: hasMedia,
+                        backgroundColor: '#0f172a',
+                        padding: 10,
+                        cornerRadius: 8,
+                        callbacks: {
+                            label: function (ctx) {
+                                var item = dataMedia[ctx.dataIndex];
+                                return ' ' + ctx.label + ': ' + (ctx.parsed || 0) + ' Order (' + (item ? item.pct : 0) + '%)';
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    // ---- Live Clock WIB ----
     function updateLiveClock() {
         var now = new Date();
         var days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
         var months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-
-        var dayName = days[now.getDay()];
-        var date = now.getDate();
-        var monthName = months[now.getMonth()];
-        var year = now.getFullYear();
-
-        var hours = String(now.getHours()).padStart(2, '0');
-        var minutes = String(now.getMinutes()).padStart(2, '0');
-        var seconds = String(now.getSeconds()).padStart(2, '0');
-
         var dateElem = document.getElementById('liveDateDisplay');
         var clockElem = document.getElementById('liveClockDisplay');
-
-        if (dateElem) {
-            dateElem.textContent = dayName + ', ' + date + ' ' + monthName + ' ' + year;
-        }
-        if (clockElem) {
-            clockElem.textContent = hours + ':' + minutes + ':' + seconds;
-        }
+        if (dateElem) dateElem.textContent = days[now.getDay()] + ', ' + now.getDate() + ' ' + months[now.getMonth()] + ' ' + now.getFullYear();
+        if (clockElem) clockElem.textContent = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0') + ':' + String(now.getSeconds()).padStart(2, '0');
     }
     updateLiveClock();
     setInterval(updateLiveClock, 1000);
 });
-</script>
 
+function scrollToDashExplore(statusFilter) {
+    var kwEl  = document.getElementById('dashFilterKeyword');
+    var divEl = document.getElementById('dashFilterDivisi');
+    var medEl = document.getElementById('dashFilterMedia');
+    var slaEl = document.getElementById('dashFilterSla');
+
+    if (kwEl)  kwEl.value = '';
+    if (divEl) divEl.value = '';
+    if (medEl) medEl.value = '';
+    if (slaEl) slaEl.value = statusFilter || '';
+
+    filterDashExplore();
+
+    var sec = document.getElementById('sectionDashExplore');
+    if (sec) {
+        sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        sec.style.transition = 'box-shadow 0.3s ease, border-color 0.3s ease';
+        sec.style.borderColor = '#3b82f6';
+        sec.style.boxShadow = '0 0 0 3px rgba(59, 130, 246, 0.16)';
+        setTimeout(function () {
+            sec.style.borderColor = '';
+            sec.style.boxShadow = '';
+        }, 1200);
+    }
+}
+
+var modalSlaMeta = {
+    all: {
+        label: 'Kepatuhan SLA {{ @tahun_aktif }}',
+        pct: '{{ @stat_total.sla_pct }}%',
+        late: {{ @stat_total.terlambat ?: 0 }}
+    },
+    selulosa: {
+        label: 'Kepatuhan SLA Selulosa {{ @tahun_aktif }}',
+        pct: '{{ @stat_selulosa.sla_pct }}%',
+        late: {{ @stat_selulosa.terlambat ?: 0 }}
+    },
+    lingkungan: {
+        label: 'Kepatuhan SLA Lingkungan {{ @tahun_aktif }}',
+        pct: '{{ @stat_lingkungan.sla_pct }}%',
+        late: {{ @stat_lingkungan.terlambat ?: 0 }}
+    }
+};
+
+function filterModalTerlambat(divisi, btn) {
+    var group = btn && btn.parentNode;
+    if (group) {
+        group.querySelectorAll('button').forEach(function (b) {
+            b.classList.remove('active');
+        });
+        btn.classList.add('active');
+    }
+    document.querySelectorAll('.modal-late-row').forEach(function (tr) {
+        var rowDiv = tr.getAttribute('data-divisi') || '';
+        tr.removeAttribute('data-page-hidden');
+        tr.style.display = (divisi === 'all' || rowDiv === divisi) ? '' : 'none';
+    });
+    var tblLate = document.getElementById('tableModalTerlambat');
+    if (tblLate) {
+        tblLate.dataset.pageCurrent = '1';
+        if (window.refreshTablePagination) window.refreshTablePagination(tblLate);
+        else if (window.initTablePagination) window.initTablePagination();
+    }
+
+    var meta = modalSlaMeta[divisi] || modalSlaMeta.all;
+    var lblEl = document.getElementById('modalSlaLabel');
+    var pctEl = document.getElementById('modalSlaPct');
+    var icoEl = document.getElementById('modalSlaIcon');
+    if (lblEl) lblEl.textContent = meta.label;
+    if (pctEl) {
+        pctEl.textContent = meta.pct;
+        pctEl.style.color = meta.late > 0 ? '#dc2626' : '#059669';
+    }
+    if (icoEl) {
+        icoEl.className = 'bi ' + (meta.late > 0 ? 'bi-exclamation-circle-fill text-danger' : 'bi-shield-check text-success');
+    }
+}
+
+window.__modalPembayaranTab = 'all';
+
+function filterModalPembayaran(status, btn) {
+    window.__modalPembayaranTab = status || 'all';
+    var group = btn && btn.parentNode;
+    if (group) {
+        group.querySelectorAll('button').forEach(function (b) {
+            b.classList.remove('active');
+        });
+        btn.classList.add('active');
+    }
+    applyModalPembayaranFilter();
+}
+
+function applyModalPembayaranFilter() {
+    var tab = window.__modalPembayaranTab || 'all';
+    var divisi = (document.getElementById('modalPembayaranDivisi') ? document.getElementById('modalPembayaranDivisi').value : 'all') || 'all';
+    var kw = (document.getElementById('modalPembayaranSearch') ? document.getElementById('modalPembayaranSearch').value : '').trim().toLowerCase();
+
+    var cntAll = 0, cntLunas = 0, cntBelum = 0;
+    var sumKontrak = 0, sumMasuk = 0, sumSisa = 0;
+
+    document.querySelectorAll('.modal-pay-row').forEach(function (tr) {
+        var rowLunas  = tr.getAttribute('data-lunas') || 'belum';
+        var rowDivisi = tr.getAttribute('data-divisi') || '';
+        var search    = tr.getAttribute('data-search') || '';
+        var okDiv = (divisi === 'all') || (rowDivisi === divisi);
+        var okKw  = !kw || search.indexOf(kw) !== -1;
+
+        if (okDiv && okKw) {
+            cntAll++;
+            if (rowLunas === 'lunas') cntLunas++;
+            else cntBelum++;
+        }
+
+        var okTab = (tab === 'all') || (rowLunas === tab);
+        var visible = okDiv && okKw && okTab;
+        if (visible) {
+            sumKontrak += parseFloat(tr.getAttribute('data-kontrak') || '0') || 0;
+            sumMasuk   += parseFloat(tr.getAttribute('data-terbayar') || '0') || 0;
+            sumSisa    += parseFloat(tr.getAttribute('data-sisa') || '0') || 0;
+        }
+        tr.removeAttribute('data-page-hidden');
+        tr.setAttribute('data-pay-matched', visible ? '1' : '0');
+        tr.style.display = visible ? '' : 'none';
+    });
+
+    var elAll = document.getElementById('payTabAllCount');
+    var elLunas = document.getElementById('payTabLunasCount');
+    var elBelum = document.getElementById('payTabBelumCount');
+    if (elAll) elAll.textContent = cntAll;
+    if (elLunas) elLunas.textContent = cntLunas;
+    if (elBelum) elBelum.textContent = cntBelum;
+
+    var fmtRp = function (n) { return 'Rp ' + Math.round(n || 0).toLocaleString('id-ID'); };
+    var pct = sumKontrak > 0 ? Math.min(100, Math.round((sumMasuk / sumKontrak) * 100)) : 0;
+    var elKontrak = document.getElementById('paySumKontrak');
+    var elMasukLabel = document.getElementById('paySumMasukLabel');
+    var elMasuk = document.getElementById('paySumMasuk');
+    var elSisa = document.getElementById('paySumSisa');
+    var elSisaLabel = document.getElementById('paySumSisaLabel');
+    var elSisaCard = document.getElementById('paySumSisaCard');
+    if (elKontrak) elKontrak.textContent = fmtRp(sumKontrak);
+    if (elMasukLabel) elMasukLabel.textContent = 'Terverifikasi Masuk (' + pct + '%)';
+    if (elMasuk) elMasuk.textContent = fmtRp(sumMasuk);
+    if (elSisa) {
+        elSisa.textContent = fmtRp(sumSisa);
+        elSisa.style.color = sumSisa > 0 ? '#b45309' : '#059669';
+    }
+    if (elSisaLabel) elSisaLabel.style.color = sumSisa > 0 ? '#b45309' : '#64748b';
+    if (elSisaCard) {
+        elSisaCard.style.borderColor = sumSisa > 0 ? '#fde68a' : '#e2e8f0';
+        elSisaCard.style.background  = sumSisa > 0 ? '#fffbeb' : '#ffffff';
+    }
+
+    var tblPay = document.getElementById('tableModalPembayaran');
+    if (tblPay) {
+        tblPay.dataset.pageCurrent = '1';
+        if (window.refreshTablePagination) window.refreshTablePagination(tblPay);
+        else if (window.initTablePagination) window.initTablePagination();
+    }
+}
+
+function csvSafeDateText(val) {
+    var s = String(val || '').trim();
+    if (!s || s === '-') return s;
+    return '="' + s.replace(/"/g, '""') + '"';
+}
+
+function exportModalPembayaranCsv() {
+    var rows = [['No. Order', 'Tanggal Masuk', 'Perusahaan', 'Judul Kegiatan', 'Divisi', 'Nilai Kontrak (Rp)', 'Terbayar (Rp)', 'Sisa (Rp)', 'Status Pembayaran']];
+    document.querySelectorAll('.modal-pay-row').forEach(function (tr) {
+        var matched = tr.getAttribute('data-pay-matched');
+        var isVisible = matched !== null ? (matched === '1') : (tr.style.display !== 'none');
+        if (!isVisible) return;
+        var divRaw = tr.getAttribute('data-divisi') || '';
+        var divLabel = divRaw === 'selulosa' ? 'Selulosa' : (divRaw === 'lingkungan' ? 'Lingkungan' : '-');
+        rows.push([
+            tr.getAttribute('data-nomor') || '',
+            csvSafeDateText(tr.getAttribute('data-tanggal') || ''),
+            tr.getAttribute('data-perusahaan') || '',
+            tr.getAttribute('data-kegiatan') || '',
+            divLabel,
+            Math.round(parseFloat(tr.getAttribute('data-kontrak') || '0') || 0),
+            Math.round(parseFloat(tr.getAttribute('data-terbayar') || '0') || 0),
+            Math.round(parseFloat(tr.getAttribute('data-sisa') || '0') || 0),
+            tr.getAttribute('data-status-label') || ''
+        ]);
+    });
+
+    var csv = '\uFEFF' + rows.map(function (r) {
+        return r.map(function (cell) {
+            var s = String(cell === null || cell === undefined ? '' : cell).replace(/"/g, '""');
+            return '"' + s + '"';
+        }).join(',');
+    }).join('\r\n');
+
+    var divisi = (document.getElementById('modalPembayaranDivisi') ? document.getElementById('modalPembayaranDivisi').value : 'all') || 'all';
+    var tab = window.__modalPembayaranTab || 'all';
+    var suffix = (divisi !== 'all' ? '_' + divisi : '') + (tab !== 'all' ? '_' + tab : '');
+    var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'Status_Pembayaran_OPTI_{{ @tahun_aktif }}' + suffix + '.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+}
+
+document.addEventListener('shown.bs.modal', function (e) {
+    if (!e.target) return;
+    if (e.target.id === 'modalCekPerusahaan') {
+        var inp = document.getElementById('cekCustKeyword');
+        if (inp) inp.focus();
+        return;
+    }
+    var tbl = e.target.querySelector('table[data-paginate="true"]');
+    if (tbl && window.refreshTablePagination) window.refreshTablePagination(tbl);
+    else if (window.initTablePagination) window.initTablePagination();
+});
+
+// ---- Modal Cek Status Order Perusahaan (AJAX ke sil2020.tb_customer) ----
+window.__cekCustStatus = 'all';
+window.__cekCustTimer  = null;
+window.__cekCustLoaded = false;
+
+function initModalCekPerusahaan() {
+    if (!window.__cekCustLoaded) {
+        window.__cekCustLoaded = true;
+        loadCekPerusahaan(1);
+    }
+}
+
+function setCekCustStatus(st, btn) {
+    window.__cekCustStatus = st || 'all';
+    var group = btn && btn.parentNode;
+    if (group) {
+        group.querySelectorAll('button').forEach(function (b) { b.classList.remove('active'); });
+        btn.classList.add('active');
+    }
+    loadCekPerusahaan(1);
+}
+
+function debounceCekPerusahaan() {
+    clearTimeout(window.__cekCustTimer);
+    window.__cekCustTimer = setTimeout(function () {
+        loadCekPerusahaan(1);
+    }, 250);
+}
+
+function escHtmlDash(str) {
+    return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function buildCekCustNavHtml(page, totalPages) {
+    if (totalPages <= 1) return '';
+    var html = '<ul class="pagination pagination-sm mb-0 align-items-center gap-1">';
+    html += '<li class="page-item ' + (page <= 1 ? 'disabled' : '') + '"><button type="button" class="page-link shadow-none" onclick="loadCekPerusahaan(' + (page - 1) + ')">&laquo; Sebelumnya</button></li>';
+    for (var p = 1; p <= totalPages; p++) {
+        if (totalPages <= 5 || p === 1 || p === totalPages || Math.abs(p - page) <= 1) {
+            html += '<li class="page-item ' + (p === page ? 'active' : '') + '"><button type="button" class="page-link shadow-none" onclick="loadCekPerusahaan(' + p + ')">' + p + '</button></li>';
+        } else if (p === page - 2 || p === page + 2) {
+            html += '<li class="page-item disabled"><span class="page-link border-0 bg-transparent text-muted">&hellip;</span></li>';
+        }
+    }
+    html += '<li class="page-item ' + (page >= totalPages ? 'disabled' : '') + '"><button type="button" class="page-link shadow-none" onclick="loadCekPerusahaan(' + (page + 1) + ')">Berikutnya &raquo;</button></li>';
+    html += '</ul>';
+    return html;
+}
+
+function exportCekPerusahaanCsv() {
+    var tahun  = (document.getElementById('cekCustTahun')  || {}).value || '{{ @tahun_aktif }}';
+    var bulan  = (document.getElementById('cekCustBulan')  || {}).value || '0';
+    var divisi = (document.getElementById('cekCustDivisi') || {}).value || '';
+    var q      = ((document.getElementById('cekCustKeyword') || {}).value || '').trim();
+    var status = window.__cekCustStatus || 'all';
+    var url = '{{ @BASE }}/dashboard/cek-perusahaan?export=csv'
+        + '&tahun=' + encodeURIComponent(tahun)
+        + '&bulan=' + encodeURIComponent(bulan)
+        + '&divisi=' + encodeURIComponent(divisi)
+        + '&status=' + encodeURIComponent(status)
+        + '&q=' + encodeURIComponent(q);
+    window.location.href = url;
+}
+
+function loadCekPerusahaan(page) {
+    var q      = document.getElementById('cekCustKeyword') ? document.getElementById('cekCustKeyword').value.trim() : '';
+    var divisi = document.getElementById('cekCustDivisi') ? document.getElementById('cekCustDivisi').value : '';
+    var tahun  = document.getElementById('cekCustTahun') ? document.getElementById('cekCustTahun').value : '{{ @tahun_aktif }}';
+    var bulan  = document.getElementById('cekCustBulan') ? document.getElementById('cekCustBulan').value : '0';
+    var st     = window.__cekCustStatus || 'all';
+
+    var tbody = document.getElementById('tbodyCekPerusahaan');
+    if (tbody) {
+        tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4"><span class="spinner-border spinner-border-sm me-2"></span>Mencari data perusahaan...</td></tr>';
+    }
+
+    var url = '{{ @BASE }}/dashboard/cek-perusahaan?q=' + encodeURIComponent(q)
+            + '&divisi=' + encodeURIComponent(divisi)
+            + '&tahun=' + encodeURIComponent(tahun)
+            + '&bulan=' + encodeURIComponent(bulan)
+            + '&status=' + encodeURIComponent(st)
+            + '&page=' + encodeURIComponent(page || 1);
+
+    fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+        .then(function (r) { return r.json(); })
+        .then(function (res) {
+            if (!res || !res.ok) {
+                if (tbody) tbody.innerHTML = '<tr><td colspan="7" class="text-center text-danger py-4">Gagal memuat data perusahaan.</td></tr>';
+                return;
+            }
+            var rows = res.rows || [];
+            var total = res.total || 0;
+            var curPage = res.page || 1;
+            var perPage = res.per_page || 10;
+            var totalPages = res.total_pages || 1;
+            var startNo = total > 0 ? ((curPage - 1) * perPage + 1) : 0;
+            var endNo   = Math.min(curPage * perPage, total);
+
+            var infoText = total > 0
+                ? 'Menampilkan <strong class="text-dark">' + startNo + '–' + endNo + '</strong> dari <strong class="text-dark">' + total.toLocaleString('id-ID') + '</strong> perusahaan'
+                : 'Tidak ada perusahaan yang cocok';
+            var navHtml = buildCekCustNavHtml(curPage, totalPages);
+
+            ['cekCustInfoTop', 'cekCustInfoBot'].forEach(function (id) {
+                var el = document.getElementById(id);
+                if (el) el.innerHTML = infoText;
+            });
+            ['cekCustNavTop', 'cekCustNavBot'].forEach(function (id) {
+                var el = document.getElementById(id);
+                if (el) el.innerHTML = navHtml;
+            });
+
+            if (rows.length === 0) {
+                if (tbody) tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-5">Tidak ditemukan perusahaan yang sesuai dengan kata kunci/filter tersebut.</td></tr>';
+                return;
+            }
+
+            var html = '';
+            rows.forEach(function (r, idx) {
+                var no = startNo + idx;
+                var hasOrder = r.total_order > 0;
+                var statusBadge = hasOrder
+                    ? '<span class="badge bg-success-subtle text-success fw-semibold px-2.5">Sudah Order</span>'
+                    : '<span class="badge bg-light text-secondary border fw-semibold px-2.5">Belum Order</span>';
+                var orderBadge = hasOrder
+                    ? '<span class="badge bg-dark text-white rounded-pill px-2.5">' + r.total_order + ' Order</span>'
+                    : '<span class="text-muted font-monospace fw-semibold">0</span>';
+                var selText = '<span class="font-monospace fw-semibold" style="color: ' + (r.order_selulosa > 0 ? '#b91c1c' : '#94a3b8') + ';">' + r.order_selulosa + '</span>';
+                var lingText = '<span class="font-monospace fw-semibold" style="color: ' + (r.order_lingkungan > 0 ? '#0f766e' : '#94a3b8') + ';">' + r.order_lingkungan + '</span>';
+                var lastSub = r.terakhir_semua
+                    ? 'Terakhir order: ' + escHtmlDash(r.terakhir_semua)
+                    : 'Belum pernah order OPTI';
+                var bayarRp = 'Rp ' + Math.round(r.total_bayar || 0).toLocaleString('id-ID');
+
+                html += '<tr class="' + (hasOrder ? 'row-dash-selesai' : '') + '">';
+                html += '<td class="text-center text-muted">' + no + '</td>';
+                html += '<td><div class="fw-semibold text-dark">' + escHtmlDash(r.nama_perusahaan) + '</div><div style="font-size: 0.71rem; color: #64748b;">' + lastSub + '</div></td>';
+                html += '<td class="text-center text-nowrap">' + statusBadge + '</td>';
+                html += '<td class="text-center text-nowrap">' + orderBadge + '</td>';
+                html += '<td class="text-center">' + selText + '</td>';
+                html += '<td class="text-center">' + lingText + '</td>';
+                html += '<td class="text-end font-monospace fw-semibold text-nowrap ' + ((r.total_bayar || 0) > 0 ? 'text-dark' : 'text-muted') + '" style="font-size: 0.76rem;">' + bayarRp + '</td>';
+                html += '</tr>';
+            });
+            if (tbody) tbody.innerHTML = html;
+        })
+        .catch(function () {
+            if (tbody) tbody.innerHTML = '<tr><td colspan="7" class="text-center text-danger py-4">Terjadi kesalahan saat menghubungi server.</td></tr>';
+        });
+}
+
+function filterDashExplore() {
+    var kw  = (document.getElementById('dashFilterKeyword') ? document.getElementById('dashFilterKeyword').value : '').trim().toLowerCase();
+    var div = document.getElementById('dashFilterDivisi') ? document.getElementById('dashFilterDivisi').value : '';
+    var med = document.getElementById('dashFilterMedia') ? document.getElementById('dashFilterMedia').value : '';
+    var sla = document.getElementById('dashFilterSla') ? document.getElementById('dashFilterSla').value : '';
+
+    var visibleCount = 0;
+    document.querySelectorAll('.dash-explore-row').forEach(function (tr) {
+        var okKw  = !kw || (tr.getAttribute('data-search') || '').indexOf(kw) !== -1;
+        var okDiv = !div || tr.getAttribute('data-divisi') === div;
+        var okMed = !med || tr.getAttribute('data-media') === med;
+        var rowSla    = tr.getAttribute('data-sla') || '';
+        var rowStatus = tr.getAttribute('data-status') || '';
+        var okSla = !sla
+            || (sla === 'selesai_semua' && rowStatus === 'selesai')
+            || (sla === 'proses_semua' && rowStatus === 'proses')
+            || (rowSla === sla);
+        var show = okKw && okDiv && okMed && okSla;
+        tr.removeAttribute('data-page-hidden');
+        tr.style.display = show ? '' : 'none';
+        tr.setAttribute('data-filtered', show ? '1' : '0');
+        if (show) visibleCount++;
+    });
+
+    var badge = document.getElementById('dashExploreCount');
+    if (badge) badge.textContent = visibleCount + ' order';
+
+    var tbl = document.getElementById('tableDashExplore');
+    if (tbl) {
+        tbl.dataset.pageCurrent = '1';
+        if (window.refreshTablePagination) window.refreshTablePagination(tbl);
+        else if (window.initTablePagination) window.initTablePagination();
+    }
+}
+
+function exportDashExploreCsv() {
+    var rows = [['No. Order', 'Tanggal Masuk', 'Perusahaan', 'Judul Kegiatan', 'Divisi', 'Saluran', 'Status SLA', 'Terbayar (Rp)']];
+    document.querySelectorAll('.dash-explore-row').forEach(function (tr) {
+        if (tr.getAttribute('data-filtered') === '0') return;
+        var tds = tr.querySelectorAll('td');
+        if (tds.length < 6) return;
+        var col0 = tds[0].innerText.trim().split('\n');
+        var col1 = tds[1].innerText.trim().split('\n');
+        rows.push([
+            col0[0] || '',
+            csvSafeDateText(col0[1] || ''),
+            col1[0] || '',
+            col1[1] || '',
+            tds[2].innerText.trim(),
+            tds[3].innerText.trim(),
+            tds[4].innerText.replace(/\s+/g, ' ').trim(),
+            tds[5].innerText.trim()
+        ]);
+    });
+    var csv = '\uFEFF' + rows.map(function (r) {
+        return r.map(function (cell) {
+            return '"' + String(cell || '').replace(/"/g, '""') + '"';
+        }).join(',');
+    }).join('\r\n');
+    var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'Executive_Report_OPTI_{{ @tahun_aktif }}.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+}
+</script>

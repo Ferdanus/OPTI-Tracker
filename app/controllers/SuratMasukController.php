@@ -138,9 +138,22 @@ class SuratMasukController extends Controller {
         if (!in_array($mediaPermohonan, ['surat', 'email', 'fax'])) {
             $mediaPermohonan = 'surat';
         }
+        $picKlienInput = trim((string)($this->f3->get('POST.pic_klien') ?? ''));
+        $telpPicKlienInput = trim((string)($this->f3->get('POST.telepon_pic_klien') ?? ''));
+        $emailPicKlienInput = trim((string)($this->f3->get('POST.email_pic_klien') ?? ''));
+
+        if ($picKlienInput === '' || $telpPicKlienInput === '') {
+            $this->setFlashError('Nama dan No. HP / WA PIC Pengirim Surat wajib diisi.');
+            $this->f3->reroute('/surat-masuk');
+            return;
+        }
 
         try {
-            $orderId = $this->repo->klaimSurat($suratId, $userId, $idCustomer, null, $mediaPermohonan);
+            $orderId = $this->repo->klaimSurat($suratId, $userId, $idCustomer, null, $mediaPermohonan, [
+                'pic_klien'         => $picKlienInput,
+                'telepon_pic_klien' => $telpPicKlienInput,
+                'email_pic_klien'   => $emailPicKlienInput,
+            ]);
 
             // Catat Jejak Audit / Activity Log
             $this->logActivity($orderId, 'surat_masuk', 'klaim_surat', 'Menerima dan mengklaim surat permohonan masuk ke antrean order');

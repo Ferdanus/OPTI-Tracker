@@ -11,18 +11,17 @@ if (!class_exists('SiloptiSuratPenawaranPdf')) {
         public $useKop = true;
 
         public function Header() {
-            // Header kosong sesuai spesifikasi: Kop surat di Halaman 1 adalah isi halaman, bukan header.
-            // Halaman 2 mencetak nomor halaman "-2-" di body halaman.
-            // Jika ada halaman lampiran gambar/dokumen (halaman 3+), cetak nomor halaman di header.
+            // Halaman 1 memakai kop surat di body (tanpa nomor halaman).
+            // Halaman 2+ (kecuali halaman lampiran eksternal PDF/gambar) mencetak nomor halaman dinamis "-2-", "-3-", dst.
             if ($this->isAttachmentPage) {
                 return;
             }
-            if ($this->PageNo() >= 3) {
-                $this->SetY(9);
+            if ($this->PageNo() >= 2) {
+                $this->SetXY(30.0, 9.0);
                 $this->SetFont('Arial', '', 11);
                 $this->SetTextColor(0, 0, 0);
-                $this->Cell(160, 4.46, '- ' . $this->PageNo() . ' -', 0, 1, 'C');
-                $this->Ln(2);
+                $this->Cell(160.0, 4.46, '-' . $this->PageNo() . '-', 0, 1, 'C');
+                $this->SetY(17.7);
             }
         }
 
@@ -31,10 +30,47 @@ if (!class_exists('SiloptiSuratPenawaranPdf')) {
         }
 
         /**
-         * Helper cetak paragraf dengan indentasi baris pertama (1.27 cm = 12.7 mm)
-         * dan rata kiri (align left 'L') persis spesifikasi teknis
+         * Helper cetak 1 baris teks dengan perataan Justify ('J') atau Left ('L')
          */
-        public function ParagraphWithIndent(string $text, float $indent = 12.7, float $lineH = 4.46, float $totalWidth = 160.0, float $leftMargin = 30.0)
+        private function printLineAligned(float $x, float $y, float $maxW, float $lineH, string $lineText, bool $justify): void
+        {
+            if (!$justify) {
+                $this->SetXY($x, $y);
+                $this->Cell($maxW, $lineH, $lineText, 0, 1, 'L');
+                return;
+            }
+            $parts = preg_split('/\s+/', trim($lineText));
+            $cnt = count($parts);
+            if ($cnt <= 1) {
+                $this->SetXY($x, $y);
+                $this->Cell($maxW, $lineH, $lineText, 0, 1, 'L');
+                return;
+            }
+            $wordsW = 0.0;
+            foreach ($parts as $w) {
+                $wordsW += $this->GetStringWidth($w);
+            }
+            $gap = ($maxW - $wordsW) / ($cnt - 1);
+            if ($gap < 0.5 || $gap > 8.0) {
+                $this->SetXY($x, $y);
+                $this->Cell($maxW, $lineH, $lineText, 0, 1, 'L');
+                return;
+            }
+            $curX = $x;
+            foreach ($parts as $w) {
+                $wWidth = $this->GetStringWidth($w);
+                $this->SetXY($curX, $y);
+                $this->Cell($wWidth, $lineH, $w, 0, 0, 'L');
+                $curX += $wWidth + $gap;
+            }
+            $this->SetXY($x, $y + $lineH);
+        }
+
+        /**
+         * Helper cetak paragraf dengan indentasi baris pertama (1.27 cm = 12.7 mm)
+         * dan rata kiri-kanan (justify 'J') serta deteksi pindah halaman otomatis.
+         */
+        public function ParagraphWithIndent(string $text, float $indent = 12.7, float $lineH = 4.46, float $totalWidth = 160.0, float $leftMargin = 30.0, string $align = 'J')
         {
             $words = preg_split('/\s+/', trim($text));
             if (empty($words) || $words[0] === '') return;
@@ -42,32 +78,31 @@ if (!class_exists('SiloptiSuratPenawaranPdf')) {
             $isFirstLine = true;
             $currentLine = '';
             $maxW = $totalWidth - $indent;
+            $useJustify = (strtoupper($align) === 'J');
 
             foreach ($words as $word) {
                 $testLine = ($currentLine === '') ? $word : ($currentLine . ' ' . $word);
                 if ($this->GetStringWidth($testLine) <= $maxW) {
                     $currentLine = $testLine;
                 } else {
+                    if ($this->GetY() + $lineH > 276.0) {
+                        $this->AddPage();
+                    }
+                    $xPos = $isFirstLine ? ($leftMargin + $indent) : $leftMargin;
+                    $this->printLineAligned($xPos, $this->GetY(), $maxW, $lineH, $currentLine, $useJustify);
                     if ($isFirstLine) {
-                        $this->SetXY($leftMargin + $indent, $this->GetY());
-                        $this->Cell($maxW, $lineH, $currentLine, 0, 1, 'L');
                         $isFirstLine = false;
                         $maxW = $totalWidth;
-                    } else {
-                        $this->SetXY($leftMargin, $this->GetY());
-                        $this->Cell($maxW, $lineH, $currentLine, 0, 1, 'L');
                     }
                     $currentLine = $word;
                 }
             }
             if ($currentLine !== '') {
-                if ($isFirstLine) {
-                    $this->SetXY($leftMargin + $indent, $this->GetY());
-                    $this->Cell($maxW, $lineH, $currentLine, 0, 1, 'L');
-                } else {
-                    $this->SetXY($leftMargin, $this->GetY());
-                    $this->Cell($maxW, $lineH, $currentLine, 0, 1, 'L');
+                if ($this->GetY() + $lineH > 276.0) {
+                    $this->AddPage();
                 }
+                $xPos = $isFirstLine ? ($leftMargin + $indent) : $leftMargin;
+                $this->printLineAligned($xPos, $this->GetY(), $maxW, $lineH, $currentLine, false);
             }
         }
     }
@@ -1016,6 +1051,8 @@ $daftarPegawai = $arsipUser->find(
 
         $f3->set('order', $order);
         $f3->set('sp_existing', $spExisting);
+        $f3->set('perihal_surat_asli', $this->resolvePerihalSuratAsli($order, is_array($spExisting) ? $spExisting : []));
+        $f3->set('tabel_rincian_json_existing', !empty($spExisting['tabel_rincian_json']) ? (string)$spExisting['tabel_rincian_json'] : '[]');
 
         // Media permintaan masuk tersinkronisasi dari Formulir Pelayanan Tahap 2
         $mediaRaw = !empty($spExisting['permintaan_melalui']) 
@@ -1078,14 +1115,9 @@ $daftarPegawai = $arsipUser->find(
         $f3->set('proposal_file_exists', $proposalFileExists);
 
         $sumberLampiranDefault = 'proposal';
-        if (!empty($lampiranUserExisting)) {
-            if ($proposalFileExists && ($lampiranUserExisting === $proposalFile || basename($lampiranUserExisting) === basename($proposalFile))) {
-                $sumberLampiranDefault = 'proposal';
-            } else {
-                $sumberLampiranDefault = 'upload';
-            }
-        } elseif (!empty($spExisting) && !empty($spExisting['id']) && !$isRevisiBaru) {
-            $sumberLampiranDefault = 'tanpa';
+        $tabelRincianParsed = !empty($spExisting['tabel_rincian_json']) ? json_decode((string)$spExisting['tabel_rincian_json'], true) : [];
+        if (is_array($tabelRincianParsed) && !empty($tabelRincianParsed) && empty($lampiranUserExisting)) {
+            $sumberLampiranDefault = 'rincian_biaya';
         }
         $f3->set('sumber_lampiran_default', $sumberLampiranDefault);
         $f3->set('kalkulasi', $kalkulasi);
@@ -1210,8 +1242,8 @@ $daftarPegawai = $arsipUser->find(
         $post = $f3->get('POST');
         $actionStatus = strtolower(trim((string)($post['action_status'] ?? '')));
         $opsiLampiran = trim((string)($post['opsi_lampiran_sumber'] ?? ''));
-        if ($actionStatus !== 'draft' && (empty($opsiLampiran) || !in_array($opsiLampiran, ['proposal', 'upload', 'tanpa'], true))) {
-            $this->setFlashError("Gagal: Pilihan sumber Dokumen Lampiran Penawaran wajib ditentukan (Proposal Teknis, Upload File Baru, atau Tanpa Lampiran).");
+        if ($actionStatus !== 'draft' && (empty($opsiLampiran) || !in_array($opsiLampiran, ['proposal', 'rincian_biaya', 'upload', 'tanpa'], true))) {
+            $this->setFlashError("Gagal: Pilihan sumber Dokumen Lampiran Penawaran wajib ditentukan (Proposal Teknis atau Rincian Biaya).");
             $f3->reroute("/order/{$orderId}");
             return;
         }
@@ -1387,7 +1419,7 @@ $daftarPegawai = $arsipUser->find(
             $orderModel = new \OrderLayanan($this->db);
             $order = $orderModel->getDetail($orderId);
 
-            // Periksa opsi sumber lampiran yang dipilih: 'proposal', 'upload', atau 'tanpa'
+            // Periksa opsi sumber lampiran yang dipilih: 'proposal' atau 'rincian_biaya'
             $opsiLampiran = trim((string)($post['opsi_lampiran_sumber'] ?? ''));
             if ($opsiLampiran === 'proposal') {
                 $proposalData = $orderModel->getProposalRiset($orderId);
@@ -1395,7 +1427,8 @@ $daftarPegawai = $arsipUser->find(
                     $post['file_lampiran_user'] = str_replace('\\', '/', trim((string)$proposalData['file_proposal']));
                     unset($_SESSION['pending_lampiran_sp_' . $orderId]);
                 }
-            } elseif ($opsiLampiran === 'tanpa') {
+                $post['tabel_rincian_json'] = '';
+            } elseif ($opsiLampiran === 'rincian_biaya' || $opsiLampiran === 'tanpa') {
                 $post['file_lampiran_user'] = null;
                 unset($_SESSION['pending_lampiran_sp_' . $orderId]);
             } else {
@@ -1889,7 +1922,13 @@ $daftarPegawai = $arsipUser->find(
         $jabatanList = [];
         try {
             $dbSekre = $this->dbSekretariat ?: $this->db;
-            $rows = $dbSekre->exec("SELECT id_penandatangan, jabatan, nama, nip, showhide FROM mst_penandatangan_lhu ORDER BY FIELD(showhide, 'show', 'hide'), id_penandatangan DESC");
+            $rows = $dbSekre->exec(
+                "SELECT id_penandatangan, jabatan, nama, nip, showhide
+                 FROM mst_penandatangan_lhu
+                 WHERE showhide = 'show'
+                   AND (LOWER(nama) LIKE '%dodiet%' OR LOWER(nama) LIKE '%joko%')
+                 ORDER BY (LOWER(nama) LIKE '%dodiet%') DESC, id_penandatangan DESC"
+            );
             $seenKey = [];
             $seenJab = [];
             foreach ($rows as $r) {
@@ -1956,11 +1995,8 @@ $daftarPegawai = $arsipUser->find(
             $penandatanganList = [
                 ['id' => 21, 'nama' => 'Dodiet Prasetyo', 'jabatan' => 'Kepala', 'kategori' => 'Pimpinan Balai & Manajemen', 'badgeClass' => 'bg-primary-subtle text-primary border border-primary-subtle', 'icon' => 'bi-award', 'nip' => ''],
                 ['id' => 18, 'nama' => 'Joko Pratomo', 'jabatan' => 'Kepala Bagian Tata Usaha', 'kategori' => 'Pimpinan Balai & Manajemen', 'badgeClass' => 'bg-primary-subtle text-primary border border-primary-subtle', 'icon' => 'bi-award', 'nip' => ''],
-                ['id' => 20, 'nama' => 'Andar Hermawan', 'jabatan' => 'Ketua Tim Pelaksanaan Mitra Industri', 'kategori' => 'Ketua Tim Kerja', 'badgeClass' => 'bg-info-subtle text-info-emphasis border border-info-subtle', 'icon' => 'bi-people', 'nip' => ''],
-                ['id' => 8,  'nama' => 'Emma Safarina Ertaviani', 'jabatan' => 'Ketua Tim Layanan Mitra Industri', 'kategori' => 'Ketua Tim Kerja', 'badgeClass' => 'bg-info-subtle text-info-emphasis border border-info-subtle', 'icon' => 'bi-people', 'nip' => ''],
-                ['id' => 10, 'nama' => 'Hendra Yetty', 'jabatan' => 'Kepala', 'kategori' => 'Pimpinan Balai & Manajemen', 'badgeClass' => 'bg-primary-subtle text-primary border border-primary-subtle', 'icon' => 'bi-award', 'nip' => '']
             ];
-            $jabatanList = ['Kepala', 'Kepala Bagian Tata Usaha', 'Ketua Tim Pelaksanaan Mitra Industri', 'Ketua Tim Layanan Mitra Industri'];
+            $jabatanList = ['Kepala', 'Kepala Bagian Tata Usaha'];
         }
 
         return [$penandatanganList, $jabatanList];
@@ -2047,12 +2083,19 @@ $daftarPegawai = $arsipUser->find(
         $overrideFields = [
             'hal', 'alamat', 'perusahaan', 'nama', 'nomor_surat', 'tanggal_surat',
             'lampiran_teks', 'ruang_lingkup', 'jadwal_pelaksanaan', 'catatan_sampel',
-            'jabatan_pejabat', 'pejabat_nama', 'permintaan_melalui'
+            'jabatan_pejabat', 'pejabat_nama', 'permintaan_melalui', 'tabel_rincian_json'
         ];
         foreach ($overrideFields as $fld) {
-            $val = $queryParams[$fld] ?? ($f3->get("POST.{$fld}") ?? $f3->get("GET.{$fld}"));
-            if ($val !== null && trim((string)$val) !== '') {
-                $sp[$fld] = trim((string)$val);
+            if (array_key_exists($fld, $queryParams)) {
+                $val = $queryParams[$fld];
+                if ($fld === 'ruang_lingkup' || trim((string)$val) !== '') {
+                    $sp[$fld] = trim((string)$val);
+                }
+            } else {
+                $val = $f3->get("POST.{$fld}") ?? $f3->get("GET.{$fld}");
+                if ($val !== null && ($fld === 'ruang_lingkup' || trim((string)$val) !== '')) {
+                    $sp[$fld] = trim((string)$val);
+                }
             }
         }
         $nomParam = $queryParams['nominal_penawaran'] ?? ($f3->get('POST.nominal_penawaran') ?? $f3->get('GET.nominal_penawaran'));
@@ -2074,9 +2117,11 @@ $daftarPegawai = $arsipUser->find(
         }
 
         $opsiLampParam = strtolower(trim((string)($queryParams['opsi_lampiran_sumber'] ?? ($f3->get('POST.opsi_lampiran_sumber') ?? ($f3->get('GET.opsi_lampiran_sumber') ?? '')))));
-        if ($sp && $opsiLampParam === 'tanpa') {
+        if ($sp && ($opsiLampParam === 'tanpa' || $opsiLampParam === 'rincian_biaya')) {
             $sp['file_lampiran_user'] = null;
+            $sp['_skip_lampiran_user'] = true;
         } elseif ($sp && $opsiLampParam === 'proposal') {
+            $sp['tabel_rincian_json'] = null;
             $propData = $orderModel->getProposalRiset($orderIdActual);
             if (!empty($propData['file_proposal'])) {
                 $sp['file_lampiran_user'] = str_replace('\\', '/', trim((string)$propData['file_proposal']));
@@ -2304,19 +2349,7 @@ $daftarPegawai = $arsipUser->find(
         $jabatanPejabat = trim((string)($f3->get('POST.jabatan_pejabat') ?? $f3->get('GET.jabatan_pejabat') ?? ($sp['jabatan_pejabat'] ?? 'Kepala')));
         $pejabatNama    = trim((string)($f3->get('POST.pejabat_nama') ?? $f3->get('GET.pejabat_nama') ?? ($sp['pejabat_nama'] ?? 'Dodiet Prasetyo')));
 
-        $rawNaskah = $f3->get('POST.ruang_lingkup') ?? $f3->get('GET.ruang_lingkup') ?? ($sp['ruang_lingkup'] ?? null);
-        if (empty($rawNaskah)) {
-            $rawNaskah = "1. Biaya layanan adalah sebesar Rp " . number_format($nominal, 0, ',', '.') . " (" . $terbilangStr . " rupiah), dengan ruang lingkup pekerjaan sebagai berikut:\n" .
-                "   1) Beating LBKP hingga 300 mL CSF\n" .
-                "   2) Penyediaan stock sebanyak 2 variasi.\n" .
-                "   3) Pembuatan handsheet dengan variasi penambahan aditif 2 variasi (sesuai b).\n" .
-                "   4) Penampungan air dari pembuatan handsheet setiap variasi ditampung untuk dibawa ke " . $perusahaan . "\n" .
-                "   5) Pengujian handsheet meliputi: massa handsheet, gramatur, uji brightness, % retensi.\n" .
-                "   6) Evaluasi dan penyusunan laporan teknis.\n" .
-                "2. Pelaksanaan kegiatan untuk ruang lingkup 1) sampai dengan 4) akan dilakukan pada tanggal " . $tglFormatted . ".\n" .
-                "3. Total waktu pelaksanaan pekerjaan selama " . $durasiNilai . " " . strtolower($durasiSatuan) . ".\n" .
-                "4. Contoh aditif yang perlu disediakan sebanyak 50 ml.";
-        }
+        $rawNaskah = trim((string)($f3->get('POST.ruang_lingkup') ?? $f3->get('GET.ruang_lingkup') ?? ($sp['ruang_lingkup'] ?? '')));
 
         // Resolusi Berkas Lampiran jika ada
         $lampiranPdfPages = [];
@@ -2667,6 +2700,9 @@ $daftarPegawai = $arsipUser->find(
      */
     private function appendLampiranUserToPdf(SiloptiSuratPenawaranPdf $pdf, array $order, array $sp)
     {
+        if (!empty($sp['_skip_lampiran_user'])) {
+            return;
+        }
         $orderId = (int)($order['id'] ?? ($sp['order_id'] ?? 0));
         $relPath = trim((string)($sp['file_lampiran_user'] ?? ''));
 
@@ -2805,7 +2841,325 @@ $daftarPegawai = $arsipUser->find(
     }
 
     /**
-     * Format 1: Surat Penawaran Layanan Jasa Selulosa (2 Halaman Presisi: Cover Penawaran + Lembar Persetujuan)
+     * Ambil perihal surat masuk asli dari arsip sekretariat (bukan judul kegiatan Tahap 4)
+     */
+    private function resolvePerihalSuratAsli(array $order, array $sp, string $fallback = 'Layanan Jasa Optimalisasi Teknologi Industri (OPTI)'): string
+    {
+        $idSurat = (int)($order['id_surat_masuk'] ?? 0);
+        if ($idSurat > 0) {
+            try {
+                $rows = $this->db->exec("SELECT perihal FROM sil2020.tb_arsipsurat WHERE id_arsip = ? LIMIT 1", [1 => $idSurat]);
+                if (!empty($rows[0]['perihal']) && trim((string)$rows[0]['perihal']) !== '') {
+                    return trim((string)$rows[0]['perihal']);
+                }
+            } catch (\Throwable $e) {}
+            try {
+                $rows2 = $this->db->exec("SELECT perihal FROM surat_masuk WHERE id = ? LIMIT 1", [1 => $idSurat]);
+                if (!empty($rows2[0]['perihal']) && trim((string)$rows2[0]['perihal']) !== '') {
+                    return trim((string)$rows2[0]['perihal']);
+                }
+            } catch (\Throwable $e) {}
+        }
+        if (!empty($order['perihal_surat_masuk'])) {
+            return trim((string)$order['perihal_surat_masuk']);
+        }
+        if (!empty($order['judul_kegiatan'])) {
+            return trim((string)$order['judul_kegiatan']);
+        }
+        return $fallback;
+    }
+
+    /**
+     * Cetak blok header pojok kanan atas lampiran sesuai standar:
+     * Lampiran 1 Surat / Lampiran 2 Surat
+     * Nomor   : B/...
+     * Tanggal : ...
+     */
+    private function renderLampiranHeaderPdf(SiloptiSuratPenawaranPdf $pdf, int $lampiranKe, string $noSurat, string $tglFormatted, float $lineH = 4.46): void
+    {
+        $pdf->SetFont('Arial', '', 11);
+        $pdf->SetTextColor(0, 0, 0);
+        $yRef = $pdf->GetY();
+        $pdf->SetXY(118.0, $yRef);
+        $pdf->Cell(72.0, $lineH, 'Lampiran ' . $lampiranKe . ' Surat', 0, 1, 'L');
+
+        $pdf->SetX(118.0);
+        $pdf->Cell(19.2, $lineH, 'Nomor', 0, 0, 'L');
+        $pdf->Cell(4.8, $lineH, ':', 0, 0, 'C');
+        $pdf->Cell(48.0, $lineH, $noSurat, 0, 1, 'L');
+
+        $pdf->SetX(118.0);
+        $pdf->Cell(19.2, $lineH, 'Tanggal', 0, 0, 'L');
+        $pdf->Cell(4.8, $lineH, ':', 0, 0, 'C');
+        $pdf->Cell(48.0, $lineH, $tglFormatted, 0, 1, 'L');
+    }
+
+    /**
+     * Cetak halaman Lampiran 1: Tabel Rincian Biaya (hanya jika diisi di form Surat Penawaran).
+     */
+    private function renderLampiranTabelRincianPdf(SiloptiSuratPenawaranPdf $pdf, array $sp, string $noSurat, string $tglFormatted, float $lineH = 4.46): bool
+    {
+        $rawJson = trim((string)($sp['tabel_rincian_json'] ?? ''));
+        if ($rawJson === '') {
+            return false;
+        }
+        $rows = json_decode($rawJson, true);
+        if (!is_array($rows) || empty($rows)) {
+            return false;
+        }
+
+        $parseNum = function ($val) {
+            $s = trim((string)$val);
+            if ($s === '') return null;
+            $clean = preg_replace('/[^\d.,]/', '', $s);
+            if ($clean === '') return null;
+            if (substr_count($clean, '.') > 1 || (strpos($clean, '.') !== false && strlen(substr($clean, strrpos($clean, '.') + 1)) === 3)) {
+                $clean = str_replace('.', '', $clean);
+            }
+            $clean = str_replace(',', '.', $clean);
+            return (float)$clean;
+        };
+
+        $validRows = [];
+        $hasKategori = false;
+        foreach ($rows as $r) {
+            $type = strtolower(trim((string)($r['type'] ?? 'item')));
+            if (!in_array($type, ['kategori', 'item', 'sub'], true)) {
+                $type = 'item';
+            }
+            $uraian = trim((string)($r['uraian'] ?? ''));
+            $volRaw = trim((string)($r['volume'] ?? ($r['jumlah'] ?? '')));
+            $tarifRaw = $r['tarif'] ?? ($r['biaya'] ?? '');
+            $tarifNum = $parseNum($tarifRaw);
+            $volNum = $parseNum($volRaw);
+
+            if ($type === 'kategori') {
+                if ($uraian !== '') {
+                    $hasKategori = true;
+                    $validRows[] = ['type' => 'kategori', 'uraian' => $uraian, 'volume' => '', 'tarif' => null, 'jumlah' => null];
+                }
+                continue;
+            }
+
+            if ($uraian === '' && ($tarifNum === null || $tarifNum <= 0)) {
+                continue;
+            }
+            $jumlahNum = null;
+            if ($tarifNum !== null && $tarifNum > 0) {
+                $jumlahNum = ($volNum !== null && $volNum > 0) ? ($volNum * $tarifNum) : $tarifNum;
+            }
+            $validRows[] = [
+                'type'   => $type,
+                'uraian' => $uraian,
+                'volume' => $volRaw,
+                'tarif'  => $tarifNum,
+                'jumlah' => $jumlahNum,
+            ];
+        }
+        if (empty($validRows)) {
+            return false;
+        }
+
+        $wNo = 10.0;
+        $wUraian = 86.0;
+        $wVol = 18.0;
+        $wTarif = 23.0;
+        $wJumlah = 23.0;
+        $xStart = 30.0;
+        $wTotal = $wNo + $wUraian + $wVol + $wTarif + $wJumlah; // 160mm
+
+        $drawTableHeader = function () use ($pdf, $xStart, $wNo, $wUraian, $wVol, $wTarif, $wJumlah) {
+            $pdf->SetLineWidth(0.22);
+            $pdf->SetFont('Arial', '', 10);
+            $pdf->SetX($xStart);
+            $pdf->Cell($wNo, 6.2, 'No', 1, 0, 'C');
+            $pdf->Cell($wUraian, 6.2, 'Uraian', 1, 0, 'C');
+            $pdf->Cell($wVol, 6.2, 'Volume', 1, 0, 'C');
+            $pdf->Cell($wTarif, 6.2, 'Tarif (Rp)', 1, 0, 'C');
+            $pdf->Cell($wJumlah, 6.2, 'Jumlah (Rp)', 1, 1, 'C');
+        };
+
+        $drawSubtotalRow = function ($label, $amount) use ($pdf, $xStart, $wNo, $wUraian, $wVol, $wTarif, $wJumlah) {
+            if ($pdf->GetY() + 8.0 > 272.0) {
+                $pdf->AddPage();
+                $pdf->SetFont('Arial', '', 10);
+            }
+            $pdf->SetFont('Arial', '', 10);
+            $pdf->SetX($xStart);
+            $leftW = $wNo + $wUraian + $wVol + $wTarif;
+            $pdf->Cell($leftW, 6.2, $label . '  ', 1, 0, 'R');
+            $pdf->Cell($wJumlah, 6.2, number_format($amount, 0, ',', '.'), 1, 1, 'R');
+        };
+
+        $pdf->AddPage();
+        $this->renderLampiranHeaderPdf($pdf, 1, $noSurat, $tglFormatted, $lineH);
+
+        $pdf->SetY($pdf->GetY() + 6.0);
+        $pdf->SetFont('Arial', '', 10);
+        $pdf->SetX($xStart);
+        $pdf->Cell($wTotal, $lineH, 'Rincian biaya:', 0, 1, 'L');
+        $pdf->SetY($pdf->GetY() + 3.0);
+
+        $drawTableHeader();
+
+        $grandTotal = 0.0;
+        $currentCatName = '';
+        $currentCatTotal = 0.0;
+        $catHasRows = false;
+        $itemCounter = 0;
+        $subCounter = 0;
+
+        foreach ($validRows as $vr) {
+            if ($vr['type'] === 'kategori') {
+                if ($hasKategori && $currentCatName !== '' && $catHasRows) {
+                    $drawSubtotalRow('Jumlah ' . strtolower($currentCatName), $currentCatTotal);
+                }
+                if ($pdf->GetY() + 10.0 > 272.0) {
+                    $pdf->AddPage();
+                    $drawTableHeader();
+                }
+                $currentCatName = $vr['uraian'];
+                $currentCatTotal = 0.0;
+                $catHasRows = false;
+                $itemCounter = 0;
+                $subCounter = 0;
+
+                $pdf->SetFont('Arial', '', 10);
+                $yRow = $pdf->GetY();
+                $pdf->SetXY($xStart + 1.5, $yRow + 1.0);
+                $pdf->MultiCell($wTotal - 3.0, 5.0, $vr['uraian'], 0, 'L');
+                $rowH = max(6.8, ($pdf->GetY() - $yRow) + 1.2);
+                $pdf->Rect($xStart, $yRow, $wTotal, $rowH);
+                $pdf->SetY($yRow + $rowH);
+                continue;
+            }
+
+            if ($pdf->GetY() + 9.0 > 272.0) {
+                $pdf->AddPage();
+                $drawTableHeader();
+            }
+
+            $noTxt = '';
+            $uraianTxt = $vr['uraian'];
+            if ($vr['type'] === 'item') {
+                $itemCounter++;
+                $subCounter = 0;
+                $noTxt = (string)$itemCounter;
+            } else {
+                $subCounter++;
+                $letter = chr(96 + (($subCounter - 1) % 26) + 1);
+                if (!preg_match('/^[a-z]\.\s+/i', $uraianTxt)) {
+                    $uraianTxt = $letter . '. ' . $uraianTxt;
+                }
+            }
+
+            $volTxt = $vr['volume'];
+            $tarifTxt = ($vr['tarif'] !== null && $vr['tarif'] > 0) ? number_format($vr['tarif'], 0, ',', '.') : '';
+            $jumlahTxt = ($vr['jumlah'] !== null && $vr['jumlah'] > 0) ? number_format($vr['jumlah'], 0, ',', '.') : '';
+            if ($vr['jumlah'] !== null && $vr['jumlah'] > 0) {
+                $grandTotal += $vr['jumlah'];
+                $currentCatTotal += $vr['jumlah'];
+            }
+            $catHasRows = true;
+
+            $pdf->SetFont('Arial', '', 10);
+            $yRow = $pdf->GetY();
+            $pdf->SetXY($xStart + $wNo + 1.5, $yRow + 0.6);
+            $pdf->MultiCell($wUraian - 3.0, 4.8, $uraianTxt, 0, 'L');
+            $rowH = max(6.0, ($pdf->GetY() - $yRow) + 0.8);
+
+            $pdf->SetXY($xStart, $yRow);
+            $pdf->Cell($wNo, $rowH, $noTxt, 1, 0, 'C');
+            $pdf->Rect($xStart + $wNo, $yRow, $wUraian, $rowH);
+            $pdf->SetXY($xStart + $wNo + $wUraian, $yRow);
+            $pdf->Cell($wVol, $rowH, $volTxt, 1, 0, 'C');
+            $pdf->Cell($wTarif, $rowH, $tarifTxt, 1, 0, 'R');
+            $pdf->Cell($wJumlah, $rowH, $jumlahTxt, 1, 1, 'R');
+            $pdf->SetY($yRow + $rowH);
+        }
+
+        if ($hasKategori && $currentCatName !== '' && $catHasRows) {
+            $drawSubtotalRow('Jumlah ' . strtolower($currentCatName), $currentCatTotal);
+        }
+
+        // Baris Grand Total
+        $drawSubtotalRow('Grand Total', $grandTotal);
+        $pdf->SetLineWidth(0.2);
+
+        // Blok Tanda Tangan di bawah tabel (sesuai pejabat penandatangan form, rata kiri sejajar)
+        $jabatanPejabat = trim((string)($sp['jabatan_pejabat'] ?? 'Kepala'));
+        $pejabatNama    = trim((string)($sp['pejabat_nama'] ?? 'Dodiet Prasetyo'));
+        if ($pdf->GetY() + 50.0 > 276.0) {
+            $pdf->AddPage();
+        }
+        $pdf->SetY($pdf->GetY() + 12.0);
+        $pdf->SetFont('Arial', '', 10);
+        $this->renderBlokTandaTanganPdf($pdf, $jabatanPejabat, $pejabatNama, 5.0, 145.0, 52.0, 20.0);
+
+        return true;
+    }
+
+    /**
+     * Render blok tanda tangan pejabat penandatangan BBSPJIS rata kiri sejajar.
+     * Khusus Joko Pratomo / Kepala Bagian Tata Usaha otomatis menjadi 3 baris:
+     *   a.n. Kepala
+     *   Kepala Bagian Tata Usaha,
+     *   (ruang tanda tangan)
+     *   Joko Pratomo
+     */
+    private function renderBlokTandaTanganPdf($pdf, string $signerRole, string $signerName, float $lineH = 4.6, float $x = 145.0, float $w = 52.0, float $spaceTtd = 24.42): void
+    {
+        $roleClean = trim($signerRole) !== '' ? trim($signerRole) : 'Kepala';
+        $nameClean = trim($signerName) !== '' ? trim($signerName) : 'Dodiet Prasetyo';
+
+        $isJokoOrKabagTu = (stripos($nameClean, 'joko') !== false || stripos($roleClean, 'Kepala Bagian Tata Usaha') !== false);
+        $lines = [];
+        if ($isJokoOrKabagTu && stripos($roleClean, 'a.n') === false) {
+            $lines[] = 'a.n. Kepala';
+            $lines[] = rtrim($roleClean, ',') . ',';
+        } else {
+            $rawLines = preg_split('/\r?\n/', $roleClean);
+            $lastIdx = count($rawLines) - 1;
+            foreach ($rawLines as $idx => $ln) {
+                $t = trim($ln);
+                if ($t === '') continue;
+                if ($idx === $lastIdx && substr($t, -1) !== ',') {
+                    $t .= ',';
+                }
+                $lines[] = $t;
+            }
+            if (empty($lines)) {
+                $lines[] = 'Kepala,';
+            }
+        }
+
+        // Hitung posisi X dinamis agar ujung kanan baris terpanjang blok TTD sejajar rapi dengan batas kanan surat (190 mm)
+        // Tambah buffer +8 mm (padding cMargin FPDF) agar "Kepala Bagian Tata Usaha," selalu muat 1 baris utuh
+        $rightEdge = 190.0;
+        $maxTextW = $pdf->GetStringWidth($nameClean);
+        foreach ($lines as $lnText) {
+            $lw = $pdf->GetStringWidth($lnText);
+            if ($lw > $maxTextW) {
+                $maxTextW = $lw;
+            }
+        }
+        $blockW = max($maxTextW + 8.0, 38.0);
+        if ($blockW > 80.0) {
+            $blockW = 80.0;
+        }
+        $startX = max(110.0, $rightEdge - $blockW);
+
+        foreach ($lines as $lnText) {
+            $pdf->SetX($startX);
+            $pdf->Cell($blockW, $lineH, $lnText, 0, 1, 'L');
+        }
+        $pdf->SetY($pdf->GetY() + $spaceTtd);
+        $pdf->SetX($startX);
+        $pdf->Cell($blockW, $lineH, $nameClean, 0, 1, 'L');
+    }
+
+    /**
+     * Format 1: Surat Penawaran Layanan Jasa Selulosa (Cover Penawaran + Lampiran Tabel Opsional + Lembar Persetujuan)
      */
     private function buildPdfSelulosa(array $order, array $sp, bool $useKop = true): SiloptiSuratPenawaranPdf
     {
@@ -2922,45 +3276,27 @@ $daftarPegawai = $arsipUser->find(
             $pdf->SetX(30.0);
             $pdf->MultiCell($widthTujuan, $lineH, 'di Tempat', 0, 'L');
         }
-        if (!empty($picSurat) && $picSurat !== '-' && stripos($ythTitle, $picSurat) === false) {
-            $pdf->SetX(30.0);
-            $pdf->MultiCell($widthTujuan, $lineH, 'u.p. ' . $picSurat, 0, 'L');
-        }
 
-        // 4. PARAGRAF PEMBUKA (Spacing setelah alamat: 2 enter sebelum pembuka, Indent 1.27 cm, Align Left)
-        $judulKegiatan = !empty($order['judul_kegiatan']) ? $order['judul_kegiatan'] : (!empty($sp['perihal']) ? $sp['perihal'] : 'Layanan Jasa Optimalisasi Teknologi Industri (OPTI)');
+        // 4. PARAGRAF PEMBUKA (Ambil perihal surat masuk asli, rata kiri-kanan / justify)
+        $perihalAsli = $this->resolvePerihalSuratAsli($order, $sp, 'Layanan Jasa Optimalisasi Teknologi Industri (OPTI)');
         $mediaRaw = !empty($sp['permintaan_melalui']) ? $sp['permintaan_melalui'] : (!empty($order['permintaan_melalui']) ? $order['permintaan_melalui'] : 'email');
         $mediaPhrase = self::formatMediaPermintaan($mediaRaw);
 
         $pdf->SetY($pdf->GetY() + ($lineH * 2));
-        $teksPembuka = 'Menanggapi permintaan Saudara ' . $mediaPhrase . ' perihal "' . $judulKegiatan . '", dengan ini kami informasikan rincian kegiatan dan penawaran biaya layanan sebagai berikut:';
-        $pdf->ParagraphWithIndent($teksPembuka, 12.7, $lineH, 160.0, 30.0);
+        $teksPembuka = 'Menanggapi permintaan Saudara ' . $mediaPhrase . ' perihal "' . $perihalAsli . '", dengan ini kami informasikan rincian kegiatan dan penawaran biaya pekerjaan sebagai berikut:';
+        $pdf->ParagraphWithIndent($teksPembuka, 12.7, $lineH, 160.0, 30.0, 'J');
 
-        // 5. SLOT RINCIAN KEGIATAN / BIAYA (Kolom kosong 0.5 cm, Kolom isi 15.5 cm Align Left)
+        // 5. SLOT RINCIAN KEGIATAN / BIAYA (Hanya tampil jika diisi oleh user pada form)
         $rawNaskah = !empty($sp['ruang_lingkup']) ? trim($sp['ruang_lingkup']) : '';
-        if (empty($rawNaskah)) {
-            $nominal = (float)($sp['nominal_penawaran'] ?? ($order['estimasi_biaya'] ?? 0));
-            $terbilangStr = strtolower(self::terbilang($nominal));
-            $durasiAngka = (int)($sp['durasi_hari'] ?? ($order['spm_durasi_nilai'] ?? ($order['durasi_hari_kerja'] ?? (preg_match('/(\d+)/', (string)($order['spm_layanan'] ?? ''), $dm) ? (int)$dm[1] : 23))));
-            if ($durasiAngka <= 0) $durasiAngka = 23;
-            $durasiSatuanTeks = strtolower($order['spm_durasi_satuan'] ?? 'hari kerja');
 
-            $rawNaskah = "1. Biaya layanan adalah sebesar Rp " . number_format($nominal, 0, ',', '.') . " (" . $terbilangStr . " rupiah), dengan ruang lingkup pekerjaan sebagai berikut:\n" .
-                "   1) Beating LBKP hingga 300 mL CSF\n" .
-                "   2) Penyediaan stock sebanyak 2 variasi.\n" .
-                "   3) Pembuatan handsheet dengan variasi penambahan aditif 2 variasi (sesuai b).\n" .
-                "   4) Penampungan air dari pembuatan handsheet setiap variasi ditampung untuk dibawa ke " . $perusahaan . "\n" .
-                "   5) Pengujian handsheet meliputi: massa handsheet, gramatur, uji brightness, % retensi.\n" .
-                "   6) Evaluasi dan penyusunan laporan teknis.\n" .
-                "2. Pelaksanaan kegiatan untuk ruang lingkup 1) sampai dengan 4) akan dilakukan pada tanggal " . $tglFormatted . ".\n" .
-                "3. Total waktu pelaksanaan pekerjaan selama " . $durasiAngka . " " . $durasiSatuanTeks . ".\n" .
-                "4. Contoh aditif yang perlu disediakan sebanyak 50 ml.";
-        }
-
+        if ($rawNaskah !== '') {
         $lines = explode("\n", str_replace(["\r\n", "\r"], "\n", $rawNaskah));
         foreach ($lines as $line) {
             $lineTrim = trim($line);
             if ($lineTrim === '') continue;
+            if ($pdf->GetY() > 270.0) {
+                $pdf->AddPage();
+            }
 
             if (preg_match('/^(\d+)\.\s*(.*)/', $lineTrim, $mPoint)) {
                 $yCur = $pdf->GetY();
@@ -2968,7 +3304,7 @@ $daftarPegawai = $arsipUser->find(
                 $pdf->Cell(5.0, $lineH, $mPoint[1] . '.', 0, 0, 'L');
                 $pdf->SetLeftMargin(35.0);
                 $pdf->SetXY(35.0, $yCur);
-                $pdf->MultiCell(155.0, $lineH, $mPoint[2], 0, 'L');
+                $pdf->MultiCell(155.0, $lineH, $mPoint[2], 0, 'J');
                 $pdf->SetLeftMargin(30.0);
             } elseif (preg_match('/^(\d+\)|[a-z]\)|\-|\*|\•)\s*(.*)/i', $lineTrim, $mSub)) {
                 $bullet = $mSub[1];
@@ -2980,75 +3316,67 @@ $daftarPegawai = $arsipUser->find(
                 $pdf->Cell(5.0, $lineH, $bullet, 0, 0, 'L');
                 $pdf->SetLeftMargin(40.0);
                 $pdf->SetXY(40.0, $yCur);
-                $pdf->MultiCell(150.0, $lineH, $mSub[2], 0, 'L');
+                $pdf->MultiCell(150.0, $lineH, $mSub[2], 0, 'J');
                 $pdf->SetLeftMargin(30.0);
             } else {
                 $pdf->SetLeftMargin(35.0);
                 $pdf->SetX(35.0);
-                $pdf->MultiCell(155.0, $lineH, $lineTrim, 0, 'L');
+                $pdf->MultiCell(155.0, $lineH, $lineTrim, 0, 'J');
                 $pdf->SetLeftMargin(30.0);
             }
         }
-
-        // 6. KETENTUAN (Jarak atas 6 pt ≈ 2.12 mm, Indent 1.27 cm, Poin 1-5 tanpa indent gantung Align Left)
-        $pdf->SetY($pdf->GetY() + 2.12);
-        $pdf->ParagraphWithIndent('Disamping itu perlu kami sampaikan pula ketentuan sebagai berikut :', 12.7, $lineH, 160.0, 30.0);
-
-        $ketentuan = [
-            'Persetujuan terhadap biaya pengujian mohon disampaikan secara tertulis melalui email.',
-            'Pengujian dilaksanakan setelah pembayaran biaya dilakukan dan sampel kami terima.',
-            'Pembayaran biaya pengujian dilakukan dengan transfer melalui virtual account bank.',
-            'Untuk informasi lebih lanjut dapat menghubungi Bagian Layanan nomor: 0813 8686 6808/ 0856 5908 8926.',
-            'Dilarang memberi gratifikasi dalam bentuk apapun atas layanan jasa yang kami berikan, jika terdapat pemberian dan penerimaan gratifikasi mohon dapat dilaporkan ke : http://bbs.kemenperin.go.id/kontak-kami/pengaduan-gratifikasi.'
-        ];
-        foreach ($ketentuan as $idx => $k) {
-            $pdf->SetX(30.0);
-            $pdf->MultiCell(160.0, $lineH, ($idx + 1) . '. ' . $k, 0, 'L');
         }
 
-        // 7. PARAGRAF PENUTUP (Jarak atas 6 pt ≈ 2.12 mm, Indent 1.27 cm, Align Left)
+        // 6. KETENTUAN (Indent 1.27 cm, Poin 1-5 dengan indent gantung rapi & rata kiri-kanan / justify)
+        if ($pdf->GetY() > 266.0) {
+            $pdf->AddPage();
+        }
         $pdf->SetY($pdf->GetY() + 2.12);
-        $pdf->ParagraphWithIndent('Kami menunggu konfirmasi lebih lanjut. Atas perhatian dan kerja sama yang baik, kami sampaikan terima kasih.', 12.7, $lineH, 160.0, 30.0);
+        $pdf->ParagraphWithIndent('Disamping itu perlu kami sampaikan pula ketentuan sebagai berikut:', 12.7, $lineH, 160.0, 30.0, 'J');
 
-        // 8. BLOK TANDA TANGAN HALAMAN 1 (Kolom Kanan 6.4 cm di X: 126 mm, Rata Tengah, 5 Enter Kosong)
+        $ketentuan = [
+            'Persetujuan terhadap biaya pekerjaan mohon disampaikan secara tertulis melalui email.',
+            'Pekerjaan dilaksanakan setelah pembayaran biaya dilakukan dan sampel kami terima.',
+            'Pembayaran biaya pekerjaan dilakukan dengan transfer melalui virtual account bank.',
+            'Untuk informasi lebih lanjut, dapat menghubungi Bagian Pemasaran pada nomor: 0813 8686 6808.',
+            'Dilarang memberi gratifikasi dalam bentuk apapun atas layanan jasa yang kami berikan, jika terdapat pemberian dan penerimaan gratifikasi mohon dapat dilaporkan ke: http://bbs.kemenperin.go.id/kontak-kami/pengaduan-gratifikasi.'
+        ];
+        foreach ($ketentuan as $idx => $k) {
+            if ($pdf->GetY() > 268.0) {
+                $pdf->AddPage();
+            }
+            $yCur = $pdf->GetY();
+            $pdf->SetXY(30.0, $yCur);
+            $pdf->Cell(5.5, $lineH, ($idx + 1) . '.', 0, 0, 'L');
+            $pdf->SetLeftMargin(35.5);
+            $pdf->SetXY(35.5, $yCur);
+            $pdf->MultiCell(154.5, $lineH, $k, 0, 'J');
+            $pdf->SetLeftMargin(30.0);
+        }
+
+        // 7 & 8. PARAGRAF PENUTUP + BLOK TANDA TANGAN (Dijaga selalu menyatu — TTD tidak boleh sendirian di halaman baru)
         $signerRole = !empty($sp['jabatan_pejabat']) ? trim($sp['jabatan_pejabat']) : 'Kepala';
         $signerName = !empty($sp['pejabat_nama']) ? trim($sp['pejabat_nama']) : (!empty($sp['pembuat_nama']) && $sp['pembuat_nama'] !== 'Tim Mitra BBSPJIS' ? trim($sp['pembuat_nama']) : 'Dodiet Prasetyo');
 
-        $pdf->SetY($pdf->GetY() + 4.23); // Jarak atas 12 pt
-        $signerStartX = 126.0 + (64.0 - $pdf->GetStringWidth($signerName)) / 2;
-        $pdf->SetX($signerStartX);
-        $pdf->Cell(64.0, $lineH, rtrim($signerRole, ',') . ',', 0, 1, 'L');
-        $pdf->SetY($pdf->GetY() + 2.12 + 22.3); // Jarak bawah 6 pt + 5 baris kosong (≈ 5 enter)
-        $pdf->SetX(126.0);
-        $pdf->Cell(64.0, $lineH, $signerName, 0, 1, 'C');
+        if ($pdf->GetY() + 56.0 > 280.0) {
+            $pdf->AddPage();
+        }
+        $pdf->SetY($pdf->GetY() + 2.12);
+        $pdf->ParagraphWithIndent('Kami menunggu konfirmasi lebih lanjut. Atas perhatian dan kerja sama yang baik, kami sampaikan terima kasih.', 12.7, $lineH, 160.0, 30.0, 'J');
+
+        $pdf->SetY($pdf->GetY() + 12.0); // Jarak atas leluasa sebelum blok tanda tangan
+        $this->renderBlokTandaTanganPdf($pdf, $signerRole, $signerName, $lineH, 145.0, 52.0, 2.12 + 22.3);
 
         // ==========================================
-        // HALAMAN 2: LEMBAR PERSETUJUAN
+        // LAMPIRAN 1 (OPSIONAL): TABEL RINCIAN BIAYA
+        // ==========================================
+        $hasTabelLampiran = $this->renderLampiranTabelRincianPdf($pdf, $sp, $noSurat, $tglFormatted, $lineH);
+
+        // ==========================================
+        // LAMPIRAN TERAKHIR: LEMBAR PERSETUJUAN
         // ==========================================
         $pdf->AddPage();
-
-        // 1. Nomor Halaman -2- Rata Tengah di Paling Atas
-        $pdf->SetXY(30.0, 9.0);
-        $pdf->SetFont('Arial', '', 11);
-        $pdf->Cell(160.0, $lineH, '-2-', 0, 1, 'C');
-        $pdf->SetY($pdf->GetY() + 4.23); // Jarak bawah 12 pt
-
-        // 2. Blok Lampiran / Nomor / Tanggal (8.80 cm kosong | 1.92 cm | 0.64 cm | 4.64 cm)
-        $yRef = $pdf->GetY();
-        $pdf->SetXY(118.0, $yRef);
-        $pdf->Cell(19.2, $lineH, 'Lampiran', 0, 0, 'L');
-        $pdf->Cell(6.4, $lineH, ':', 0, 0, 'C');
-        $pdf->Cell(46.4, $lineH, 'I Surat', 0, 1, 'L');
-
-        $pdf->SetX(118.0);
-        $pdf->Cell(19.2, $lineH, 'Nomor', 0, 0, 'L');
-        $pdf->Cell(6.4, $lineH, ':', 0, 0, 'C');
-        $pdf->Cell(46.4, $lineH, $noSurat, 0, 1, 'L');
-
-        $pdf->SetX(118.0);
-        $pdf->Cell(19.2, $lineH, 'Tanggal', 0, 0, 'L');
-        $pdf->Cell(6.4, $lineH, ':', 0, 0, 'C');
-        $pdf->Cell(46.4, $lineH, $tglFormatted, 0, 1, 'L');
+        $this->renderLampiranHeaderPdf($pdf, $hasTabelLampiran ? 2 : 1, $noSurat, $tglFormatted, $lineH);
 
         // 3. Judul Lembar Persetujuan Surat Penawaran (Rata tengah, regular, jarak atas & bawah 18 pt ≈ 6.35 mm)
         $pdf->SetY($pdf->GetY() + 6.35);
@@ -3129,13 +3457,8 @@ $daftarPegawai = $arsipUser->find(
 
         // 9. Blok Tanda Tangan Kepala Halaman 2 (5 Enter Kosong)
         $pdf->SetFont('Arial', '', 11);
-        $pdf->SetY($pdf->GetY() + 4.23); // Jarak atas 12 pt
-        $signerStartX = 126.0 + (64.0 - $pdf->GetStringWidth($signerName)) / 2;
-        $pdf->SetX($signerStartX);
-        $pdf->Cell(64.0, $lineH, rtrim($signerRole, ',') . ',', 0, 1, 'L');
-        $pdf->SetY($pdf->GetY() + 2.12 + 22.3); // Jarak bawah 6 pt + 5 baris kosong (≈ 5 enter)
-        $pdf->SetX(126.0);
-        $pdf->Cell(64.0, $lineH, $signerName, 0, 1, 'C');
+        $pdf->SetY($pdf->GetY() + 12.0); // Jarak atas leluasa sebelum blok tanda tangan
+        $this->renderBlokTandaTanganPdf($pdf, $signerRole, $signerName, $lineH, 145.0, 52.0, 2.12 + 22.3);
 
         return $pdf;
     }
@@ -3257,19 +3580,15 @@ $daftarPegawai = $arsipUser->find(
             $pdf->SetX(30.0);
             $pdf->MultiCell($widthTujuan, $lineH, 'di Tempat', 0, 'L');
         }
-        if (!empty($picSurat) && $picSurat !== '-' && stripos($ythTitle, $picSurat) === false) {
-            $pdf->SetX(30.0);
-            $pdf->MultiCell($widthTujuan, $lineH, 'u.p. ' . $picSurat, 0, 'L');
-        }
 
-        // 4. Paragraf Pembuka (Spacing setelah alamat: 2 enter sebelum pembuka)
-        $judulKegiatan = !empty($order['judul_kegiatan']) ? $order['judul_kegiatan'] : 'Pengujian Sampel Lingkungan BBSPJIS';
+        // 4. Paragraf Pembuka (Perihal surat masuk asli, rata kiri-kanan / justify)
+        $perihalAsliLing = $this->resolvePerihalSuratAsli($order, $sp, 'Pengujian Sampel Lingkungan BBSPJIS');
         $mediaRaw = !empty($sp['permintaan_melalui']) ? $sp['permintaan_melalui'] : (!empty($order['permintaan_melalui']) ? $order['permintaan_melalui'] : 'email');
         $mediaPhrase = self::formatMediaPermintaan($mediaRaw);
 
         $pdf->SetY($pdf->GetY() + ($lineH * 2));
-        $teksPembuka = 'Menanggapi permintaan Saudara ' . $mediaPhrase . ' perihal "' . $judulKegiatan . '", dengan ini kami informasikan sebagai berikut:';
-        $pdf->ParagraphWithIndent($teksPembuka, 12.7, $lineH, 160.0, 30.0);
+        $teksPembuka = 'Menanggapi permintaan Saudara ' . $mediaPhrase . ' perihal "' . $perihalAsliLing . '", dengan ini kami informasikan sebagai berikut:';
+        $pdf->ParagraphWithIndent($teksPembuka, 12.7, $lineH, 160.0, 30.0, 'J');
 
         // 5. Poin Rincian Penawaran Lingkungan
         $rawNaskah = !empty($sp['ruang_lingkup']) ? trim($sp['ruang_lingkup']) : '';
@@ -3280,6 +3599,9 @@ $daftarPegawai = $arsipUser->find(
             foreach ($lines as $line) {
                 $lineTrim = trim($line);
                 if ($lineTrim === '') continue;
+                if ($pdf->GetY() > 270.0) {
+                    $pdf->AddPage();
+                }
 
                 if (preg_match('/^(\d+)\.\s*(.*)/', $lineTrim, $mPoint)) {
                     $pNum = (int)$mPoint[1];
@@ -3291,7 +3613,7 @@ $daftarPegawai = $arsipUser->find(
                     $pdf->Cell(5.0, $lineH, $mPoint[1] . '.', 0, 0, 'L');
                     $pdf->SetLeftMargin(35.0);
                     $pdf->SetXY(35.0, $yCur);
-                    $pdf->MultiCell(155.0, $lineH, $mPoint[2], 0, 'L');
+                    $pdf->MultiCell(155.0, $lineH, $mPoint[2], 0, 'J');
                     $pdf->SetLeftMargin(30.0);
                 } elseif (preg_match('/^(\d+\)|[a-z]\)|\-|\*|\•)\s*(.*)/i', $lineTrim, $mSub)) {
                     $bullet = $mSub[1];
@@ -3303,12 +3625,12 @@ $daftarPegawai = $arsipUser->find(
                     $pdf->Cell(5.0, $lineH, $bullet, 0, 0, 'L');
                     $pdf->SetLeftMargin(40.0);
                     $pdf->SetXY(40.0, $yCur);
-                    $pdf->MultiCell(150.0, $lineH, $mSub[2], 0, 'L');
+                    $pdf->MultiCell(150.0, $lineH, $mSub[2], 0, 'J');
                     $pdf->SetLeftMargin(30.0);
                 } else {
                     $pdf->SetLeftMargin(35.0);
                     $pdf->SetX(35.0);
-                    $pdf->MultiCell(155.0, $lineH, $lineTrim, 0, 'L');
+                    $pdf->MultiCell(155.0, $lineH, $lineTrim, 0, 'J');
                     $pdf->SetLeftMargin(30.0);
                 }
             }
@@ -3316,71 +3638,57 @@ $daftarPegawai = $arsipUser->find(
 
         // Poin Ketentuan Standar Lingkungan
         if (stripos($rawNaskah, 'Virtual Account Mandiri') === false) {
+            if ($pdf->GetY() > 266.0) {
+                $pdf->AddPage();
+            }
             $yCur = $pdf->GetY();
             $pdf->SetXY(30.0, $yCur);
             $pdf->Cell(5.0, $lineH, $nextPointNum . '.', 0, 0, 'L');
             $pdf->SetLeftMargin(35.0);
             $pdf->SetXY(35.0, $yCur);
-            $pdf->MultiCell(155.0, $lineH, 'Biaya dan rincian pekerjaan terlampir, dengan ketentuan sebagai berikut:', 0, 'L');
+            $pdf->MultiCell(155.0, $lineH, 'Biaya dan rincian pekerjaan terlampir, dengan ketentuan sebagai berikut:', 0, 'J');
             $pdf->SetLeftMargin(30.0);
 
             $ketentuanLing = [
                 'a' => 'Biaya pekerjaan ditagihkan dan dibayar melalui Virtual Account Mandiri.',
                 'b' => 'Persetujuan terhadap biaya pekerjaan tersebut mohon disampaikan secara tertulis melalui fax atau e-mail.',
                 'c' => 'Jadwal pelaksanaan pekerjaan akan disampaikan setelah pembayaran biaya pekerjaan dilakukan.',
-                'd' => 'Dilarang memberi gratifikasi dalam bentuk apapun atas layanan jasa yang kami berikan, jika terdapat pemberian dan penerimaan gratifikasi mohon dapat dilaporkan ke : http://bbs.kemenperin.go.id/kontak-kami/pengaduan-gratifikasi.'
+                'd' => 'Dilarang memberi gratifikasi dalam bentuk apapun atas layanan jasa yang kami berikan, jika terdapat pemberian dan penerimaan gratifikasi mohon dapat dilaporkan ke: http://bbs.kemenperin.go.id/kontak-kami/pengaduan-gratifikasi.'
             ];
             foreach ($ketentuanLing as $subK => $subV) {
+                if ($pdf->GetY() > 268.0) {
+                    $pdf->AddPage();
+                }
                 $yCur = $pdf->GetY();
                 $pdf->SetXY(35.0, $yCur);
                 $pdf->Cell(5.0, $lineH, $subK . '.', 0, 0, 'L');
                 $pdf->SetLeftMargin(40.0);
                 $pdf->SetXY(40.0, $yCur);
-                $pdf->MultiCell(150.0, $lineH, $subV, 0, 'L');
+                $pdf->MultiCell(150.0, $lineH, $subV, 0, 'J');
                 $pdf->SetLeftMargin(30.0);
             }
         }
 
-        // 6. Penutup
+        // 6 & 7. Penutup + Tanda Tangan Cover (Dijaga selalu menyatu — TTD tidak boleh sendirian di halaman baru)
+        if ($pdf->GetY() + 56.0 > 280.0) {
+            $pdf->AddPage();
+        }
         $pdf->SetY($pdf->GetY() + 2.12);
-        $pdf->ParagraphWithIndent('Kami menunggu konfirmasi lebih lanjut. Atas perhatian dan kerja sama yang baik, kami sampaikan terima kasih.', 12.7, $lineH, 160.0, 30.0);
+        $pdf->ParagraphWithIndent('Kami menunggu konfirmasi lebih lanjut. Atas perhatian dan kerja sama yang baik, kami sampaikan terima kasih.', 12.7, $lineH, 160.0, 30.0, 'J');
 
-        // 7. Tanda Tangan Cover (5 Enter Kosong)
-        $pdf->SetY($pdf->GetY() + 4.23);
-        $signerStartXLing = 126.0 + (64.0 - $pdf->GetStringWidth($signerNameLing)) / 2;
-        $pdf->SetX($signerStartXLing);
-        $pdf->Cell(64.0, $lineH, rtrim($signerRoleLing, ',') . ',', 0, 1, 'L');
-        $pdf->SetY($pdf->GetY() + 2.12 + 22.3); // 5 enter kosong
-        $pdf->SetX(126.0);
-        $pdf->Cell(64.0, $lineH, $signerNameLing, 0, 1, 'C');
+        $pdf->SetY($pdf->GetY() + 12.0);
+        $this->renderBlokTandaTanganPdf($pdf, $signerRoleLing, $signerNameLing, $lineH, 145.0, 52.0, 2.12 + 22.3);
 
         // ==========================================
-        // HALAMAN 2: LEMBAR PERSETUJUAN
+        // LAMPIRAN 1 (OPSIONAL): TABEL RINCIAN BIAYA
+        // ==========================================
+        $hasTabelLampiranLing = $this->renderLampiranTabelRincianPdf($pdf, $sp, $noSurat, $tglFormatted, $lineH);
+
+        // ==========================================
+        // LAMPIRAN TERAKHIR: LEMBAR PERSETUJUAN
         // ==========================================
         $pdf->AddPage();
-
-        // 1. Nomor Halaman -2- Rata Tengah
-        $pdf->SetXY(30.0, 9.0);
-        $pdf->SetFont('Arial', '', 11);
-        $pdf->Cell(160.0, $lineH, '-2-', 0, 1, 'C');
-        $pdf->SetY($pdf->GetY() + 4.23);
-
-        // 2. Blok Lampiran / Nomor / Tanggal
-        $yRef = $pdf->GetY();
-        $pdf->SetXY(118.0, $yRef);
-        $pdf->Cell(19.2, $lineH, 'Lampiran', 0, 0, 'L');
-        $pdf->Cell(6.4, $lineH, ':', 0, 0, 'C');
-        $pdf->Cell(46.4, $lineH, 'I Surat', 0, 1, 'L');
-
-        $pdf->SetX(118.0);
-        $pdf->Cell(19.2, $lineH, 'Nomor', 0, 0, 'L');
-        $pdf->Cell(6.4, $lineH, ':', 0, 0, 'C');
-        $pdf->Cell(46.4, $lineH, $noSurat, 0, 1, 'L');
-
-        $pdf->SetX(118.0);
-        $pdf->Cell(19.2, $lineH, 'Tanggal', 0, 0, 'L');
-        $pdf->Cell(6.4, $lineH, ':', 0, 0, 'C');
-        $pdf->Cell(46.4, $lineH, $tglFormatted, 0, 1, 'L');
+        $this->renderLampiranHeaderPdf($pdf, $hasTabelLampiranLing ? 2 : 1, $noSurat, $tglFormatted, $lineH);
 
         // 3. Judul Lembar Persetujuan
         $pdf->SetY($pdf->GetY() + 6.35);
@@ -3461,13 +3769,8 @@ $daftarPegawai = $arsipUser->find(
 
         // 9. Tanda Tangan Pejabat Lingkungan Halaman 2 (5 Enter Kosong)
         $pdf->SetFont('Arial', '', 11);
-        $pdf->SetY($pdf->GetY() + 4.23);
-        $signerStartXLing = 126.0 + (64.0 - $pdf->GetStringWidth($signerNameLing)) / 2;
-        $pdf->SetX($signerStartXLing);
-        $pdf->Cell(64.0, $lineH, rtrim($signerRoleLing, ',') . ',', 0, 1, 'L');
-        $pdf->SetY($pdf->GetY() + 2.12 + 22.3); // 5 enter kosong
-        $pdf->SetX(126.0);
-        $pdf->Cell(64.0, $lineH, $signerNameLing, 0, 1, 'C');
+        $pdf->SetY($pdf->GetY() + 12.0);
+        $this->renderBlokTandaTanganPdf($pdf, $signerRoleLing, $signerNameLing, $lineH, 145.0, 52.0, 2.12 + 22.3);
 
         return $pdf;
     }
@@ -3693,25 +3996,35 @@ $daftarPegawai = $arsipUser->find(
             [1 => $namaFile, 2 => $id]
         );
 
-        $spRow = $this->db->exec('SELECT order_id FROM tb_surat_penawaran WHERE id = ?', [1 => $id]);
+        $spRow = $this->db->exec('SELECT order_id, nomor_surat FROM tb_surat_penawaran WHERE id = ?', [1 => $id]);
         $orderId = (int)($spRow[0]['order_id'] ?? 0);
+        $waInfo = null;
         if ($orderId > 0) {
             $this->logActivity($orderId, 'penawaran', 'upload_' . $jenis, "Unggah {$label}");
+            if ($jenis === 'penawaran_ttd') {
+                $waInfo = \WhatsAppService::sendSuratPenawaranToClient($this->db, $orderId, $namaFile, $spRow[0]['nomor_surat'] ?? null);
+                if (!empty($waInfo['success'])) {
+                    $tujuanLog = !empty($waInfo['redirected']) ? ($waInfo['phone'] . ' [mode uji coba]') : ($waInfo['phone'] ?? '-');
+                    $this->logActivity($orderId, 'penawaran', 'kirim_wa_penawaran', 'Sistem mengirim tautan Surat Penawaran ke WhatsApp klien (' . $tujuanLog . ')');
+                }
+            }
         }
 
         if ($isAjax) {
             header('Content-Type: application/json');
             echo json_encode([
                 'success'     => true,
-                'message'     => "{$label} berhasil diunggah.",
+                'message'     => "{$label} berhasil diunggah." . (!empty($waInfo['success']) ? ' Tautan Surat Penawaran otomatis dikirim ke WhatsApp klien.' : ''),
                 'preview_url' => $f3->get('BASE') . '/surat-penawaran/' . $id . '/dokumen-deal/' . $jenis . '/preview',
                 'file_name'   => $namaFile,
-                'jenis'       => $jenis
+                'jenis'       => $jenis,
+                'wa_sent'     => !empty($waInfo['success']),
+                'wa_link'     => $waInfo['link'] ?? null
             ]);
             exit;
         }
 
-        $this->setFlashSuccess("{$label} berhasil diunggah.");
+        $this->setFlashSuccess("{$label} berhasil diunggah." . (!empty($waInfo['success']) ? ' Tautan Surat Penawaran otomatis dikirim ke WhatsApp klien.' : ''));
         $f3->reroute($referer);
     }
 
@@ -3753,6 +4066,7 @@ $daftarPegawai = $arsipUser->find(
         $namaFile = basename($rawFile);
         $root = dirname(__DIR__, 2);
         $kandidatPath = [
+            dirname($root) . '/teruploadDocs/suratkeluar/' . $namaFile,
             $root . '/storage/kesanggupan_bayar/' . $namaFile,
             $root . '/uploads/penawaran/' . $namaFile,
             $root . '/' . ltrim($rawFile, '/\\'),
@@ -4492,6 +4806,23 @@ $daftarPegawai = $arsipUser->find(
             if ($orderId > 0) {
                 $this->db->exec("UPDATE silopti2026.order_layanan SET surat_penawaran_id = ? WHERE id = ?", [1 => $spId, 2 => $orderId]);
                 $this->logActivity($orderId, 'penawaran', 'klaim_surat_keluar', 'Mengklaim Surat Penawaran TTD No. ' . ($res['no_surat'] ?? '') . ' dari Arsip Surat Keluar');
+
+                // Kirim otomatis tautan PDF Surat Penawaran ke WhatsApp PIC Klien
+                $waInfo = \WhatsAppService::sendSuratPenawaranToClient(
+                    $this->db,
+                    $orderId,
+                    (string)($res['file_name'] ?? ''),
+                    $res['no_surat'] ?? null
+                );
+                $res['wa_sent'] = !empty($waInfo['success']);
+                $res['wa_link'] = $waInfo['link'] ?? null;
+                if (!empty($waInfo['success'])) {
+                    $tujuanLog = !empty($waInfo['redirected']) ? ($waInfo['phone'] . ' [mode uji coba]') : ($waInfo['phone'] ?? '-');
+                    $this->logActivity($orderId, 'penawaran', 'kirim_wa_penawaran', 'Sistem mengirim tautan Surat Penawaran ke WhatsApp klien (' . $tujuanLog . ')');
+                    $res['message'] = 'Surat Penawaran bertanda tangan berhasil diklaim dan tautan PDF otomatis dikirim ke WhatsApp klien.';
+                } elseif (!empty($waInfo['skipped'])) {
+                    $res['wa_warning'] = $waInfo['reason'] ?? 'Nomor WA klien belum tersedia.';
+                }
             }
         }
 
@@ -4610,6 +4941,7 @@ $daftarPegawai = $arsipUser->find(
         $root = dirname(__DIR__, 2);
 
         $kandidatPath = [
+            dirname($root) . '/teruploadDocs/suratkeluar/' . basename($berkas),
             $root . '/' . ltrim($berkas, '/\\'),
             $root . '/public/' . ltrim($berkas, '/\\'),
             $root . '/storage/kesanggupan_bayar/' . basename($berkas),

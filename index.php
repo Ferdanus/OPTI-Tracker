@@ -5,29 +5,21 @@ if (file_exists(__DIR__ . '/vendor/autoload.php')) {
     require_once __DIR__ . '/vendor/autoload.php';
 }
 
-// Inisialisasi Session Native PHP dengan cookie path global '/' kompatibel PHP 7.2+
+// Konfigurasi session agar bisa dipakai lintas folder (sinkron dengan SIP PISAN)
 if (session_status() === PHP_SESSION_NONE) {
-    $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
-        || ((int)($_SERVER['SERVER_PORT'] ?? 0) === 443)
-        || (strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https');
-    if (version_compare(PHP_VERSION, '7.3.0') >= 0) {
-        session_set_cookie_params([
-            'lifetime' => 0,
-            'path'     => '/',
-            'domain'   => '',
-            'secure'   => $isHttps,
-            'httponly' => true,
-            'samesite' => 'Lax'
-        ]);
-    } else {
-        session_set_cookie_params(0, '/', '', $isHttps, true);
-    }
+    session_name('MYAPPSESSION');
+    $sessionDomain = $_SERVER['SERVER_NAME'] ?? '';
+    // lifetime, path, domain, secure, httponly
+    session_set_cookie_params(0, '/', $sessionDomain, false, true);
     session_start();
 }
 
 // Inisialisasi Fat-Free Framework
 $f3 = \Base::instance();
 $f3->set('JAR.path', '/');
+if (!empty($_SERVER['SERVER_NAME'])) {
+    $f3->set('JAR.domain', $_SERVER['SERVER_NAME']);
+}
 $f3->set('JAR.samesite', 'Lax');
 
 // Muat file konfigurasi
@@ -156,6 +148,7 @@ $f3->route('GET /order/@id/laporan-akhir/ttd', 'LaporanAkhirController->lihatTtd
 // ===== LAPORAN AKHIR (selesai) =====
 
 $f3->route('GET /dashboard', 'DashboardOptiController->index');
+$f3->route('GET /dashboard/cek-perusahaan', 'DashboardOptiController->cekPerusahaan');
 
 // ==========================================
 // ROUTE MODUL CUSTOMER / KLIEN (tb_customer)
@@ -504,6 +497,63 @@ $f3->route('POST /order/@id/klaim-surat-keluar', 'SuratPenawaranController->klai
 $f3->route('POST /surat-penawaran/@id/batal-klaim-surat-keluar', 'SuratPenawaranController->batalKlaimSuratKeluar');
 $f3->route('POST /order/@id/batal-klaim-surat-keluar', 'SuratPenawaranController->batalKlaimSuratKeluar');
 $f3->route('GET /arsip-surat-keluar/@id/preview', 'SuratPenawaranController->previewSuratKeluar');
+
+// Route publik (tanpa login) untuk akses PDF Surat Penawaran dari link WhatsApp klien
+$f3->route('GET /view/surat-penawaran/@file', function () use ($f3) {
+    $filename = basename((string) $f3->get('PARAMS.file')); // cegah path traversal
+    if ($filename === '' || $filename === '.' || $filename === '..') {
+        header('HTTP/1.1 404 Not Found');
+        echo 'File tidak ditemukan.';
+        exit;
+    }
+
+    $ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+    $mimeMap = [
+        'pdf'  => 'application/pdf',
+        'jpg'  => 'image/jpeg',
+        'jpeg' => 'image/jpeg',
+        'png'  => 'image/png',
+        'webp' => 'image/webp',
+    ];
+    if (!isset($mimeMap[$ext])) {
+        header('HTTP/1.1 403 Forbidden');
+        echo 'Format file tidak diizinkan.';
+        exit;
+    }
+
+    // Prioritas 1: arsip surat keluar sekretariat (../teruploadDocs/suratkeluar/)
+    // Fallback: folder penyimpanan lokal SILOPTI (uji coba / upload langsung)
+    $kandidatFolder = [
+        __DIR__ . '/../teruploadDocs/suratkeluar/',
+        __DIR__ . '/storage/kesanggupan_bayar/',
+        __DIR__ . '/uploads/penawaran/',
+    ];
+
+    $filepath = null;
+    foreach ($kandidatFolder as $folder) {
+        $candidate = $folder . $filename;
+        if (is_file($candidate)) {
+            $filepath = $candidate;
+            break;
+        }
+    }
+
+    if ($filepath !== null && is_file($filepath)) {
+        header('Content-Type: ' . $mimeMap[$ext]);
+        header('Content-Disposition: inline; filename="' . str_replace('"', '', $filename) . '"');
+        header('X-Content-Type-Options: nosniff');
+        header('Content-Length: ' . filesize($filepath));
+        while (ob_get_level()) {
+            ob_end_clean();
+        }
+        readfile($filepath);
+        exit;
+    }
+
+    header('HTTP/1.1 404 Not Found');
+    echo 'File tidak ditemukan.';
+    exit;
+});
 
 $f3->route('GET /surat/@id', 'OrderController->showSurat');
 $f3->route('GET /surat/@id/fragment', 'OrderController->showSuratFragment');
