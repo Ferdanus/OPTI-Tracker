@@ -17,8 +17,13 @@ db_sekretariat_table=tb_arsipsurat
 db_sekretariat_table_keluar=tb_surat_keluar
 
 ; Konfigurasi WhatsApp API Gateway (WANotif)
+wa_provider=wanotif
 wa_gateway_url=https://api.wanotif.id/v1/send
 wa_api_key=ISI_API_KEY_WANOTIF_ANDA
+wa_test_redirect_phone=
+wa_auto_send_notif=1
+wa_portal_url=https://sippisan-bbs.kemenperin.go.id/login
+app_public_url=https://sippisan-bbs.kemenperin.go.id/silopti
 
 ; Konfigurasi Web Push Notification (VAPID, RFC 8292)
 vapid_public_key=ISI_VAPID_PUBLIC_KEY

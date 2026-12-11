@@ -10,7 +10,7 @@
     <div class="d-flex align-items-center" style="gap: 10px;">
         <i class="bi bi-shield-check text-primary fs-5 me-3" style="line-height: 1; margin-right: 14px !important;"></i>
         <h6 class="fw-bold text-dark m-0 font-display" style="font-size: 0.95rem; letter-spacing: -0.01em;">
-            Kesiapan Sumber Daya Laboratorium (4 Pilar)
+            Tinjauan Permintaan / Kontrak
         </h6>
     </div>
     <div>
@@ -174,7 +174,7 @@
 <div id="{{ @prefix }}alertPilarKendala" class="alert alert-warning border border-warning-subtle py-2 px-3 mb-0 rounded-2 small shadow-none" style="display: none;">
     <div class="d-flex align-items-center">
         <i class="bi bi-exclamation-triangle-fill text-warning me-2 fs-6"></i>
-        <span><strong>Perhatian:</strong> Kriteria yang tidak tercentang menandakan adanya kendala teknis. Keputusan <em>"Dapat Dilaksanakan"</em> hanya dapat dipilih jika seluruh 4 pilar di atas telah dicentang siap.</span>
+        <span><strong>Perhatian:</strong> Kriteria yang tidak tercentang menandakan adanya kendala teknis. Keputusan <em>"Dapat Dilaksanakan"</em> hanya dapat dipilih jika seluruh kriteria tinjauan di atas telah dicentang siap.</span>
     </div>
 </div>
 
@@ -199,7 +199,7 @@
                 </div>
                 <div class="card-text-wrap flex-grow-1">
                     <div class="card-title">Dapat Dilaksanakan</div>
-                    <div class="card-subtitle small" id="{{ @prefix }}sub_card_layak">Sanggup dikerjakan &bull; Syarat 4 pilar terpenuhi</div>
+                    <div class="card-subtitle small" id="{{ @prefix }}sub_card_layak">Sanggup dikerjakan &bull; Syarat tinjauan terpenuhi</div>
                 </div>
             </label>
         </div>
@@ -225,10 +225,10 @@
         <div class="row g-3">
             <div class="col-12 col-md-6">
                 <label class="form-label small fw-bold text-dark mb-1" for="{{ @prefix }}selectPicProposal">
-                    PIC Utama <check if="{{ @order.jenis_layanan_opti == 'selulosa' }}"><span class="text-danger">*</span></check><check if="{{ @order.jenis_layanan_opti != 'selulosa' }}"><span class="text-muted fw-normal">(Opsional)</span></check>
+                    PIC Proposal <check if="{{ @order.jenis_layanan_opti == 'selulosa' || @order.jenis_layanan_opti == 'lingkungan' }}"><span class="text-danger">*</span></check><check if="{{ @order.jenis_layanan_opti != 'selulosa' && @order.jenis_layanan_opti != 'lingkungan' }}"><span class="text-muted fw-normal">(Opsional)</span></check>
                 </label>
                 <select name="pic_proposal_id" class="form-select form-select-sm border-primary" id="{{ @prefix }}selectPicProposal" onchange="updateTetapkanButtonState('{{ @prefix }}')" {{ !@can_edit_kaji ? 'disabled' : '' }} {{ (@order.jenis_layanan_opti == 'selulosa' || @order.jenis_layanan_opti == 'lingkungan') ? 'required' : '' }}>
-                    <option value="">Pilih PIC</option>
+                    <option value="">Pilih PIC Proposal</option>
                     <repeat group="{{ @daftar_pic ?: [] }}" value="{{ @p }}">
                         <option value="{{ @p.id_user }}" {{ (@order.pic_proposal_id == @p.id_user) ? 'selected' : '' }}>
                             {{ @p.nama_user }} ({{ @p.role_label ?: @p.role_opti }} - Divisi {{ ucfirst(@p.spesialisasi ?: @p.role_opti) }})
@@ -236,15 +236,15 @@
                     </repeat>
                 </select>
                 <div class="invalid-feedback small" id="{{ @prefix }}feedbackPicProposal" style="display: none;">
-                    Penunjukan PIC Utama wajib dipilih.
+                    Penunjukan PIC Proposal wajib dipilih.
                 </div>
             </div>
             <div class="col-12 col-md-6">
                 <label class="form-label small fw-bold text-dark mb-1" for="{{ @prefix }}selectPicProposalCadangan">
-                    Wakil PIC / Sekretaris <span class="text-muted fw-normal">(Opsional)</span>
+                    Wakil PIC Proposal / Sekretaris <span class="text-muted fw-normal">(Opsional)</span>
                 </label>
                 <select name="pic_proposal_cadangan_id" class="form-select form-select-sm" id="{{ @prefix }}selectPicProposalCadangan" onchange="updateTetapkanButtonState('{{ @prefix }}')" {{ !@can_edit_kaji ? 'disabled' : '' }}>
-                    <option value="">Pilih PIC</option>
+                    <option value="">Pilih Wakil PIC Proposal</option>
                     <repeat group="{{ @daftar_pic ?: [] }}" value="{{ @p }}">
                         <option value="{{ @p.id_user }}" {{ (@order.pic_proposal_cadangan_id == @p.id_user) ? 'selected' : '' }}>
                             {{ @p.nama_user }} ({{ @p.role_label ?: @p.role_opti }} - Divisi {{ ucfirst(@p.spesialisasi ?: @p.role_opti) }})
@@ -252,7 +252,7 @@
                     </repeat>
                 </select>
                 <div class="invalid-feedback small" id="{{ @prefix }}feedbackPicProposalCadangan" style="display: none;">
-                    Wakil PIC / Sekretaris tidak boleh sama dengan PIC Utama.
+                    Wakil PIC Proposal / Sekretaris tidak boleh sama dengan PIC Proposal.
                 </div>
             </div>
         </div>

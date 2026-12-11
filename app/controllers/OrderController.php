@@ -355,9 +355,17 @@ class OrderController extends Controller {
         $tanggalMasuk     = !empty($post['tanggal_masuk']) ? date('Y-m-d', strtotime($post['tanggal_masuk'])) : date('Y-m-d');
         $jenisLayananOpti = trim($post['jenis_layanan_opti'] ?? 'belum_ditentukan');
         $deskripsi        = trim($post['deskripsi'] ?? '');
+        $picKlien         = trim((string)($post['pic_klien'] ?? ''));
+        $teleponPicKlien  = trim((string)($post['telepon_pic_klien'] ?? ''));
 
         if ($idCustomer <= 0) {
             $this->setFlashError('Silakan pilih instansi pelanggan resmi dari master data terlebih dahulu.');
+            $f3->reroute('/order');
+            return;
+        }
+
+        if ($picKlien === '' || $teleponPicKlien === '') {
+            $this->setFlashError('Nama dan No. HP / WA PIC Permohonan wajib diisi.');
             $f3->reroute('/order');
             return;
         }
@@ -414,6 +422,8 @@ class OrderController extends Controller {
                 'judul_kegiatan'        => $judulKegiatan,
                 'jenis_layanan_opti'    => $jenisLayananOpti,
                 'deskripsi'             => $deskripsi,
+                'pic_klien'             => $picKlien,
+                'telepon_pic_klien'     => $teleponPicKlien,
                 'file_bukti_permohonan' => $fileBuktiPath,
                 'diklaim_oleh'          => $userId
             ]);
@@ -909,13 +919,13 @@ class OrderController extends Controller {
         $proposalLockMessage = '';
         if ($isTimKerjaNonPic) {
             $canEditProposal = false;
-            $namaPicUtama = !empty($order['pic_proposal_nama']) ? $order['pic_proposal_nama'] : 'PIC Peneliti yang ditunjuk';
+            $namaPicUtama = !empty($order['pic_proposal_nama']) ? $order['pic_proposal_nama'] : 'PIC Proposal yang ditunjuk';
             $namaPicCadangan = !empty($order['pic_proposal_cadangan_nama']) ? ' & ' . $order['pic_proposal_cadangan_nama'] . ' (Cadangan)' : '';
             $namaPic = $namaPicUtama . $namaPicCadangan;
             $proposalLockMessage = "Penyusunan proposal ini ditugaskan khusus kepada {$namaPic}. Akun Anda bukan PIC yang ditugaskan untuk order ini (Mode Lihat Saja).";
         } elseif ($this->isTimMitra() && !$isSuperadmin) {
             $canEditProposal = false;
-            $proposalLockMessage = "Mode Pratinjau (Read-Only): Penyusunan dan pengelolaan proposal teknis merupakan tugas PIC Peneliti / Tim Kerja.";
+            $proposalLockMessage = "Mode Pratinjau (Read-Only): Penyusunan dan pengelolaan proposal teknis merupakan tugas PIC Proposal / Tim Kerja.";
         } elseif (!$canEditProposalRole) {
             $canEditProposal = false;
             $proposalLockMessage = "Anda tidak memiliki hak akses untuk mengubah dokumen proposal ini.";
@@ -938,7 +948,7 @@ class OrderController extends Controller {
         // Kunci input proposal jika PIC Proposal belum dipilih / ditetapkan (berlaku untuk OPTI Selulosa & Lingkungan)
         if (in_array($order['jenis_layanan_opti'] ?? '', ['selulosa', 'lingkungan'], true) && empty($order['pic_proposal_id']) && !$proposalDisetujui && !$canKoreksi) {
             $canEditProposal = false;
-            $proposalLockMessage = "PIC Peneliti / Penyusun Proposal belum ditentukan. Silakan tetapkan PIC Proposal terlebih dahulu agar pengisian proposal dapat dilakukan.";
+            $proposalLockMessage = "PIC Proposal / Penyusun Proposal belum ditentukan. Silakan tetapkan PIC Proposal terlebih dahulu agar pengisian proposal dapat dilakukan.";
         }
 
         // Parse durasi kegiatan / SPM layanan secara dinamis dan akurat (Proposal Teknis terpadu untuk Selulosa & Lingkungan)
@@ -1048,7 +1058,18 @@ class OrderController extends Controller {
         $f3->set('durasi_satuan', $durasiSatuan);
         $f3->set('durasi_nilai', $durasiNilai);
         $f3->set('durasi_satuan', $durasiSatuan);
+        $durasiSatuanProposal = 'Hari Kerja';
+        if (!empty($proposal['durasi_kegiatan'])) {
+            if (stripos($proposal['durasi_kegiatan'], 'tahun') !== false) {
+                $durasiSatuanProposal = 'Tahun';
+            } elseif (stripos($proposal['durasi_kegiatan'], 'bulan') !== false) {
+                $durasiSatuanProposal = 'Bulan';
+            }
+        } elseif (!empty($order['spm_durasi_satuan']) && in_array($order['spm_durasi_satuan'], ['Hari Kerja', 'Bulan', 'Tahun'], true)) {
+            $durasiSatuanProposal = $order['spm_durasi_satuan'];
+        }
         $f3->set('durasi_hari', $durasiHari);
+        $f3->set('durasi_satuan', $durasiSatuanProposal);
         $f3->set('spm_layanan_val', "{$durasiNilai} {$durasiSatuan}");
         $f3->set('spm_layanan_val', "{$durasiNilai} {$durasiSatuan}");
         $f3->set('proposal_lock_message', $proposalLockMessage);
@@ -1320,16 +1341,13 @@ class OrderController extends Controller {
         $f3->set('proposal_file', $proposalFile);
         $f3->set('proposal_file_exists', $proposalFileExists);
 
+        $tabelRincianJsonExisting = !empty($spExisting['tabel_rincian_json']) ? (string)$spExisting['tabel_rincian_json'] : '[]';
+        $tabelRincianParsed = json_decode($tabelRincianJsonExisting, true);
         $sumberLampiranDefault = 'proposal';
-        if (!empty($lampiranUserExisting)) {
-            if ($proposalFileExists && ($lampiranUserExisting === $proposalFile || basename($lampiranUserExisting) === basename($proposalFile))) {
-                $sumberLampiranDefault = 'proposal';
-            } else {
-                $sumberLampiranDefault = 'upload';
-            }
-        } elseif (!empty($spExisting) && !empty($spExisting['id']) && !$isRevisiBaru) {
-            $sumberLampiranDefault = 'tanpa';
+        if (is_array($tabelRincianParsed) && !empty($tabelRincianParsed) && empty($lampiranUserExisting)) {
+            $sumberLampiranDefault = 'rincian_biaya';
         }
+        $f3->set('tabel_rincian_json_existing', $tabelRincianJsonExisting);
         $f3->set('sumber_lampiran_default', $sumberLampiranDefault);
         $f3->set('default_ruang_lingkup', '');
 
@@ -1457,11 +1475,12 @@ class OrderController extends Controller {
         );
 
         // Indikator 3 Prasyarat Aktivasi SPM (Pembayaran, Data Sampel, Status PKS) untuk verifikasi Ketua Tim
-        $tglSampelInfo = !empty($order['tanggal_spm_mulai'])
-            ? $order['tanggal_spm_mulai']
+        // Tanggal Data Sampel mempertahankan tanggal pencatatan pertama (first-time only)
+        $tglSampelInfo = (!empty($order['tanggal_spm_draft']) && strpos((string)$order['tanggal_spm_draft'], '0000') !== 0)
+            ? $order['tanggal_spm_draft']
             : (!empty($order['tanggal_terima_sampel'])
                 ? $order['tanggal_terima_sampel']
-                : (!empty($order['tanggal_spm_draft']) ? $order['tanggal_spm_draft'] : ''));
+                : (!empty($order['tanggal_spm_mulai']) ? $order['tanggal_spm_mulai'] : ''));
         $isSampelTercatat = !empty($tglSampelInfo)
             || !empty(trim((string)($order['catatan_trigger_spm'] ?? '')))
             || !empty($order['file_bukti_sampel']);
@@ -1471,20 +1490,99 @@ class OrderController extends Controller {
         $isPksAda = ($pksNomorInfo !== '')
             || !empty($kontrakPks['id'])
             || (!empty($poKegiatan['kontrak_status']) && $poKegiatan['kontrak_status'] === 'selesai');
+        $fmtTglIndo = function ($raw) {
+            $raw = trim((string)$raw);
+            if ($raw === '' || strpos($raw, '0000') === 0) return '';
+            $ts = strtotime($raw);
+            if (!$ts) return '';
+            $bln = ['', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+            return date('j', $ts) . ' ' . $bln[(int)date('n', $ts)] . ' ' . date('Y', $ts);
+        };
+
+        // Pastikan kolom pengunci tanggal first-time only untuk 3 prasyarat SPM tersedia
+        $isValidDate = function ($v) {
+            $s = trim((string)$v);
+            return ($s !== '' && strpos($s, '0000') !== 0 && strtotime($s) !== false);
+        };
+        try {
+            $cekCols = $this->db->exec("SHOW COLUMNS FROM order_layanan WHERE Field IN ('tgl_prasyarat_bayar', 'tgl_prasyarat_pks')");
+            $existingCols = array_column($cekCols ?: [], 'Field');
+            if (!in_array('tgl_prasyarat_bayar', $existingCols, true)) {
+                $this->db->exec("ALTER TABLE order_layanan ADD COLUMN tgl_prasyarat_bayar DATE NULL AFTER tanggal_spm_draft");
+            }
+            if (!in_array('tgl_prasyarat_pks', $existingCols, true)) {
+                $this->db->exec("ALTER TABLE order_layanan ADD COLUMN tgl_prasyarat_pks DATE NULL AFTER tgl_prasyarat_bayar");
+            }
+        } catch (\Throwable $eColPrasyarat) {}
+
+        // 1. Tanggal Pembayaran (first-time only, dikunci sekali saat pertama kali terverifikasi)
+        $tglBayarRaw = trim((string)($order['tgl_prasyarat_bayar'] ?? ''));
+        if ($bayarTuntas && !$isValidDate($tglBayarRaw)) {
+            try {
+                $rBayar = $this->db->exec(
+                    "SELECT MIN(COALESCE(NULLIF(tanggal_pengesahan, '0000-00-00'), NULLIF(tanggal_bayar, '0000-00-00'), DATE(created_at))) AS tgl
+                     FROM opti_pembayaran
+                     WHERE order_id = ? AND status_verifikasi = 'terverifikasi'",
+                    [1 => (int)$id]
+                );
+                $tglBayarRaw = trim((string)($rBayar[0]['tgl'] ?? ''));
+                if (!$isValidDate($tglBayarRaw)) {
+                    $tglBayarRaw = date('Y-m-d');
+                }
+                $this->db->exec(
+                    "UPDATE order_layanan SET tgl_prasyarat_bayar = ? WHERE id = ? AND (tgl_prasyarat_bayar IS NULL OR tgl_prasyarat_bayar = '0000-00-00')",
+                    [1 => date('Y-m-d', strtotime($tglBayarRaw)), 2 => (int)$id]
+                );
+            } catch (\Throwable $e) {
+                $tglBayarRaw = '';
+            }
+        }
+
+        // 2. Tanggal Data Sampel (first-time only, dikunci di tanggal_spm_draft jika belum terisi)
+        if ($isSampelTercatat && !$isValidDate($order['tanggal_spm_draft'] ?? '') && $isValidDate($tglSampelInfo)) {
+            try {
+                $this->db->exec(
+                    "UPDATE order_layanan SET tanggal_spm_draft = ? WHERE id = ? AND (tanggal_spm_draft IS NULL OR tanggal_spm_draft = '0000-00-00')",
+                    [1 => date('Y-m-d', strtotime($tglSampelInfo)), 2 => (int)$id]
+                );
+            } catch (\Throwable $e) {}
+        }
+
+        // 3. Tanggal Status PKS (first-time only, dikunci sekali saat PKS pertama kali tercatat)
+        $tglPksRaw = trim((string)($order['tgl_prasyarat_pks'] ?? ''));
+        if ($isPksAda && !$isValidDate($tglPksRaw)) {
+            $tglPksRaw = !empty($kontrakPks['tanggal_pks'])
+                ? trim((string)$kontrakPks['tanggal_pks'])
+                : (!empty($poKegiatan['kontrak_dibuat_at'])
+                    ? trim((string)$poKegiatan['kontrak_dibuat_at'])
+                    : (!empty($kontrakPks['created_at']) ? trim((string)$kontrakPks['created_at']) : date('Y-m-d')));
+            if ($isValidDate($tglPksRaw)) {
+                try {
+                    $this->db->exec(
+                        "UPDATE order_layanan SET tgl_prasyarat_pks = ? WHERE id = ? AND (tgl_prasyarat_pks IS NULL OR tgl_prasyarat_pks = '0000-00-00')",
+                        [1 => date('Y-m-d', strtotime($tglPksRaw)), 2 => (int)$id]
+                    );
+                } catch (\Throwable $e) {}
+            }
+        }
+
         $f3->set('spm_prasyarat', [
-            'pembayaran_ok'    => (bool)$bayarTuntas,
-            'pembayaran_label' => $bayarTuntas
+            'pembayaran_ok'      => (bool)$bayarTuntas,
+            'pembayaran_label'   => $bayarTuntas
                 ? ($bayarStatus === 'lunas' ? 'Lunas Terverifikasi' : 'SKB / Termin Terverifikasi')
                 : 'Belum Terverifikasi',
-            'sampel_ok'        => $isSampelTercatat,
-            'sampel_label'     => $isSampelTercatat
-                ? ($isSpmDone ? 'Sudah Aktif' : ('Tercatat' . (!empty($tglSampelInfo) ? ' (' . date('d M Y', strtotime($tglSampelInfo)) . ')' : '')))
+            'pembayaran_tanggal' => $bayarTuntas ? $fmtTglIndo($tglBayarRaw) : '',
+            'sampel_ok'          => $isSampelTercatat,
+            'sampel_label'       => $isSampelTercatat
+                ? ($isSpmDone ? 'SPM Aktif' : 'Sampel Diterima')
                 : 'Belum Dicatat',
-            'pks_ok'           => $isPksAda,
-            'pks_label'        => $isPksAda
+            'sampel_tanggal'     => $isSampelTercatat ? $fmtTglIndo($tglSampelInfo) : '',
+            'pks_ok'             => $isPksAda,
+            'pks_label'          => $isPksAda
                 ? ($pksNomorInfo !== '' ? ('PKS ' . $pksNomorInfo) : 'PKS Tersedia')
                 : 'Belum Selesai',
-            'all_ok'           => ((bool)$bayarTuntas && $isSampelTercatat && $isPksAda),
+            'pks_tanggal'        => $isPksAda ? $fmtTglIndo($tglPksRaw) : '',
+            'all_ok'             => ((bool)$bayarTuntas && $isSampelTercatat && $isPksAda),
         ]);
 
         // PO terbuka kalau pembayaran LUNAS (atau SKB terverifikasi) DAN SPM aktif
@@ -1532,8 +1630,18 @@ class OrderController extends Controller {
                 $pksNoPras = !empty($pksRow['nomor_pks'])
                     ? trim((string)$pksRow['nomor_pks'])
                     : (!empty($poKegiatan['kontrak_nomor']) ? trim((string)$poKegiatan['kontrak_nomor']) : '');
+                $pksTglPras = !empty($pksRow['pks_ttd_at'])
+                    ? $pksRow['pks_ttd_at']
+                    : (!empty($pksRow['selesai_at'])
+                        ? $pksRow['selesai_at']
+                        : (!empty($pksRow['tanggal_pks'])
+                            ? $pksRow['tanggal_pks']
+                            : (!empty($poKegiatan['kontrak_dibuat_at']) ? $poKegiatan['kontrak_dibuat_at'] : '')));
                 $spmPrasyaratCur['pks_ok'] = true;
                 $spmPrasyaratCur['pks_label'] = ($pksNoPras !== '') ? ('PKS ' . $pksNoPras) : 'PKS Selesai';
+                if ($pksTglPras !== '') {
+                    $spmPrasyaratCur['pks_tanggal'] = $fmtTglIndo($pksTglPras);
+                }
                 $spmPrasyaratCur['all_ok'] = (!empty($spmPrasyaratCur['pembayaran_ok']) && !empty($spmPrasyaratCur['sampel_ok']) && !empty($spmPrasyaratCur['pks_ok']));
                 $f3->set('spm_prasyarat', $spmPrasyaratCur);
             }
@@ -1940,7 +2048,7 @@ class OrderController extends Controller {
             $divisiOptiLbl = $isLingkungan ? 'OPTI Lingkungan' : 'OPTI Selulosa';
             if (empty($order['pic_proposal_id'])) {
                 $langkahBerikutnya['judul'] = "Penetapan PIC Proposal Teknis ({$divisiOptiLbl})";
-                $langkahBerikutnya['deskripsi'] = "Kaji kelayakan permohonan telah disetujui, namun personil PIC Peneliti belum ditetapkan. Ketua Tim {$divisiOptiLbl} perlu menunjuk PIC Proposal agar dokumen proposal teknis dapat mulai disusun.";
+                $langkahBerikutnya['deskripsi'] = "Kaji kelayakan permohonan telah disetujui, namun personil PIC Proposal belum ditetapkan. Ketua Tim {$divisiOptiLbl} perlu menunjuk PIC Proposal agar dokumen proposal teknis dapat mulai disusun.";
                 $langkahBerikutnya['penanggung_jawab'] = "Ketua Tim {$divisiOptiLbl}";
                 $langkahBerikutnya['role_icon'] = 'bi-person-exclamation';
                 $langkahBerikutnya['tipe_badge'] = 'warning';
@@ -1952,8 +2060,8 @@ class OrderController extends Controller {
                 $langkahBerikutnya['target_card'] = '#pane-stage-4';
             } elseif ($isRevisi) {
                 $langkahBerikutnya['judul'] = 'Revisi Dokumen Proposal Teknis';
-                $langkahBerikutnya['deskripsi'] = "Ketua Tim {$divisiOptiLbl} meminta revisi pada dokumen proposal teknis" . (!empty($proposal['catatan_revisi']) ? (': "' . $proposal['catatan_revisi'] . '"') : '.') . ' PIC Peneliti perlu memperbarui berkas dan mengajukan kembali.';
-                $langkahBerikutnya['penanggung_jawab'] = 'PIC Peneliti (' . ($order['pic_proposal_nama'] ?? 'PIC') . ')';
+                $langkahBerikutnya['deskripsi'] = "Ketua Tim {$divisiOptiLbl} meminta revisi pada dokumen proposal teknis" . (!empty($proposal['catatan_revisi']) ? (': "' . $proposal['catatan_revisi'] . '"') : '.') . ' PIC Proposal perlu memperbarui berkas dan mengajukan kembali.';
+                $langkahBerikutnya['penanggung_jawab'] = 'PIC Proposal (' . ($order['pic_proposal_nama'] ?? 'PIC') . ')';
                 $langkahBerikutnya['role_icon'] = 'bi-arrow-repeat';
                 $langkahBerikutnya['tipe_badge'] = 'danger';
                 $langkahBerikutnya['tombol_teks'] = 'Perbaiki Proposal';
@@ -1963,8 +2071,8 @@ class OrderController extends Controller {
                 $langkahBerikutnya['target_card'] = '#cardParameterBiaya';
             } elseif (!$proposalHasFileAndCost) {
                 $langkahBerikutnya['judul'] = 'Unggah Dokumen Proposal Teknis & Estimasi Biaya';
-                $langkahBerikutnya['deskripsi'] = 'Kaji kelayakan disetujui. PIC Peneliti (' . ($order['pic_proposal_nama'] ?? 'PIC') . ') perlu mengunggah berkas proposal teknis dan mengisi data estimasi biaya kegiatan.';
-                $langkahBerikutnya['penanggung_jawab'] = 'PIC Peneliti (' . ($order['pic_proposal_nama'] ?? 'PIC') . ')';
+                $langkahBerikutnya['deskripsi'] = 'Kaji kelayakan disetujui. PIC Proposal (' . ($order['pic_proposal_nama'] ?? 'PIC') . ') perlu mengunggah berkas proposal teknis dan mengisi data estimasi biaya kegiatan.';
+                $langkahBerikutnya['penanggung_jawab'] = 'PIC Proposal (' . ($order['pic_proposal_nama'] ?? 'PIC') . ')';
                 $langkahBerikutnya['role_icon'] = 'bi-file-earmark-arrow-up-fill';
                 $langkahBerikutnya['tipe_badge'] = 'primary';
                 $langkahBerikutnya['tombol_teks'] = $isTimKerjaNonPic ? 'Lihat Ruang Proposal' : 'Buka Ruang Proposal';
@@ -2256,8 +2364,16 @@ class OrderController extends Controller {
             );
 
             // Deduplikasi: Untuk aksi pembacaan ('melihat_...' atau 'baca_tahap'), pastikan per user per tahap hanya muncul 1x (First Time Only)
+            // Serta kecualikan Superadmin dari tracking aktivitas/log akses
             $seenViewUsers = [];
+            $picPropIdLog = (int)($order['pic_proposal_id'] ?? 0);
+            $picPropCadIdLog = (int)($order['pic_proposal_cadangan_id'] ?? 0);
+            $ketupelIdLog = (int)($order['ketua_pelaksana_id'] ?? 0);
             foreach ($rawLogs as $act) {
+                $roleLowLog = strtolower(trim((string)($act['user_role'] ?? '')));
+                if ($roleLowLog === 'superadmin') {
+                    continue;
+                }
                 if (strpos($act['aksi'], 'melihat') !== false || $act['aksi'] === 'baca_tahap') {
                     $uKey = $act['user_id'] . '_' . ($act['user_nama'] ?? '') . '_' . $act['aksi'];
                     if (isset($seenViewUsers[$uKey])) {
@@ -2265,6 +2381,18 @@ class OrderController extends Controller {
                     }
                     $seenViewUsers[$uKey] = true;
                 }
+                $actUidLog = (int)($act['user_id'] ?? 0);
+                $roleDisplayLog = ucwords(str_replace('_', ' ', (string)($act['user_role'] ?: 'User')));
+                if (strpos($roleLowLog, 'tim_kerja') === 0 || $roleLowLog === 'tim_kerja') {
+                    if ($picPropIdLog > 0 && $actUidLog === $picPropIdLog) {
+                        $roleDisplayLog = 'Tim Kerja / PIC Proposal';
+                    } elseif ($picPropCadIdLog > 0 && $actUidLog === $picPropCadIdLog) {
+                        $roleDisplayLog = 'Tim Kerja / Wakil PIC Proposal';
+                    } elseif ($ketupelIdLog > 0 && $actUidLog === $ketupelIdLog) {
+                        $roleDisplayLog = 'Tim Kerja / Ketua Pelaksana';
+                    }
+                }
+                $act['user_role_label'] = $roleDisplayLog;
                 $activityLogs[] = $act;
             }
             // Tahap 9 (PKS): acuan waktu = saat PKS didisposisi ke Humas (Tim Mitra ACC), sama dengan kartu PKS
@@ -2363,7 +2491,7 @@ class OrderController extends Controller {
                 $desc = preg_replace('/Kalkulasi Biaya Pengujian Lingkungan resmi disetujui \(Approved\) oleh .*$/', 'Persetujuan estimasi biaya lingkungan (Approved)', $desc);
                 $desc = preg_replace('/Penerimaan fisik sampel dicatat tanggal ([^.]+)\. Deadline SPM dihitung resmi: ([^.]+)\. Dilakukan oleh .*$/', 'Terima sampel (Deadline SPM: $2)', $desc);
                 $desc = preg_replace('/Bukti pembayaran diunggah dan diverifikasi lunas \(Nominal: (Rp [^)]+)\) oleh .*$/', 'Verifikasi pembayaran lunas ($1)', $desc);
-                $desc = preg_replace('/ \(PIC Peneliti\)\.?$/', '', $desc);
+                $desc = preg_replace('/ \(PIC Proposal\)\.?$/', '', $desc);
                 $desc = preg_replace('/ \(Status: Draft Disimpan\)\.?/', '', $desc);
                 $act['deskripsi'] = $desc;
             }
@@ -2931,7 +3059,7 @@ class OrderController extends Controller {
                 $isSelulosaTinjauan = ($jenisOptiTinjauan === 'selulosa');
 
                 if ($hasil['keputusan'] === 'dapat_dilaksanakan') {
-                    // Notif ke PIC Peneliti / Tim Kerja (action: susun proposal atau tarif)
+                    // Notif ke PIC Proposal / Tim Kerja (action: susun proposal atau tarif)
                     if (!empty($post['pic_proposal_id'])) {
                         \NotificationService::send($this->db, [
                             'order_id'       => $id,
@@ -6169,7 +6297,7 @@ class OrderController extends Controller {
         // Strict Access Control:
         // Jika user adalah Tim Kerja (PIC), HANYA PIC yang ditugaskan yang boleh membuka proposal ini jika PIC sudah ditunjuk
         if ($isTimKerjaNonPic) {
-            $namaPicUtama = !empty($order['pic_proposal_nama']) ? $order['pic_proposal_nama'] : 'PIC Peneliti';
+            $namaPicUtama = !empty($order['pic_proposal_nama']) ? $order['pic_proposal_nama'] : 'PIC Proposal';
             $namaPicCadangan = !empty($order['pic_proposal_cadangan_nama']) ? ' / ' . $order['pic_proposal_cadangan_nama'] : '';
             $this->setFlashError("Akses Ditolak: Anda bukan PIC yang ditugaskan untuk proposal Order #{$order['nomor_order']}. Proposal ini ditugaskan khusus kepada " . $namaPicUtama . $namaPicCadangan . ".");
             $f3->reroute("/order/{$id}");
@@ -6235,11 +6363,11 @@ class OrderController extends Controller {
         $lockMessage = '';
         if ($isTimKerjaNonPic) {
             $canEdit = false;
-            $namaPic = !empty($order['pic_proposal_nama']) ? $order['pic_proposal_nama'] : 'PIC Peneliti yang ditunjuk';
+            $namaPic = !empty($order['pic_proposal_nama']) ? $order['pic_proposal_nama'] : 'PIC Proposal yang ditunjuk';
             $lockMessage = "Penyusunan proposal ini ditugaskan khusus kepada {$namaPic}. Akun Anda bukan PIC yang ditugaskan untuk order ini (Mode Lihat Saja).";
         } elseif ($this->isTimMitra() && !$isSuperadmin) {
             $canEdit = false;
-            $lockMessage = "Mode Pratinjau (Read-Only): Penyusunan dan pengelolaan proposal teknis merupakan tugas PIC Peneliti / Tim Kerja.";
+            $lockMessage = "Mode Pratinjau (Read-Only): Penyusunan dan pengelolaan proposal teknis merupakan tugas PIC Proposal / Tim Kerja.";
         } elseif (!$canEditRole) {
             $canEdit = false;
             $lockMessage = "Anda tidak memiliki hak akses untuk mengubah dokumen proposal ini.";
@@ -6262,7 +6390,7 @@ class OrderController extends Controller {
         // Kunci input proposal jika PIC Proposal belum dipilih / ditetapkan (OPTI Selulosa & Lingkungan)
         if (in_array($order['jenis_layanan_opti'] ?? '', ['selulosa', 'lingkungan'], true) && empty($order['pic_proposal_id']) && !$proposalDisetujui) {
             $canEdit = false;
-            $lockMessage = "PIC Peneliti / Penyusun Proposal belum ditentukan. Silakan tetapkan PIC Proposal terlebih dahulu agar pengisian proposal dapat dilakukan.";
+            $lockMessage = "PIC Proposal / Penyusun Proposal belum ditentukan. Silakan tetapkan PIC Proposal terlebih dahulu agar pengisian proposal dapat dilakukan.";
         }
 
         // Ambil data surat masuk jika ada
@@ -6314,7 +6442,18 @@ class OrderController extends Controller {
         $f3->set('durasi_satuan', $durasiSatuan);
         $f3->set('durasi_nilai', $durasiNilai);
         $f3->set('durasi_satuan', $durasiSatuan);
+        $durasiSatuanProposal = 'Hari Kerja';
+        if (!empty($proposal['durasi_kegiatan'])) {
+            if (stripos($proposal['durasi_kegiatan'], 'tahun') !== false) {
+                $durasiSatuanProposal = 'Tahun';
+            } elseif (stripos($proposal['durasi_kegiatan'], 'bulan') !== false) {
+                $durasiSatuanProposal = 'Bulan';
+            }
+        } elseif (!empty($order['spm_durasi_satuan']) && in_array($order['spm_durasi_satuan'], ['Hari Kerja', 'Bulan', 'Tahun'], true)) {
+            $durasiSatuanProposal = $order['spm_durasi_satuan'];
+        }
         $f3->set('durasi_hari', $durasiHari);
+        $f3->set('durasi_satuan', $durasiSatuanProposal);
         $f3->set('spm_layanan_val', "{$durasiNilai} {$durasiSatuan}");
         $f3->set('spm_layanan_val', "{$durasiNilai} {$durasiSatuan}");
         $f3->set('is_pic', $isPic);
@@ -6344,8 +6483,8 @@ class OrderController extends Controller {
         $f3->set('deskripsi_pelayanan_tampil', $ruangLingkupMitra);
 
         // Audit Waktu & Petugas: Catat waktu pertama kali ruang kerja proposal dibuka (Tahap 4 - First Time Only)
-        $currentUserNama = $_SESSION['nama_lengkap'] ?? ($_SESSION['nama_user'] ?? 'PIC Peneliti');
-        $roleLabel = ($isKetuaTim ? 'Ketua Tim OPTI' : ($isPic ? 'PIC Peneliti' : 'Tim Kerja'));
+        $currentUserNama = $_SESSION['nama_lengkap'] ?? ($_SESSION['nama_user'] ?? 'PIC Proposal');
+        $roleLabel = ($isKetuaTim ? 'Ketua Tim OPTI' : ($isPic ? 'PIC Proposal' : 'Tim Kerja'));
         StageAudit::recordDibaca($this->db, $id, 4, $userId, $currentUserNama, $roleLabel);
         try {
             $hasLogged = $this->db->exec(
@@ -6474,7 +6613,7 @@ class OrderController extends Controller {
 
         // Validasi: Jika belum ada PIC Proposal, tidak boleh simpan proposal (berlaku untuk Selulosa & Lingkungan)
         if (empty($order['pic_proposal_id'])) {
-            $this->setFlashError("Gagal: PIC Peneliti belum ditentukan. Silakan pilih dan tetapkan PIC Proposal terlebih dahulu.");
+            $this->setFlashError("Gagal: PIC Proposal belum ditentukan. Silakan pilih dan tetapkan PIC Proposal terlebih dahulu.");
             $f3->reroute($redirectUrl);
             return;
         }
@@ -6496,7 +6635,9 @@ class OrderController extends Controller {
         $ruangLingkup = trim($post['ruang_lingkup'] ?? '');
         
         $durasiHari = (isset($post['durasi_hari']) && trim($post['durasi_hari']) !== '') ? (int)$post['durasi_hari'] : ((isset($post['durasi_angka']) && trim($post['durasi_angka']) !== '') ? (int)$post['durasi_angka'] : 0);
-        $durasiKegiatan = $durasiHari > 0 ? "{$durasiHari} Hari Kerja" : "";
+        $durasiSatuanRaw = trim((string)($post['durasi_satuan'] ?? 'Hari Kerja'));
+        $durasiSatuan = in_array($durasiSatuanRaw, ['Hari Kerja', 'Bulan', 'Tahun'], true) ? $durasiSatuanRaw : 'Hari Kerja';
+        $durasiKegiatan = $durasiHari > 0 ? "{$durasiHari} {$durasiSatuan}" : "";
         // Durasi kegiatan proposal
 
 
@@ -6599,7 +6740,7 @@ class OrderController extends Controller {
         }
 
         try {
-            $userNama = $_SESSION['nama_lengkap'] ?? ($_SESSION['nama_user'] ?? ($isKetuaSelulosa ? 'Ketua Tim OPTI Selulosa' : 'PIC Peneliti'));
+            $userNama = $_SESSION['nama_lengkap'] ?? ($_SESSION['nama_user'] ?? ($isKetuaSelulosa ? 'Ketua Tim OPTI Selulosa' : 'PIC Proposal'));
 
             if ($existing) {
                 $extraSql = "";
@@ -6689,8 +6830,8 @@ class OrderController extends Controller {
             } else {
                 $statusProposalBiaya = 'draft_disimpan';
             }
-            $orderUpdateSql = "UPDATE order_layanan SET estimasi_biaya = ?, status_proposal_biaya = ?, spm_layanan = ?, durasi_hari_kerja = ?, spm_durasi_nilai = ?, spm_durasi_satuan = 'Hari Kerja'";
-            $orderUpdateParams = [1 => $estimasiBiaya, 2 => $statusProposalBiaya, 3 => $durasiKegiatan, 4 => $durasiHari, 5 => $durasiHari];   // 5 tanda tanya di SQL (satuan sudah literal 'Hari Kerja'); parameter ke-6 dulu berlebih -> HY093
+            $orderUpdateSql = "UPDATE order_layanan SET estimasi_biaya = ?, status_proposal_biaya = ?, spm_layanan = ?, durasi_hari_kerja = ?, spm_durasi_nilai = ?, spm_durasi_satuan = ?";
+            $orderUpdateParams = [1 => $estimasiBiaya, 2 => $statusProposalBiaya, 3 => $durasiKegiatan, 4 => $durasiHari, 5 => $durasiHari, 6 => $durasiSatuan];
             if (!empty($judulProposal)) {
                 $orderUpdateSql .= ", judul_kegiatan = ?";
                 $orderUpdateParams[] = $judulProposal;
@@ -6724,7 +6865,7 @@ class OrderController extends Controller {
                     'PIC Proposal'
                 );
             } else {
-                $actorLabel = $isKetuaSelulosa ? "Ketua Tim {$divisiOptiLabel}" : "PIC Peneliti";
+                $actorLabel = $isKetuaSelulosa ? "Ketua Tim {$divisiOptiLabel}" : "PIC Proposal";
                 if ($proposalDisetujui || $actionType === 'simpan_katim') {
                     $this->logActivity($id, 'proposal', 'simpan_proposal', "{$actorLabel} memperbarui data proposal teknis (Status: Disetujui)");
                 } else {
@@ -6860,7 +7001,7 @@ class OrderController extends Controller {
         }
 
         if (empty($order['pic_proposal_id'])) {
-            $this->setFlashError("Gagal: PIC Peneliti belum ditentukan. Ketua Tim {$divisiOptiLabel} wajib menunjuk PIC Proposal terlebih dahulu.");
+            $this->setFlashError("Gagal: PIC Proposal belum ditentukan. Ketua Tim {$divisiOptiLabel} wajib menunjuk PIC Proposal terlebih dahulu.");
             $f3->reroute($redirectUrl);
             return;
         }
@@ -7002,9 +7143,9 @@ class OrderController extends Controller {
             return;
         }
 
-        // Tim Mitra & role lain tidak boleh mengajukan proposal (hanya PIC Peneliti / Ketua Tim divisi / Superadmin)
+        // Tim Mitra & role lain tidak boleh mengajukan proposal (hanya PIC Proposal / Ketua Tim divisi / Superadmin)
         if ($this->isTimMitra() && !$this->isSuperadmin()) {
-            $this->setFlashError("Akses Ditolak: Pengajuan proposal ke Ketua Tim hanya dapat dilakukan oleh PIC Peneliti.");
+            $this->setFlashError("Akses Ditolak: Pengajuan proposal ke Ketua Tim hanya dapat dilakukan oleh PIC Proposal.");
             $f3->reroute($redirectUrl);
             return;
         }
@@ -7017,7 +7158,7 @@ class OrderController extends Controller {
         $efektifLayananTimKerja = ($userDivisi !== '') ? $userDivisi : strtolower(trim((string)$this->getUserLayanan()));
         $isTimKerjaLayanan = ($this->isTimKerja() && ($efektifLayananTimKerja === strtolower((string)($order['jenis_layanan_opti'] ?? '')) || $efektifLayananTimKerja === 'semua'));
         if ($this->isTimKerja() && $hasPicAssigned && !$isPicCheck && !$this->isSuperadmin()) {
-            $this->setFlashError("Akses Ditolak: Pengajuan proposal ke Ketua Tim hanya dapat dilakukan oleh PIC Peneliti yang ditugaskan.");
+            $this->setFlashError("Akses Ditolak: Pengajuan proposal ke Ketua Tim hanya dapat dilakukan oleh PIC Proposal yang ditugaskan.");
             $f3->reroute($redirectUrl);
             return;
         }
@@ -7062,7 +7203,7 @@ class OrderController extends Controller {
 
         try {
             $userId = (int)$this->getUserId();
-            $userNama = $_SESSION['nama_lengkap'] ?? ($_SESSION['nama_user'] ?? 'PIC Peneliti');
+            $userNama = $_SESSION['nama_lengkap'] ?? ($_SESSION['nama_user'] ?? 'PIC Proposal');
 
             $this->db->exec(
                 "UPDATE opti_proposal_riset SET status_proposal = 'diajukan', catatan_revisi = NULL, diajukan_at = NOW(), diajukan_oleh = ?, updated_at = NOW(), updated_by = ? WHERE order_id = ?",
@@ -7075,10 +7216,15 @@ class OrderController extends Controller {
                 $syncParams[] = (float)$proposal['estimasi_total_biaya'];
             }
             if ($durasiKirim > 0) {
-                $syncSql .= ", spm_layanan = ?, durasi_hari_kerja = ?, spm_durasi_nilai = ?, spm_durasi_satuan = 'Hari Kerja'";
+                $durasiTextKirim = (string)($proposal['durasi_kegiatan'] ?? '');
+                $durasiSatuanKirim = (stripos($durasiTextKirim, 'tahun') !== false)
+                    ? 'Tahun'
+                    : ((stripos($durasiTextKirim, 'bulan') !== false) ? 'Bulan' : (!empty($order['spm_durasi_satuan']) ? $order['spm_durasi_satuan'] : 'Hari Kerja'));
+                $syncSql .= ", spm_layanan = ?, durasi_hari_kerja = ?, spm_durasi_nilai = ?, spm_durasi_satuan = ?";
                 $syncParams[] = $proposal['durasi_kegiatan'];
                 $syncParams[] = $durasiKirim;
                 $syncParams[] = $durasiKirim;
+                $syncParams[] = $durasiSatuanKirim;
             }
             if (!empty($proposal['judul_proposal'])) {
                 $syncSql .= ", judul_kegiatan = ?";
@@ -7394,10 +7540,16 @@ class OrderController extends Controller {
             $triggerTipe = 'sampel_diterima';
         }
 
-        $tanggalMulai = !empty($post['tanggal_spm_mulai']) ? $post['tanggal_spm_mulai'] : (!empty($post['tanggal_terima_sampel']) ? $post['tanggal_terima_sampel'] : date('Y-m-d'));
-        $catatanTrigger = isset($post['catatan_trigger_spm']) ? rtrim($post['catatan_trigger_spm']) : '';
         $actionBtn = trim($post['action_btn'] ?? '');
         $isDraft = ($actionBtn === 'save_draft') || !empty($post['is_draft']);
+        // Integritas Tanggal SLA/SPM: saat aktivasi resmi (non-draf), tanggal mulai SPM dicatat otomatis by system
+        // (hanya Superadmin yang dapat melakukan koreksi tanggal manual untuk keperluan audit).
+        if (!$isDraft && !$this->isSuperadmin()) {
+            $tanggalMulai = date('Y-m-d');
+        } else {
+            $tanggalMulai = !empty($post['tanggal_spm_mulai']) ? $post['tanggal_spm_mulai'] : (!empty($post['tanggal_terima_sampel']) ? $post['tanggal_terima_sampel'] : date('Y-m-d'));
+        }
+        $catatanTrigger = isset($post['catatan_trigger_spm']) ? rtrim($post['catatan_trigger_spm']) : '';
 
         try {
             $orderModel = new OrderLayanan($this->db);
@@ -7463,7 +7615,7 @@ class OrderController extends Controller {
                     || !empty(trim((string)($order['catatan_trigger_spm'] ?? '')))
                     || !empty($order['file_bukti_sampel']);
                 if (!$isSampelRecorded) {
-                    $missingPillars[] = '2. Data Sampel (wajib dicatat / Simpan Draf terlebih dahulu)';
+                    $missingPillars[] = '2. Data Sampel (wajib klik Simpan Data Sampel terlebih dahulu)';
                 }
                 $isPksDoneCheck = false;
                 try {
@@ -7566,10 +7718,18 @@ class OrderController extends Controller {
                     }
                 } catch (\Throwable $eColDraftSpm) {}
 
-                // Simpan draf tanggal, catatan & trigger tanpa memicu aktivasi resmi SPM
-                $tglDraftSimpan = (!empty($post['tanggal_spm_mulai']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', trim((string)$post['tanggal_spm_mulai'])))
-                    ? trim((string)$post['tanggal_spm_mulai'])
-                    : null;
+                // Tanggal Data Sampel & WA ke Humas bersifat first-time only (tidak menimpa tanggal pertama dan tidak spam saat diperbarui)
+                $existingTglDraft = trim((string)($order['tanggal_spm_draft'] ?? ''));
+                $isFirstTimeSampel = ($existingTglDraft === '' || strpos($existingTglDraft, '0000') === 0);
+
+                if ($isFirstTimeSampel) {
+                    $tglDraftSimpan = (!empty($post['tanggal_spm_mulai']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', trim((string)$post['tanggal_spm_mulai'])))
+                        ? trim((string)$post['tanggal_spm_mulai'])
+                        : date('Y-m-d');
+                } else {
+                    $tglDraftSimpan = $existingTglDraft;
+                }
+
                 if ($fileBuktiSampel !== null) {
                     $this->db->exec(
                         "UPDATE order_layanan SET spm_trigger_tipe = ?, catatan_trigger_spm = ?, file_bukti_sampel = ?, tanggal_spm_draft = ? WHERE id = ?",
@@ -7581,50 +7741,50 @@ class OrderController extends Controller {
                         [1 => $triggerTipe, 2 => (!empty($catatanTrigger) ? $catatanTrigger : null), 3 => $tglDraftSimpan, 4 => $id]
                     );
                 }
-                $this->logActivity($id, 'sampel', 'draft_spm', "Mencatat draf data penerimaan sampel / titik awal SPM ({$labelTrigger})");
-                if (!$isKetuaTimDivisi && !$isSuperadmin) {
+                $this->logActivity($id, 'sampel', 'draft_spm', ($isFirstTimeSampel ? 'Mencatat' : 'Memperbarui') . " data penerimaan sampel / titik awal SPM ({$labelTrigger})");
+                $ordLblDraft = \NotificationService::formatOrderLabel($order, $id);
+                $ptDraft = !empty($order['nama_perusahaan']) ? $order['nama_perusahaan'] : 'Klien';
+                $namaPencatat = $_SESSION['nama_lengkap'] ?? ($_SESSION['nama_user'] ?? 'PIC Teknis');
+                $tglSampelNotif = ($tglDraftSimpan && strtotime($tglDraftSimpan)) ? date('d/m/Y', strtotime($tglDraftSimpan)) : date('d/m/Y');
+
+                if ($isFirstTimeSampel) {
+                    if (!$isKetuaTimDivisi && !$isSuperadmin) {
+                        try {
+                            \NotificationService::send($this->db, [
+                                'order_id'        => $id,
+                                'target_role'     => 'ketua_tim',
+                                'target_layanan'  => $order['jenis_layanan_opti'] ?? 'semua',
+                                'judul'           => 'Data Sampel Tercatat — Siap Aktivasi SPM',
+                                'pesan'           => "{$namaPencatat} telah mencatat data sampel untuk order {$ordLblDraft} ({$ptDraft}) pada tanggal {$tglSampelNotif}. Silakan verifikasi dan klik Aktifkan SPM.",
+                                'tipe'            => 'info',
+                                'icon'            => 'bi-box-seam',
+                                'link_url'        => "/order/{$id}#pane-stage-7",
+                                'created_by'      => $curUserId > 0 ? $curUserId : null,
+                                'created_by_name' => $namaPencatat
+                            ]);
+                        } catch (\Throwable $eNotifDraft) {}
+                        $msgDraftSpm = "Data penerimaan sampel berhasil disimpan! Notifikasi telah dikirim ke Ketua Tim OPTI dan Humas.";
+                    } else {
+                        $msgDraftSpm = "Data penerimaan sampel berhasil disimpan! Tanggal sampel tercatat dan notifikasi telah dikirim ke Humas.";
+                    }
+
+                    // Kabari Humas (Bu Yani) via Notifikasi & WhatsApp — first-time only saat sampel pertama kali dicatat
                     try {
-                        $ordLblDraft = \NotificationService::formatOrderLabel($order, $id);
-                        $ptDraft = !empty($order['nama_perusahaan']) ? $order['nama_perusahaan'] : 'Klien';
-                        $namaPencatat = $_SESSION['nama_lengkap'] ?? ($_SESSION['nama_user'] ?? 'PIC Teknis');
                         \NotificationService::send($this->db, [
                             'order_id'        => $id,
-                            'target_role'     => 'ketua_tim',
-                            'target_layanan'  => $order['jenis_layanan_opti'] ?? 'semua',
-                            'judul'           => 'Data Sampel Tercatat — Siap Aktivasi SPM',
-                            'pesan'           => "{$namaPencatat} telah mencatat data sampel untuk order {$ordLblDraft} ({$ptDraft}). Silakan verifikasi dan klik Aktifkan SPM.",
+                            'target_role'     => 'humas',
+                            'target_layanan'  => 'semua',
+                            'judul'           => 'Sampel Diterima',
+                            'pesan'           => "Data penerimaan sampel ({$labelTrigger}) untuk order {$ordLblDraft} ({$ptDraft}) telah dicatat pada tanggal {$tglSampelNotif}.",
                             'tipe'            => 'info',
                             'icon'            => 'bi-box-seam',
                             'link_url'        => "/order/{$id}#pane-stage-7",
                             'created_by'      => $curUserId > 0 ? $curUserId : null,
                             'created_by_name' => $namaPencatat
                         ]);
-                    } catch (\Throwable $eNotifDraft) {}
-                    // Jika pembayaran sudah tuntas namun PKS belum selesai, kirim pengingat otomatis ke Humas agar SPM tidak tertahan
-                    $isPksSelesaiDraft = false;
-                    try {
-                        $cekPksD = $this->db->exec("SELECT id FROM pks_kontrak WHERE order_id = ? AND status = 'selesai' LIMIT 1", [1 => $id]);
-                        $isPksSelesaiDraft = !empty($cekPksD);
-                    } catch (\Throwable $ePksD) {}
-                    if (!$isPksSelesaiDraft && !empty($syaratSpm['ok'])) {
-                        try {
-                            \NotificationService::send($this->db, [
-                                'order_id'        => $id,
-                                'target_role'     => 'humas',
-                                'target_layanan'  => 'semua',
-                                'judul'           => 'Pembayaran & Sampel Siap — Menunggu PKS',
-                                'pesan'           => "Pembayaran dan data sampel order {$ordLblDraft} ({$ptDraft}) sudah siap. Mohon selesaikan PKS agar SPM dapat diaktifkan.",
-                                'tipe'            => 'warning',
-                                'icon'            => 'bi-signpost-split',
-                                'link_url'        => "/order/{$id}#pane-stage-10",
-                                'created_by'      => $curUserId > 0 ? $curUserId : null,
-                                'created_by_name' => $namaPencatat
-                            ]);
-                        } catch (\Throwable $eNotifHumas) {}
-                    }
-                    $msgDraftSpm = "Data penerimaan sampel berhasil dicatat (Draf)! Notifikasi telah dikirim ke Ketua Tim OPTI untuk verifikasi & aktivasi resmi SPM.";
+                    } catch (\Throwable $eNotifHumas) {}
                 } else {
-                    $msgDraftSpm = "Draf catatan & tanggal titik awal SPM berhasil disimpan!";
+                    $msgDraftSpm = "Data sampel berhasil diperbarui (tanggal penerimaan awal {$tglSampelNotif} tetap dipertahankan).";
                 }
                 if (strtolower((string)($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '')) === 'xmlhttprequest') {
                     header('Content-Type: application/json; charset=utf-8');
@@ -7704,6 +7864,24 @@ class OrderController extends Controller {
                         'tipe'           => 'info',
                         'icon'           => 'bi-box-seam-fill',
                         'link_url'       => "/order/{$id}#pane-stage-8",
+                        'created_by'     => $currentUserId > 0 ? $currentUserId : null,
+                        'created_by_name'=> $namaPelakuOpti
+                    ]);
+                }
+
+                // Kabari Humas (Bu Yani) via Notifikasi & WhatsApp hanya jika belum pernah dikabari saat Simpan Data Sampel (first-time only)
+                $sudahAdaTglSampelDraft = !empty($order['tanggal_spm_draft']) && strpos((string)$order['tanggal_spm_draft'], '0000') !== 0;
+                if (!$sudahAdaTglSampelDraft) {
+                    $tglSpmNotif = ($tanggalMulai && strtotime($tanggalMulai)) ? date('d/m/Y', strtotime($tanggalMulai)) : date('d/m/Y');
+                    \NotificationService::send($this->db, [
+                        'order_id'       => $id,
+                        'target_role'    => 'humas',
+                        'target_layanan' => 'semua',
+                        'judul'          => 'Sampel Diterima / SPM Aktif',
+                        'pesan'          => "Sampel diterima / SPM order {$ordLblSpm} ({$ptSpm}) tercatat pada tanggal {$tglSpmNotif} melalui {$labelTrigger}.",
+                        'tipe'           => 'info',
+                        'icon'           => 'bi-box-seam-fill',
+                        'link_url'       => "/order/{$id}#pane-stage-7",
                         'created_by'     => $currentUserId > 0 ? $currentUserId : null,
                         'created_by_name'=> $namaPelakuOpti
                     ]);

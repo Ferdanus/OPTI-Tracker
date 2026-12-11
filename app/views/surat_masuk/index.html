@@ -196,7 +196,7 @@
 
     <!-- TABEL UTAMA DENGAN FILTER PILLS NAVIGATION -->
     <div class="card border-0 shadow-sm overflow-hidden mb-4">
-        <div class="filter-tabs-wrapper">
+        <div class="filter-tabs-wrapper" data-no-task-filter="true">
             <ul class="nav d-flex align-items-center gap-2 flex-wrap mb-0 p-0 border-0" id="suratTabs" role="tablist">
                 <li class="nav-item" role="presentation">
                     <button class="nav-link filter-tab-pill active" id="tab-tersedia" data-bs-toggle="tab" data-bs-target="#content-tersedia" type="button" role="tab" aria-controls="content-tersedia" aria-selected="true">
@@ -395,7 +395,7 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
                 </div>
 
-                <form action="{{ @BASE }}/surat-masuk/klaim" method="POST">
+                <form action="{{ @BASE }}/surat-masuk/klaim" method="POST" class="form-klaim-surat" data-modal-id="{{ @surat.id }}">
                     <input type="hidden" name="csrf_token" value="{{ @csrf_token }}">
                     <input type="hidden" name="surat_id" value="{{ @surat.id }}">
 
@@ -428,31 +428,45 @@
 
                         <!-- 2. Preview Data Pelanggan Terpilih -->
                         <div class="border rounded-2 p-3 bg-white mb-3 shadow-xs">
-                            <div class="mb-2 pb-2 border-bottom">
+                            <div class="mb-3 pb-2 border-bottom">
                                 <span class="small fw-bold text-dark d-flex align-items-center gap-1">
                                     <i class="bi bi-building text-primary"></i> Data Pelanggan Terpilih
                                 </span>
                             </div>
-                            <div class="row g-2 small">
-                                <div class="col-sm-6">
-                                    <span class="text-muted d-block" style="font-size:0.72rem;">Instansi / Perusahaan:</span>
-                                    <strong class="text-dark" id="lblCustNama_{{ @surat.id }}">-</strong>
+                            <div class="mb-3 small">
+                                <span class="text-muted d-block mb-1" style="font-size:0.72rem;">Instansi / Perusahaan</span>
+                                <strong class="text-dark d-block" id="lblCustNama_{{ @surat.id }}">-</strong>
+                                <span class="text-secondary d-block mt-1" style="font-size:0.74rem;" id="lblCustAlamat_{{ @surat.id }}">-</span>
+                            </div>
+                            <div class="row g-3 small">
+                                <div class="col-sm-4">
+                                    <label class="text-muted d-block mb-1" style="font-size:0.72rem;" for="inpCustPic_{{ @surat.id }}">PIC Perusahaan</label>
+                                    <input type="text" id="inpCustPic_{{ @surat.id }}" class="form-control form-control-sm bg-light text-secondary" placeholder="-" readonly tabindex="-1">
                                 </div>
-                                <div class="col-sm-6">
-                                    <span class="text-muted d-block" style="font-size:0.72rem;">Kontak Person (PIC):</span>
-                                    <span class="text-dark fw-semibold" id="lblCustPic_{{ @surat.id }}">-</span>
+                                <div class="col-sm-4">
+                                    <label class="text-muted d-block mb-1" style="font-size:0.72rem;" for="inpCustTelp_{{ @surat.id }}">No. HP / WA</label>
+                                    <input type="text" id="inpCustTelp_{{ @surat.id }}" class="form-control form-control-sm bg-light text-secondary" placeholder="-" readonly tabindex="-1">
                                 </div>
-                                <div class="col-sm-6">
-                                    <span class="text-muted d-block" style="font-size:0.72rem;">Telepon / No. HP (WA):</span>
-                                    <span class="text-dark" id="lblCustTelp_{{ @surat.id }}">-</span>
+                                <div class="col-sm-4">
+                                    <label class="text-muted d-block mb-1" style="font-size:0.72rem;" for="inpCustEmail_{{ @surat.id }}">Email</label>
+                                    <input type="email" id="inpCustEmail_{{ @surat.id }}" class="form-control form-control-sm bg-light text-secondary" placeholder="-" readonly tabindex="-1">
                                 </div>
-                                <div class="col-sm-6">
-                                    <span class="text-muted d-block" style="font-size:0.72rem;">Email Resmi:</span>
-                                    <span class="text-dark" id="lblCustEmail_{{ @surat.id }}">-</span>
+                            </div>
+
+                            <!-- Inputan PIC Pengirim Surat (Wajib) -->
+                            <div class="border-top mt-3 pt-3">
+                                <div class="small fw-semibold text-dark d-flex align-items-center gap-1 mb-2" style="font-size:0.8rem;">
+                                    <i class="bi bi-person-badge text-primary"></i> PIC Pengirim Surat
                                 </div>
-                                <div class="col-12">
-                                    <span class="text-muted d-block" style="font-size:0.72rem;">Alamat Perusahaan:</span>
-                                    <span class="text-secondary" id="lblCustAlamat_{{ @surat.id }}">-</span>
+                                <div class="row g-3 small">
+                                    <div class="col-sm-6">
+                                        <label class="text-muted d-block mb-1" style="font-size:0.72rem;" for="inpPicPengirim_{{ @surat.id }}">Nama <span class="text-danger">*</span></label>
+                                        <input type="text" name="pic_klien" id="inpPicPengirim_{{ @surat.id }}" data-pic-field="{{ @surat.id }}" class="form-control form-control-sm" placeholder="Nama PIC" required>
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <label class="text-muted d-block mb-1" style="font-size:0.72rem;" for="inpTelpPicPengirim_{{ @surat.id }}">No. HP / WA <span class="text-danger">*</span></label>
+                                        <input type="text" name="telepon_pic_klien" id="inpTelpPicPengirim_{{ @surat.id }}" data-pic-field="{{ @surat.id }}" class="form-control form-control-sm" placeholder="08xxxxxxxxxx" required>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -665,6 +679,33 @@
         }
     });
 
+    // Helper lock/unlock tombol Terima & Buat Order (wajib: Instansi Pelanggan + Nama & No. HP PIC Pengirim Surat)
+    function updateSubmitKlaimState(id) {
+        var select = document.querySelector('.select-customer-modal[data-modal-id="' + id + '"]');
+        var inpPic = document.getElementById('inpPicPengirim_' + id);
+        var inpTelp = document.getElementById('inpTelpPicPengirim_' + id);
+        var submitBtn = document.getElementById('btnSubmitKlaim_' + id);
+        var icon = document.getElementById('btnSubmitKlaimIcon_' + id);
+        if (!submitBtn) return;
+
+        var hasCustomer = !!(select && select.value && String(select.value).trim() !== '');
+        var hasPicNama = !!(inpPic && inpPic.value.trim() !== '');
+        var hasPicTelp = !!(inpTelp && inpTelp.value.trim() !== '');
+        var ready = hasCustomer && hasPicNama && hasPicTelp;
+
+        submitBtn.disabled = !ready;
+        if (ready) {
+            submitBtn.removeAttribute('title');
+            if (icon) icon.className = 'bi bi-check2-circle me-1';
+        } else {
+            var reason = !hasCustomer
+                ? 'Pilih instansi pelanggan terlebih dahulu'
+                : 'Lengkapi Nama dan No. HP / WA PIC Pengirim Surat terlebih dahulu';
+            submitBtn.setAttribute('title', reason);
+            if (icon) icon.className = 'bi bi-lock-fill me-1';
+        }
+    }
+
     // Helper untuk sinkronisasi kartu data pelanggan & lock/unlock tombol simpan
     function syncCustomerCard(select) {
         var val = select.value;
@@ -673,35 +714,22 @@
             opt = select.options[select.selectedIndex];
         }
         var id = select.getAttribute('data-modal-id');
-        var submitBtn = document.getElementById('btnSubmitKlaim_' + id);
 
         if (!opt || !opt.value) {
-            if (submitBtn) {
-                submitBtn.disabled = true;
-                submitBtn.setAttribute('title', 'Pilih instansi pelanggan terlebih dahulu untuk memproses surat ini');
-                var icon = document.getElementById('btnSubmitKlaimIcon_' + id);
-                if (icon) icon.className = 'bi bi-lock-fill me-1';
-            }
             var elNama = document.getElementById('lblCustNama_' + id);
             var elKode = document.getElementById('lblCustKode_' + id);
-            var elPic = document.getElementById('lblCustPic_' + id);
-            var elTelp = document.getElementById('lblCustTelp_' + id);
-            var elEmail = document.getElementById('lblCustEmail_' + id);
+            var elPic = document.getElementById('inpCustPic_' + id);
+            var elTelp = document.getElementById('inpCustTelp_' + id);
+            var elEmail = document.getElementById('inpCustEmail_' + id);
             var elAlamat = document.getElementById('lblCustAlamat_' + id);
             if (elNama) elNama.textContent = '-';
             if (elKode) elKode.textContent = 'Kode: -';
-            if (elPic) elPic.textContent = '-';
-            if (elTelp) elTelp.textContent = '-';
-            if (elEmail) elEmail.textContent = '-';
+            if (elPic) elPic.value = '';
+            if (elTelp) elTelp.value = '';
+            if (elEmail) elEmail.value = '';
             if (elAlamat) elAlamat.textContent = '-';
+            updateSubmitKlaimState(id);
             return;
-        }
-
-        if (submitBtn) {
-            submitBtn.disabled = false;
-            submitBtn.removeAttribute('title');
-            var icon = document.getElementById('btnSubmitKlaimIcon_' + id);
-            if (icon) icon.className = 'bi bi-check2-circle me-1';
         }
 
         var fullName = opt.getAttribute('data-nama-bersih') || opt.text;
@@ -710,21 +738,82 @@
         var telp = opt.getAttribute('data-telp') || '-';
         var email = opt.getAttribute('data-email') || '-';
         var alamat = opt.getAttribute('data-alamat') || '-';
-        
+
         var elNama = document.getElementById('lblCustNama_' + id);
         var elKode = document.getElementById('lblCustKode_' + id);
-        var elPic = document.getElementById('lblCustPic_' + id);
-        var elTelp = document.getElementById('lblCustTelp_' + id);
-        var elEmail = document.getElementById('lblCustEmail_' + id);
+        var elPic = document.getElementById('inpCustPic_' + id);
+        var elTelp = document.getElementById('inpCustTelp_' + id);
+        var elEmail = document.getElementById('inpCustEmail_' + id);
         var elAlamat = document.getElementById('lblCustAlamat_' + id);
-        
+
         if (elNama) elNama.textContent = fullName;
         if (elKode) elKode.textContent = (kode && kode !== '-') ? 'Kode: #' + kode : 'Kode: -';
-        if (elPic) elPic.textContent = pic;
-        if (elTelp) elTelp.textContent = telp;
-        if (elEmail) elEmail.textContent = email;
+        if (elPic) elPic.value = (pic && pic !== '-') ? pic : '';
+        if (elTelp) elTelp.value = (telp && telp !== '-') ? telp : '';
+        if (elEmail) elEmail.value = (email && email !== '-') ? email : '';
         if (elAlamat) elAlamat.textContent = alamat;
+
+        updateSubmitKlaimState(id);
     }
+
+    // Pantau input PIC Pengirim Surat agar tombol langsung aktif/nonaktif secara real-time
+    document.addEventListener('input', function(e) {
+        var field = e.target.closest('[data-pic-field]');
+        if (field) {
+            updateSubmitKlaimState(field.getAttribute('data-pic-field'));
+        }
+    });
+
+    // Pop-up konfirmasi sebelum Terima & Buat Order disubmit
+    document.addEventListener('submit', function(e) {
+        var form = e.target.closest('.form-klaim-surat');
+        if (!form || form.dataset.confirmed === '1') return;
+
+        var id = form.getAttribute('data-modal-id');
+        var namaPerusahaan = (document.getElementById('lblCustNama_' + id) || {}).textContent || '-';
+        var picNama = ((document.getElementById('inpPicPengirim_' + id) || {}).value || '').trim();
+        var picTelp = ((document.getElementById('inpTelpPicPengirim_' + id) || {}).value || '').trim();
+
+        if (!picNama || !picTelp) {
+            e.preventDefault();
+            updateSubmitKlaimState(id);
+            return;
+        }
+
+        e.preventDefault();
+        var esc = function(s) {
+            return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        };
+
+        if (typeof Swal !== 'undefined') {
+            Swal.fire({
+                icon: 'question',
+                title: 'Konfirmasi Buat Order?',
+                html: '<div class="text-start small bg-light border rounded-2 p-3 mt-2">'
+                    + '<div class="mb-1"><span class="text-muted">Instansi:</span> <strong class="text-dark">' + esc(namaPerusahaan) + '</strong></div>'
+                    + '<div class="mb-1"><span class="text-muted">PIC Pengirim Surat:</span> <strong class="text-dark">' + esc(picNama) + '</strong></div>'
+                    + '<div><span class="text-muted">No. HP / WA:</span> <strong class="text-dark">' + esc(picTelp) + '</strong></div>'
+                    + '</div>'
+                    + '<div class="small text-muted mt-2">Pastikan data perusahaan dan PIC pengirim surat sudah sesuai.</div>',
+                showCancelButton: true,
+                confirmButtonText: 'Ya, Terima & Buat Order',
+                cancelButtonText: 'Batal',
+                confirmButtonColor: '#15803d',
+                cancelButtonColor: '#64748b',
+                reverseButtons: true
+            }).then(function(res) {
+                if (res.isConfirmed) {
+                    form.dataset.confirmed = '1';
+                    var btn = document.getElementById('btnSubmitKlaim_' + id);
+                    if (btn) btn.disabled = true;
+                    form.submit();
+                }
+            });
+        } else if (confirm('Terima surat masuk dan buat order untuk ' + namaPerusahaan + ' (PIC: ' + picNama + ')?')) {
+            form.dataset.confirmed = '1';
+            form.submit();
+        }
+    });
 
     // Inisialisasi TomSelect searchable dropdown untuk mencari nama perusahaan, kode, PIC, atau alamat
     function initCustomerTomSelect(select) {

@@ -641,6 +641,24 @@ if ($sisaSebelumBayar !== null && $jumlah > $sisaSebelumBayar) {
                     'created_by'      => $this->getUserId() ?? null,
                     'created_by_name' => $actorPaySimp
                 ]);
+
+                // Kabari Humas (Bu Yani) via Notifikasi & WhatsApp
+                $tglPayAcuan = $tanggalPengesahanSimpan !== '' ? $tanggalPengesahanSimpan : $tanggalBayar;
+                $tglPayFmt = ($tglPayAcuan && strtotime($tglPayAcuan)) ? date('d/m/Y', strtotime($tglPayAcuan)) : date('d/m/Y');
+                \NotificationService::send($this->db, [
+                    'order_id'        => $orderId,
+                    'target_role'     => 'humas',
+                    'target_layanan'  => 'semua',
+                    'judul'           => ($statusBaru === 'lunas') ? 'Pembayaran Order Lunas' : "Pembayaran Termin #{$terminKe} Tercatat",
+                    'pesan'           => ($statusBaru === 'lunas')
+                        ? "Pembayaran order {$nomorOrderStr} ({$namaPt}) telah dinyatakan LUNAS pada tanggal {$tglPayFmt}."
+                        : "Pembayaran Termin #{$terminKe} sebesar Rp " . number_format($jumlah, 0, ',', '.') . " untuk order {$nomorOrderStr} ({$namaPt}) tercatat pada tanggal {$tglPayFmt}.",
+                    'tipe'            => ($statusBaru === 'lunas') ? 'success' : 'info',
+                    'icon'            => 'bi-cash-coin',
+                    'link_url'        => "/order/{$orderId}#pane-stage-6",
+                    'created_by'      => $this->getUserId() ?? null,
+                    'created_by_name' => $actorPaySimp
+                ]);
             } catch (\Exception $eNotif) {}
 
 if ($bolehLanjutKatim) {

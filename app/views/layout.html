@@ -4772,7 +4772,7 @@
 
             // Hindari tabel modal kecil (bukan modal-xl), form input rincian, atau cetak PDF
 
-            if (table.closest('.modal:not(.modal-xl)') || table.closest('.dpo-paper') || table.id === 'poTable' || table.closest('.no-pagination')) return;
+            if ((table.closest('.modal') && !table.closest('.modal-xl') && table.getAttribute('data-paginate') !== 'true') || table.closest('.dpo-paper') || table.id === 'poTable' || table.closest('.no-pagination')) return;
 
             // Tabel isi editor PO & pratinjau/kertas PO: bagian dokumen, bukan daftar data (tanpa pembagi halaman)
 
@@ -5190,9 +5190,10 @@
 
 
 
-        // 3. Tangani pergantian tab Bootstrap secara instan
+        // 3. Tangani pergantian tab & pembukaan modal Bootstrap secara instan
 
         document.addEventListener('shown.bs.tab', scanTables);
+        document.addEventListener('shown.bs.modal', scanTables);
 
 
 
@@ -5291,6 +5292,7 @@
 
 
         window.initTablePagination = scanTables;
+        window.refreshTablePagination = paginateTable;
 
     })();
 
@@ -5825,6 +5827,7 @@
             function syncCardTaskFilter(card, resetFilter) {
                 var wrapper = card.querySelector('.filter-tabs-wrapper');
                 if (!wrapper) return;
+                if (card.getAttribute('data-no-task-filter') === 'true' || wrapper.getAttribute('data-no-task-filter') === 'true') return;
                 if (card.querySelector('#btnFilterTugasSaya')) return;
 
                 var rows = getScopeRows(card);

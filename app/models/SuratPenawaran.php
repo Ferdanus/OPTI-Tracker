@@ -59,20 +59,81 @@ class SuratPenawaran extends \DB\SQL\Mapper
     }
 
     /**
+     * Ambil nomor urut MS terakhir dari tabel sil2020.tb_proses_bisnis_surat_keluar untuk tahun tertentu.
+     */
+    public function getLatestNoMs(int $tahun): ?int
+    {
+        try {
+            $rows = $this->db->exec(
+                "SELECT no_ms FROM sil2020.tb_proses_bisnis_surat_keluar WHERE tahun = ? LIMIT 1",
+                [1 => $tahun]
+            );
+            if (!empty($rows) && isset($rows[0]['no_ms']) && $rows[0]['no_ms'] !== null) {
+                return (int)$rows[0]['no_ms'];
+            }
+        } catch (\Throwable $e) {}
+        return null;
+    }
+
+    /**
+     * Validasi & klaim nomor urut MS secara atomik pada sil2020.tb_proses_bisnis_surat_keluar:
+     * Logika (urut - 1) === latest_no_ms:
+     * - Jika cocok: nomor sah, naikkan no_ms ke urut tersebut.
+     * - Jika tidak cocok (sudah dipakai user lain / melompat): ambil latest_no_ms + 1 dan naikkan no_ms.
+     */
+    public function validateAndClaimNomorMs(string $nomorSurat, string $tanggal = ''): string
+    {
+        if (!preg_match('/^B\/(\d+)\/BBSPJIS\/MS\/([IVX]+)\/(\d{4})$/i', trim($nomorSurat), $m)) {
+            return $nomorSurat;
+        }
+        $urutInput = (int)$m[1];
+        $romawi    = strtoupper($m[2]);
+        $tahun     = (int)$m[3];
+        if ($tahun <= 0) {
+            $time = !empty($tanggal) && strtotime($tanggal) ? strtotime($tanggal) : time();
+            $tahun = (int)date('Y', $time);
+        }
+
+        try {
+            $latestNoMs = $this->getLatestNoMs($tahun);
+            if ($latestNoMs === null) {
+                return $nomorSurat;
+            }
+            if (($urutInput - 1) === $latestNoMs) {
+                // Urutan tepat berurutan dengan latest_no_ms -> sah, naikkan no_ms
+                $urutFinal = $urutInput;
+            } else {
+                // Sudah terpakai bersamaan atau tidak berurutan -> pakai latest_no_ms + 1 agar selalu urut & anti-duplikat
+                $urutFinal = $latestNoMs + 1;
+            }
+            $this->db->exec(
+                "UPDATE sil2020.tb_proses_bisnis_surat_keluar SET no_ms = ? WHERE tahun = ?",
+                [1 => $urutFinal, 2 => $tahun]
+            );
+            return "B/{$urutFinal}/BBSPJIS/MS/{$romawi}/{$tahun}";
+        } catch (\Throwable $e) {
+            return $nomorSurat;
+        }
+    }
+
+    /**
      * Generate nomor surat penawaran resmi format balai: B/{urut}/BBSPJIS/MS/{bulan_romawi}/{tahun}
-     * Otomatis sinkron dan mengambil nomor urut berikutnya dari tabel surat keluar (tb_surat_keluar) & tb_surat_penawaran
+     * Mengambil no_ms terakhir dari sil2020.tb_proses_bisnis_surat_keluar (+1) untuk tahun berjalan.
      */
     public function generateNomorSurat(string $tanggal = ''): string
     {
         $time = !empty($tanggal) && strtotime($tanggal) ? strtotime($tanggal) : time();
 
         $bulanAngka  = (int) date('n', $time);
-        $tahun       = date('Y', $time);
+        $tahun       = (int) date('Y', $time);
         $bulanRomawi = self::bulanKeRomawi($bulanAngka);
 
-        // Format standar balai: B/.../BBSPJIS/MS/{bulan_romawi}/{tahun}
-        // Nomor urut dikosongkan (titik-titik / ...) dan diisi manual oleh Tim Mitra (nomor agenda dari sekretariat balai)
-        // Tetap ada awalan B/ dan bulan/tahun otomatis
+        $latestNoMs = $this->getLatestNoMs($tahun);
+        if ($latestNoMs !== null) {
+            $nextNo = $latestNoMs + 1;
+            return "B/{$nextNo}/BBSPJIS/MS/{$bulanRomawi}/{$tahun}";
+        }
+
         return "B/.../BBSPJIS/MS/{$bulanRomawi}/{$tahun}";
     }
 
@@ -184,6 +245,16 @@ class SuratPenawaran extends \DB\SQL\Mapper
             $hal           = $defaultHalMdl;
         }
         $lampiranTeks      = isset($data['lampiran_teks']) ? trim($data['lampiran_teks']) : ($isLingkungan ? '' : '1 (satu) lembar');
+        $tabelRincianJson  = null;
+        if (isset($data['tabel_rincian_json'])) {
+            $rawTabel = trim((string)$data['tabel_rincian_json']);
+            if ($rawTabel !== '') {
+                $decodedTabel = json_decode($rawTabel, true);
+                if (is_array($decodedTabel) && !empty($decodedTabel)) {
+                    $tabelRincianJson = json_encode(array_values($decodedTabel), JSON_UNESCAPED_UNICODE);
+                }
+            }
+        }
 
         // Jika ada proposal selulosa dan ruang_lingkup kosong, coba ambil dari proposal
         if (empty($ruangLingkup) && $order['jenis_layanan_opti'] === 'selulosa') {
@@ -198,9 +269,10 @@ class SuratPenawaran extends \DB\SQL\Mapper
         $existing = $this->getByOrderId($orderId);
 
         // Penentuan berkas lampiran berdasarkan opsi sumber yang dipilih
-        if ($opsiLampiranSumber === 'tanpa') {
+        if ($opsiLampiranSumber === 'tanpa' || $opsiLampiranSumber === 'rincian_biaya') {
             $fileLampiranUser = null;
         } elseif ($opsiLampiranSumber === 'proposal') {
+            $tabelRincianJson = null;
             if (!isset($prop)) {
                 $prop = $orderModel->getProposalRiset($orderId);
             }
@@ -270,6 +342,9 @@ class SuratPenawaran extends \DB\SQL\Mapper
             if (preg_match('/^\d+\/BBSPJIS\/MS\//i', $nomorSuratFinal)) {
                 $nomorSuratFinal = 'B/' . $nomorSuratFinal;
             }
+            if (!$isDraftSave && (($existing['status'] ?? '') === 'draft' || strcasecmp(trim((string)($existing['nomor_surat'] ?? '')), trim($nomorSuratFinal)) !== 0)) {
+                $nomorSuratFinal = $this->validateAndClaimNomorMs($nomorSuratFinal, $tanggalSurat);
+            }
 
             $this->db->exec(
                 "UPDATE tb_surat_penawaran SET 
@@ -277,7 +352,7 @@ class SuratPenawaran extends \DB\SQL\Mapper
                     nama = ?, perusahaan = ?, alamat = ?, nominal_penawaran = ?, 
                     permintaan_melalui = ?, penjelasan = ?, file_lampiran = ?, file_lampiran_user = ?,
                     ruang_lingkup = ?, jadwal_pelaksanaan = ?, catatan_sampel = ?, 
-                    jabatan_pejabat = ?, pejabat_nama = ?, hal = ?, lampiran_teks = ?,
+                    jabatan_pejabat = ?, pejabat_nama = ?, hal = ?, lampiran_teks = ?, tabel_rincian_json = ?,
                     status = ?, status_respon_klien = ?, catatan_nego = ?, updated_at = NOW()
                  WHERE id = ?",
                 array(
@@ -300,10 +375,11 @@ class SuratPenawaran extends \DB\SQL\Mapper
                     17 => $pejabatNama,
                     18 => $hal,
                     19 => $lampiranTeks,
-                    20 => $isDraftSave ? 'draft' : 'aktif',
-                    21 => $statusRespon,
-                    22 => $catatanNego,
-                    23 => $targetId
+                    20 => $tabelRincianJson,
+                    21 => $isDraftSave ? 'draft' : 'aktif',
+                    22 => $statusRespon,
+                    23 => $catatanNego,
+                    24 => $targetId
                 )
             );
             $penawaranId = $targetId;
@@ -320,10 +396,13 @@ class SuratPenawaran extends \DB\SQL\Mapper
             }
         } else {
             // KASUS INSERT: Terbitkan Dokumen Penawaran Baru (Revisi Negosiasi)
+            if (!$isDraftSave) {
+                $nomorSurat = $this->validateAndClaimNomorMs($nomorSurat, $tanggalSurat);
+            }
             $this->db->exec(
                 "INSERT INTO tb_surat_penawaran 
-                (customer_id, order_id, nomor_surat, perihal, nominal_penawaran, tanggal_surat, jenis_layanan, nama, perusahaan, alamat, permintaan_melalui, penjelasan, file_lampiran, file_lampiran_user, ruang_lingkup, jadwal_pelaksanaan, catatan_sampel, jabatan_pejabat, pejabat_nama, hal, lampiran_teks, status, status_respon_klien, catatan_nego, dibuat_oleh, created_at) 
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())",
+                (customer_id, order_id, nomor_surat, perihal, nominal_penawaran, tanggal_surat, jenis_layanan, nama, perusahaan, alamat, permintaan_melalui, penjelasan, file_lampiran, file_lampiran_user, ruang_lingkup, jadwal_pelaksanaan, catatan_sampel, jabatan_pejabat, pejabat_nama, hal, lampiran_teks, tabel_rincian_json, status, status_respon_klien, catatan_nego, dibuat_oleh, created_at) 
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())",
                 array(
                     1 => $order['id_customer'],
                     2 => $orderId,
@@ -346,10 +425,11 @@ class SuratPenawaran extends \DB\SQL\Mapper
                     19 => $pejabatNama,
                     20 => $hal,
                     21 => $lampiranTeks,
-                    22 => $isDraftSave ? 'draft' : 'aktif',
-                    23 => $statusRespon,
-                    24 => $catatanNego,
-                    25 => $userId
+                    22 => $tabelRincianJson,
+                    23 => $isDraftSave ? 'draft' : 'aktif',
+                    24 => $statusRespon,
+                    25 => $catatanNego,
+                    26 => $userId
                 )
             );
             $penawaranId = (int)$this->db->exec("SELECT LAST_INSERT_ID() AS id")[0]['id'];
@@ -810,34 +890,41 @@ class SuratPenawaran extends \DB\SQL\Mapper
         }
 
         $berkasAsli = trim($sk['nama_berkas_surat_keluar'] ?? '');
-        $namaFileDisimpan = $berkasAsli;
-        
+        $namaFileDisimpan = basename($berkasAsli);
+
         $root = dirname(__DIR__, 2);
-        $kandidatPath = [
-            $root . '/' . ltrim($berkasAsli, '/\\'),
-            $root . '/public/' . ltrim($berkasAsli, '/\\'),
-            $dirStorage . '/' . basename($berkasAsli),
-            $root . '/uploads/penawaran/' . basename($berkasAsli),
-        ];
-        $pathDitemukan = null;
-        if (!empty($berkasAsli)) {
-            foreach ($kandidatPath as $kp) {
-                if (is_file($kp)) {
-                    $pathDitemukan = $kp;
-                    break;
+        $pathTeruploadDocs = dirname($root) . '/teruploadDocs/suratkeluar/' . basename($berkasAsli);
+        if ($berkasAsli !== '' && is_file($pathTeruploadDocs)) {
+            // File asli sudah berada di ../teruploadDocs/suratkeluar/ (server produksi SIP PISAN):
+            // pertahankan nama file asli agar URL publik /view/surat-penawaran/@file langsung cocok.
+            $namaFileDisimpan = basename($berkasAsli);
+        } else {
+            $kandidatPath = [
+                $root . '/' . ltrim($berkasAsli, '/\\'),
+                $root . '/public/' . ltrim($berkasAsli, '/\\'),
+                $dirStorage . '/' . basename($berkasAsli),
+                $root . '/uploads/penawaran/' . basename($berkasAsli),
+            ];
+            $pathDitemukan = null;
+            if (!empty($berkasAsli)) {
+                foreach ($kandidatPath as $kp) {
+                    if (is_file($kp)) {
+                        $pathDitemukan = $kp;
+                        break;
+                    }
                 }
             }
-        }
 
-        if ($pathDitemukan && is_file($pathDitemukan)) {
-            $ext = strtolower(pathinfo($pathDitemukan, PATHINFO_EXTENSION)) ?: 'pdf';
-            $namaFileSalinan = 'sp_ttd_' . $spId . '_' . time() . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
-            $dest = $dirStorage . '/' . $namaFileSalinan;
-            if (@copy($pathDitemukan, $dest)) {
-                $namaFileDisimpan = $namaFileSalinan;
+            if ($pathDitemukan && is_file($pathDitemukan)) {
+                $ext = strtolower(pathinfo($pathDitemukan, PATHINFO_EXTENSION)) ?: 'pdf';
+                $namaFileSalinan = 'sp_ttd_' . $spId . '_' . time() . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
+                $dest = $dirStorage . '/' . $namaFileSalinan;
+                if (@copy($pathDitemukan, $dest)) {
+                    $namaFileDisimpan = $namaFileSalinan;
+                }
+            } elseif (empty($berkasAsli)) {
+                $namaFileDisimpan = 'sk_penawaran_ttd_' . $idSuratKeluar . '.pdf';
             }
-        } elseif (empty($berkasAsli)) {
-            $namaFileDisimpan = 'sk_penawaran_ttd_' . $idSuratKeluar . '.pdf';
         }
 
         // 1. Update status klaim di sil2020.tb_surat_keluar

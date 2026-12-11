@@ -290,7 +290,7 @@ class SuratMasukRepository {
      * Proses klaim surat masuk menjadi order_layanan (dengan Transaction & Row Locking)
      * Tim Mitra memilih instansi pelanggan terdaftar dari tb_customer
      */
-    public function klaimSurat(int $suratId, int $userId, ?int $selectedCustomerId = null, ?string $pilihanLayanan = null, string $mediaPermohonan = 'surat'): int {
+    public function klaimSurat(int $suratId, int $userId, ?int $selectedCustomerId = null, ?string $pilihanLayanan = null, string $mediaPermohonan = 'surat', array $extraKontak = []): int {
         if (!$this->isConnected()) {
             throw new \Exception("Koneksi database sekretariat tidak tersedia.");
         }
@@ -379,6 +379,40 @@ class SuratMasukRepository {
                     )
                 );
                 $orderId = (int)($this->dbMain->exec("SELECT LAST_INSERT_ID() as id")[0]['id'] ?? 0);
+
+                // Simpan nama perusahaan pengirim surat asli (sebelum id_customer di tb_arsipsurat diubah) + PIC klien editable ke order_layanan
+                if ($orderId > 0) {
+                    try {
+                        $origSenderName = '';
+                        $origCustId = (int)($surat['id_customer'] ?? 0);
+                        if ($origCustId > 0) {
+                            $rOrigC = $this->dbSekretariat->exec("SELECT pt_cv, nmcustomer FROM tb_customer WHERE id_customer = ? LIMIT 1", [1 => $origCustId]);
+                            if (!empty($rOrigC[0]['nmcustomer'])) {
+                                $origSenderName = class_exists('Customer')
+                                    ? \Customer::formatNamaPerusahaan((string)($rOrigC[0]['pt_cv'] ?? ''), (string)$rOrigC[0]['nmcustomer'])
+                                    : trim((string)($rOrigC[0]['pt_cv'] ?? '') . ' ' . (string)$rOrigC[0]['nmcustomer']);
+                            }
+                        }
+                        if ($origSenderName === '' && !empty($surat['nama_pengirim'])) {
+                            $origSenderName = trim((string)$surat['nama_pengirim']);
+                        }
+                        $picKlienSave = trim((string)($extraKontak['pic_klien'] ?? ''));
+                        $telpPicSave  = trim((string)($extraKontak['telepon_pic_klien'] ?? ''));
+                        $emailPicSave = trim((string)($extraKontak['email_pic_klien'] ?? ''));
+                        if ($picKlienSave === '-') $picKlienSave = '';
+                        if ($telpPicSave === '-') $telpPicSave = '';
+                        if ($emailPicSave === '-') $emailPicSave = '';
+                        $this->dbMain->exec(
+                            "UPDATE order_layanan
+                             SET pic_klien = NULLIF(?, ''),
+                                 telepon_pic_klien = NULLIF(?, ''),
+                                 email_pic_klien = NULLIF(?, ''),
+                                 perusahaan_pengirim_surat = NULLIF(?, '')
+                             WHERE id = ?",
+                            [1 => $picKlienSave, 2 => $telpPicSave, 3 => $emailPicSave, 4 => $origSenderName, 5 => $orderId]
+                        );
+                    } catch (\Throwable $ePicSave) {}
+                }
     
                 // Surat penawaran diterbitkan pada Tahap 5 oleh Tim Mitra
     

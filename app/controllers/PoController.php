@@ -576,14 +576,17 @@ class PoController extends Controller {
 
         $no = 1;
         foreach ($daftarPo as $item) {
+            $fmtCsvTgl = function ($v) {
+                return !empty($v) ? '="' . date('d/m/Y', strtotime($v)) . '"' : '-';
+            };
             $statusBayar = ((float)$item['total_terbayar'] >= (float)$item['biaya'] && (float)$item['biaya'] > 0) ? 'Lunas' : 'Belum Lunas';
-            $tglMasuk = !empty($item['tanggal_masuk']) ? date('d/m/Y', strtotime($item['tanggal_masuk'])) : '-';
-            $targetPelaksanaan = !empty($item['target_selesai']) ? date('d/m/Y', strtotime($item['target_selesai'])) : '-';
-            $realisasi = !empty($item['realisasi_selesai']) ? date('d/m/Y', strtotime($item['realisasi_selesai'])) : '-';
-            $revisi = !empty($item['tanggal_kembali']) ? date('d/m/Y', strtotime($item['tanggal_kembali'])) : '-';
-            $tglKembaliSelesai = ($item['status'] === 'kembali_selesai' && !empty($item['realisasi_selesai'])) 
-                ? date('d/m/Y', strtotime($item['realisasi_selesai'])) 
-                : (!empty($item['tanggal_kembali']) ? date('d/m/Y', strtotime($item['tanggal_kembali'])) : '-');
+            $tglMasuk = $fmtCsvTgl($item['tanggal_masuk'] ?? null);
+            $targetPelaksanaan = $fmtCsvTgl($item['target_selesai'] ?? null);
+            $realisasi = $fmtCsvTgl($item['realisasi_selesai'] ?? null);
+            $revisi = $fmtCsvTgl($item['tanggal_kembali'] ?? null);
+            $tglKembaliSelesai = ($item['status'] === 'kembali_selesai' && !empty($item['realisasi_selesai']))
+                ? $fmtCsvTgl($item['realisasi_selesai'])
+                : $fmtCsvTgl($item['tanggal_kembali'] ?? null);
 
             fputcsv($output, array(
                 $no++,

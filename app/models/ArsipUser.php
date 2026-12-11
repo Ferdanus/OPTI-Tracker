@@ -334,6 +334,140 @@ class ArsipUser extends \DB\SQL\Mapper {
     }
 
     /**
+     * Sinkronisasi otomatis jabatan struktural Ketua Tim & PPK dari sil2020.tb_arsipuser.id_struktural_tim
+     * ke sil2020.tb_arsipuser.si_opti dan silopti2026.opti_user_map.
+     * - Pejabat baru dengan id_struktural_tim aktif otomatis mendapat role strukturalnya.
+     * - Pejabat lama yang dicabut id_struktural_tim-nya otomatis dilepas role strukturalnya
+     *   (jika tidak punya role lain, si_opti otomatis menjadi NULL -> user biasa).
+     */
+    public static function syncStrukturalKetuaTim(\DB\SQL $db): array {
+        static $syncedInRequest = false;
+        static $cachedDuplicates = array();
+        if ($syncedInRequest) {
+            return $cachedDuplicates;
+        }
+        $syncedInRequest = true;
+
+        $map = array(
+            30  => array('label' => 'Ketua Tim Keuangan',     'token' => 'ketua_tim_keuangan',     'map_role' => 'ketua_tim_keuangan', 'layanan' => 'keuangan',     'akses_opti' => 1, 'akses_po' => 1),
+            31  => array('label' => 'PPK BLU',                'token' => 'ppk',                    'map_role' => 'ppk',                'layanan' => 'semua',        'akses_opti' => 0, 'akses_po' => 1),
+            100 => array('label' => 'Ketua Tim Sertifikasi',  'token' => 'ketua_tim_sertifikasi',  'map_role' => 'ketua_tim',          'layanan' => 'sertifikasi',  'akses_opti' => 0, 'akses_po' => 1),
+            140 => array('label' => 'Ketua Tim Pengujian',    'token' => 'ketua_tim_pengujian',    'map_role' => 'ketua_tim',          'layanan' => 'pengujian',    'akses_opti' => 0, 'akses_po' => 1),
+            150 => array('label' => 'Ketua Tim Kalibrasi',    'token' => 'ketua_tim_kalibrasi',    'map_role' => 'ketua_tim',          'layanan' => 'kalibrasi',    'akses_opti' => 0, 'akses_po' => 1),
+            170 => array('label' => 'Ketua Tim Selulosa',     'token' => 'ketua_tim_selulosa',     'map_role' => 'ketua_tim',          'layanan' => 'selulosa',     'akses_opti' => 1, 'akses_po' => 1),
+            190 => array('label' => 'Ketua Tim Lingkungan',   'token' => 'ketua_tim_lingkungan',   'map_role' => 'ketua_tim',          'layanan' => 'lingkungan',   'akses_opti' => 1, 'akses_po' => 1),
+            210 => array('label' => 'Ketua Tim Pendampingan', 'token' => 'ketua_tim_pendampingan', 'map_role' => 'ketua_tim',          'layanan' => 'pendampingan', 'akses_opti' => 0, 'akses_po' => 1),
+            240 => array('label' => 'Ketua Tim Mitra',        'token' => 'ketua_tim_mitra',        'map_role' => 'ketua_tim_mitra',    'layanan' => 'mitra',        'akses_opti' => 1, 'akses_po' => 1),
+        );
+
+        try {
+            $idList = implode(',', array_keys($map));
+            // 1. Ambil seluruh pejabat aktif yang memegang salah satu id_struktural_tim di atas
+            $holders = $db->exec(
+                "SELECT id_user, nama_user, id_struktural_tim, si_opti
+                 FROM sil2020.tb_arsipuser
+                 WHERE id_struktural_tim IN ({$idList})
+                   AND (status = 1 OR status = '1' OR status = 'aktif')"
+            ) ?: array();
+
+            $holdersByStr = array();
+            foreach ($holders as $h) {
+                $strId = (int)$h['id_struktural_tim'];
+                $holdersByStr[$strId][(int)$h['id_user']] = $h;
+            }
+
+            foreach ($map as $strId => $cfg) {
+                $token      = $cfg['token'];
+                $mapRole    = $cfg['map_role'];
+                $layanan    = $cfg['layanan'];
+                $aksesOpti  = (int)$cfg['akses_opti'];
+                $aksesPo    = (int)$cfg['akses_po'];
+                $strHolders = $holdersByStr[$strId] ?? array();
+                $activeIds  = array_keys($strHolders);
+
+                // Deteksi jika lebih dari 1 pegawai aktif memegang id_struktural_tim yang sama
+                if (count($strHolders) > 1) {
+                    $names = array();
+                    foreach ($strHolders as $hRow) {
+                        $names[] = trim((string)($hRow['nama_user'] ?? ('User #' . $hRow['id_user']))) . ' (#' . (int)$hRow['id_user'] . ')';
+                    }
+                    $cachedDuplicates[] = array(
+                        'id_struktural_tim' => $strId,
+                        'label'             => $cfg['label'],
+                        'count'             => count($strHolders),
+                        'names_text'        => implode(', ', $names),
+                    );
+                }
+
+                // A. Pastikan setiap pemegang id_struktural_tim aktif memiliki token di si_opti & baris aktif di opti_user_map
+                foreach (($holdersByStr[$strId] ?? array()) as $uid => $hRow) {
+                    $existingTokens = array_values(array_filter(array_map('trim', explode(',', (string)($hRow['si_opti'] ?? ''))), function ($t) {
+                        return $t !== '' && strtolower($t) !== 'user';
+                    }));
+                    $lowerTokens = array_map('strtolower', $existingTokens);
+                    if (!in_array(strtolower($token), $lowerTokens, true)) {
+                        $existingTokens[] = $token;
+                        $newCsv = implode(', ', $existingTokens);
+                        $db->exec("UPDATE sil2020.tb_arsipuser SET si_opti = ? WHERE id_user = ?", array(1 => $newCsv, 2 => $uid));
+                    }
+
+                    $chkMap = $db->exec(
+                        "SELECT id, is_active, status_tampil FROM opti_user_map WHERE id_user = ? AND role = ? AND jenis_layanan = ? LIMIT 1",
+                        array(1 => $uid, 2 => $mapRole, 3 => $layanan)
+                    );
+                    if (empty($chkMap)) {
+                        $db->exec(
+                            "INSERT INTO opti_user_map (id_user, jenis_layanan, role, akses_opti, akses_po, is_active, status_tampil, created_at)
+                             VALUES (?, ?, ?, ?, ?, 1, 'show', NOW())",
+                            array(1 => $uid, 2 => $layanan, 3 => $mapRole, 4 => $aksesOpti, 5 => $aksesPo)
+                        );
+                    } elseif ((int)$chkMap[0]['is_active'] !== 1 || ($chkMap[0]['status_tampil'] ?? '') !== 'show') {
+                        $db->exec(
+                            "UPDATE opti_user_map SET akses_opti = ?, akses_po = ?, is_active = 1, status_tampil = 'show' WHERE id = ?",
+                            array(1 => $aksesOpti, 2 => $aksesPo, 3 => (int)$chkMap[0]['id'])
+                        );
+                    }
+                }
+
+                // B. Cabut otomatis role struktural ini dari pejabat lama yang sudah tidak lagi memegang id_struktural_tim = $strId
+                $staleUsers = $db->exec(
+                    "SELECT id_user, si_opti
+                     FROM sil2020.tb_arsipuser
+                     WHERE FIND_IN_SET(?, REPLACE(REPLACE(COALESCE(si_opti, ''), ', ', ','), ' ,', ',')) > 0
+                       AND (COALESCE(id_struktural_tim, 0) != ? OR NOT (status = 1 OR status = '1' OR status = 'aktif'))",
+                    array(1 => $token, 2 => $strId)
+                ) ?: array();
+
+                foreach ($staleUsers as $su) {
+                    $suId = (int)$su['id_user'];
+                    $remTokens = array_values(array_filter(array_map('trim', explode(',', (string)($su['si_opti'] ?? ''))), function ($t) use ($token) {
+                        return $t !== '' && strtolower($t) !== 'user' && strtolower($t) !== strtolower($token);
+                    }));
+                    $newVal = empty($remTokens) ? null : implode(', ', $remTokens);
+                    $db->exec("UPDATE sil2020.tb_arsipuser SET si_opti = ? WHERE id_user = ?", array(1 => $newVal, 2 => $suId));
+                }
+
+                // Bersihkan juga baris opti_user_map untuk role struktural ini yang tidak lagi menjadi pemegang aktif
+                if (empty($activeIds)) {
+                    $db->exec(
+                        "DELETE FROM opti_user_map WHERE role = ? AND jenis_layanan = ?",
+                        array(1 => $mapRole, 2 => $layanan)
+                    );
+                } else {
+                    $inPlace = implode(',', array_map('intval', $activeIds));
+                    $db->exec(
+                        "DELETE FROM opti_user_map WHERE role = ? AND jenis_layanan = ? AND id_user NOT IN ({$inPlace})",
+                        array(1 => $mapRole, 2 => $layanan)
+                    );
+                }
+            }
+        } catch (\Throwable $e) {
+            // Jangan gagalkan request jika DB sedang read-only
+        }
+        return $cachedDuplicates;
+    }
+
+    /**
      * Ambil seluruh daftar personil internal aktif dari master tb_arsipuser untuk dropdown pilihan pejabat
      */
     public function getAllInternalUsers(): array {

@@ -1318,13 +1318,132 @@ $this->f3->set('jumlah_notif_po_selulosa', $notifPo['selulosa']);
     }
 
     /**
-     * Wajibkan autentikasi login
+     * Sinkronisasi otomatis sesi dari SIP PISAN (MYAPPSESSION) jika sudah login di sistem utama
      */
+    protected function hydrateSessionFromSippisan(): bool {
+        if (!empty($_SESSION['user_id'])) {
+            return true;
+        }
+        $sippisanId = !empty($_SESSION['id_user']) ? (int)$_SESSION['id_user'] : 0;
+        $sippisanLogin = trim((string)($_SESSION['login'] ?? ($_SESSION['username'] ?? '')));
+        if ($sippisanId <= 0 && $sippisanLogin === '') {
+            return false;
+        }
+        try {
+            \ArsipUser::syncStrukturalKetuaTim($this->db);
+            $sql = "SELECT u.id_user, u.login, u.nama_user, u.bidang, u.id_struktural, u.si_opti,
+                           m.role AS map_role, m.jenis_layanan AS map_layanan
+                    FROM sil2020.tb_arsipuser u
+                    LEFT JOIN opti_user_map m ON m.id_user = u.id_user AND m.status_tampil = 'show' AND (m.is_active = 1 OR m.is_active = '1')
+                    WHERE " . ($sippisanId > 0 ? "u.id_user = ?" : "u.login = ?") . "
+                      AND (u.status = 1 OR u.status = '1' OR u.status = 'aktif')
+                    LIMIT 1";
+            $rows = $this->db->exec($sql, [1 => ($sippisanId > 0 ? $sippisanId : $sippisanLogin)]);
+            if (empty($rows)) {
+                return false;
+            }
+            $u = $rows[0];
+            $siOptiRaw = trim((string)($u['si_opti'] ?? ''));
+            $isSuperByBidang = strtolower(trim((string)($u['bidang'] ?? ''))) === 'all';
+
+            // Hormati tb_arsipuser.si_opti sebagai gerbang utama: bila dikosongkan / 'user', turun jadi user biasa
+            if (!$isSuperByBidang && ($siOptiRaw === '' || strtolower($siOptiRaw) === 'user')) {
+                $role = 'user';
+                $layanan = 'semua';
+            } else {
+                $role = trim((string)($u['map_role'] ?: ($siOptiRaw ?: 'user')));
+                $layanan = trim((string)($u['map_layanan'] ?: 'semua'));
+            }
+
+            $_SESSION['user_id']            = (int)$u['id_user'];
+            $_SESSION['login']              = $u['login'];
+            $_SESSION['username']           = $u['login'];
+            $_SESSION['nama_lengkap']       = $u['nama_user'];
+            $_SESSION['nama_user']          = $u['nama_user'];
+            $_SESSION['role']               = $role;
+            $_SESSION['jenis_layanan_opti'] = $layanan;
+            $_SESSION['bidang']             = $u['bidang'] ?? '';
+            $_SESSION['last_activity']      = time();
+            if (!isset($_SESSION['mask_client_name'])) {
+                $_SESSION['mask_client_name'] = false;
+            }
+            return true;
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
     /**
-     * Wajibkan autentikasi login (Otomatis inisialisasi default jika belum ada sesi)
+     * Validasi real-time terhadap sil2020.tb_arsipuser:
+     * - Jika status = 0 (dinonaktifkan mentor), segera akhiri sesi dan blokir akses.
+     * - Jika si_opti dikosongkan / 'user' langsung di database (bukan superadmin),
+     *   turunkan role sesi menjadi 'user' agar konsisten dengan tb_arsipuser.
+     */
+    protected function verifyActiveArsipUser(): bool {
+        $uid = (int)($_SESSION['user_id'] ?? 0);
+        if ($uid <= 0) {
+            return false;
+        }
+        try {
+            // Sinkronkan rotasi jabatan struktural Ketua Tim / PPK secara berkala (maks 1x per 60 detik per sesi)
+            $nowTs = time();
+            if (($nowTs - (int)($_SESSION['last_struktural_sync'] ?? 0)) >= 60) {
+                \ArsipUser::syncStrukturalKetuaTim($this->db);
+                $_SESSION['last_struktural_sync'] = $nowTs;
+            }
+            $rows = $this->db->exec(
+                "SELECT status, si_opti, bidang FROM sil2020.tb_arsipuser WHERE id_user = ? LIMIT 1",
+                [1 => $uid]
+            );
+            if (empty($rows)) {
+                return false;
+            }
+            $u = $rows[0];
+            $st = strtolower(trim((string)($u['status'] ?? '0')));
+            $isActive = ($st === '1' || $st === 'aktif');
+            if (!$isActive) {
+                unset(
+                    $_SESSION['user_id'],
+                    $_SESSION['role'],
+                    $_SESSION['jenis_layanan_opti'],
+                    $_SESSION['nama_lengkap'],
+                    $_SESSION['nama_user']
+                );
+                return false;
+            }
+
+            $siOptiRaw = trim((string)($u['si_opti'] ?? ''));
+            $isSuperByBidang = strtolower(trim((string)($u['bidang'] ?? ''))) === 'all';
+            if (!$isSuperByBidang && ($siOptiRaw === '' || strtolower($siOptiRaw) === 'user')) {
+                $_SESSION['role'] = 'user';
+                $_SESSION['jenis_layanan_opti'] = 'semua';
+            }
+            return true;
+        } catch (\Throwable $e) {
+            // Jika query gagal sementara, jangan paksa logout
+            return true;
+        }
+    }
+
+    /**
+     * Wajibkan autentikasi login:
+     * - Prioritas 1: Sesi SILOPTI aktif atau sesi SSO dari SIP PISAN (MYAPPSESSION) + validasi status tb_arsipuser
+     * - Prioritas 2: Auto-login lokal HANYA jika dev_auto_login=1 di config.ini DAN diakses dari localhost
+     * - Produksi: Redirect ke sso_login_url (SIP PISAN) bila belum login / status = 0
      */
     public function requireAuth(): void {
-        if (!$this->isLoggedIn()) {
+        if ($this->isLoggedIn() || $this->hydrateSessionFromSippisan()) {
+            if ($this->verifyActiveArsipUser()) {
+                return;
+            }
+        }
+
+        $devAutoLogin = (int)($this->f3->get('dev_auto_login') ?? 0) === 1;
+        $host = strtolower((string)($_SERVER['HTTP_HOST'] ?? ($_SERVER['SERVER_NAME'] ?? '')));
+        $hostNoPort = preg_replace('/:\d+$/', '', $host);
+        $isLocalHost = in_array($hostNoPort, ['localhost', '127.0.0.1', '::1'], true);
+
+        if ($devAutoLogin && $isLocalHost) {
             $_SESSION['user_id']            = 9006;
             $_SESSION['login']              = 'fajriasa';
             $_SESSION['username']           = 'fajriasa';
@@ -1335,7 +1454,16 @@ $this->f3->set('jumlah_notif_po_selulosa', $notifPo['selulosa']);
             $_SESSION['bidang']             = 'all';
             $_SESSION['last_activity']      = time();
             $_SESSION['mask_client_name']   = false;
+            return;
         }
+
+        $ssoUrl = trim((string)($this->f3->get('sso_login_url') ?? ''));
+        if ($ssoUrl !== '') {
+            header('Location: ' . $ssoUrl);
+            exit;
+        }
+        $this->f3->reroute('/login');
+        exit;
     }
 
     /**
@@ -1462,9 +1590,13 @@ $this->f3->set('jumlah_notif_po_selulosa', $notifPo['selulosa']);
      * Catat Jejak Audit / Activity Log untuk Seluruh Modul OPTI
      */
     protected function logActivity($arg1 = 0, $arg2 = '', $arg3 = '', $arg4 = '') {
+        $userRole = $this->getUserRole() ?? 'user';
+        // Superadmin dikecualikan dari tracking aktivitas/log akses agar pengecekan teknis tidak mengotori riwayat alur order
+        if (strtolower(trim((string)$userRole)) === 'superadmin') {
+            return;
+        }
         $userId = (int)$this->getUserId();
         $userNama = $_SESSION['nama_lengkap'] ?? ($_SESSION['nama_user'] ?? 'User');
-        $userRole = $this->getUserRole() ?? 'user';
         $ip = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
 
         $orderId = 0;
@@ -1657,7 +1789,13 @@ $this->f3->set('jumlah_notif_po_selulosa', $notifPo['selulosa']);
         $jabatanList = [];
         try {
             $dbSekre = $this->dbSekretariat ?: $this->db;
-            $rows = $dbSekre->exec("SELECT id_penandatangan, jabatan, nama, nip, showhide FROM mst_penandatangan_lhu ORDER BY FIELD(showhide, 'show', 'hide'), id_penandatangan DESC");
+            $rows = $dbSekre->exec(
+                "SELECT id_penandatangan, jabatan, nama, nip, showhide
+                 FROM mst_penandatangan_lhu
+                 WHERE showhide = 'show'
+                   AND (LOWER(nama) LIKE '%dodiet%' OR LOWER(nama) LIKE '%joko%')
+                 ORDER BY (LOWER(nama) LIKE '%dodiet%') DESC, id_penandatangan DESC"
+            );
             $seenKey = [];
             $seenJab = [];
             foreach ($rows as $r) {
@@ -1724,10 +1862,8 @@ $this->f3->set('jumlah_notif_po_selulosa', $notifPo['selulosa']);
             $penandatanganList = [
                 ['id' => 21, 'nama' => 'Dodiet Prasetyo', 'jabatan' => 'Kepala', 'kategori' => 'Pimpinan Balai & Manajemen', 'badgeClass' => 'bg-primary-subtle text-primary border border-primary-subtle', 'icon' => 'bi-award', 'nip' => ''],
                 ['id' => 18, 'nama' => 'Joko Pratomo', 'jabatan' => 'Kepala Bagian Tata Usaha', 'kategori' => 'Pimpinan Balai & Manajemen', 'badgeClass' => 'bg-primary-subtle text-primary border border-primary-subtle', 'icon' => 'bi-award', 'nip' => ''],
-                ['id' => 20, 'nama' => 'Andar Hermawan', 'jabatan' => 'Ketua Tim Pelaksanaan Mitra Industri', 'kategori' => 'Ketua Tim Kerja', 'badgeClass' => 'bg-info-subtle text-info-emphasis border border-info-subtle', 'icon' => 'bi-people', 'nip' => ''],
-                ['id' => 8,  'nama' => 'Emma Safarina Ertaviani', 'jabatan' => 'Ketua Tim Layanan Mitra Industri', 'kategori' => 'Ketua Tim Kerja', 'badgeClass' => 'bg-info-subtle text-info-emphasis border border-info-subtle', 'icon' => 'bi-people', 'nip' => ''],
             ];
-            $jabatanList = ['Kepala', 'Kepala Bagian Tata Usaha', 'Ketua Tim Pelaksanaan Mitra Industri', 'Ketua Tim Layanan Mitra Industri'];
+            $jabatanList = ['Kepala', 'Kepala Bagian Tata Usaha'];
         }
 
         return [$penandatanganList, $jabatanList];

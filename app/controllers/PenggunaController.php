@@ -486,6 +486,10 @@ class PenggunaController extends Controller {
             return;
         }
 
+        // Sinkronisasi otomatis rotasi jabatan struktural Ketua Tim / PPK dari sil2020.tb_arsipuser.id_struktural_tim
+        $duplikatStruktural = \ArsipUser::syncStrukturalKetuaTim($this->db);
+        $f3->set('duplikat_struktural', $duplikatStruktural);
+
         $searchQ = trim($f3->get('GET.q') ?? '');
         $filterRole = trim($f3->get('GET.role') ?? '');
         $filterTab = trim($f3->get('GET.tab') ?? 'opti');
@@ -1191,8 +1195,8 @@ class PenggunaController extends Controller {
 
         $namaUser = $userCheck[0]['nama_user'];
 
-        // Reset si_opti menjadi kosong (kembali menjadi pegawai biasa / view only)
-        $this->db->exec("UPDATE tb_arsipuser SET si_opti = '' WHERE id_user = ?", array(1 => $idUser));
+        // Reset si_opti menjadi NULL (kembali menjadi pegawai biasa / view only)
+        $this->db->exec("UPDATE tb_arsipuser SET si_opti = NULL WHERE id_user = ?", array(1 => $idUser));
 
         // Hapus mapping di opti_user_map
         $this->syncOptiUserMap($idUser, '');

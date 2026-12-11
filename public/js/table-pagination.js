@@ -22,8 +22,8 @@
         // Jangan paginasi tabel formulir dokumen pratinjau cetak
         if (table.closest('.po-doc-sheet') || table.closest('.dpk-sheet') || table.closest('.kontrak-doc')) return true;
 
-        // Pengecualian tabel ringkasan / widget dashboard
-        if (table.classList.contains('dash-table') || table.closest('.dash-card')) return true;
+        // Pengecualian tabel ringkasan / widget dashboard (kecuali yang opt-in via data-paginate="true")
+        if (table.getAttribute('data-paginate') !== 'true' && (table.classList.contains('dash-table') || table.closest('.dash-card'))) return true;
 
         // Harus punya thead dan tbody
         var tbody = table.querySelector('tbody');

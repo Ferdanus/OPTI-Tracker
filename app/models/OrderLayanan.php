@@ -311,6 +311,7 @@ class OrderLayanan extends \DB\SQL\Mapper {
             ? "Estimasi durasi {$durasiAwalLabel} (SPM belum dimulai)"
             : "Durasi SPM belum ditentukan";
 
+        $isTerlambatSla = false;
         if ($isOrderSelesai) {
             $durasiTampil = $durasiAwalLabel;
             $durasiShortLabel = $durasiAwalLabel;
@@ -318,6 +319,20 @@ class OrderLayanan extends \DB\SQL\Mapper {
             $durasiIconClass = 'bi-check-circle-fill';
             $badgeClass = 'bg-success-subtle text-success border border-success-subtle';
             $tooltip = "Order telah selesai (Target durasi: {$durasiAwalLabel})";
+
+            // Cek keterlambatan objektif berdasarkan tanggal selesai sistem vs deadline SPM
+            $tglSelesaiSistem = !empty($order['laporan_akhir_selesai_at'])
+                ? substr((string)$order['laporan_akhir_selesai_at'], 0, 10)
+                : (!empty($order['bast_updated_at']) ? substr((string)$order['bast_updated_at'], 0, 10) : '');
+            if (!empty($deadlineEfektif) && $tglSelesaiSistem !== '' && $tglSelesaiSistem > $deadlineEfektif) {
+                $telatHari = max(1, (int)floor((strtotime($tglSelesaiSistem) - strtotime($deadlineEfektif)) / 86400));
+                $isTerlambatSla = true;
+                $durasiTampil = "Selesai Telat {$telatHari} Hari";
+                $durasiShortLabel = "Telat {$telatHari} Hari";
+                $durasiIconClass = 'bi-exclamation-triangle-fill';
+                $badgeClass = 'bg-danger text-white border border-danger';
+                $tooltip = "Selesai melewati target SLA {$telatHari} hari (Batas: " . date('d/m/Y', strtotime($deadlineEfektif)) . ", Selesai: " . date('d/m/Y', strtotime($tglSelesaiSistem)) . ")";
+            }
         } elseif ($isSpmStarted && $durasiDitentukan && !empty($deadlineEfektif)) {
             $durasiLabelPrefix = 'Sisa Waktu:';
             $durasiIconClass = 'bi-stopwatch';
@@ -345,17 +360,18 @@ class OrderLayanan extends \DB\SQL\Mapper {
                 $tooltip = "Sisa {$sisaHari} dari {$durasiAwalLabel} • Target Selesai: {$tglDeadlineFmt}";
             } elseif ($sisaHari === 0) {
                 $durasiTampil = "Hari Ini";
-                $durasiShortLabel = "Hari Ini";
+                $durasiShortLabel = "Batas Hari Ini";
                 $badgeClass = 'bg-danger-subtle text-danger border border-danger-subtle';
                 $durasiIconClass = 'bi-exclamation-circle-fill';
                 $tooltip = "Batas akhir pengerjaan hari ini ({$tglDeadlineFmt}) • Durasi awal: {$durasiAwalLabel}";
             } else {
                 $lewat = abs($sisaHari);
-                $durasiTampil = "Lewat {$lewat} {$satuanPendek}";
-                $durasiShortLabel = "Lewat {$lewat} Hari";
-                $badgeClass = 'bg-danger-subtle text-danger border border-danger-subtle';
-                $durasiIconClass = 'bi-exclamation-circle-fill';
-                $tooltip = "Melewati batas waktu {$lewat} {$satuanPendek} (Target: {$tglDeadlineFmt})";
+                $isTerlambatSla = true;
+                $durasiTampil = "Telat {$lewat} {$satuanPendek}";
+                $durasiShortLabel = "Telat {$lewat} Hari";
+                $badgeClass = 'bg-danger text-white border border-danger';
+                $durasiIconClass = 'bi-exclamation-triangle-fill';
+                $tooltip = "TERLAMBAT: Melewati batas waktu {$lewat} {$satuanPendek} (Target: {$tglDeadlineFmt})";
             }
         }
 
@@ -374,6 +390,7 @@ class OrderLayanan extends \DB\SQL\Mapper {
             'durasi_tooltip'           => $tooltip,
             'is_spm_started'           => $isSpmStarted,
             'is_order_selesai'         => $isOrderSelesai,
+            'is_terlambat_sla'         => $isTerlambatSla,
         ];
     }
 
@@ -457,6 +474,8 @@ class OrderLayanan extends \DB\SQL\Mapper {
             $deadlineStr = $res['tanggal_deadline_spm'];
             $liburDilewati = $res['libur_dilewati'];
             $akhirPekanDilewati = $res['akhir_pekan_hari'];
+        } elseif (strpos($satuanClean, 'tahun') !== false) {
+            $deadlineStr = date('Y-m-d', strtotime("+{$durasiNilai} years", $time));
         } elseif (strpos($satuanClean, 'bulan') !== false) {
             $deadlineStr = date('Y-m-d', strtotime("+{$durasiNilai} months", $time));
         } elseif (strpos($satuanClean, 'minggu') !== false) {
@@ -611,8 +630,8 @@ class OrderLayanan extends \DB\SQL\Mapper {
         }
         $sql = "SELECT o.*, 
                        c.nmcustomer AS nama_perusahaan, c.pt_cv, 
-                       COALESCE(NULLIF(c.contactperson_opti, ''), NULLIF(c.contactperson, ''), c.nama_pribadi, '-') AS pic,
-                       COALESCE(NULLIF(c.nohpcontactperson_opti, ''), NULLIF(c.nohpcontactperson, ''), c.notelpcustomer, '-') AS telepon,
+                       COALESCE(NULLIF(o.pic_klien, ''), NULLIF(c.contactperson_opti, ''), NULLIF(c.contactperson, ''), c.nama_pribadi, '-') AS pic,
+                       COALESCE(NULLIF(o.telepon_pic_klien, ''), NULLIF(c.nohpcontactperson_opti, ''), NULLIF(c.nohpcontactperson, ''), c.notelpcustomer, '-') AS telepon,
                        COALESCE(NULLIF(c.emailcustomer, ''), c.emailcustomer_sertifikasi, '-') AS email,
                        COALESCE(NULLIF(c.alamatcustomer_baru, ''), c.alamatcustomer, '-') AS alamat,
                        p.id AS po_id, p.nomor_po, p.status AS status_po, p.biaya AS biaya_po,
@@ -1412,9 +1431,11 @@ class OrderLayanan extends \DB\SQL\Mapper {
         $res = $this->db->exec(
             "SELECT o.*, 
                     c.nmcustomer AS nama_perusahaan, c.pt_cv, 
-                    COALESCE(NULLIF(c.contactperson_opti, ''), NULLIF(c.contactperson, ''), c.nama_pribadi, '-') AS pic,
-                    COALESCE(NULLIF(c.nohpcontactperson_opti, ''), NULLIF(c.nohpcontactperson, ''), c.notelpcustomer, '-') AS telepon,
-                    COALESCE(NULLIF(c.emailcustomer, ''), c.emailcustomer_sertifikasi, '-') AS email,
+                    COALESCE(NULLIF(o.pic_klien, ''), NULLIF(c.contactperson_opti, ''), NULLIF(c.contactperson, ''), c.nama_pribadi, '-') AS pic,
+                    COALESCE(NULLIF(o.telepon_pic_klien, ''), NULLIF(c.nohpcontactperson_opti, ''), NULLIF(c.nohpcontactperson, ''), c.notelpcustomer, '-') AS telepon,
+                    COALESCE(NULLIF(c.contactperson_opti, ''), NULLIF(c.contactperson, ''), c.nama_pribadi, '-') AS pic_perusahaan,
+                    COALESCE(NULLIF(c.nohpcontactperson_opti, ''), NULLIF(c.nohpcontactperson, ''), c.notelpcustomer, '-') AS telepon_perusahaan,
+                    COALESCE(NULLIF(o.email_pic_klien, ''), NULLIF(c.emailcustomer, ''), c.emailcustomer_sertifikasi, '-') AS email,
                     COALESCE(NULLIF(c.alamatcustomer_baru, ''), c.alamatcustomer, '-') AS alamat,
                     p.id AS po_id, p.nomor_po, p.status AS status_po, p.biaya AS biaya_po,
                     p.target_mulai AS po_target_mulai, p.target_selesai AS target_po, p.target_selesai AS po_target_selesai,
@@ -1662,6 +1683,8 @@ class OrderLayanan extends \DB\SQL\Mapper {
         }
 
         $deskripsi = trim($data['deskripsi'] ?? '');
+        $picKlien = trim((string)($data['pic_klien'] ?? ''));
+        $teleponPicKlien = trim((string)($data['telepon_pic_klien'] ?? ''));
         $fileBukti = !empty($data['file_bukti_permohonan']) ? trim($data['file_bukti_permohonan']) : null;
         $userId = !empty($data['diklaim_oleh']) ? (int)$data['diklaim_oleh'] : null;
         $waktuSekarang = date('Y-m-d H:i:s');
@@ -1671,12 +1694,14 @@ class OrderLayanan extends \DB\SQL\Mapper {
                 id_customer, id_surat_masuk, nomor_permintaan, nomor_order, tanggal_masuk,
                 judul_kegiatan, deskripsi, spm_layanan, jenis_layanan_opti,
                 lokasi_pelaksanaan, jumlah_pekerjaan, estimasi_biaya,
-                status, diklaim_oleh, tanggal_klaim, media_permohonan, file_bukti_permohonan, created_at
+                status, diklaim_oleh, tanggal_klaim, media_permohonan, file_bukti_permohonan,
+                pic_klien, telepon_pic_klien, created_at
             ) VALUES (
                 ?, NULL, ?, NULL, ?,
                 ?, ?, 'Lainnya', ?,
                 'internal', '1 paket kegiatan', 0.00,
-                'permintaan_masuk', ?, ?, ?, ?, ?
+                'permintaan_masuk', ?, ?, ?, ?,
+                NULLIF(?, ''), NULLIF(?, ''), ?
             )",
             [
                 1  => $idCustomer,
@@ -1689,7 +1714,9 @@ class OrderLayanan extends \DB\SQL\Mapper {
                 8  => $waktuSekarang,
                 9  => $mediaPermohonan,
                 10 => $fileBukti,
-                11 => $waktuSekarang
+                11 => $picKlien,
+                12 => $teleponPicKlien,
+                13 => $waktuSekarang
             ]
         );
 
