@@ -308,6 +308,7 @@
                 var d = null;
                 if (sd.key === 'ketua' && ketuaNama.length) {   // Ketua Tim sesuai layanan (selulosa / lingkungan)
                     d = master.filter(function (x) { return /ketua tim/i.test(x.jabatan) && namaKetuaCocok(x, ketuaNama); })[0] || null;
+                    if (!d) { d = master.filter(function (x) { return namaKetuaCocok(x, ketuaNama); })[0] || null; }   // jabatan di master tidak memuat "Ketua Tim": cukup namanya cocok
                 }
                 if (!d) { d = master.filter(sd.bawaan)[0]; }
                 if (!d) { return; }

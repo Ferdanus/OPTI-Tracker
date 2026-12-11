@@ -557,6 +557,7 @@ class PoRevisiPpkController extends Controller {
             $this->gantiStatus($po, ['katim_kerja'], 'kabalai');
             $this->pesan($po, $uid, 'katim', 'Ketua Tim', 'mengirim revisi ke Kepala Balai.');
             $this->kabariKe(self::idKabalai($this->db), 'Revisi PO masuk', 'PO ' . $po['nomor_po'] . ' sudah direvisi dan menunggu verifikasi ulang Anda.', '/po-kabalai?buka=' . (int) $po['id']);
+            $this->kabariPpkRevisiKabalai($po);
             $this->keluarkanJson($this->paketDetail((int) $po['id'], $sisi));
         }
         $this->gantiStatus($po, ['katim_kerja'], null);
@@ -583,6 +584,7 @@ class PoRevisiPpkController extends Controller {
             $this->pesan($po, $uid, 'katim', 'Ketua Tim', 'menyetujui revisi dan mengirim ke Kepala Balai.');
             $this->kabariKe(self::idKabalai($this->db), 'Revisi PO masuk', 'PO ' . $po['nomor_po'] . ' sudah direvisi dan menunggu verifikasi ulang Anda.', '/po-kabalai?buka=' . (int) $po['id']);
             $this->kabariKe(self::penerimaTim($po), 'Revisi disetujui', 'PO ' . $po['nomor_po'] . ': revisi disetujui Ketua Tim dan dikirim ke Kepala Balai.', '/po-kegiatan/daftar');
+            $this->kabariPpkRevisiKabalai($po);
             $this->keluarkanJson($this->paketDetail((int) $po['id'], $sisi));
         }
         $this->gantiStatus($po, ['katim_review'], null);
@@ -1266,6 +1268,7 @@ class PoRevisiPpkController extends Controller {
                 $this->keluarkanJson(['ok' => false, 'pesan' => 'Status PO sudah berubah. Muat ulang halaman.'], 409);
             }
             $this->pesan($po, $uid, 'katim', 'PPK BLU', 'memverifikasi PO dan meneruskannya ke Kepala Balai.');
+            $this->simpanBaselinePpk((int) $po['id']);   // isi PO yang PPK BLU setujui = pembanding sorotan "yang berubah" bila Kepala Balai meminta revisi
             $this->kabariKe(self::idKabalai($this->db), 'PO menunggu verifikasi Kepala Balai', 'PO ' . $po['nomor_po'] . ' sudah diverifikasi PPK BLU dan menunggu verifikasi Kepala Balai.', '/po-kabalai?buka=' . (int) $po['id']);
             $tujuanK = self::idKatim($this->db, $po['jenis_layanan_opti']);
             $tujuanK[] = (int) $po['ketua_pelaksana_id'];
@@ -1764,6 +1767,28 @@ class PoRevisiPpkController extends Controller {
     protected function pesan(array $po, $uid, $sisi, $peran, $aksi) {
         $nama = $this->namaPengguna($uid, $peran);
         \PoReviewController::catatPesanSistem($this->db, (int) $po['id'], (int) $uid, $sisi, $nama . ' (' . $peran . ') ' . $aksi);
+    }
+
+    /**
+     * Revisi permintaan Kepala Balai selesai dan kembali ke Kepala Balai: PPK BLU hanya diberi tahu bagian apa yang berubah (tanpa aksi).
+     * Ringkasan diambil dari po_ppk_perubahan pada ronde berjalan. Pelengkap, tidak boleh menggagalkan aksi.
+     */
+    protected function kabariPpkRevisiKabalai(array $po) {
+        try {
+            $label = ['dasar' => 'Dasar', 'tujuan' => 'Tujuan', 'lingkup' => 'Ruang Lingkup', 'alat' => 'Alat dan Bahan', 'metoda' => 'Metoda', 'alamat' => 'Alamat', 'tim' => 'Tim Pelaksana', 'jadwal' => 'Jadwal', 'rab' => 'RAB'];
+            $bagian = [];
+            $r = $this->db->exec("SELECT DISTINCT g.bagian FROM po_ppk_perubahan g JOIN po_kegiatan p ON p.id = g.po_id WHERE g.po_id = ? AND g.ronde_ppk = p.ronde_ppk ORDER BY g.id ASC", [1 => (int) $po['id']]);
+            foreach ((array) $r as $row) {
+                $b = (string) $row['bagian'];
+                $bagian[] = isset($label[$b]) ? $label[$b] : ucfirst($b);
+            }
+            $teks = 'PO ' . $po['nomor_po'] . ': revisi permintaan Kepala Balai sudah dikerjakan Ketua Tim dan dikirim kembali ke Kepala Balai. '
+                  . (empty($bagian) ? 'Tidak ada perubahan isi yang tercatat. ' : 'Bagian yang berubah: ' . implode(', ', $bagian) . '. ')
+                  . 'PPK BLU hanya mengetahui, tidak perlu tindakan.';
+            $this->kabariKe(self::idPpk($this->db), 'Revisi PO dikirim ke Kepala Balai', $teks, '/po-ppk?buka=' . (int) $po['id']);
+        } catch (\Throwable $e) {
+            error_log('[po_kabalai] notifikasi PPK BLU gagal: ' . $e->getMessage());
+        }
     }
 
     protected function kabariKe(array $userIds, $judul, $pesan, $urlRelatif, $orderId = 0, $poId = 0) {

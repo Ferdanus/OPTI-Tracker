@@ -188,7 +188,7 @@ class PoKepalaBalaiController extends PoRevisiPpkController {
         $tujuan = self::idKatim($this->db, $po['jenis_layanan_opti']);
         $tujuan[] = (int) $po['ketua_pelaksana_id'];
         $tujuan = array_merge($tujuan, self::idPpk($this->db));
-        $this->kabariKe($tujuan, 'PO diverifikasi Kepala Balai', 'PO ' . $po['nomor_po'] . ' sudah diverifikasi Kepala Balai dan kini Aktif, menunggu TTD. Ketua Tim: cetak PO, tanda tangani, lalu upload PO bertanda tangan di Tahap 8.', !empty($po['order_id']) ? '/order/' . (int) $po['order_id'] : '/po-kegiatan');
+        $this->kabariKe($tujuan, 'PO diverifikasi Kepala Balai', 'PO ' . $po['nomor_po'] . ' sudah diverifikasi Kepala Balai dan kini Aktif.', !empty($po['order_id']) ? '/order/' . (int) $po['order_id'] : '/po-kegiatan');
         $this->keluarkanJson($this->paketDetail((int) $po['id'], 'ppk'));
     }
 
@@ -267,6 +267,7 @@ class PoKepalaBalaiController extends PoRevisiPpkController {
         $this->simpanBaselineKabalai((int) $po['id']);   // isi PO saat Kepala Balai meminta revisi = pembanding sorotan perubahan saat PO kembali
         $this->pesan($po, $uid, 'katim', 'Kepala Balai', 'meminta revisi (' . $n['draf'] . ' catatan). Menunggu keputusan Ketua Tim.');
         $this->kabariKe(self::idKatim($this->db, $po['jenis_layanan_opti']), 'Kepala Balai meminta revisi', 'PO ' . $po['nomor_po'] . ': ' . $n['draf'] . ' catatan dari Kepala Balai. Tentukan siapa yang mengerjakan.', '/po-revisi-ppk?buka=' . (int) $po['id']);
+        $this->kabariKe(self::idPpk($this->db), 'Kepala Balai meminta revisi PO', 'PO ' . $po['nomor_po'] . ': Kepala Balai memberi ' . $n['draf'] . ' catatan dan meneruskannya ke Ketua Tim. PPK BLU hanya mengetahui, tidak perlu tindakan.', '/po-ppk?buka=' . (int) $po['id']);
         $this->keluarkanJson($this->paketDetail((int) $po['id'], 'ppk'));
     }
 

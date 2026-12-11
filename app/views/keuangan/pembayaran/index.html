@@ -59,6 +59,47 @@
     color: #ffffff !important;
 }
 
+.filter-tab-pill { position: relative; }
+/* lencana biru berangka: jumlah pembayaran yang belum disahkan di tab itu (hilang kalau sudah nol) */
+.filter-tab-pill .mk { position: absolute; top: -9px; right: -6px; min-width: 21px; height: 21px; padding: 0 6px; border-radius: 99px; background: #2563eb; color: #fff; border: 2px solid #fff; display: grid; place-items: center; font: 700 11px/1 inherit; transform: scale(0); opacity: 0; transition: transform .4s cubic-bezier(.34, 1.56, .64, 1), opacity .25s; pointer-events: none; }
+.filter-tab-pill .mk::after { content: ""; position: absolute; inset: -2px; border-radius: 99px; border: 2px solid #2563eb; animation: mkPing 2.4s ease-out infinite; }
+.filter-tab-pill .mk.on { transform: scale(1); opacity: 1; }
+.filter-tab-pill .mk.bump { animation: mkBump .4s; }
+@keyframes mkBump { 50% { transform: scale(1.3); } }
+@keyframes mkPing { 0% { transform: scale(1); opacity: .55; } 80%, 100% { transform: scale(1.5); opacity: 0; } }
+/* chip filter "Belum disahkan" */
+.chip-sah { display: inline-flex; align-items: center; gap: 8px; border: 1px solid #e2e8f0; background: #fff; border-radius: 99px; padding: 5px 12px; font-size: .8rem; font-weight: 600; color: #374151; cursor: pointer; white-space: nowrap; transition: .2s; line-height: 1.2; }
+.chip-sah:hover { border-color: #0f172a; }
+.chip-sah .n { min-width: 19px; height: 19px; padding: 0 5px; border-radius: 99px; background: #2563eb; color: #fff; display: grid; place-items: center; font-size: .7rem; font-weight: 700; transition: .2s; }
+.chip-sah.on { background: #1e293b; color: #fff; border-color: #1e293b; }
+.chip-sah.on .n { background: #fff; color: #1e293b; }
+.chip-sah.nol:not(.on) { opacity: .45; cursor: not-allowed; }
+.chip-sah.nol:not(.on) .n { background: #9ca3af; }
+/* tombol Periode + panel (pola sama dengan filter Periode di Daftar PO) */
+.kp-wrap { position: relative; }
+.kp-btn { display: inline-flex; align-items: center; gap: 8px; width: 100%; border: 1px solid #dee2e6; background: #fff; border-radius: 6px; padding: 4px 10px; min-height: 31px; font-size: .8rem; color: #0f172a; cursor: pointer; transition: border-color .2s; }
+.kp-btn:hover, .kp-btn[aria-expanded="true"] { border-color: #1e293b; }
+.kp-btn .k { font-size: .64rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #64748b; }
+.kp-btn .v { font-weight: 600; white-space: nowrap; }
+.kp-btn .c { font-size: .7rem; color: #64748b; margin-left: auto; transition: transform .2s; }
+.kp-btn[aria-expanded="true"] .c { transform: rotate(180deg); }
+.kp-panel { position: absolute; top: calc(100% + 6px); left: 0; z-index: 30; width: 340px; max-width: calc(100vw - 32px); background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 14px 34px rgba(15, 23, 42, .16); padding: 14px; display: flex; flex-direction: column; gap: 10px; animation: kpMasuk .18s ease-out; }
+@keyframes kpMasuk { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.kp-panel[hidden], .kp-panel [data-pp][hidden], .kp-panel .err[hidden] { display: none !important; }
+.kp-panel .lb { font-size: .66rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #64748b; }
+.kp-seg { display: flex; padding: 3px; gap: 2px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; }
+.kp-seg button { flex: 1; border: 0; background: transparent; padding: 6px 6px; border-radius: 8px; font-weight: 600; font-size: .76rem; color: #475569; cursor: pointer; transition: .2s; }
+.kp-seg button[aria-pressed="true"] { background: #1e293b; color: #fff; }
+.kp-panel .row2 { display: grid; grid-template-columns: 52px 1fr 1fr; gap: 8px; align-items: center; font-size: .78rem; color: #64748b; margin-bottom: 6px; }
+.kp-panel .pb { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.kp-panel select { width: 100%; }
+.kp-panel .note { font-size: .76rem; color: #64748b; }
+.kp-panel .err { font-size: .76rem; font-weight: 600; color: #dc2626; }
+.kp-panel .kp-reset { align-self: flex-start; border: 0; background: none; padding: 0; font-size: .76rem; font-weight: 600; color: #1e293b; text-decoration: underline; cursor: pointer; }
+.hst-aksi { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.hst-aksi .ph { display: inline-block; width: 82px; }
+@media (prefers-reduced-motion: reduce) { .filter-tab-pill .mk, .filter-tab-pill .mk::after, .kp-panel, .chip-sah { animation: none !important; transition: none !important; } }
+
 /* 3 Pill Button Divisi with Smooth Sliding Glider Animation */
 .divisi-pill-group {
     position: relative;
@@ -216,6 +257,35 @@
                     </div>
                 </div>
 
+                <!-- Periode (tab Sedang Berjalan, Lunas, Histori Transaksi, Order Selesai): per bulan / rentang bulan / semua data -->
+                <div class="col-12 col-sm-auto d-none" id="kolPeriode">
+                    <div class="kp-wrap" id="kpWrap">
+                        <button type="button" class="kp-btn" id="kpBtn" aria-expanded="false" aria-controls="kpPanel" aria-haspopup="true">
+                            <i class="bi bi-calendar3 text-muted"></i><span class="k">Periode</span><span class="v" id="kpLbl"></span><i class="bi bi-chevron-down c"></i>
+                        </button>
+                        <div class="kp-panel" id="kpPanel" role="dialog" aria-label="Tampilkan data berdasarkan" hidden>
+                            <div class="lb">Tampilkan data berdasarkan</div>
+                            <div class="kp-seg" role="group" aria-label="Mode periode">
+                                <button type="button" data-pm="bulan">Per bulan</button>
+                                <button type="button" data-pm="rentang">Rentang bulan</button>
+                                <button type="button" data-pm="semua">Semua data</button>
+                            </div>
+                            <div class="pb" data-pp="bulan">
+                                <select id="kpBln" class="form-select form-select-sm" aria-label="Bulan"></select>
+                                <select id="kpThn" class="form-select form-select-sm" aria-label="Tahun"></select>
+                            </div>
+                            <div data-pp="rentang">
+                                <div class="row2"><span>Dari</span><select id="kpDB" class="form-select form-select-sm" aria-label="Dari bulan"></select><select id="kpDT" class="form-select form-select-sm" aria-label="Dari tahun"></select></div>
+                                <div class="row2"><span>Sampai</span><select id="kpSB" class="form-select form-select-sm" aria-label="Sampai bulan"></select><select id="kpST" class="form-select form-select-sm" aria-label="Sampai tahun"></select></div>
+                                <div class="err" id="kpErr" hidden>Bulan awal tidak boleh setelah bulan akhir.</div>
+                            </div>
+                            <div class="note" data-pp="semua">Semua data ditampilkan tanpa batas bulan.</div>
+                            <div class="note" id="kpNote">Berlaku untuk tanggal bayar. Pembayaran yang belum disahkan dari bulan lain tetap bisa dimunculkan lewat filter "Belum disahkan".</div>
+                            <button type="button" class="kp-reset" id="kpReset">Kembali ke bulan ini</button>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Input Pencarian (Auto Live Search) -->
                 <div class="col-12 col-sm flex-grow-1">
                     <div class="input-group input-group-sm">
@@ -225,6 +295,13 @@
                             <i class="bi bi-x-lg"></i>
                         </button>
                     </div>
+                </div>
+
+                <!-- Filter Belum Disahkan (Sedang Berjalan, Lunas, Histori Transaksi, Order Selesai) -->
+                <div class="col-auto d-none" id="kolChipSah">
+                    <button type="button" class="chip-sah" id="chipSah" aria-pressed="false" title="Tampilkan hanya pembayaran yang tanggal pengesahannya belum diisi">
+                        <i class="bi bi-patch-exclamation"></i><span>Belum disahkan</span><span class="n" id="chipSahN">0</span>
+                    </button>
                 </div>
 
                 <!-- 3 Pill Button Divisi (Semua, Selulosa, Lingkungan) -->
@@ -255,6 +332,7 @@
                     <i class="bi bi-hourglass-split"></i>
                     <span>Sedang Berjalan</span>
                     <span class="count-chip" id="countBerjalan">0</span>
+                    <span class="mk" data-mk="berjalan"></span>
                 </button>
                 <button type="button" class="filter-tab-pill" data-tab="baru">
                     <i class="bi bi-exclamation-circle"></i>
@@ -265,16 +343,19 @@
                     <i class="bi bi-check2-circle"></i>
                     <span>Lunas</span>
                     <span class="count-chip" id="countLunas">0</span>
+                    <span class="mk" data-mk="lunas"></span>
                 </button>
                 <button type="button" class="filter-tab-pill" data-tab="histori">
                     <i class="bi bi-clock-history"></i>
                     <span>Histori Transaksi</span>
                     <span class="count-chip" id="countHistori">0</span>
+                    <span class="mk" data-mk="histori"></span>
                 </button>
                 <button type="button" class="filter-tab-pill" data-tab="selesai">
                     <i class="bi bi-patch-check"></i>
                     <span>Order Selesai</span>
                     <span class="count-chip" id="countSelesai">0</span>
+                    <span class="mk" data-mk="selesai"></span>
                 </button>
                 <button type="button" class="filter-tab-pill" data-tab="rekap">
                     <i class="bi bi-calendar2-check"></i>
@@ -371,7 +452,7 @@
                                 <th style="width: 130px; white-space: nowrap;">Tgl Bayar</th>
                                 <th style="width: 150px; white-space: nowrap;">Tgl Pengesahan</th>
                                 <th class="text-end" style="width: 150px;">Nominal</th>
-                                <th class="text-center" style="width: 90px;">Aksi</th>
+                                <th class="text-end" style="width: 170px;">Aksi</th>
                             </tr>
                         </thead>
                         <tbody id="bodyHistori"></tbody>
@@ -520,10 +601,18 @@
 @keyframes rtGrow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 @keyframes rtRise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes rtDot { 0% { transform: scale(0); } 70% { transform: scale(1.5); } 100% { transform: scale(1); } }
+/* keadaan awal tersembunyi: baris termin tidak sempat tampil penuh sebelum animasi mulai (animasi jalan begitu modal terlihat) */
+#modalDetailLunas .rt-tv::before { transform: scaleY(0); }
+#modalDetailLunas .rt-tn { opacity: 0; }
+#modalDetailLunas .rt-tn::before { transform: scale(0); }
 #modalDetailLunas.dp-go .rt-tv::before { animation: rtGrow calc(var(--n) * .16s + .25s) ease-out both; }
 #modalDetailLunas.dp-go .rt-tn { animation: rtRise .38s calc(var(--i) * .16s + .15s) cubic-bezier(.22, .8, .2, 1) both; }
 #modalDetailLunas.dp-go .rt-tn::before { animation: rtDot .4s calc(var(--i) * .16s + .15s) cubic-bezier(.22, .8, .2, 1) both; }
-@media (prefers-reduced-motion: reduce) { #modalDetailLunas.dp-go .rt-tv::before, #modalDetailLunas.dp-go .rt-tn, #modalDetailLunas.dp-go .rt-tn::before { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) {
+    #modalDetailLunas.dp-go .rt-tv::before, #modalDetailLunas.dp-go .rt-tn, #modalDetailLunas.dp-go .rt-tn::before, #modalDetailLunas.dp-go #dlBar { animation: none !important; }
+    #modalDetailLunas .rt-tv::before { transform: none; } #modalDetailLunas .rt-tn { opacity: 1; } #modalDetailLunas .rt-tn::before { transform: none; }
+    #modalDetailLunas #dlBar { width: var(--w, 0%); }
+}
 @media (max-width: 767.98px) {
     .rt-colhead { display: none; }
     .rt-rw { grid-template-columns: 1fr 1fr; }
@@ -546,7 +635,7 @@
             <div class="modal-body">
                 <div class="row g-2 mb-3" id="detailLunasInfo"></div>
                 <div class="progress mb-1" style="height: 6px;">
-                    <div class="progress-bar bg-dark" id="dlBar" role="progressbar" style="width: 0%;"></div>
+                    <div class="progress-bar bg-dark" id="dlBar" role="progressbar"></div>
                 </div>
                 <div class="small text-muted mb-3"><span id="dlPct">0</span>% dari tagihan sudah terbayar.</div>
                 <div id="detailLunasList"></div>
@@ -562,10 +651,9 @@
 #modalDetailLunas .dp-lihat:hover { background: #0f172a; color: #fff; border-color: #0f172a; }
 #modalDetailLunas .dp-lihat:active { transform: scale(.96); }
 #modalDetailLunas .dp-lihat:focus-visible { outline: 2px solid #0f172a; outline-offset: 2px; }
-#modalDetailLunas #dlBar.dp-anim { transition: width 1.1s cubic-bezier(.22, .8, .2, 1) .15s; }
-@media (prefers-reduced-motion: reduce) {
-    #modalDetailLunas #dlBar.dp-anim { transition: none; }
-}
+#modalDetailLunas #dlBar { width: 0%; transition: none; }
+#modalDetailLunas.dp-go #dlBar { animation: dlBarIsi 1.1s cubic-bezier(.22, .8, .2, 1) .15s both; }
+@keyframes dlBarIsi { from { width: 0%; } to { width: var(--w, 0%); } }
 </style>
 
 <!-- ======================================================== -->
@@ -718,13 +806,15 @@ function bukaRincian(orderId) {
     var modalEl = document.getElementById('modalDetailLunas');
     var bar = document.getElementById('dlBar'), pctEl = document.getElementById('dlPct');
     modalEl.classList.remove('dp-go');
-    bar.classList.remove('dp-anim'); bar.style.width = '0%'; pctEl.textContent = '0';
-    modalEl.addEventListener('shown.bs.modal', function animasi() {
-        modalEl.removeEventListener('shown.bs.modal', animasi);
-        void modalEl.offsetWidth;
-        modalEl.classList.add('dp-go');
-        bar.classList.add('dp-anim');
-        window.requestAnimationFrame(function () { bar.style.width = persen + '%'; });
+    bar.style.setProperty('--w', persen + '%'); pctEl.textContent = '0';
+    void modalEl.offsetWidth;
+    bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    // animasi dimulai segera (CSS animation baru berjalan begitu modal tampil; sebelum itu baris tersembunyi, jadi tidak ada kilasan)
+    modalEl.classList.add('dp-go');
+    var mulai = false;
+    var hitung = function () {
+        if (mulai) { return; }
+        mulai = true;
         var t0 = null, dur = 1100;
         var langkah = function (ts) {
             if (t0 === null) { t0 = ts + 150; }
@@ -733,8 +823,9 @@ function bukaRincian(orderId) {
             if (p < 1) { window.requestAnimationFrame(langkah); }
         };
         window.requestAnimationFrame(langkah);
-    });
-    bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    };
+    bar.addEventListener('animationstart', function mulaiAnim(e) { if (e.target !== bar) { return; } bar.removeEventListener('animationstart', mulaiAnim); hitung(); });
+    setTimeout(hitung, 900);   // cadangan bila animasi dimatikan (mis. mode kurangi gerakan)
 }
 
 var BASE = '{{ @BASE }}';
@@ -781,6 +872,87 @@ var filterState = {
     selesai:  { q: '', divisi: '', bulan: '', tahun: '' },
     rekap:    { q: '', divisi: '', bulan: '', tahun: '' }
 };
+
+/* ===== PERIODE (Lunas, Histori Transaksi, Order Selesai) + FILTER BELUM DISAHKAN ===== */
+var TAB_PERIODE = ['berjalan', 'lunas', 'histori', 'selesai'];
+var TAB_SAH = ['berjalan', 'lunas', 'histori', 'selesai'];
+var SKRG = new Date(), BLN0 = SKRG.getMonth() + 1, THN0 = SKRG.getFullYear();
+function perBaru(tab) { return { mode: tab === 'berjalan' ? 'semua' : 'bulan', bln: BLN0, thn: THN0, db: BLN0, dt: THN0, sb: BLN0, st: THN0 }; }   // Sedang Berjalan bawaannya semua data (tidak hilang tiap bulan)
+var perState = { berjalan: perBaru('berjalan'), lunas: perBaru(), histori: perBaru(), selesai: perBaru() };
+var sahFilter = { berjalan: false, lunas: false, histori: false, selesai: false };
+var lastBelum = {};
+function btDari(str) {   // 'YYYY-MM-DD...' -> [bulan, tahun]
+    var m = /^(\d{4})-(\d{2})/.exec(String(str || ''));
+    return m ? [parseInt(m[2], 10), parseInt(m[1], 10)] : [null, null];
+}
+function lolosPer(p, bulan, tahun) {
+    if (!p || p.mode === 'semua') return true;
+    var b = parseInt(bulan, 10), t = parseInt(tahun, 10);
+    if (!b || !t) return false;
+    if (p.mode === 'bulan') return b === p.bln && t === p.thn;
+    var v = t * 12 + b;
+    return v >= p.dt * 12 + p.db && v <= p.st * 12 + p.sb;
+}
+function labelPer(p) {
+    if (!p || p.mode === 'semua') return 'Semua data';
+    if (p.mode === 'bulan') return BULAN_INDO[p.bln] + ' ' + p.thn;
+    return BULAN_INDO[p.db].substr(0, 3) + ' ' + p.dt + ' - ' + BULAN_INDO[p.sb].substr(0, 3) + ' ' + p.st;
+}
+function petaBelumSah() {   // id order -> jumlah termin belum disahkan (kesanggupan bayar tidak dihitung)
+    var m = {};
+    DATA_HISTORI.forEach(function (h) {
+        if (!h.tanggal_pengesahan && !parseInt(h.is_kesanggupan_bayar || 0, 10)) { m[h.order_id] = (m[h.order_id] || 0) + 1; }
+    });
+    return m;
+}
+function trxBelumSah(h) { return !h.tanggal_pengesahan && !parseInt(h.is_kesanggupan_bayar || 0, 10); }
+function aturKontrolFilter() {
+    var rekap = currentTab === 'rekap', per = TAB_PERIODE.indexOf(currentTab) >= 0, chip = TAB_SAH.indexOf(currentTab) >= 0;
+    ['filterBulan', 'filterTahun'].forEach(function (id) {
+        var el = document.getElementById(id), kolom = el ? el.closest('[class*="col-"]') : null;
+        if (kolom) { kolom.classList.toggle('d-none', rekap || per); }
+    });
+    document.getElementById('kolPeriode').classList.toggle('d-none', !per);
+    document.getElementById('kolChipSah').classList.toggle('d-none', !chip);
+    if (per) { kpSinkron(); } else { kpBuka(false); }
+}
+function perluSeleksi(tab, f) { return !!sahFilter[tab] && !f.q && !f.divisi; }
+
+/* panel Periode */
+function kpEl(id) { return document.getElementById(id); }
+function kpBuka(on) {
+    var pn = kpEl('kpPanel'); if (!pn) return;
+    pn.hidden = !on; kpEl('kpBtn').setAttribute('aria-expanded', on ? 'true' : 'false');
+}
+function kpIsi() {
+    var bl = '', th = '';
+    for (var i = 1; i <= 12; i++) { bl += '<option value="' + i + '">' + BULAN_INDO[i] + '</option>'; }
+    var tahun = {}; tahun[THN0] = true;
+    Array.prototype.forEach.call(document.getElementById('filterTahun').options, function (o) { if (o.value) tahun[o.value] = true; });
+    Object.keys(tahun).sort(function (a, b) { return b - a; }).forEach(function (y) { th += '<option value="' + y + '">' + y + '</option>'; });
+    ['kpBln', 'kpDB', 'kpSB'].forEach(function (id) { kpEl(id).innerHTML = bl; });
+    ['kpThn', 'kpDT', 'kpST'].forEach(function (id) { kpEl(id).innerHTML = th; });
+}
+function kpSinkron() {
+    var p = perState[currentTab]; if (!p) return;
+    kpEl('kpBln').value = p.bln; kpEl('kpThn').value = p.thn;
+    kpEl('kpDB').value = p.db; kpEl('kpDT').value = p.dt; kpEl('kpSB').value = p.sb; kpEl('kpST').value = p.st;
+    Array.prototype.forEach.call(kpEl('kpPanel').querySelectorAll('[data-pm]'), function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-pm') === p.mode ? 'true' : 'false'); });
+    Array.prototype.forEach.call(kpEl('kpPanel').querySelectorAll('[data-pp]'), function (e) { e.hidden = e.getAttribute('data-pp') !== p.mode; });
+    kpEl('kpLbl').textContent = labelPer(p);
+    kpEl('kpReset').textContent = currentTab === 'berjalan' ? 'Kembali ke semua data' : 'Kembali ke bulan ini';
+    kpEl('kpNote').textContent = currentTab === 'berjalan'
+        ? 'Berlaku untuk bulan order masuk. Bawaannya semua data, jadi order yang sedang berjalan tidak hilang tiap bulan.'
+        : (currentTab === 'selesai' ? 'Berlaku untuk tanggal lunas. ' : 'Berlaku untuk tanggal bayar. ') + 'Pembayaran yang belum disahkan dari bulan lain tetap bisa dimunculkan lewat filter "Belum disahkan".';
+    kpEl('kpErr').hidden = true;
+}
+function kpTerapkan() {
+    var p = perState[currentTab]; if (!p) return;
+    var v = { bln: +kpEl('kpBln').value, thn: +kpEl('kpThn').value, db: +kpEl('kpDB').value, dt: +kpEl('kpDT').value, sb: +kpEl('kpSB').value, st: +kpEl('kpST').value };
+    if (p.mode === 'rentang' && (v.dt * 12 + v.db) > (v.st * 12 + v.sb)) { kpEl('kpErr').hidden = false; return; }
+    Object.keys(v).forEach(function (k) { p[k] = v[k]; });
+    kpSinkron(); terapkanFilter();
+}
 
 function updateDivisiGlider(targetBtn, animate) {
     var glider = document.getElementById('divisiGlider');
@@ -877,6 +1049,7 @@ document.querySelectorAll('.filter-tab-pill').forEach(function (btn) {
 });
 
 function renderEmptyState(iconClass, titleText, descText) {
+    if (window.__sahCtx) { iconClass = 'bi-patch-check'; titleText = 'Semua Pembayaran Sudah Disahkan'; descText = 'Tidak ada pembayaran yang belum disahkan di tab ini.'; }
     return '<tr><td colspan="10" class="text-center py-5 text-muted">' +
         '<i class="bi ' + iconClass + ' fs-1 d-block mb-3 text-secondary" style="opacity: 0.4;"></i>' +
         '<div class="fw-semibold fs-6 text-dark">' + titleText + '</div>' +
@@ -885,6 +1058,7 @@ function renderEmptyState(iconClass, titleText, descText) {
 }
 
 function renderEmptyCard(iconClass, titleText, descText) {
+    if (window.__sahCtx) { iconClass = 'bi-patch-check'; titleText = 'Semua Pembayaran Sudah Disahkan'; descText = 'Tidak ada pembayaran yang belum disahkan di tab ini.'; }
     return '<div class="text-center py-5 text-muted bg-white rounded-3 border">' +
         '<i class="bi ' + iconClass + ' fs-1 d-block mb-3 text-secondary" style="opacity: 0.4;"></i>' +
         '<div class="fw-semibold fs-6 text-dark">' + titleText + '</div>' +
@@ -907,6 +1081,7 @@ function terapkanFilter() {
     var fHistori = normalisasiFilter(filterState.histori);
     var fSelesai = normalisasiFilter(filterState.selesai);
 
+    var sahMap = petaBelumSah();
     var baru = DATA_BARU.filter(function (o) {
         if (!cocokDasar(o, fBaru, 'nama_perusahaan', 'jenis_layanan_opti')) return false;
         if (fBaru.bulan && String(o.bulan_masuk) !== String(fBaru.bulan)) return false;
@@ -916,38 +1091,63 @@ function terapkanFilter() {
 
     var berjalan = DATA_BERJALAN.filter(function (o) { 
         if (!cocokDasar(o, fBerjalan, 'nama_perusahaan', 'jenis_layanan_opti')) return false;
-        if (fBerjalan.bulan && String(o.bulan_masuk) !== String(fBerjalan.bulan)) return false;
-        if (fBerjalan.tahun && String(o.tahun_masuk) !== String(fBerjalan.tahun)) return false;
-        return true;
+        if (sahFilter.berjalan && !(sahMap[o.id] > 0)) return false;
+        // filter "Belum disahkan" menembus batas periode; selain itu mengikuti Periode (bawaan: semua data)
+        if (sahFilter.berjalan) return true;
+        return lolosPer(perState.berjalan, o.bulan_masuk, o.tahun_masuk);
     });
 
     var lunas = DATA_LUNAS.filter(function (o) {
         if (!cocokDasar(o, fLunas, 'nama_perusahaan', 'jenis_layanan_opti')) return false;
-        if (fLunas.bulan && String(o.bulan_lunas) !== String(fLunas.bulan)) return false;
-        if (fLunas.tahun && String(o.tahun_lunas) !== String(fLunas.tahun)) return false;
-        return true;
+        // filter "Belum disahkan" menembus batas periode; selain itu dipotong per periode (bawaan: bulan berjalan)
+        if (sahFilter.lunas) return sahMap[o.id] > 0;
+        return lolosPer(perState.lunas, o.bulan_lunas, o.tahun_lunas);
     });
 
     var histori = DATA_HISTORI.filter(function (h) {
         if (!cocokDasar(h, fHistori, 'nama_perusahaan', 'jenis_layanan_opti')) return false;
-        if (fHistori.bulan && String(h.bulan_bayar) !== String(fHistori.bulan)) return false;
-        if (fHistori.tahun && String(h.tahun_bayar) !== String(fHistori.tahun)) return false;
-        return true;
+        if (sahFilter.histori) return trxBelumSah(h);
+        return lolosPer(perState.histori, h.bulan_bayar, h.tahun_bayar);
     });
 
     var selesai = DATA_SELESAI.filter(function (o) {
         if (!cocokDasar(o, fSelesai, 'nama_perusahaan', 'jenis_layanan_opti')) return false;
-        if (fSelesai.bulan && String(o.bulan_masuk) !== String(fSelesai.bulan)) return false;
-        if (fSelesai.tahun && String(o.tahun_masuk) !== String(fSelesai.tahun)) return false;
-        return true;
+        if (sahFilter.selesai) return sahMap[o.id] > 0;
+        var bt = btDari(o.tanggal_lunas);
+        return lolosPer(perState.selesai, bt[0], bt[1]);
     });
 
+    // pesan kosong khusus bila filter "Belum disahkan" aktif dan memang tidak ada yang tersisa
+    var kosongSah = function (tab, fn, list, f) { window.__sahCtx = perluSeleksi(tab, f); try { fn(list); } finally { window.__sahCtx = false; } };
     renderBaru(baru);
-    renderBerjalan(berjalan);
-    renderLunas(lunas);
-    renderHistori(histori);
-    renderSelesai(selesai);
+    kosongSah('berjalan', renderBerjalan, berjalan, fBerjalan);
+    kosongSah('lunas', renderLunas, lunas, fLunas);
+    kosongSah('histori', renderHistori, histori, fHistori);
+    kosongSah('selesai', renderSelesai, selesai, fSelesai);
     var rekapJml = renderRekap();
+
+    // lencana di tab + chip: jumlah semua yang belum disahkan (tidak terpengaruh potongan periode, pencarian, atau divisi)
+    var jmlBelum = {
+        berjalan: DATA_BERJALAN.filter(function (o) { return sahMap[o.id] > 0; }).length,
+        lunas: DATA_LUNAS.filter(function (o) { return sahMap[o.id] > 0; }).length,
+        histori: DATA_HISTORI.filter(trxBelumSah).length,
+        selesai: DATA_SELESAI.filter(function (o) { return sahMap[o.id] > 0; }).length
+    };
+    TAB_SAH.forEach(function (t) {
+        var mk = document.querySelector('.filter-tab-pill .mk[data-mk="' + t + '"]'); if (!mk) return;
+        var n = jmlBelum[t];
+        mk.textContent = n || ''; mk.classList.toggle('on', n > 0);
+        mk.parentNode.title = n ? n + (t === 'histori' ? ' transaksi' : ' order') + ' punya pembayaran yang belum disahkan' : '';
+        if (lastBelum[t] !== undefined && lastBelum[t] !== n && n > 0) { mk.classList.remove('bump'); void mk.offsetWidth; mk.classList.add('bump'); }
+        lastBelum[t] = n;
+    });
+    var chip = document.getElementById('chipSah');
+    if (chip && TAB_SAH.indexOf(currentTab) >= 0) {
+        var nAktif = jmlBelum[currentTab], on = !!sahFilter[currentTab];
+        document.getElementById('chipSahN').textContent = nAktif;
+        chip.classList.toggle('on', on); chip.classList.toggle('nol', nAktif === 0);
+        chip.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
 
     document.getElementById('countBaru').textContent = baru.length;
     document.getElementById('countBerjalan').textContent = berjalan.length;
@@ -959,7 +1159,7 @@ function terapkanFilter() {
     document.getElementById('totalCountText').textContent = counts[currentTab] || 0;
 
     var noteEl = document.getElementById('periodNote');
-    var isPeriodTab = (currentTab === 'lunas' || currentTab === 'histori');
+    var isPeriodTab = false;   // keterangan periode kini ada di tombol Periode (Lunas, Histori, Order Selesai)
     var fAktif = normalisasiFilter(filterState[currentTab]);
     var hasPeriodFilter = (fAktif.bulan || fAktif.tahun);
 
@@ -1244,12 +1444,8 @@ function rkTglEfektif(h) {
     return String(h.tanggal_pengesahan || '').substr(0, 10);
 }
 function rkAturFilterPeriode(rekap) {
-    // Di tab Rekap Pengesahan, bulan dipilih lewat kalender, jadi filter Bulan/Tahun disembunyikan.
-    ['filterBulan', 'filterTahun'].forEach(function (id) {
-        var el = document.getElementById(id);
-        var kolom = el ? el.closest('[class*="col-"]') : null;
-        if (kolom) { kolom.classList.toggle('d-none', rekap); }
-    });
+    // Rekap Pengesahan: bulan dipilih lewat kalender (Bulan/Tahun disembunyikan). Lunas, Histori, Order Selesai: tombol Periode menggantikan Bulan/Tahun.
+    aturKontrolFilter();
 }
 function renderRekap() {
     var f = normalisasiFilter(filterState.rekap);
@@ -1428,9 +1624,12 @@ function renderHistori(list) {
                     '</div>' +
                 '</td>' +
                 '<td class="text-end fw-semibold text-dark font-monospace small">' + rupiah(h.jumlah) + '</td>' +
-                '<td class="text-center">' +
+                '<td class="text-end"><div class="hst-aksi">' +
+                    (trxBelumSah(h)
+                        ? '<a href="' + BASE + '/pembayaran/' + h.id + '/edit?tab=histori" class="btn btn-sm btn-dark py-1 px-2 d-inline-flex align-items-center gap-1 shadow-sm" style="background:#1e293b;border-color:#1e293b;" title="Edit pembayaran ini (tanggal pengesahan belum diisi)"><i class="bi bi-pencil-square"></i><span>Edit</span></a>'
+                        : '<span class="ph" aria-hidden="true"></span>') +
                     buktiCol +
-                '</td>' +
+                '</div></td>' +
             '</tr>';
         }).join('');
 
@@ -1449,6 +1648,7 @@ function renderHistori(list) {
                     '<span class="text-dark font-monospace fw-bold fs-6">' + rupiah(h.jumlah) + '</span>' +
                 '</div>' +
                 (h.keterangan ? '<div class="small text-muted mt-1 pt-1 border-top">' + h.keterangan + '</div>' : '') +
+                (trxBelumSah(h) ? '<a href="' + BASE + '/pembayaran/' + h.id + '/edit?tab=histori" class="btn btn-sm btn-dark w-100 mt-2 d-flex align-items-center justify-content-center gap-1" style="background:#1e293b;border-color:#1e293b;"><i class="bi bi-pencil-square"></i><span>Edit</span></a>' : '') +
             '</div>';
         }).join('');
 }
@@ -1696,6 +1896,22 @@ function renderHistori(list) {
 })();
 
 document.getElementById('filterSearch').addEventListener('input', terapkanFilter);
+kpIsi();
+document.getElementById('chipSah').addEventListener('click', function () {
+    if (TAB_SAH.indexOf(currentTab) < 0) return;
+    if (this.classList.contains('nol') && !sahFilter[currentTab]) return;
+    sahFilter[currentTab] = !sahFilter[currentTab];
+    terapkanFilter();
+});
+document.getElementById('kpBtn').addEventListener('click', function () { kpBuka(kpEl('kpPanel').hidden); });
+document.getElementById('kpPanel').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-pm]');
+    if (b) { var p = perState[currentTab]; if (p) { p.mode = b.getAttribute('data-pm'); kpSinkron(); kpTerapkan(); } }
+});
+['kpBln', 'kpThn', 'kpDB', 'kpDT', 'kpSB', 'kpST'].forEach(function (id) { kpEl(id).addEventListener('change', kpTerapkan); });
+document.getElementById('kpReset').addEventListener('click', function () { perState[currentTab] = perBaru(currentTab); kpSinkron(); terapkanFilter(); });
+document.addEventListener('click', function (e) { if (!e.target.closest('#kpWrap')) { kpBuka(false); } });
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { kpBuka(false); } });
 document.getElementById('filterBulan').addEventListener('change', terapkanFilter);
 document.getElementById('filterTahun').addEventListener('change', terapkanFilter);
 
@@ -1713,6 +1929,7 @@ window.addEventListener('resize', function () {
 
 document.addEventListener('DOMContentLoaded', function () {
     muatFilterDariState(currentTab);
+    aturKontrolFilter();
     terapkanFilter();
     // Kembali dari halaman Edit Pembayaran: buka tab asalnya (?tab=berjalan|baru|lunas|histori|selesai)
     var tabAsal = new URLSearchParams(window.location.search).get('tab');

@@ -166,6 +166,30 @@
     .dpk-btn-per .v { font-size: .85rem; }
     .dpk-table .btn.dpk-geser { width: auto; justify-content: center; }
 
+    /* pil filter "Belum ditandatangani" <-> "Semua" (tab Sedang Berjalan) */
+    .dpk-fpil { position: relative; display: inline-flex; align-items: center; gap: 8px; height: 38px; border-radius: 999px; padding: 0 15px 0 12px; font: inherit; font-size: .85rem; font-weight: 600; cursor: pointer; white-space: nowrap; overflow: hidden; max-width: 280px; transition: background .35s, color .35s, border-color .35s, transform .15s, max-width .4s, opacity .3s; }
+    .dpk-fpil:active { transform: scale(.95); }
+    .dpk-fpil.belum { background: #fff; color: #334155; border: 1.5px dashed #94a3b8; }
+    .dpk-fpil.belum .dt { width: 9px; height: 9px; border-radius: 50%; border: 2px solid #475569; position: relative; flex: none; }
+    .dpk-fpil.belum .dt::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; border: 1.5px solid #475569; animation: dpkFpRing 1.8s ease-out infinite; }
+    @keyframes dpkFpRing { 0% { transform: scale(.6); opacity: .6; } 100% { transform: scale(1.5); opacity: 0; } }
+    .dpk-fpil.semua { background: #1e293b; color: #fff; border: 1.5px solid #1e293b; }
+    .dpk-fpil .lb { display: inline-block; animation: dpkFpSlide .35s; }
+    @keyframes dpkFpSlide { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+    .dpk-fpil .n { min-width: 20px; height: 20px; border-radius: 99px; display: inline-grid; place-items: center; font-size: .69rem; font-weight: 700; padding: 0 6px; background: #2563eb; color: #fff; }
+    .dpk-fpil.semua .n { background: #fff; color: #1e293b; }
+    .dpk-fpil .ic { display: none; width: 14px; height: 14px; stroke: #fff; fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+    .dpk-fpil.semua .ic { display: block; animation: dpkFpSpin .5s; }
+    @keyframes dpkFpSpin { from { transform: rotate(-200deg) scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
+    .dpk-fpil[hidden] { display: none; }
+    .dpk-fpil.gone { max-width: 0; opacity: 0; padding: 0; border-width: 0; pointer-events: none; }
+    .dpk-fnfo { display: flex; align-items: center; gap: 8px; padding: 9px 16px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; font-size: .78rem; color: #475569; animation: dpkFpIn .3s; }
+    .dpk-fnfo[hidden] { display: none; }
+    @keyframes dpkFpIn { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: none; } }
+    .dpk-tunggu { margin-top: 4px; font-size: .69rem; line-height: 1.25; color: #64748b; }
+    .dpk-tunggu b { color: #0f172a; font-weight: 700; }
+    @media (prefers-reduced-motion: reduce) { .dpk-fpil, .dpk-fpil .lb, .dpk-fpil .dt::after, .dpk-fpil .ic, .dpk-fnfo { animation: none !important; transition: none !important; } }
+
     /* tabel */
     .dpk-tw { overflow-x: auto; }
     table.dpk-table { width: 100%; min-width: 0; }
@@ -583,15 +607,17 @@
                             <div class="err" id="dpkRentangErr" hidden>Bulan awal tidak boleh setelah bulan akhir.</div>
                         </div>
                         <div class="note" data-pp="semua">Semua data ditampilkan tanpa batas bulan.</div>
-                        <div class="note">Berlaku untuk PKS Selesai. Baru dan Draft selalu tampil semua.</div>
+                        <div class="note">Berlaku untuk PKS Selesai. Belum Dibuat dan Penyusunan selalu tampil semua.</div>
                     </div>
                 </div>
+                <button type="button" class="dpk-fpil belum gone" id="dpkPilTtd" hidden aria-pressed="false"></button>
                 <button type="button" class="btn-reset-filter" id="dpkReset" title="Reset filter" aria-label="Reset filter" hidden><i class="bi bi-arrow-counterclockwise"></i></button>
             </div>
         </div></div>
 
         <div class="card border-0 shadow-sm overflow-hidden mb-4">
             <div class="filter-tabs-wrapper"><div class="d-flex align-items-center gap-2 flex-wrap" id="dpkTabs"></div></div>
+            <div class="dpk-fnfo" id="dpkInfoTtd" hidden></div>
             <div id="dpkList"></div>
         </div>
 
@@ -697,7 +723,7 @@
         var PER = 100000;   // semua baris dirender; halaman diatur pager atas dan bawah tabel milik layout (sama dengan Daftar PO)
         var NOW = new Date();
         var BLN0 = NOW.getMonth() + 1, THN0 = NOW.getFullYear();
-        var S = { q: '', lay: '', mode: 'bulan', bln: BLN0, thn: THN0, db: BLN0, dt: THN0, sb: BLN0, st: THN0, hal: 1 };
+        var S = { belum: false, q: '', lay: '', mode: 'bulan', bln: BLN0, thn: THN0, db: BLN0, dt: THN0, sb: BLN0, st: THN0, hal: 1 };
 
         function $(id) { return document.getElementById(id); }
         /* ---- Alur waktu PKS: didisposisi -> dibuka Humas -> PKS dibuat (dipakai Detail Order Tahap 9 dan slide Lihat PKS) ---- */
@@ -737,10 +763,22 @@
 
         /* ---------- filter ---------- */
         /* Tab PKS: sama seperti Daftar PO. Ada tindakan Humas (belum dibuat / draf) = Perlu Tindakan; tidak ada tindakan = Sedang Berjalan selama ordernya berjalan, PKS Selesai kalau ordernya sudah selesai. */
+        /* PKS Selesai hanya kalau ketiganya terpenuhi: order selesai, PKS sudah ditandatangani klien (berkas di-upload), dan pembayaran lunas. Kurang satu = tetap di Sedang Berjalan. */
+        function ttdOk(p) { return p.status === 'selesai' && (!p.pks_ttd_lacak || !!p.url_pks_ttd); }   // tanpa pelacakan TTD (kolom belum ada) dianggap sudah, seperti sebelumnya
+        function lengkapSelesai(p) { return !!p.order_selesai && ttdOk(p) && !!p.eb_lunas; }
         function grup(p) {
-            if (LIHAT) { return p.order_selesai ? 'selesai' : 'berjalan'; }   // tidak ada tindakan: Sedang Berjalan atau PKS Selesai
+            if (LIHAT) { return lengkapSelesai(p) ? 'selesai' : 'berjalan'; }   // tidak ada tindakan: Sedang Berjalan atau PKS Selesai
             if (p.status === 'baru' || p.status === 'draft') { return 'tindakan'; }
-            return p.order_selesai ? 'selesai' : 'berjalan';
+            return lengkapSelesai(p) ? 'selesai' : 'berjalan';
+        }
+        function belumTtdBerjalan(p) { return grup(p) === 'berjalan' && p.status === 'selesai' && !ttdOk(p); }
+        function menungguHtml(p) {
+            if (grup(p) !== 'berjalan' || p.status !== 'selesai') { return ''; }
+            var m = [];
+            if (!p.order_selesai) { m.push('order selesai'); }
+            if (!ttdOk(p)) { m.push('tanda tangan klien'); }
+            if (!p.eb_lunas) { m.push('pelunasan'); }
+            return m.length ? '<div class="dpk-tunggu">Menunggu: <b>' + m.join(', ') + '</b></div>' : '';
         }
         /* Periode hanya berlaku untuk PKS Selesai (tanggal PKS dibuat). Perlu Tindakan dan Sedang Berjalan selalu tampil semua supaya tidak ada yang tersembunyi. */
         function idxBulan(y, m) { return y * 12 + m; }
@@ -766,7 +804,7 @@
             return d.filter(function (p) { return grup(p) === k; }).length;
         }
         function periodeDefault() { return S.mode === 'bulan' && S.bln === BLN0 && S.thn === THN0; }
-        function filterAktif() { return !!(S.q || S.lay || !periodeDefault()); }
+        function filterAktif() { return !!(S.q || S.lay || S.belum || !periodeDefault()); }
         function labelPeriode() {
             if (S.mode === 'semua') { return 'Semua data'; }
             if (S.mode === 'bulan') { return BULAN[S.bln - 1] + ' ' + S.thn; }
@@ -809,7 +847,7 @@
                 rinci = p.nomor_pks ? esc(p.nomor_pks) : '';
                 if (p.pks_ttd_lacak) { tanda = p.url_pks_ttd ? sudah('TTD klien di-upload ' + tglJam(p.pks_ttd_at)) + ' &middot; <a href="' + esc(p.url_pks_ttd) + '" target="_blank" rel="noopener" class="fw-bold text-decoration-none">Lihat</a>' : belum('Menunggu TTD klien'); }
             } else if (p.status === 'draft') {
-                judul = 'Draf PKS tersimpan';
+                judul = 'PKS sedang disusun';
                 rinci = (p.total > 0) ? ('Terisi ' + p.terisi + ' dari ' + p.total + ' isian wajib') : 'Humas belum menyelesaikan PKS';
             } else {
                 judul = 'Menunggu PKS dibuat';
@@ -818,7 +856,7 @@
             }
             h += '<div class="text-dark fw-semibold" style="font-size:.74rem;line-height:1.25;">' + judul + '</div>';
             if (rinci || tanda) { h += '<div class="text-muted" style="font-size:.69rem;line-height:1.25;margin-top:1px;">' + rinci + (rinci && tanda ? ' &middot; ' : '') + tanda + '</div>'; }
-            return h;
+            return h + menungguHtml(p);
         }
         /* Tab Perlu Tindakan: Keterangan fokus ke tugas Humas (status PKS, kapan penawaran deal, sudah dibuka atau belum),
            ditambah satu baris kecil posisi order (judul status dari Daftar Order) */
@@ -849,7 +887,7 @@
                 h += '<div class="text-muted mt-0.5" style="font-size: 0.69rem; line-height: 1.25;">' + esc(p.ket_detail) +
                     (p.ket_baca ? ' &middot; <span class="' + (p.ket_baca_status === 'belum' ? 'text-warning-emphasis fw-bold' : 'text-success fw-semibold') + '">' + esc(p.ket_baca) + '</span>' : '') + '</div>';
             }
-            if (p.status === 'selesai') { h += '<div style="margin-top:5px;">' + ttdChip(p) + '</div>'; }
+            if (p.status === 'selesai') { h += '<div style="margin-top:5px;">' + ttdChip(p) + '</div>' + menungguHtml(p); }
             return h;
         }
         /* Status Alur: disalin dari kolom Status Alur Daftar Order (tahap order saat ini); tanpa data order kembali ke pil PKS */
@@ -1014,11 +1052,12 @@
             var chrome = null;
             if (p.status !== 'selesai') {   // tampilan ala Daftar PO: badge, info, alur, dan dock tombol aksi
                 chrome = {
-                    pill: draft ? 'Draf PKS' : 'Menunggu PKS', unduhLabel: 'Unduh PO',
+                    pill: draft ? 'Penyusunan PKS' : 'Menunggu PKS', unduhLabel: 'Unduh PO',
                     meta: 'Divisi <b>' + esc(namaLayanan(p)) + '</b>' + (p.masuk_at ? ' &middot; Penawaran deal ' + esc(tglJam(p.masuk_at)) : '') + (p.baca_at ? ' &middot; Dibuka Humas ' + esc(tglJam(p.baca_at)) : ''),
                     steps: ['Penawaran terbit', 'Klien deal', 'Buat PKS (Humas)'], c: 3,
-                    note: draft ? 'Draf PKS sudah disimpan. Humas menyelesaikan PKS.' : 'Penawaran sudah deal. Humas membuat PKS.',
-                    dock: { hint: '<i class="bi bi-hourglass-split"></i> ' + (draft ? 'Draf PKS sudah disimpan. <b>Lanjutkan</b> untuk menyelesaikannya.' : 'Penawaran sudah deal. <b>Buat PKS</b> untuk melanjutkan.'), label: draft ? 'Lanjutkan PKS' : 'Buat PKS', icon: draft ? 'bi-pencil' : 'bi-file-earmark-plus', href: form }
+                    note: draft ? 'PKS sedang disusun. Humas menyelesaikan PKS.' : 'Penawaran sudah deal. Humas membuat PKS.',
+                    dock: { hint: '<i class="bi bi-hourglass-split"></i> ' + (draft ? 'PKS sedang disusun. <b>Lanjutkan</b> untuk menyelesaikannya.' : 'Penawaran sudah deal. <b>Buat PKS</b> untuk melanjutkan.'), label: draft ? 'Lanjutkan PKS' : 'Buat PKS', icon: draft ? 'bi-pencil' : 'bi-file-earmark-plus', href: form,
+                        href2: (draft && !LIHAT) ? BASE + '/pks/o/' + p.id + '/unduh' : '', label2: 'Unduh PKS', icon2: 'bi-download' }
                 };
             }
             window.PoSlide.buka({
@@ -1047,7 +1086,7 @@
         }
         function gambarTab(d) {
             /* Perlu Tindakan = menu turun (sama seperti Daftar PO): Semua / Belum Dibuat / Draft */
-            var SUB = { tindakan: 'Semua', baru: 'Belum Dibuat', draft: 'Draft' };
+            var SUB = { tindakan: 'Semua', baru: 'Belum Dibuat', draft: 'Penyusunan' };
             var dd = (tab === 'tindakan' || tab === 'baru' || tab === 'draft');
             var chip = function (n, bahaya) { return '<span class="count-chip' + (bahaya && n > 0 ? ' chip-danger' : '') + '">' + n + '</span>'; };
             var item = function (k, ikon, label) { return '<button type="button" role="menuitem" class="po-tab po-dd-item' + (tab === k ? ' active' : '') + '" data-tab="' + k + '"><i class="bi ' + ikon + '"></i>' + label + ' ' + chip(jml(d, k), false) + '</button>'; };
@@ -1056,21 +1095,21 @@
                     return '<div class="po-dd"><button type="button" aria-haspopup="menu" aria-expanded="false" class="po-tab filter-tab-pill po-dd-btn' + (dd ? ' active' : '') + '" data-tab="tindakan">' + (d.some(belumDibuka) ? '<span class="dpk-dot" title="Ada yang belum dibuka" style="margin-right:0"></span>' : '') + '<i class="bi ' + TAB_IKON[k] + '"></i>' + TAB_LABEL[k] +
                         ' ' + chip(jml(d, k), true) + ' <span class="po-dd-sub">' + (dd ? '· ' + SUB[tab] : '') + '</span><i class="bi bi-chevron-down po-dd-caret"></i></button>' +
                         '<div class="po-dd-menu" role="menu" aria-label="Jenis tindakan">' + item('tindakan', 'bi-list-ul', 'Semua') + '<div class="po-dd-sep" role="separator"></div>' +
-                        item('baru', 'bi-inbox', 'Belum Dibuat') + item('draft', 'bi-pencil-square', 'Draft') + '</div></div>';
+                        item('baru', 'bi-inbox', 'Belum Dibuat') + item('draft', 'bi-pencil-square', 'Penyusunan') + '</div></div>';
                 }
                 return '<button type="button" class="po-tab filter-tab-pill' + (tab === k ? ' active' : '') + '" data-tab="' + k + '"><i class="bi ' + TAB_IKON[k] + '"></i>' + TAB_LABEL[k] + ' ' + chip(jml(d, k), false) + '</button>';
             }).join('');
         }
         function gambarDaftar(d) {
             // Tab Semua: order TERBARU di atas (menurut nomor urut order); tab lain tetap menurut tanggal disposisi
-            var rs = tab === 'semua' ? d.slice().sort(function (a, b) { return ((b.order_id || 0) - (a.order_id || 0)) || ((b.id || 0) - (a.id || 0)); }) : d.filter(function (p) { return (tab === 'baru' || tab === 'draft') ? p.status === tab : grup(p) === tab; });
+            var rs = tab === 'semua' ? d.slice().sort(function (a, b) { return ((b.order_id || 0) - (a.order_id || 0)) || ((b.id || 0) - (a.id || 0)); }) : d.filter(function (p) { return (tab === 'baru' || tab === 'draft') ? p.status === tab : (grup(p) === tab && !(tab === 'berjalan' && S.belum && ttdOk(p))); });
             var hal = Math.max(1, Math.ceil(rs.length / PER));
             if (S.hal > hal) { S.hal = hal; }
             var mulai = (S.hal - 1) * PER, pg = rs.slice(mulai, mulai + PER);
 
             if (!rs.length) {
                 var polos = !filterAktif() && DATA.length === 0;
-                var pesan = polos ? (LIHAT ? 'Belum ada PKS yang selesai dibuat Humas.' : 'Belum ada order dengan penawaran deal.') : ((tab === 'tindakan' && !filterAktif()) ? 'Tidak ada PKS yang perlu ditindaklanjuti.' : ((tab === 'baru' && !filterAktif()) ? 'Semua PO sudah dibuatkan PKS.' : ((tab === 'draft' && !filterAktif()) ? 'Tidak ada draf PKS.' : 'Tidak ada PKS yang cocok dengan filter ini.')));
+                var pesan = polos ? (LIHAT ? 'Belum ada PKS yang selesai dibuat Humas.' : 'Belum ada order dengan penawaran deal.') : ((tab === 'tindakan' && !filterAktif()) ? 'Tidak ada PKS yang perlu ditindaklanjuti.' : ((tab === 'baru' && !filterAktif()) ? 'Semua PO sudah dibuatkan PKS.' : ((tab === 'draft' && !filterAktif()) ? 'Tidak ada PKS yang sedang disusun.' : 'Tidak ada PKS yang cocok dengan filter ini.')));
                 $('dpkList').innerHTML = '<div class="dpk-empty"><i class="bi bi-inbox"></i>' + pesan + '</div>';
                 return;
             }
@@ -1137,9 +1176,31 @@
             S.hal = Math.max(1, Math.min(maks, n));
             render();
         }
+        /* Pil "Belum ditandatangani" (tab Sedang Berjalan): tekan = hanya yang belum TTD, pilnya jadi "Semua"; tekan lagi = tampil semua. Hilang sendiri kalau tidak ada yang belum TTD. */
+        function gambarPilTtd(d) {
+            var pil = $('dpkPilTtd'); if (!pil) { return; }
+            var nBelum = d.filter(belumTtdBerjalan).length, nSemua = d.filter(function (p) { return grup(p) === 'berjalan'; }).length;
+            if (S.belum && nBelum === 0) { S.belum = false; }
+            var hilang = tab !== 'berjalan' || (nBelum === 0 && !S.belum);
+            var kunci = (S.belum ? '1' : '0') + ':' + (S.belum ? nSemua : nBelum);
+            if (pil.getAttribute('data-k') !== kunci) {
+                pil.innerHTML = S.belum
+                    ? '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.6-3.7M13 2.5V5h-2.5"/></svg><span class="lb">Semua</span><span class="n">' + nSemua + '</span>'
+                    : '<span class="dt"></span><span class="lb">Belum ditandatangani</span><span class="n">' + nBelum + '</span>';
+                pil.setAttribute('data-k', kunci);
+            }
+            pil.hidden = false;
+            pil.className = 'dpk-fpil ' + (S.belum ? 'semua' : 'belum') + (hilang ? ' gone' : '');
+            pil.setAttribute('aria-pressed', S.belum ? 'true' : 'false');
+            pil.tabIndex = hilang ? -1 : 0;
+            pil.setAttribute('aria-hidden', hilang ? 'true' : 'false');
+            var info = $('dpkInfoTtd');
+            if (S.belum && tab === 'berjalan') { info.hidden = false; info.innerHTML = 'Menampilkan <b>' + nBelum + '</b> PKS yang belum ditandatangani klien. Tekan <b>Semua</b> untuk menampilkan semuanya lagi.'; }
+            else { info.hidden = true; }
+        }
         function render() {
             var d = dasar();
-            gambarTab(d); gambarDaftar(d);
+            gambarTab(d); gambarPilTtd(d); gambarDaftar(d);
             $('dpkReset').hidden = !filterAktif();
             $('dpkPerLbl').textContent = labelPeriode();
             Array.prototype.forEach.call($('dpkPerPanel').querySelectorAll('[data-pm]'), function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-pm') === S.mode)); });
@@ -1411,15 +1472,15 @@
             clearTimeout(slTimer);
             slId = p.id;
             var draf = (p.status === 'draft');
-            $('dpkSlK').textContent = draf ? 'Draf PKS' : 'PKS selesai';
-            $('dpkSlNo').textContent = p.nomor_pks || (draf ? 'Draf PKS' : '');
+            $('dpkSlK').textContent = draf ? 'Penyusunan PKS' : 'PKS selesai';
+            $('dpkSlNo').textContent = p.nomor_pks || (draf ? 'Penyusunan PKS' : '');
             $('dpkSlSub').textContent = p.mitra + (!draf && p.selesai_at ? ' · Selesai ' + tglPendek(p.selesai_at) : '');
             $('dpkSlLanjut').href = BASE + '/pks/o/' + p.id + '/form';   // Edit PKS (draf maupun selesai): tombol di dock bawah slide
             $('dpkSlLanjut').classList.toggle('pri', draf);            // draf: Edit PKS jadi tombol utama; selesai: Unduh yang utama
-            $('dpkDockHint').textContent = draf ? 'Draf PKS belum selesai. Lanjutkan pengisian lewat Edit PKS.' : 'Ada yang perlu diperbaiki? Gunakan Edit PKS.';
+            $('dpkDockHint').textContent = draf ? 'PKS masih disusun. Lanjutkan pengisian lewat Edit PKS.' : 'Ada yang perlu diperbaiki? Gunakan Edit PKS.';
             $('dpkSlLanjut').hidden = LIHAT;   // hanya lihat: tanpa tombol Edit PKS
             if (LIHAT) { $('dpkDockHint').textContent = 'Anda hanya bisa melihat dan mengunduh PKS ini.'; }
-            var ft = $('dpkSl').querySelector('.dpk-sl-foot'); if (ft) { ft.style.display = draf ? 'none' : ''; }   // draf belum bisa diunduh
+            var ft = $('dpkSl').querySelector('.dpk-sl-foot'); if (ft) { ft.style.display = ''; }   // PKS yang masih disusun juga bisa diunduh (Word / PDF / Cetak)
             $('dpkSlAlur').innerHTML = pksAlurHtml(pksAlurData(p));   // alur waktu: didisposisi > dibuka > dibuat
             gambarBerkas(p);
             tutupMenu();
@@ -1647,7 +1708,7 @@
         document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('dpkTtdMod')) { tutupTtd(); } });
 
         function reset() {
-            S.q = ''; S.lay = ''; S.mode = 'bulan'; S.bln = BLN0; S.thn = THN0; S.db = BLN0; S.dt = THN0; S.sb = BLN0; S.st = THN0; S.hal = 1;
+            S.belum = false; S.q = ''; S.lay = ''; S.mode = 'bulan'; S.bln = BLN0; S.thn = THN0; S.db = BLN0; S.dt = THN0; S.sb = BLN0; S.st = THN0; S.hal = 1;
             $('dpkCari').value = ''; $('dpkLay').value = '';
             sinkronPeriode(); bukaPer(false);
             render();
@@ -1660,6 +1721,7 @@
             var el;
             if (!e.target.closest('#dpkPerWrap')) { bukaPer(false); }
             if (e.target.closest('#dpkPerBtn')) { bukaPer($('dpkPerPanel').hidden); return; }
+            if (e.target.closest('#dpkPilTtd')) { S.belum = !S.belum; S.hal = 1; render(); return; }
             if ((el = e.target.closest('[data-pm]'))) { S.mode = el.getAttribute('data-pm'); S.hal = 1; render(); return; }
             if ((el = e.target.closest('[data-ttd]'))) { pilihTtd(el.getAttribute('data-ttd')); return; }
             if ((el = e.target.closest('[data-tab]'))) { tab = el.getAttribute('data-tab'); S.hal = 1; render(); return; }

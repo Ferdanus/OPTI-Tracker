@@ -158,6 +158,29 @@
     .ttd-md .dbh-b:disabled { opacity: .45; cursor: not-allowed; }
     .dbh-empty { padding: 42px 16px; text-align: center; color: var(--dbh-muted); }
     .dbh-empty i { font-size: 2rem; display: block; margin-bottom: 8px; opacity: .6; }
+    /* pil filter "Belum ditandatangani" <-> "Semua" (tab Selesai dan Semua) */
+    .dbh-fpil { position: relative; display: inline-flex; align-items: center; gap: 8px; height: 38px; border-radius: 999px; padding: 0 15px 0 12px; font: inherit; font-size: .85rem; font-weight: 600; cursor: pointer; white-space: nowrap; overflow: hidden; max-width: 280px; transition: background .35s, color .35s, border-color .35s, transform .15s, max-width .4s, opacity .3s; }
+    .dbh-fpil:active { transform: scale(.95); }
+    .dbh-fpil.belum { background: #fff; color: #334155; border: 1.5px dashed #94a3b8; }
+    .dbh-fpil.belum .dt { width: 9px; height: 9px; border-radius: 50%; border: 2px solid #475569; position: relative; flex: none; }
+    .dbh-fpil.belum .dt::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; border: 1.5px solid #475569; animation: dbhFpRing 1.8s ease-out infinite; }
+    @keyframes dbhFpRing { 0% { transform: scale(.6); opacity: .6; } 100% { transform: scale(1.5); opacity: 0; } }
+    .dbh-fpil.semua { background: #1e293b; color: #fff; border: 1.5px solid #1e293b; }
+    .dbh-fpil .lb { display: inline-block; animation: dbhFpSlide .35s; }
+    @keyframes dbhFpSlide { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+    .dbh-fpil .n { min-width: 20px; height: 20px; border-radius: 99px; display: inline-grid; place-items: center; font-size: .69rem; font-weight: 700; padding: 0 6px; background: #2563eb; color: #fff; }
+    .dbh-fpil.semua .n { background: #fff; color: #1e293b; }
+    .dbh-fpil .ic { display: none; width: 14px; height: 14px; stroke: #fff; fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+    .dbh-fpil.semua .ic { display: block; animation: dbhFpSpin .5s; }
+    @keyframes dbhFpSpin { from { transform: rotate(-200deg) scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
+    .dbh-fpil[hidden] { display: none; }
+    .dbh-fpil.gone { max-width: 0; opacity: 0; padding: 0; border-width: 0; pointer-events: none; }
+    .dbh-fnfo { display: flex; align-items: center; gap: 8px; padding: 9px 16px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; font-size: .78rem; color: #475569; animation: dbhFpIn .3s; }
+    .dbh-fnfo[hidden] { display: none; }
+    @keyframes dbhFpIn { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: none; } }
+    .dbh-tunggu { margin-top: 4px; font-size: .69rem; line-height: 1.25; color: #64748b; }
+    .dbh-tunggu b { color: #0f172a; font-weight: 700; }
+    @media (prefers-reduced-motion: reduce) { .dbh-fpil, .dbh-fpil .lb, .dbh-fpil .dt::after, .dbh-fpil .ic, .dbh-fnfo { animation: none !important; transition: none !important; } }
     .dbh-ft { padding: 10px 14px; font-size: .78rem; color: var(--dbh-muted); border-top: 1px solid var(--dbh-border); }
 </style>
  
@@ -187,15 +210,17 @@
                         <div class="err" id="dbhRentangErr" hidden>Bulan awal tidak boleh setelah bulan akhir.</div>
                     </div>
                     <div class="note" data-pp="semua">Semua data ditampilkan tanpa batas bulan.</div>
-                    <div class="note">Berlaku untuk tanggal BAST. BAST yang belum dibuka Humas tetap tampil di bulan berjalan.</div>
+                    <div class="note">Berlaku untuk BAST Selesai (tanggal BAST). BAST yang masih berjalan selalu tampil semua.</div>
                 </div>
             </div>
+            <button type="button" class="dbh-fpil belum gone" id="dbhPilTtd" hidden aria-pressed="false"></button>
             <button type="button" class="dbh-rst" id="dbhReset" title="Reset filter" aria-label="Reset filter" hidden><i class="bi bi-arrow-counterclockwise"></i></button>
         </div>
     </div>
 
     <div class="dbh-card">
-        <div class="dbh-tabs" id="dbhTabs" hidden></div>
+        <div class="filter-tabs-wrapper" id="dbhTabsW"><div class="d-flex align-items-center gap-2 flex-wrap" id="dbhTabs"></div></div>
+        <div class="dbh-fnfo" id="dbhInfoTtd" hidden></div>
         <div class="dbh-tw"><table class="table table-hover align-middle mb-0 dbh-t" id="dbhTabel"></table></div>
         <div class="dbh-empty" id="dbhKosong" hidden></div>
     </div>
@@ -208,11 +233,12 @@
 (function () {
     var DATA = {{ @bast_humas_json | raw }};
     var tab = {{ @bast_humas_tab | raw }};
+    if (tab !== 'selesai') { tab = 'berjalan'; }   // dua tab: Sedang Berjalan dan Selesai
     ['perlu', 'draft', 'selesai'].forEach(function (k) { DATA[k] = DATA[k] || []; DATA[k].forEach(function (r) { r.st = k; }); });
     var BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
     var BLN_PENUH = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
     var NOW = new Date(), BLN0 = NOW.getMonth() + 1, THN0 = NOW.getFullYear();
-    var S = { q: '', lay: '', mode: 'bulan', bln: BLN0, thn: THN0, db: BLN0, dt: THN0, sb: BLN0, st: THN0 };
+    var S = { belum: false, q: '', lay: '', mode: 'bulan', bln: BLN0, thn: THN0, db: BLN0, dt: THN0, sb: BLN0, st: THN0 };
     function $(id) { return document.getElementById(id); }
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
     function tgl(s, jam) {
@@ -229,7 +255,11 @@
     function idxBulan(y, m) { return y * 12 + m; }
     function belumDibuka(r) { return r.st !== 'draft' && !!r.dikirim_at && !r.dibuka_at; }
     function tglBast(r) { return String(r.tanggal_bast || r.dikirim_at || r.selesai_at || ''); }
+    /* BAST Selesai = BAST sudah selesai (Humas) + berkas bertanda tangan sudah di-upload + pembayaran lunas. Kurang satu = tetap di Sedang Berjalan. */
+    function lengkapBast(r) { return r.st === 'selesai' && !!r.file_ttd && !!r.eb_lunas; }
+    function grupBast(r) { return lengkapBast(r) ? 'selesai' : 'berjalan'; }
     function lolosPeriode(r, tabIni) {
+        if (grupBast(r) !== 'selesai') { return true; }   // Periode hanya untuk BAST Selesai, supaya yang masih berjalan tidak hilang tiap bulan
         if (S.mode === 'semua') { return true; }
         if (belumDibuka(r) && periodeDefault()) { return true; }
         var t = tglBast(r), i = idxBulan(+t.slice(0, 4), +t.slice(5, 7));
@@ -247,9 +277,16 @@
     }
     function semuaBaris() { return (DATA.perlu || []).concat(DATA.draft || [], DATA.selesai || []); }
     // Tab Semua: order TERBARU di atas (menurut nomor urut order), sama seperti Daftar Order
-    function daftarTab(k) { var rs = (k === 'semua' ? semuaBaris() : (DATA[k] || [])).filter(function (r) { return lolos(r, r.st); }); if (k === 'semua') { rs = rs.slice().sort(function (a, b) { return ((b.order_id || 0) - (a.order_id || 0)) || ((b.id || 0) - (a.id || 0)); }); } return rs; }
+    function daftarTab(k) { var rs = semuaBaris().filter(function (r) { return grupBast(r) === k && lolos(r, r.st); }); rs = rs.slice().sort(function (a, b) { return ((b.order_id || 0) - (a.order_id || 0)) || ((b.id || 0) - (a.id || 0)); }); return rs; }
     function periodeDefault() { return S.mode === 'bulan' && S.bln === BLN0 && S.thn === THN0; }
-    function filterAktif() { return !!(S.q || S.lay || !periodeDefault()); }
+    function filterAktif() { return !!(S.q || S.lay || S.belum || !periodeDefault()); }
+    /* BAST yang sudah selesai tapi berkas bertanda tangannya belum di-upload */
+    function belumTtd(r) { return r.st === 'selesai' && !r.file_ttd; }
+    function tungguHtml(r) {
+        if (r.st !== 'selesai' || lengkapBast(r)) { return ''; }
+        var m = []; if (!r.file_ttd) { m.push('tanda tangan'); } if (!r.eb_lunas) { m.push('pelunasan'); }
+        return m.length ? '<div class="dbh-tunggu">Menunggu: <b>' + m.join(', ') + '</b></div>' : '';
+    }
     function labelPeriode() {
         if (S.mode === 'semua') { return 'Semua data'; }
         if (S.mode === 'bulan') { return BLN_PENUH[S.bln - 1] + ' ' + S.thn; }
@@ -347,7 +384,7 @@
         } else if (r.st === 'draft') {
             h = '<div class="dbh-sub">Belum dikirim Ketua Tim' + (r.katim ? ' (' + esc(r.katim) + ')' : '') + '</div>';
         }
-        if (r.st === 'selesai' || r.file_ttd) { h += '<div style="margin-top:4px;">' + ttdChip(r) + ' <span class="dbh-sub">' + esc(tgl(r.tanggal_bast)) + '</span></div>'; }
+        if (r.st === 'selesai' || r.file_ttd) { h += '<div style="margin-top:4px;">' + ttdChip(r) + ' <span class="dbh-sub">' + esc(tgl(r.tanggal_bast)) + '</span></div>' + tungguHtml(r); }
         return h;
     }
     /* tombol utama di Aksi: saat disentuh muncul kotak kecil "Status BAST di Humas" (dikirim dan dibuka kapan) */
@@ -407,12 +444,30 @@
             (alur ? '<td class="dbh-c">' + statusAlur(r) + '</td>' : '') + '<td>' + keterangan(r) + '</td>' +
             '<td><div class="dbh-act">' + aksiHtml(r) + '</div></td></tr>';
     }
-    var TAB_LABEL = { semua: 'Semua', perlu: 'Perlu Tindakan', draft: 'Draft', selesai: 'Selesai' };
-    var TAB_IKON = { semua: 'bi-list-ul', perlu: 'bi-exclamation-circle', draft: 'bi-pencil-square', selesai: 'bi-check2-circle' };
+    var TAB_LABEL = { semua: 'Semua', berjalan: 'Sedang Berjalan', perlu: 'Perlu Tindakan', draft: 'Draft', selesai: 'Selesai' };
+    var TAB_IKON = { semua: 'bi-list-ul', berjalan: 'bi-hourglass-split', perlu: 'bi-exclamation-circle', draft: 'bi-pencil-square', selesai: 'bi-check2-circle' };
     function gambar() {
-        var rows = daftarTab(tab), semua = tab === 'semua' ? semuaBaris() : (DATA[tab] || []);
+        var rowsAll = daftarTab(tab), semua = semuaBaris().filter(function (r) { return grupBast(r) === tab; });
+        /* pil "Belum ditandatangani": hanya di tab Selesai dan Semua; tekan = hanya yang belum TTD, pilnya jadi "Semua"; hilang sendiri kalau tidak ada yang belum TTD */
+        var pilBisa = (tab === 'berjalan'), nBelum = rowsAll.filter(belumTtd).length;
+        if (S.belum && nBelum === 0) { S.belum = false; }
+        var rows = (S.belum && pilBisa) ? rowsAll.filter(belumTtd) : rowsAll;
+        var pil = $('dbhPilTtd'), hilang = !pilBisa || (nBelum === 0 && !S.belum), kunci = (S.belum ? '1' : '0') + ':' + (S.belum ? rowsAll.length : nBelum);
+        if (pil.getAttribute('data-k') !== kunci) {
+            pil.innerHTML = S.belum
+                ? '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.6-3.7M13 2.5V5h-2.5"/></svg><span class="lb">Semua</span><span class="n">' + rowsAll.length + '</span>'
+                : '<span class="dt"></span><span class="lb">Belum ditandatangani</span><span class="n">' + nBelum + '</span>';
+            pil.setAttribute('data-k', kunci);
+        }
+        pil.hidden = false; pil.className = 'dbh-fpil ' + (S.belum ? 'semua' : 'belum') + (hilang ? ' gone' : '');
+        pil.setAttribute('aria-pressed', S.belum ? 'true' : 'false'); pil.tabIndex = hilang ? -1 : 0; pil.setAttribute('aria-hidden', hilang ? 'true' : 'false');
+        var inf = $('dbhInfoTtd');
+        if (S.belum && pilBisa) { inf.hidden = false; inf.innerHTML = 'Menampilkan <b>' + rows.length + '</b> BAST yang belum ditandatangani. Tekan <b>Semua</b> untuk menampilkan semuanya lagi.'; } else { inf.hidden = true; }
         var nBaru = rows.filter(belumDibuka).length;
-        $('dbhTabs').innerHTML = '';
+        var cnt = { berjalan: 0, selesai: 0 };
+        semuaBaris().forEach(function (r) { if (lolos(r, r.st)) { cnt[grupBast(r)]++; } });
+        var TAB_URUT = ['berjalan', 'selesai'];
+        $('dbhTabs').innerHTML = TAB_URUT.map(function (k) { return '<button type="button" class="po-tab filter-tab-pill' + (tab === k ? ' active' : '') + '" data-tab="' + k + '"><i class="bi ' + TAB_IKON[k] + '"></i>' + TAB_LABEL[k] + ' <span class="count-chip">' + cnt[k] + '</span></button>'; }).join('');
         $('dbhJml').innerHTML = '';   /* judul sama dengan halaman PKS: tanpa chip jumlah (jumlah ada di baris "Menampilkan", yang belum dibuka ditandai titik di barisnya dan badge sidebar) */
         var alur = true;
         var kepala = '<tr><th class="dbh-c" style="width:44px;">No</th><th style="width:155px;">No. &amp; Tgl Order</th><th style="width:170px;" title="Nomor BAST sama dengan nomor PKS">No. PKS</th><th style="min-width:260px;">Judul Kegiatan &amp; Klien</th><th class="dbh-c" style="width:110px;">Divisi OPTI</th><th style="width:150px;text-align:right;">Estimasi Biaya</th>' +
@@ -422,7 +477,7 @@
         var k = $('dbhKosong');
         k.hidden = !!rows.length;
         if (!rows.length) {
-            var pesan = { semua: 'Belum ada BAST.', perlu: 'Belum ada BAST yang menunggu Humas. BAST muncul di sini setelah Ketua Tim mengirimnya.', draft: 'Tidak ada BAST yang sedang disusun Ketua Tim.', selesai: 'Belum ada BAST yang selesai.' }[tab];
+            var pesan = { berjalan: 'Tidak ada BAST yang sedang berjalan.', semua: 'Belum ada BAST.', perlu: 'Belum ada BAST yang menunggu Humas. BAST muncul di sini setelah Ketua Tim mengirimnya.', draft: 'Tidak ada BAST yang sedang disusun Ketua Tim.', selesai: 'Belum ada BAST yang selesai.' }[tab];
             k.innerHTML = '<i class="bi ' + (tab === 'selesai' ? 'bi-archive' : 'bi-inbox') + '"></i>' + (semua.length ? (periodeDefault() && !S.q && !S.lay ? 'Belum ada BAST bulan ini. Ubah filter Periode untuk melihat bulan lain.' : 'Tidak ada BAST yang cocok dengan filter ini.') : pesan);
         }
         $('dbhReset').hidden = !filterAktif();
@@ -432,7 +487,7 @@
         $('dbhRentangErr').hidden = !rentangSalah();
     }
     function reset() {
-        S.q = ''; S.lay = ''; S.mode = 'bulan'; S.bln = BLN0; S.thn = THN0; S.db = BLN0; S.dt = THN0; S.sb = BLN0; S.st = THN0;
+        S.belum = false; S.q = ''; S.lay = ''; S.mode = 'bulan'; S.bln = BLN0; S.thn = THN0; S.db = BLN0; S.dt = THN0; S.sb = BLN0; S.st = THN0;
         $('dbhCari').value = ''; $('dbhLay').value = '';
         sinkron(); bukaPer(false); gambar();
     }
@@ -447,6 +502,7 @@
         var el;
         if (!e.target.closest('#dbhPerWrap')) { bukaPer(false); }
         if (e.target.closest('#dbhPerBtn')) { bukaPer($('dbhPerPanel').hidden); return; }
+        if (e.target.closest('#dbhPilTtd')) { S.belum = !S.belum; gambar(); return; }
         if ((el = e.target.closest('[data-pm]'))) { S.mode = el.getAttribute('data-pm'); gambar(); return; }
         if (e.target.closest('#dbhReset')) { reset(); }
         if ((el = e.target.closest('[data-lihat]'))) { bukaSlide(el.getAttribute('data-lihat')); }

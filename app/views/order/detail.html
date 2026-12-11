@@ -2689,7 +2689,7 @@
                                 <check if="{{ @stepper[10].state == 'current' }}">
                                     <true>
                                         <check if="{{ @kontrak_panel.dibuka }}">
-                                            <true><span class="badge bg-light text-dark border stage-status-badge">Draft</span></true>
+                                            <true><span class="badge bg-light text-dark border stage-status-badge">Disusun</span></true>
                                             <false>
                                                 <check if="{{ @active_step == 6 }}">
                                                     <true><span class="badge bg-light text-secondary border stage-status-badge" title="PKS sudah tersedia dan bisa dikerjakan kapan saja paralel dengan Pembayaran">Tersedia</span></true>
@@ -7454,7 +7454,51 @@ function pksAlurHtml(w) {
                             <false>
                                 <check if="{{ @kontrak_panel.boleh && (!@is_order_selesai || @can_koreksi) }}">
                                     <true>
-                                        <div class="small text-secondary mb-1">Isi data PKS di bawah, lalu klik <b>Selesai</b>. Setelah PKS selesai, kartu BAST di bawahnya langsung terbuka.</div>
+                                        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-1">
+                                            <div class="small text-secondary">Isi data PKS di bawah, lalu klik <b>Selesai</b>. Setelah PKS selesai, kartu BAST di bawahnya langsung terbuka.</div>
+                                            <check if="{{ @kontrak_panel.sedang_disusun }}">
+                                                <div class="dropdown" id="ktUnduhDraf">
+                                                    <button type="button" class="btn btn-outline-secondary btn-sm py-1 px-2 fw-semibold dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false" id="ktUnduhDrafBtn"><i class="bi bi-download me-1"></i><span>Unduh PKS</span></button>
+                                                    <ul class="dropdown-menu dropdown-menu-end shadow-sm" style="font-size:.82rem;">
+                                                        <li><a class="dropdown-item" href="#" data-ktd="unduh"><i class="bi bi-file-earmark-word me-2"></i>Word (.docx)</a></li>
+                                                        <li><a class="dropdown-item" href="#" data-ktd="pdf"><i class="bi bi-file-earmark-pdf me-2"></i>PDF</a></li>
+                                                    </ul>
+                                                </div>
+                                                <script>
+                                                (function () {
+                                                    var dd = document.getElementById('ktUnduhDraf'); if (!dd) { return; }
+                                                    var tb = document.getElementById('ktUnduhDrafBtn'), lb = tb.querySelector('span'), sibuk = false, BASE_O = '{{ @BASE }}/pks/o/{{ @kontrak_panel.order_id }}/';
+                                                    function pesan(t, galat) {
+                                                        var el = document.getElementById('ktUnduhDrafMsg');
+                                                        if (!el) { el = document.createElement('div'); el.id = 'ktUnduhDrafMsg'; el.className = 'small w-100 text-end'; dd.parentNode.appendChild(el); }
+                                                        el.className = 'small w-100 text-end ' + (galat ? 'text-danger' : 'text-secondary'); el.textContent = t;
+                                                        clearTimeout(el._t); el._t = setTimeout(function () { if (el.parentNode) { el.parentNode.removeChild(el); } }, 6000);
+                                                    }
+                                                    dd.addEventListener('click', function (e) {
+                                                        var a = e.target.closest('[data-ktd]'); if (!a) { return; }
+                                                        e.preventDefault();
+                                                        if (sibuk) { return; }
+                                                        var pdf = a.getAttribute('data-ktd') === 'pdf';
+                                                        sibuk = true; tb.disabled = true; lb.textContent = pdf ? 'Menyiapkan PDF...' : 'Menyiapkan...';
+                                                        fetch(BASE_O + (pdf ? 'pdf' : 'unduh'), { credentials: 'same-origin' }).then(function (r) {
+                                                            if (pdf && r.status === 501) { throw new Error('PDF otomatis belum aktif di server ini. Silakan pilih Word (.docx).'); }
+                                                            var tipe = r.headers.get('Content-Type') || '';
+                                                            if (!r.ok || tipe.indexOf(pdf ? 'pdf' : 'wordprocessingml') === -1) { throw new Error('Dokumen gagal dibuat (server membalas ' + r.status + ').'); }
+                                                            var m = /filename="?([^";]+)"?/.exec(r.headers.get('Content-Disposition') || '');
+                                                            var nama = m ? m[1] : (pdf ? 'PKS.pdf' : 'PKS.docx');
+                                                            return r.blob().then(function (blob) {
+                                                                var u = URL.createObjectURL(blob), l = document.createElement('a');
+                                                                l.href = u; l.download = nama; document.body.appendChild(l); l.click(); l.remove();
+                                                                setTimeout(function () { URL.revokeObjectURL(u); }, 4000);
+                                                                pesan('Mengunduh ' + nama);
+                                                            });
+                                                        }).catch(function (er) { pesan(er.message || 'Dokumen gagal disiapkan.', true); })
+                                                          .then(function () { sibuk = false; tb.disabled = false; lb.textContent = 'Unduh PKS'; });
+                                                    });
+                                                })();
+                                                </script>
+                                            </check>
+                                        </div>
                                         <div class="kt-frame" id="ktWrap">
                                             <div class="kt-fh">
                                                 <span><b>Buat Perjanjian Kerja Sama (PKS)</b> &middot; PO {{ @po_kegiatan.nomor_po }}</span>

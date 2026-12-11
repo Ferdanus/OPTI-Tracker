@@ -66,12 +66,16 @@ class PoIndexController extends PoSertifikasiController {
         if ($this->isTimPendampingan()) {
             return 'pendampingan_teknis';
         }
+        // Tim PO Kalibrasi otomatis terkunci ke layanan 'kalibrasi'
+        if ($this->isTimKalibrasi()) {
+            return 'kalibrasi';
+        }
         return null;
     }
 
     /** Superadmin (semua layanan), Tim Kerja Pengujian (Pengujian), Tim Kerja & Ketua Tim Sertifikasi (Sertifikasi), Tim PO Pendampingan Teknis (Pendampingan Teknis). */
     protected function izinAkses() {
-        return $this->isSuperadmin() || $this->getUserRole() === 'tim_kerja_pengujian' || $this->isRoleSertifikasi() || $this->isTimPendampingan();
+        return $this->isSuperadmin() || $this->getUserRole() === 'tim_kerja_pengujian' || $this->isRoleSertifikasi() || $this->isTimPendampingan() || $this->isTimKalibrasi();
     }
 
     protected function intBetween($v, $min, $max, $default) {

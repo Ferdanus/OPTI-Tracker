@@ -263,24 +263,60 @@
 .dpk-sec.part { background: #fffbeb; border-color: #fde68a; color: #92400e; }
 .dpk-sec.done { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
 .dpk-root .pp-card > summary .dpk-sec + .dpk-chev { margin-left: .5rem; }
-.dpk-kl { width: 248px; display: flex; flex-direction: column; gap: 5px; position: fixed; right: 20px; bottom: 12px; z-index: 1000; max-width: calc(100vw - 40px); background: #fff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 6px 12px 8px; box-shadow: 0 6px 18px rgba(15,23,42,.12); overflow: hidden; animation: dpkKlMasuk .45s cubic-bezier(.2,1.2,.4,1); }
-@keyframes dpkKlMasuk { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
-.dpk-kl-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; color: #64748b; font-weight: 600; min-height: 18px; }
-.dpk-kl-lk { display: grid; overflow: hidden; white-space: nowrap; flex: none; }
-.dpk-kl-lk > span { grid-area: 1 / 1; transition: transform .5s cubic-bezier(.3,1,.3,1), opacity .35s; }
-.dpk-kl-l1 b { color: #0f172a; }
-.dpk-kl-l2 { transform: translateX(130%); opacity: 0; display: inline-flex; align-items: center; gap: 7px; color: #0f172a; font-weight: 800; }
-.dpk-kl-go { flex: none; border: 0; background: transparent; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px; border-radius: 6px; color: #0f172a; white-space: nowrap; cursor: pointer; transition: opacity .3s; font-family: inherit; font-size: inherit; }
-.dpk-kl-go i { transition: transform .2s; }
-.dpk-kl-go:hover i { transform: translateX(3px); }
-.dpk-kl-bar { height: 5px; border-radius: 99px; background: #e2e8f0; overflow: hidden; }
-.dpk-kl-bar i { display: block; height: 100%; width: 0; background: #0f172a; border-radius: 99px; transition: width .6s cubic-bezier(.3,1,.3,1); }
-.dpk-kl.done .dpk-kl-l1 { transform: translateX(-130%); opacity: 0; }
-.dpk-kl.done .dpk-kl-l2 { transform: none; opacity: 1; }
-.dpk-kl.done .dpk-kl-go { opacity: 0; pointer-events: none; }
-.dpk-kl-bump { display: inline-block; animation: dpkKlBump .4s; }
-@keyframes dpkKlBump { 0% { transform: translateY(0); } 30% { transform: translateY(-6px); opacity: .3; } 60% { transform: translateY(4px); } 100% { transform: none; opacity: 1; } }
-html.dpk-lihat .dpk-kl { display: none !important; }
+    /* pengalih tampilan (Split / Form / Preview) berupa tombol bulat melayang; pengalih lama disembunyikan, tombolnya tetap dipakai di belakang layar */
+    body.pf-aktif .dpk-root .po-view-switcher { display: none !important; }
+    .pf-w { position: fixed; right: calc(22px + var(--pf-dx, 0px)); bottom: calc(96px + var(--pf-dy, 0px)); width: 54px; height: 54px; z-index: 1035; }
+    .pf-scrim { position: fixed; inset: 0; z-index: 1034; background: rgba(17,24,39,.10); opacity: 0; pointer-events: none; transition: opacity .3s; }
+    body.pf-open .pf-scrim { opacity: 1; pointer-events: auto; }
+    .pf-fab { position: absolute; inset: 0; border-radius: 50%; border: 0; background: #111827; color: #fff; box-shadow: 0 10px 28px rgba(15,23,42,.38); display: grid; place-items: center; transition: transform .25s cubic-bezier(.34,1.56,.64,1); z-index: 3; padding: 0; cursor: pointer; }
+    .pf-fab:hover { transform: scale(1.07); } .pf-fab:active { transform: scale(.94); }
+    .pf-fab .l { position: absolute; display: grid; place-items: center; font-size: 1.4rem; line-height: 1; transition: transform .4s cubic-bezier(.34,1.56,.64,1), opacity .25s; }
+    .pf-fab .cur { opacity: 1; } .pf-fab .xx { opacity: 0; transform: rotate(-90deg) scale(.5); }
+    .pf-w.open .pf-fab .cur { opacity: 0; transform: rotate(90deg) scale(.5); } .pf-w.open .pf-fab .xx { opacity: 1; transform: none; }
+    .pf-fab::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid #111827; opacity: 0; pointer-events: none; }
+    .pf-w.hello .pf-fab { animation: pfPop .7s cubic-bezier(.34,1.56,.64,1) both; }
+    .pf-w.hello .pf-fab::after { animation: pfRing 1.6s ease-out .8s 2; }
+    @keyframes pfPop { 0% { transform: scale(0) rotate(-120deg); opacity: 0; } 60% { opacity: 1; } 100% { transform: scale(1) rotate(0); } }
+    @keyframes pfRing { 0% { transform: scale(1); opacity: .55; } 100% { transform: scale(1.9); opacity: 0; } }
+    .pf-fab.swap .cur { animation: pfSwap .5s cubic-bezier(.34,1.56,.64,1); }
+    @keyframes pfSwap { 0% { transform: rotate(-180deg) scale(.2); opacity: 0; } 100% { transform: none; opacity: 1; } }
+    .pf-mi { position: absolute; right: 0; top: 7px; height: 40px; display: flex; align-items: center; gap: 8px; white-space: nowrap; border: 1px solid rgba(15,23,42,.1); background: #fff; color: #111827; border-radius: 999px; padding: 0 16px 0 13px; font-weight: 600; font-size: .82rem; box-shadow: 0 8px 22px rgba(15,23,42,.2); opacity: 0; pointer-events: none; transform: translate(0,0) scale(.3); transform-origin: right center; z-index: 2; cursor: pointer; transition: transform .3s cubic-bezier(.4,0,.2,1), opacity .2s, background .2s, color .2s; }
+    .pf-w.open .pf-mi { opacity: 1; pointer-events: auto; transform: translate(var(--x), var(--y)) scale(1); transition: transform .55s cubic-bezier(.34,1.56,.64,1), opacity .25s, background .2s, color .2s; }
+    .pf-w.open .pf-mi:nth-of-type(1) { transition-delay: 0s; } .pf-w.open .pf-mi:nth-of-type(2) { transition-delay: .06s; } .pf-w.open .pf-mi:nth-of-type(3) { transition-delay: .12s; }
+    .pf-w:not(.open) .pf-mi:nth-of-type(1) { transition-delay: .1s; } .pf-w:not(.open) .pf-mi:nth-of-type(2) { transition-delay: .05s; }
+    .pf-mi:hover { border-color: #111827; } .pf-mi.on { background: #111827; color: #fff; border-color: #111827; }
+    .pf-mi .ck { width: 7px; height: 7px; border-radius: 50%; margin-left: 2px; opacity: 0; transform: scale(0); transition: .3s; background: #4ade80; } .pf-mi.on .ck { opacity: 1; transform: scale(1); }
+    .pf-mi:nth-of-type(1) { --x: -70px; --y: -74px; } .pf-mi:nth-of-type(2) { --x: -108px; --y: 0px; } .pf-mi:nth-of-type(3) { --x: -70px; --y: 74px; }
+    .pf-toast { position: fixed; right: calc(92px + var(--pf-dx, 0px)); bottom: calc(107px + var(--pf-dy, 0px)); z-index: 1033; background: #111827; color: #fff; border-radius: 999px; padding: 7px 14px; font-size: .78rem; font-weight: 600; opacity: 0; transform: translateX(12px); pointer-events: none; transition: opacity .25s, transform .35s cubic-bezier(.34,1.56,.64,1); }
+    .pf-toast.show { opacity: 1; transform: none; }
+    @media (max-width: 575.98px) { .pf-w { right: calc(14px + var(--pf-dx, 0px)); bottom: calc(84px + var(--pf-dy, 0px)); } .pf-toast { right: calc(80px + var(--pf-dx, 0px)); bottom: calc(95px + var(--pf-dy, 0px)); } }
+    @media print { .pf-w, .pf-scrim, .pf-toast { display: none !important; } }
+    @media (prefers-reduced-motion: reduce) { .pf-fab, .pf-mi, .pf-fab .l { transition: none !important; animation: none !important; } }
+    /* pengingat isian wajib di sisi kanan, tepat di bawah tombol bulat ganti tampilan: bulatan angka, klik untuk melebar */
+    .pk-dock { position: fixed; right: calc(22px + var(--pf-dx, 0px)); bottom: calc(30px + var(--pf-dy, 0px)); height: 54px; width: 54px; z-index: 1035; display: flex; flex-direction: row-reverse; align-items: center; background: #111827; color: #fff; border-radius: 999px; overflow: hidden; box-shadow: 0 10px 28px rgba(15,23,42,.38); cursor: pointer; transition: width .55s cubic-bezier(.34,1.25,.64,1), background .3s, color .3s, opacity .25s; animation: pkPop .7s cubic-bezier(.34,1.56,.64,1) backwards; font-family: inherit; }
+    @keyframes pkPop { 0% { transform: scale(0) rotate(-90deg); opacity: 0; } 100% { transform: none; opacity: 1; } }
+    body.pf-open .pk-dock { opacity: 0; pointer-events: none; }
+    .pk-dock .rg { width: 54px; height: 54px; flex: none; display: grid; place-items: center; position: relative; }
+    .pk-dock .rg svg { transform: rotate(-90deg); } .pk-dock .rg circle { fill: none; stroke-width: 4; }
+    .pk-dock .rg .bg { stroke: #374151; } .pk-dock .rg .fg { stroke: #fff; stroke-linecap: round; transition: stroke-dashoffset .6s cubic-bezier(.34,1.2,.64,1); }
+    .pk-dock .rg b { position: absolute; font-size: 10.5px; font-weight: 700; letter-spacing: -.2px; }
+    .pk-dock .isi { display: flex; align-items: center; gap: 12px; white-space: nowrap; padding-left: 18px; opacity: 0; transform: translateX(14px); transition: opacity .25s, transform .45s cubic-bezier(.34,1.3,.64,1); }
+    .pk-dock.open .isi { opacity: 1; transform: none; transition-delay: .12s; }
+    .pk-dock .t { font-size: 13px; font-weight: 600; line-height: 1.25; } .pk-dock .t small { display: block; font-weight: 500; color: #9ca3af; font-size: 11px; }
+    .pk-dock button { border: 0; background: #fff; color: #111827; border-radius: 999px; padding: 7px 15px; font-size: 12.5px; font-weight: 700; cursor: pointer; margin-right: 2px; transition: transform .15s; }
+    .pk-dock button:active { transform: scale(.93); }
+    .pk-dock:not(.open):not(.done)::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid #111827; animation: pkRing 2.2s ease-out infinite; pointer-events: none; }
+    @keyframes pkRing { 0% { transform: scale(1); opacity: .5; } 100% { transform: scale(1.55); opacity: 0; } }
+    .pk-dock.done { background: #fff; color: #111827; border: 1px solid #e5e7eb; }
+    .pk-dock.done .rg .bg { stroke: #e5e7eb; } .pk-dock.done .rg .fg { stroke: #111827; }
+    .pk-dock.done:not(.open) .rg b { font-size: 15px; }
+    .pk-dock.done .t small { color: #6b7280; }
+    @media (max-width: 575.98px) { .pk-dock { right: calc(14px + var(--pf-dx, 0px)); bottom: calc(18px + var(--pf-dy, 0px)); } }
+    @media print { .pk-dock { display: none !important; } }
+    @media (prefers-reduced-motion: reduce) { .pk-dock, .pk-dock .isi, .pk-dock .rg .fg { transition: none !important; animation: none !important; } }
+    html.dpk-lihat .pk-dock, html.dpk-lihat .pf-w, html.dpk-lihat .pf-scrim, html.dpk-lihat .pf-toast { display: none !important; }
+    /* di Detail Order bar judul hanya berisi pengalih tampilan: kosong setelah pengalih jadi tombol bulat, jadi disembunyikan */
+    body.pf-aktif html.dpk-dlm .pp-head, html.dpk-dlm body.pf-aktif .pp-head, body.pf-aktif .dpk-root.dpk-inl .pp-head { display: none !important; }
 .dpk-f.dpk-err .dpk-input, .dpk-f.dpk-err .pp-rte, .dpk-f.dpk-err .form-select, .dpk-f.dpk-err .form-control { border-color: #dc2626 !important; background-color: #fff7f7; }
 .dpk-f.dpk-err { animation: dpkShake .35s; }
 @keyframes dpkShake { 20% { transform: translateX(-4px); } 60% { transform: translateX(4px); } }
@@ -500,7 +536,6 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
         var fileBaru = null;
         var dirty = false;
         var sedangProses = false;
-        var klEl = null, klTerakhir = -1;   // indikator Kelengkapan melayang
         var sedangSimpan = false;   // true hanya selama Simpan Draft berjalan (tombol memutar "Menyimpan...")
 
         function terkunci(f) { return PKS_ADA && !!DARI_PKS[f.id]; }
@@ -798,68 +833,84 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
             updTab();
             updKelengkapan(ks.length, REQ.length);
         }
-        /* Indikator kelengkapan melayang di kanan bawah (sama dengan form PO dan PKS): Kelengkapan n/total, tombol Tunjukkan, bar; lengkap -> "Lengkap" */
-        function isKlHostVisible() {
-            var host = $('dpkForm') || document.querySelector('.dpk-wrap');
-            if (!host) return true;
+        /* Indikator kelengkapan: bulatan di kanan bawah (sama dengan form PO). Klik untuk melebar: "n kolom wajib belum terisi" + tombol Tunjukkan. Lengkap -> centang. */
+        var dock = null, dockIdx = -1, dockTm = null, dockN = -1;
+        function inangTampil(cekForm) {
+            var host = cekForm ? ($('dpkForm') || document.querySelector('.dpk-wrap')) : $('dpkRoot');
+            if (!host || !document.body.contains(host)) return false;
             var pane = host.closest('.tab-pane');
             if (pane && !pane.classList.contains('active')) return false;
             return host.offsetParent !== null;
         }
-        function posisiKl() {
-            if (!klEl) { return; }
-            if (!isKlHostVisible()) {
-                klEl.style.display = 'none';
-                return;
-            }
-            if (klTerakhir > 0) {
-                klEl.style.display = '';
-            }
-            var b = 12, r = 20;
+        /* Di dalam Detail Order bingkai form bisa lebih tinggi dari layar yang kelihatan (bagian bawahnya tertutup tepi jendela). Tombol bulat diangkat supaya selalu tampak di atas tepi bawah layar. */
+        function posisiPf() {
+            var dx = 0, dy = 0;
             try {
-                if (window.frameElement && window.parent !== window) {   // cadangan bila form terpaksa dibuka di dalam bingkai
+                if (window.frameElement && window.parent !== window) {
                     var fr = window.frameElement.getBoundingClientRect();
                     var ph = window.parent.innerHeight || document.documentElement.clientHeight, pw = window.parent.innerWidth || document.documentElement.clientWidth;
-                    b = 12 + Math.max(0, Math.min(fr.bottom - ph, fr.height - 90));
-                    r = 20 + Math.max(0, Math.min(fr.right - pw, fr.width - 280));
+                    dy = Math.max(0, Math.min(fr.bottom - ph, fr.height - 200));
+                    dx = Math.max(0, Math.min(fr.right - pw, fr.width - 280));
                 }
             } catch (e) {}
-            klEl.style.bottom = Math.round(b) + 'px'; klEl.style.right = Math.round(r) + 'px';
+            document.documentElement.style.setProperty('--pf-dy', Math.round(dy) + 'px');
+            document.documentElement.style.setProperty('--pf-dx', Math.round(dx) + 'px');
+            if (dock) { dock.style.display = inangTampil(true) ? '' : 'none'; }
+            var w = document.getElementById('pfW');
+            if (w) {
+                var tampil = inangTampil(false);
+                w.style.display = tampil ? '' : 'none';
+                if (!tampil && w.classList.contains('open')) { w.classList.remove('open'); document.body.classList.remove('pf-open'); }
+            }
         }
-        function updKelengkapan(kosongN, total) {
-            if (kosongN === 0 || total === 0) {
-                if (klEl) { klEl.style.display = 'none'; klEl.classList.add('done'); }
-                klTerakhir = 0;
-                return;
-            }
-            if (!klEl) {
-                klEl = document.createElement('div'); klEl.id = 'dpkKl'; klEl.className = 'dpk-kl';
-                klEl.innerHTML = '<div class="dpk-kl-row"><span class="dpk-kl-lk"><span class="dpk-kl-l1"></span><span class="dpk-kl-l2"><i class="bi bi-check-lg"></i>Lengkap</span></span><button type="button" class="dpk-kl-go">Tunjukkan <i class="bi bi-arrow-right"></i></button></div><div class="dpk-kl-bar"><i></i></div>';
-                document.body.appendChild(klEl);
-                klEl.querySelector('.dpk-kl-go').addEventListener('click', function (e) {
-                    e.preventDefault();
-                    var k = daftarKosongDi(vals);
-                    if (k.length) { sorotKosong(k); keField(k[0].id); }
-                });
-                window.addEventListener('resize', posisiKl);
-                document.addEventListener('shown.bs.tab', posisiKl);
-                document.addEventListener('show.bs.tab', function () { setTimeout(posisiKl, 10); });
-                try { if (window.parent !== window) { window.parent.addEventListener('scroll', posisiKl, { passive: true, capture: true }); window.parent.addEventListener('resize', posisiKl); } } catch (e) {}
-                setInterval(posisiKl, 500);
-            }
-            var prevKl = klTerakhir;
-            klTerakhir = kosongN;
-            var l1 = klEl.querySelector('.dpk-kl-l1');
-            l1.innerHTML = 'Kelengkapan <b>' + (total - kosongN) + '/' + total + '</b>';
-            if (prevKl !== -1 && kosongN !== prevKl) { var bt = l1.querySelector('b'); if (bt) { bt.classList.add('dpk-kl-bump'); } }
-            klEl.querySelector('.dpk-kl-bar i').style.width = (total ? Math.round((total - kosongN) * 100 / total) : 100) + '%';
-            klEl.classList.remove('done');
-            if (!isKlHostVisible()) {
-                klEl.style.display = 'none';
-                return;
-            }
-            klEl.style.display = '';
-            posisiKl();
+        window.addEventListener('resize', posisiPf);
+        document.addEventListener('shown.bs.tab', posisiPf);
+        document.addEventListener('show.bs.tab', function () { setTimeout(posisiPf, 10); });
+        try { if (window.parent !== window) { window.parent.addEventListener('scroll', posisiPf, { passive: true, capture: true }); window.parent.addEventListener('resize', posisiPf); } } catch (e) {}
+        setInterval(posisiPf, 500);
+        function dockLebar() { var isi = dock.querySelector('.isi'); return Math.min(54 + isi.scrollWidth + 4, window.innerWidth - 44); }
+        function dockBuka(o) {
+            if (!dock) { return; }
+            dock.classList.toggle('open', o); dock.setAttribute('aria-expanded', o ? 'true' : 'false');
+            dock.style.width = o ? dockLebar() + 'px' : '54px';
+            clearTimeout(dockTm);
+            if (o && !dock.classList.contains('done')) { dockTm = setTimeout(function () { dockBuka(false); }, 7000); }
+        }
+        function dockTunjukkan() {
+            var k = daftarKosongDi(vals);
+            if (!k.length) { return; }
+            dockIdx = (dockIdx + 1) % k.length;
+            dockBuka(false);
+            sorotKosong(k); keField(k[dockIdx].id);
+        }
+        function pasangDock() {
+            dock = document.createElement('div');
+            dock.className = 'pk-dock'; dock.id = 'dpkKl'; dock.setAttribute('role', 'button'); dock.tabIndex = 0;
+            dock.setAttribute('aria-label', 'Kelengkapan isian wajib'); dock.setAttribute('aria-expanded', 'false');
+            dock.innerHTML = '<div class="rg"><svg width="40" height="40"><circle class="bg" cx="20" cy="20" r="16"/><circle class="fg" cx="20" cy="20" r="16" stroke-dasharray="100.5" stroke-dashoffset="100.5"/></svg><b></b></div>' +
+                '<div class="isi"><div class="t"><span data-t></span><small data-s></small></div><button type="button" data-tj>Tunjukkan &rsaquo;</button></div>';
+            document.body.appendChild(dock);
+            dock.addEventListener('click', function (e) {
+                if (e.target.closest('[data-tj]')) { e.preventDefault(); dockTunjukkan(); return; }
+                dockBuka(!dock.classList.contains('open'));
+            });
+            dock.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); dockBuka(!dock.classList.contains('open')); } });
+            document.addEventListener('pointerdown', function (e) { if (dock.classList.contains('open') && !dock.contains(e.target)) { dockBuka(false); } });
+            document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { dockBuka(false); } });
+            setTimeout(function () { if (!dock.classList.contains('done') && inangTampil(true)) { dockBuka(true); } }, 1400);   // sekali di awal: terbuka sebentar lalu menciut jadi bulatan
+        }
+        function updKelengkapan(kosongN, total, ks) {
+            if (!dock) { pasangDock(); }
+            var isi = total - kosongN, lengkap = kosongN === 0 || total === 0;
+            dock.classList.toggle('done', lengkap);
+            dock.querySelector('.fg').style.strokeDashoffset = String(100.5 - 100.5 * (total ? isi / total : 1));
+            dock.querySelector('b').textContent = lengkap ? '\u2713' : isi + '/' + total;
+            dock.querySelector('[data-t]').textContent = lengkap ? 'Semua wajib terisi' : kosongN + ' kolom wajib belum terisi';
+            dock.querySelector('[data-s]').textContent = lengkap ? 'Siap diselesaikan' : 'Sudah diisi ' + isi + ' dari ' + total;
+            dock.querySelector('[data-tj]').style.display = lengkap ? 'none' : '';
+            if (dock.classList.contains('open')) { dock.style.width = dockLebar() + 'px'; }
+            dockN = kosongN;
+            dock.style.display = inangTampil(true) ? '' : 'none';
         }
         function sorotKosong(ks) {
             if (TABS && ks.some(function (f) { return f && PERLU[f.id]; })) { var tb = document.querySelector('[data-dbt-tab="perlu"]'); if (tb) { tb.classList.add('bad'); } }
@@ -1194,6 +1245,52 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
         renderForm(); renderDoc(); updWajib(); updUnduh(); updTombol();
         if (DOK_SAJA && $('dpkRoot')) { $('dpkRoot').classList.add('dpk-doc'); $('dpkPages').classList.remove('dpk-hl'); }   // tanpa sorotan warna sumber data
         setMode(DOK_SAJA ? 'preview' : modeAwal); terapkanZoom();
+
+        /* Pengalih tampilan jadi tombol bulat melayang (sama dengan form PO). Pengalih bawaan tetap ada tapi disembunyikan; tombol ini menekan tombol bawaan, jadi semua perilaku lama (simpan pilihan mode, ukur ulang zoom) tetap jalan. */
+        (function () {
+            if (DOK_SAJA) { return; }
+            var MODES = [['split', 'Split View', 'bi-layout-split'], ['form', 'Form Saja', 'bi-pencil-square'], ['preview', 'Preview Saja', 'bi-file-earmark-text']];
+            var sw = $('dpkVm'), tm = null;
+            if (!sw || document.getElementById('pfW')) { return; }
+            function modeSaatIni() { var a = sw.querySelector('.po-mode-btn.active'); return a ? a.getAttribute('data-dpk-mode') : 'split'; }
+            function ikon(m) { for (var i = 0; i < MODES.length; i++) { if (MODES[i][0] === m) { return MODES[i][2]; } } return MODES[0][2]; }
+            function nama(m) { for (var i = 0; i < MODES.length; i++) { if (MODES[i][0] === m) { return MODES[i][1]; } } return ''; }
+            function tutup() { var w = document.getElementById('pfW'); if (!w) { return; } w.classList.remove('open'); document.body.classList.remove('pf-open'); document.getElementById('pfFab').setAttribute('aria-expanded', 'false'); }
+            function sinkron(animasi) {
+                var m = modeSaatIni(), cur = document.getElementById('pfCur'), fab = document.getElementById('pfFab');
+                if (!cur) { return; }
+                var kelas = 'bi ' + ikon(m);
+                if (cur.firstChild && cur.firstChild.className === kelas) { return; }
+                cur.innerHTML = '<i class="' + kelas + '"></i>';
+                Array.prototype.forEach.call(document.querySelectorAll('#pfW .pf-mi'), function (b) { b.classList.toggle('on', b.getAttribute('data-m') === m); });
+                if (animasi) { fab.classList.remove('swap'); void fab.offsetWidth; fab.classList.add('swap'); }
+            }
+            var root = document.createElement('div');
+            root.innerHTML = '<div class="pf-w hello" id="pfW">' +
+                MODES.map(function (x) { return '<button type="button" class="pf-mi" data-m="' + x[0] + '"><i class="bi ' + x[2] + '"></i><span>' + x[1] + '</span><i class="ck"></i></button>'; }).join('') +
+                '<button type="button" class="pf-fab" id="pfFab" aria-label="Ganti tampilan" aria-expanded="false" title="Ganti tampilan"><span class="l cur" id="pfCur"></span><span class="l xx"><i class="bi bi-x-lg"></i></span></button></div>' +
+                '<div class="pf-scrim" id="pfScrim"></div><div class="pf-toast" id="pfToast" role="status"></div>';
+            while (root.firstChild) { document.body.appendChild(root.firstChild); }
+            document.body.classList.add('pf-aktif');
+            var w = document.getElementById('pfW'), fab = document.getElementById('pfFab'), toast = document.getElementById('pfToast');
+            fab.addEventListener('click', function () {
+                var o = !w.classList.contains('open'); w.classList.toggle('open', o); document.body.classList.toggle('pf-open', o); fab.setAttribute('aria-expanded', o ? 'true' : 'false');
+            });
+            document.getElementById('pfScrim').addEventListener('click', tutup);
+            document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { tutup(); } });
+            Array.prototype.forEach.call(w.querySelectorAll('.pf-mi'), function (b) {
+                b.addEventListener('click', function () {
+                    var m = b.getAttribute('data-m');
+                    if (modeSaatIni() !== m) { var asli = sw.querySelector('[data-dpk-mode="' + m + '"]'); if (asli) { asli.click(); } }
+                    sinkron(true); tutup();
+                    toast.textContent = 'Tampilan: ' + nama(m); toast.classList.add('show'); clearTimeout(tm); tm = setTimeout(function () { toast.classList.remove('show'); }, 1500);
+                });
+            });
+            // tampilan juga bisa berubah dari tempat lain (mis. tombol Lihat Preview di bawah form): ikuti
+            if (window.MutationObserver) { new MutationObserver(function () { sinkron(true); }).observe(sw, { attributes: true, subtree: true, attributeFilter: ['class'] }); }
+            sinkron(false);
+            posisiPf();
+        })();
     })();
 
     </script>

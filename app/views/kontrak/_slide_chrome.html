@@ -30,6 +30,9 @@
     .sc-hint b { color: #0f172a; }
     .sc-btn { border: 1.5px solid #334155; background: #334155; color: #fff; border-radius: 9px; padding: 8px 16px; font-size: .85rem; font-weight: 700; display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; text-decoration: none; font-family: inherit; cursor: pointer; transition: background .15s, transform .15s; }
     .sc-btn:hover { background: #1e293b; color: #fff; }
+    .sc-acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .sc-btn.sc-btn2 { background: #fff; color: #334155; }
+    .sc-btn.sc-btn2:hover { background: #f1f5f9; color: #1e293b; }
     .sc-btn:active { transform: scale(.97); }
     /* tombol bulat di pojok kanan atas, sama dengan slide PO: sembunyikan info dan alur, lebarkan panel, tutup */
     .sc-ibtn, .sc-on .bs-h .bs-btn.ic, .sc-on .ps-h .ps-btn.ic { width: 34px; height: 34px; border-radius: 50%; border: 0; background: #f1f5f9; color: #0f172a; display: inline-grid; place-items: center; padding: 0; font-size: .95rem; cursor: pointer; flex: none; transition: background .15s; }
@@ -136,8 +139,10 @@
         }
         if (cfg.dock) {
             var d = document.createElement('div'); d.className = 'sc-dock';
-            d.innerHTML = '<div class="sc-hint">' + (cfg.dock.hint || '') + '</div>' +
-                (cfg.dock.href ? '<a class="sc-btn" href="' + esc(cfg.dock.href) + '"><i class="bi ' + esc(cfg.dock.icon || 'bi-pencil-square') + '"></i>' + esc(cfg.dock.label) + '</a>' : '');
+            var tb1 = cfg.dock.href ? '<a class="sc-btn" href="' + esc(cfg.dock.href) + '"><i class="bi ' + esc(cfg.dock.icon || 'bi-pencil-square') + '"></i>' + esc(cfg.dock.label) + '</a>' : '';
+            /* tombol kedua (opsional, mis. Unduh PKS): dock.href2 / label2 / icon2 */
+            var tb2 = cfg.dock.href2 ? '<a class="sc-btn sc-btn2" href="' + esc(cfg.dock.href2) + '"><i class="bi ' + esc(cfg.dock.icon2 || 'bi-download') + '"></i>' + esc(cfg.dock.label2 || 'Unduh') + '</a>' : '';
+            d.innerHTML = '<div class="sc-hint">' + (cfg.dock.hint || '') + '</div>' + ((tb1 || tb2) ? '<div class="sc-acts">' + tb2 + tb1 + '</div>' : '');
             sl.appendChild(d);
         }
     }

@@ -63,7 +63,7 @@ protected function divisiPenggunaSaatIni() {
 protected function kunciMenuSidebarPo() {
     if ($this->getUserRole() === 'superadmin') { return 'po_kegiatan'; }
     $role = $this->getUserRole();
-    if ($role === 'tim_kerja_pengujian' || $this->isRoleSertifikasi() || $this->isTimPendampingan()) { return 'po_layanan'; }
+    if ($role === 'tim_kerja_pengujian' || $this->isRoleSertifikasi() || $this->isTimPendampingan() || $this->isTimKalibrasi()) { return 'po_layanan'; }
     $div = $this->divisiPenggunaSaatIni();
     return in_array($div, ['selulosa', 'lingkungan'], true) ? 'po_' . $div : 'po_kegiatan';
 }
@@ -700,7 +700,7 @@ public function index($f3) {
     $isSuperadmin = $role === 'superadmin';
     // Layanan non-OPTI yang dikunci untuk role layanan (Tim Kerja / Ketua Tim Sertifikasi, Tim Kerja Pengujian): halaman ini dibuka di layanan itu
     // secara bawaan, sama seperti Ketua Pelaksana / Ketua Tim OPTI yang dibuka di divisinya.
-    $layananTerkunci = $role === 'tim_kerja_pengujian' ? 'pengujian' : ($this->isRoleSertifikasi() ? 'sertifikasi' : ($this->isTimPendampingan() ? 'pendampingan_teknis' : ''));
+    $layananTerkunci = $role === 'tim_kerja_pengujian' ? 'pengujian' : ($this->isRoleSertifikasi() ? 'sertifikasi' : ($this->isTimPendampingan() ? 'pendampingan_teknis' : ($this->isTimKalibrasi() ? 'kalibrasi' : '')));
     $untukKatim = ($role === 'ketua_tim') && $layananTerkunci === '';
     // Ketua Tim / Tim Kerja Sertifikasi: PO Sertifikasi memakai alur yang sama dengan PO OPTI (Ketua Tim review -> Humas -> Tim Mitra -> PPK BLU)
     $katimSert = $this->isKetuaSertifikasi();
@@ -1698,7 +1698,7 @@ $daftarPo = $this->safeQuery($sql, $params);
         ];
 
         // Role layanan (mis. tim_kerja_pengujian) hanya boleh memakai jenis PO layanannya; kartu lain ditampilkan redup & tidak bisa diklik
-        $jenisTerkunci = $this->getUserRole() === 'tim_kerja_pengujian' ? 'pengujian' : ($this->isRoleSertifikasi() ? 'sertifikasi' : ($this->isTimPendampingan() ? 'pendampingan_teknis' : null));
+        $jenisTerkunci = $this->getUserRole() === 'tim_kerja_pengujian' ? 'pengujian' : ($this->isRoleSertifikasi() ? 'sertifikasi' : ($this->isTimPendampingan() ? 'pendampingan_teknis' : ($this->isTimKalibrasi() ? 'kalibrasi' : null)));
         foreach ($jenisPoList as $k => $j) {
             $jenisPoList[$k]['terkunci'] = ($jenisTerkunci !== null && $j['slug'] !== $jenisTerkunci) ? 1 : 0;
         }

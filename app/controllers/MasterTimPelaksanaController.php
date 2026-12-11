@@ -294,7 +294,10 @@ class MasterTimPelaksanaController extends Controller {
     }
 
     /** Layanan Data Pengguna yang ikut disinkronkan ke Tim Pelaksana PO (role: Ketua Tim & Tim Kerja layanan itu). */
-    protected static $SINKRON_LAYANAN = ['selulosa', 'lingkungan'];
+    protected static $SINKRON_LAYANAN = ['selulosa', 'lingkungan', 'kalibrasi', 'pendampingan'];
+
+    /** Layanan di atas yang Tim Kerja-nya juga mencakup role Tim PO (pic_po_<layanan> / tim_po_<layanan>). Selulosa & Lingkungan tidak berubah. */
+    protected static $SINKRON_PIC_PO = ['kalibrasi', 'pendampingan'];
 
     /**
      * Samakan Tim Pelaksana dengan Data Pengguna (opti_user_map). Aman dipanggil berulang; tidak melempar error.
@@ -314,11 +317,14 @@ class MasterTimPelaksanaController extends Controller {
             $lay = "'" . implode("','", self::$SINKRON_LAYANAN) . "'";
             // Siapa saja yang "terdaftar" dihitung SAMA dengan daftar di halaman Data Pengguna: role dari tb_arsipuser.si_opti
             // (atau jabatan struktural bila si_opti kosong) digabung dengan role aktif di opti_user_map.
-            $struktural = [170 => 'ketua_tim_selulosa', 180 => 'tim_kerja_selulosa', 190 => 'ketua_tim_lingkungan'];
-            $kunci = [
-                'ketua_tim_selulosa' => 'selulosa', 'tim_kerja_selulosa' => 'selulosa',
-                'ketua_tim_lingkungan' => 'lingkungan', 'tim_kerja_lingkungan' => 'lingkungan',
-            ];
+            $struktural = [170 => 'ketua_tim_selulosa', 180 => 'tim_kerja_selulosa', 190 => 'ketua_tim_lingkungan',
+                           150 => 'ketua_tim_kalibrasi', 210 => 'ketua_tim_pendampingan'];
+            $kunci = [];
+            foreach (self::$SINKRON_LAYANAN as $lk) {
+                $kunci['ketua_tim_' . $lk] = $lk;
+                $kunci['tim_kerja_' . $lk] = $lk;
+                if (in_array($lk, self::$SINKRON_PIC_PO, true)) { $kunci['pic_po_' . $lk] = $lk; }
+            }
             $dipakai = [];
             // Pegawai berstatus tidak aktif (status 0) tidak ikut dimasukkan ke Tim Pelaksana.
             $nonaktif = [];
@@ -331,11 +337,40 @@ class MasterTimPelaksanaController extends Controller {
             foreach ($db->exec("SELECT id_user, si_opti, id_struktural_tim FROM tb_arsipuser") as $u) {
                 $si = trim((string) $u['si_opti']);
                 $st = (int) $u['id_struktural_tim'];
-                if ($si !== '' && $si !== 'user') { $tandai($u['id_user'], $si); }
-                elseif (isset($struktural[$st])) { $tandai($u['id_user'], $struktural[$st]); }
+                if ($si !== '' && $si !== 'user') {
+                    // si_opti bisa berisi beberapa role dipisah koma
+                    $toks = explode(',', $si);
+                    foreach ($toks as $tok) { if (trim($tok) !== '') { $tandai($u['id_user'], $tok); } }
+                    // jabatan struktural ketua tim tetap dihitung bila role pertamanya kosong / ketua tim (sama seperti penentuan role saat login)
+                    $t0 = strtolower(trim($toks[0]));
+                    if (isset($struktural[$st]) && (strpos($t0, 'ketua_tim') === 0 || strpos($t0, 'katim') === 0)) { $tandai($u['id_user'], $struktural[$st]); }
+                } elseif (isset($struktural[$st])) { $tandai($u['id_user'], $struktural[$st]); }
             }
             foreach ($db->exec("SELECT id_user, role, jenis_layanan FROM opti_user_map WHERE is_active = 1 AND status_tampil = 'show'") as $m) {
                 $tandai($m['id_user'], \PenggunaController::mapEntryToRoleKey(trim((string) $m['role']), trim((string) $m['jenis_layanan'])));
+            }
+            // Layanan baru (Kalibrasi, Pendampingan): baca role PERSIS seperti saat user login (ArsipUser::resolveUserRoleAndLayanan),
+            // supaya Tim PO / Tim Kerja yang tersimpan dalam bentuk lain (mis. si_opti 'tim_kerja' + layanan di opti_user_map) tetap terbaca.
+            if (class_exists('ArsipUser')) {
+                $petaMap = [];
+                foreach ($db->exec("SELECT id_user, role, jenis_layanan FROM opti_user_map WHERE is_active = 1 AND status_tampil = 'show'") as $m) {
+                    $petaMap[(int) $m['id_user']][] = $m;
+                }
+                foreach ($db->exec("SELECT * FROM tb_arsipuser") as $u) {
+                    $varian = [[]];
+                    if (!empty($petaMap[(int) $u['id_user']])) {
+                        foreach ($petaMap[(int) $u['id_user']] as $m) { $varian[] = ['jenis_layanan' => (string) $m['jenis_layanan'], 'role' => (string) $m['role']]; }
+                    }
+                    foreach ($varian as $v) {
+                        try {
+                            $res = \ArsipUser::resolveUserRoleAndLayanan(array_merge($u, $v));
+                        } catch (\Throwable $e0) { continue; }
+                        $lk = strtolower((string) $res['jenis_layanan_opti']);
+                        if (in_array($lk, self::$SINKRON_PIC_PO, true) && in_array($res['role'], ['ketua_tim', 'tim_kerja'], true)) {
+                            $tandai($u['id_user'], $res['role'] . '_' . $lk);
+                        }
+                    }
+                }
             }
 
             $ada = $db->exec("SELECT id, id_user, layanan, aktif, sumber, nonaktif_oleh, deleted_at FROM po_tim_pelaksana WHERE layanan IN ($lay)");
@@ -349,7 +384,11 @@ class MasterTimPelaksanaController extends Controller {
                 list($uid, $l) = explode('|', $k);
                 if (!isset($hidup[$k])) {
                     if (isset($terhapus[$k])) { continue; }   // pernah sengaja dihapus dari Tim -> tidak dimasukkan lagi otomatis
-                    $db->exec("INSERT INTO po_tim_pelaksana (id_user, layanan, id_jabatan, aktif, sumber, created_by) VALUES (?, ?, 0, 1, 'pengguna', NULL)", [1 => (int) $uid, 2 => $l]);
+                    try {
+                        $db->exec("INSERT INTO po_tim_pelaksana (id_user, layanan, id_jabatan, aktif, sumber, created_by) VALUES (?, ?, 0, 1, 'pengguna', NULL)", [1 => (int) $uid, 2 => $l]);
+                    } catch (\Throwable $eIns) {
+                        error_log('[Tim Pelaksana] sinkron gagal menambah user ' . (int) $uid . ' (' . $l . '): ' . $eIns->getMessage());
+                    }
                 } elseif ((int) $hidup[$k]['aktif'] === 0 && $hidup[$k]['nonaktif_oleh'] === 'pengguna') {
                     $db->exec("UPDATE po_tim_pelaksana SET aktif = 1, nonaktif_oleh = NULL, updated_at = NOW() WHERE id = ?", [1 => (int) $hidup[$k]['id']]);
                 }
