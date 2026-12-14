@@ -1,0 +1,28 @@
+/*
+  SUMBER: app/views/tim_mitra/surat penawaran/index.html
+  Isi: CSS dari <style> di view tersebut (salinan, view asli tidak diubah)
+*/
+
+/* ---- blok <style> 1 dari 1 (baris 232 di view) ---- */
+    .doc-sheet { background:#fff; border-radius:4px; padding:22px 24px; box-shadow:0 4px 12px rgba(0,0,0,.15); font-family:'Times New Roman',Times,serif; font-size:11.5px; color:#000; line-height:1.4; }
+    .doc-head { border-bottom:1.5px solid #000; padding-bottom:6px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:flex-start; }
+    .doc-main-title { text-align:center; font-weight:bold; font-size:13px; margin-bottom:12px; }
+    .doc-field-row { display:flex; margin-bottom:4px; }
+    .doc-field-label { width:90px; flex:none; color:#333; }
+    .doc-field-colon { width:10px; flex:none; }
+    .doc-field-value { flex:1; font-weight:600; border-bottom:1px dotted #999; min-height:15px; }
+    .doc-subtitle { margin:10px 0 5px; font-weight:bold; font-size:11px; }
+    .doc-text-box { border:1px dashed #999; padding:7px 9px; border-radius:2px; min-height:34px; font-size:10.5px; white-space:pre-wrap; background:#fafafa; }
+    .doc-signature { margin-top:20px; text-align:right; font-size:11px; }
+
+    @media print {
+        body * { visibility: hidden; }
+        #modalPreviewIndex, #modalPreviewIndex .modal-dialog, #modalPreviewIndex .modal-content, #modalPreviewIndex .modal-body,
+        #docSheetIndex, #docSheetIndex * { visibility: visible !important; }
+        #modalPreviewIndex { position: fixed !important; top: 0 !important; left: 0 !important; width: 100% !important; height: auto !important; margin: 0 !important; padding: 0 !important; background: transparent !important; }
+        #modalPreviewIndex .modal-dialog { max-width: 100% !important; margin: 0 !important; }
+        #modalPreviewIndex .modal-content { border: none !important; box-shadow: none !important; background: transparent !important; }
+        #modalPreviewIndex .modal-body { padding: 0 !important; background: transparent !important; }
+        #modalPreviewIndex .modal-header, #modalPreviewIndex .modal-footer { display: none !important; }
+        #docSheetIndex { position: relative !important; width: 100% !important; box-shadow: none !important; padding: 0 !important; }
+    }

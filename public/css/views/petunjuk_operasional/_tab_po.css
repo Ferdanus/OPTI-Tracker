@@ -1,0 +1,21 @@
+/*
+  SUMBER: app/views/petunjuk_operasional/_tab_po.html
+  Isi: CSS dari <style> di view tersebut (salinan, view asli tidak diubah)
+*/
+
+/* ---- blok <style> 1 dari 1 (baris 6 di view) ---- */
+.pt-host { flex: 0 1 auto; min-width: 0; }
+.pt-host:empty { display: none; }
+.pt-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1rem; margin-bottom: 1rem; }
+.pt-bar:empty { display: none; }
+.pt-bar > .po-view-switcher { margin-left: auto; }
+.pt-tabs { display: inline-flex; max-width: 100%; gap: 2px; padding: 3px; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 999px; }
+.pt-tab { display: flex; align-items: center; gap: .5rem; border: 0; background: transparent; color: #64748b; border-radius: 999px; padding: .3rem .9rem; font-size: .8rem; font-weight: 600; white-space: nowrap; cursor: pointer; transition: background .15s, color .15s, box-shadow .15s; }
+.pt-tab:hover { color: #1e293b; }
+.pt-tab.on { background: #fff; color: #1e293b; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.pt-tab .pt-n { font-size: .7rem; font-weight: 700; border-radius: 99px; padding: 0 7px; background: #e2e8f0; color: #475569; white-space: nowrap; }
+.pt-tab.bad .pt-n { background: #fee2e2; color: #b91c1c; }
+.pt-wrap { position: relative; }
+.pt-pane { min-width: 0; }
+.pt-pane.pt-off { position: absolute; left: 0; top: 0; width: 100%; height: 0; overflow: hidden; visibility: hidden; pointer-events: none; }
+@media (max-width: 575.98px) { .pt-tab { padding: .3rem .65rem; } .pt-tab .pt-n { display: none; } .pt-tab.bad .pt-n { display: inline; } }

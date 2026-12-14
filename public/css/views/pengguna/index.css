@@ -1,0 +1,434 @@
+/*
+  SUMBER: app/views/pengguna/index.html
+  Isi: CSS dari <style> di view tersebut (salinan, view asli tidak diubah)
+*/
+
+/* ---- blok <style> 1 dari 2 (baris 1 di view) ---- */
+.filter-field-box {
+    width: 220px;
+    flex: 0 0 220px;
+}
+@media (max-width: 576px) {
+    .filter-field-box {
+        width: 100%;
+        flex: 1 1 100%;
+    }
+}
+.filter-field-control {
+    height: 38px !important;
+    min-height: 38px !important;
+    max-height: 38px !important;
+}
+.filter-field-control .input-group-text,
+.filter-field-control .form-control,
+.filter-select-field {
+    height: 38px !important;
+    min-height: 38px !important;
+    max-height: 38px !important;
+    font-size: 0.875rem !important;
+    line-height: 1.5 !important;
+    border-color: #cbd5e1 !important;
+    box-sizing: border-box !important;
+}
+.filter-field-control .input-group-text {
+    background-color: #ffffff !important;
+    border-top-left-radius: 8px !important;
+    border-bottom-left-radius: 8px !important;
+    border-top-right-radius: 0 !important;
+    border-bottom-right-radius: 0 !important;
+    padding: 0.375rem 0.5rem 0.375rem 0.85rem !important;
+    color: #64748b !important;
+    transition: border-color 0.15s ease-in-out;
+}
+.filter-field-control .form-control {
+    border-top-right-radius: 8px !important;
+    border-bottom-right-radius: 8px !important;
+    border-top-left-radius: 0 !important;
+    border-bottom-left-radius: 0 !important;
+    padding: 0.375rem 0.75rem 0.375rem 0.35rem !important;
+    color: #1e293b !important;
+    box-shadow: none !important;
+}
+.filter-field-control:focus-within .input-group-text,
+.filter-field-control:focus-within .form-control {
+    border-color: #334155 !important;
+}
+.filter-field-control:focus-within {
+    box-shadow: 0 0 0 0.2rem rgba(51, 65, 85, 0.12) !important;
+    border-radius: 8px !important;
+}
+.filter-select-field {
+    border-radius: 8px !important;
+    color: #1e293b !important;
+    padding: 0.375rem 2.25rem 0.375rem 0.85rem !important;
+    background-color: #ffffff !important;
+    cursor: pointer;
+}
+.filter-select-field:focus {
+    border-color: #334155 !important;
+    box-shadow: 0 0 0 0.2rem rgba(51, 65, 85, 0.12) !important;
+    outline: none !important;
+}
+.filter-reset-btn {
+    height: 38px !important;
+    width: 38px !important;
+    min-width: 38px !important;
+    border-radius: 8px !important;
+    border-color: #cbd5e1 !important;
+    color: #64748b !important;
+    background-color: #ffffff !important;
+    padding: 0 !important;
+    font-size: 0.875rem !important;
+    transition: all 0.15s ease-in-out;
+}
+.filter-reset-btn:hover {
+    background-color: #f1f5f9 !important;
+    border-color: #94a3b8 !important;
+    color: #0f172a !important;
+}
+
+/* ========================================================================= */
+/* UNIFIED NAVY BLUE ROLE BADGE DESIGN SYSTEM                               */
+/* ========================================================================= */
+.role-badge,
+.role-badge-superadmin,
+.role-badge-katim-selulosa,
+.role-badge-katim-lingkungan,
+.role-badge-katim-pengujian,
+.role-badge-katim-kalibrasi,
+.role-badge-katim-sertifikasi,
+.role-badge-katim-pendampingan,
+.role-badge-katim-inspeksi,
+.role-badge-katim-profisiensi,
+.role-badge-katim-mitra,
+.role-badge-katim-keuangan,
+.role-badge-tk-selulosa,
+.role-badge-tk-lingkungan,
+.role-badge-mitra,
+.role-badge-keuangan,
+.role-badge-humas,
+.role-badge-ppk,
+.role-badge-default {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.75rem !important;
+    font-weight: 600 !important;
+    padding: 0.32rem 0.8rem !important;
+    border-radius: 9999px !important;
+    letter-spacing: 0.015em;
+    line-height: 1.3;
+    background: var(--color-primary, #334155) !important;
+    color: #ffffff !important;
+    border: 1px solid var(--color-primary, #334155) !important;
+    box-shadow: 0 1px 3px rgba(51, 65, 85, 0.2) !important;
+}
+
+.pengguna-kpi-card {
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 12px !important;
+    background-color: #ffffff;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04) !important;
+    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+.pengguna-kpi-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.07) !important;
+    border-color: #cbd5e1 !important;
+}
+.pengguna-kpi-label {
+    font-size: 0.68rem;
+    letter-spacing: 0.05em;
+    color: #64748b;
+}
+.pengguna-kpi-value {
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+    color: #0f172a;
+}
+.pengguna-kpi-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    background-color: #f1f5f9;
+    color: var(--color-primary, #334155);
+    border: 1px solid #cbd5e1;
+}
+
+    .item-pegawai-card {
+        cursor: pointer;
+        transition: all 0.15s ease-in-out;
+        border: 1px solid transparent;
+        padding: 0.5rem 0.75rem !important;
+    }
+    .item-pegawai-card:hover {
+        background-color: #f8fafc;
+        border-color: #e2e8f0;
+    }
+    .item-pegawai-card.selected {
+        background-color: var(--color-primary, #334155) !important;
+        border-color: var(--color-primary, #334155) !important;
+        box-shadow: 0 2px 6px rgba(51, 65, 85, 0.25) !important;
+    }
+    .item-pegawai-avatar {
+        width: 36px !important;
+        height: 36px !important;
+        font-size: 0.85rem !important;
+        font-weight: 600 !important;
+        background-color: #f8fafc;
+        color: #475569;
+        border: 1px solid #e2e8f0;
+        line-height: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        transition: all 0.15s ease-in-out;
+    }
+    .item-pegawai-card:hover .item-pegawai-avatar {
+        background-color: #ffffff;
+        color: #0f172a;
+        border-color: #cbd5e1;
+    }
+    .item-pegawai-card.selected .item-pegawai-avatar {
+        background-color: #ffffff !important;
+        color: #0f172a !important;
+        border: 1px solid rgba(255, 255, 255, 0.2) !important;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12) !important;
+    }
+    .item-pegawai-nama {
+        font-size: 0.875rem !important;
+        font-weight: 600 !important;
+        color: #1e293b;
+        line-height: 1.25;
+        margin-bottom: 2px;
+    }
+    .item-pegawai-sub {
+        font-size: 0.75rem !important;
+        color: #64748b;
+        line-height: 1.2;
+    }
+    .item-pegawai-card.selected .item-pegawai-nama {
+        color: #ffffff !important;
+        font-weight: 700 !important;
+    }
+    .item-pegawai-card.selected .item-pegawai-sub {
+        color: #94a3b8 !important;
+    }
+    .item-pegawai-card.selected .item-check-icon {
+        opacity: 1 !important;
+        color: #ffffff !important;
+    }
+
+    /* Satu Kotak Layout untuk Pilihan Role Sistem */
+    .role-picker-box {
+        background-color: #f8fafc;
+        border: 1px solid #cbd5e1;
+        border-radius: 10px;
+        padding: 12px 14px;
+    }
+    .role-group-section + .role-group-section {
+        margin-top: 10px;
+        padding-top: 10px;
+        border-top: 1px dashed #e2e8f0;
+    }
+    .role-group-title {
+        font-size: 0.68rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: #64748b;
+        margin-bottom: 6px;
+        display: block;
+    }
+    .role-chips-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+        gap: 6px;
+    }
+    .role-chip-btn {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        width: 100%;
+        text-align: left;
+        background-color: #ffffff;
+        color: #334155;
+        border: 1px solid #cbd5e1;
+        border-radius: 7px;
+        padding: 6px 10px;
+        font-size: 0.78rem;
+        font-weight: 500;
+        line-height: 1.25;
+        cursor: pointer;
+        transition: all 0.14s ease-in-out;
+        user-select: none;
+    }
+    .role-chip-btn:hover {
+        background-color: #f1f5f9;
+        border-color: #94a3b8;
+        color: #0f172a;
+    }
+    .role-chip-btn.selected {
+        background-color: var(--color-primary, #334155) !important;
+        border-color: var(--color-primary, #334155) !important;
+        color: #ffffff !important;
+        font-weight: 600;
+        box-shadow: 0 2px 5px rgba(51, 65, 85, 0.25);
+    }
+    .role-chip-btn.role-chip-occupied {
+        background-color: #f8fafc !important;
+        border-color: #e2e8f0 !important;
+        color: #94a3b8 !important;
+        cursor: not-allowed !important;
+        opacity: 0.72;
+    }
+    .role-chip-btn.role-chip-occupied:hover {
+        background-color: #f1f5f9 !important;
+        border-color: #cbd5e1 !important;
+        color: #64748b !important;
+    }
+    .role-chip-btn .role-chip-check {
+        font-size: 0.85rem;
+        opacity: 0;
+        transform: scale(0.8);
+        transition: all 0.14s ease;
+        flex-shrink: 0;
+        margin-left: 6px;
+    }
+    .role-chip-btn.selected .role-chip-check {
+        opacity: 1;
+        transform: scale(1);
+        color: #ffffff;
+    }
+
+    /* Bungkus Hierarki Divisi (Ketua Tim + Sub Tim Expandable) */
+    tr.divisi-parent-row.has-subtim {
+        cursor: pointer;
+        transition: background-color 0.15s ease;
+    }
+    tr.divisi-parent-row.has-subtim:hover > td {
+        background-color: #f8fafc !important;
+    }
+    tr.divisi-parent-row.has-subtim {
+        cursor: pointer;
+        transition: background-color 0.35s ease;
+    }
+    tr.divisi-parent-row.expanded > td {
+        background-color: #f8fafc !important;
+        border-bottom-color: #cbd5e1 !important;
+    }
+    .btn-toggle-subtim {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        white-space: nowrap;
+        font-size: 0.74rem;
+        font-weight: 600;
+        color: #0f172a !important;
+        background-color: #ffffff !important;
+        border: 1px solid #cbd5e1 !important;
+        border-radius: 9999px;
+        padding: 3.5px 11px;
+        cursor: pointer;
+        transition: background-color 0.45s cubic-bezier(0.25, 1, 0.5, 1),
+                    color 0.45s cubic-bezier(0.25, 1, 0.5, 1),
+                    border-color 0.45s cubic-bezier(0.25, 1, 0.5, 1),
+                    box-shadow 0.45s cubic-bezier(0.25, 1, 0.5, 1),
+                    transform 0.45s cubic-bezier(0.25, 1, 0.5, 1);
+        user-select: none;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+        transform-origin: center center;
+    }
+    tr.divisi-parent-row.has-subtim:not(.expanded):hover .btn-toggle-subtim {
+        background-color: #f1f5f9 !important;
+        color: #0f172a !important;
+        border-color: #94a3b8 !important;
+        transform: translateY(-1px);
+        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+    }
+    tr.divisi-parent-row.expanded .btn-toggle-subtim {
+        background-color: var(--color-primary, #334155) !important;
+        color: #ffffff !important;
+        border-color: var(--color-primary, #334155) !important;
+        box-shadow: 0 2px 8px rgba(51, 65, 85, 0.28) !important;
+    }
+    tr.divisi-parent-row.expanded:hover .btn-toggle-subtim {
+        background-color: var(--color-primary, #334155) !important;
+        color: #ffffff !important;
+        border-color: var(--color-primary, #334155) !important;
+        transform: translateY(-1px);
+        box-shadow: 0 4px 10px rgba(51, 65, 85, 0.35) !important;
+    }
+    .btn-toggle-subtim .chevron-icon {
+        font-size: 0.7rem;
+        transition: transform 0.5s cubic-bezier(0.25, 1, 0.5, 1);
+        display: inline-block;
+    }
+    tr.divisi-parent-row.expanded .btn-toggle-subtim .chevron-icon {
+        transform: rotate(180deg);
+    }
+    /* ========================================================================= */
+    /* ACCORDION SUB TIM SMOOTH TWO-WAY ANIMATION (IN & OUT)                     */
+    /* ========================================================================= */
+    tr.divisi-sub-row {
+        transition: opacity 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    tr.divisi-sub-row > td {
+        background-color: #fcfdfe !important;
+        border-bottom: 1px solid #f1f5f9;
+        transition: padding-top 0.35s cubic-bezier(0.4, 0, 0.2, 1),
+                    padding-bottom 0.35s cubic-bezier(0.4, 0, 0.2, 1),
+                    line-height 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    tr.divisi-sub-row:hover > td {
+        background-color: #f8fafc !important;
+    }
+    .subtim-cell-inner {
+        display: block;
+        overflow: hidden;
+        max-height: 80px;
+        opacity: 1;
+        transform: translateY(0);
+        transition: max-height 0.38s cubic-bezier(0.4, 0, 0.2, 1),
+                    opacity 0.32s cubic-bezier(0.4, 0, 0.2, 1),
+                    transform 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+        will-change: max-height, opacity, transform;
+    }
+    tr.divisi-sub-row.sub-row-collapsing > td {
+        padding-top: 0 !important;
+        padding-bottom: 0 !important;
+        border-bottom-color: transparent !important;
+    }
+    tr.divisi-sub-row.sub-row-collapsing .subtim-cell-inner {
+        max-height: 0 !important;
+        opacity: 0 !important;
+        transform: translateY(-8px) !important;
+    }
+    .subtim-tree-connector {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 24px;
+        height: 24px;
+        color: #94a3b8;
+        font-size: 0.9rem;
+        flex-shrink: 0;
+    }
+    .divisi-sub-label {
+        font-size: 0.72rem;
+        color: #64748b;
+        font-weight: 500;
+    }
+
+/* ---- blok <style> 2 dari 2 (baris 1124 di view) ---- */
+.form-verif-kabalai{height:28px;padding:0 10px 0 8px;border-radius:999px;background:#ffffff;border:1px solid #cbd5e1;box-shadow:0 1px 2px rgba(15,23,42,.04);}
+.form-verif-kabalai .verif-kabalai-label{font-size:0.74rem;font-weight:600;color:#334155;line-height:1;}
+.form-verif-kabalai .form-check-input{width:2.05em;height:1.1em;cursor:pointer;border-color:#94a3b8;}
+.form-verif-kabalai .form-check-input:checked{background-color:#1e293b;border-color:#1e293b;}
+.form-verif-kabalai .form-check-input:focus{box-shadow:0 0 0 .2rem rgba(30,41,59,.15);}

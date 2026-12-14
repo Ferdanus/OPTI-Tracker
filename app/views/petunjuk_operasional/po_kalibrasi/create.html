@@ -406,18 +406,24 @@
     .pp-lock { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #cbd5e1 !important; background: #fff !important; border-radius: 8px !important; padding: 0 10px !important; height: 28px; font-size: .78rem !important; font-weight: 600; color: #475569 !important; }
     .pp-lock:hover { border-color: #0f172a !important; color: #0f172a !important; }
     .pp-lock.on { background: #1e293b !important; border-color: #1e293b !important; color: #fff !important; }
-    .pp-rte.pp-pulse .pp-lock.on { animation: ppPulse 1.2s ease-out 2; }
+    [data-rte].pp-pulse .pp-lock.on { animation: ppPulse 1.2s ease-out 2; }
     @keyframes ppPulse { 0% { box-shadow: 0 0 0 0 rgba(15,23,42,.5); } 100% { box-shadow: 0 0 0 12px rgba(15,23,42,0); } }
     .pp-bayar { display: flex; flex-direction: column; gap: 6px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
     .pp-bayar .pp-bayar-t { font-size: .84rem; font-weight: 700; color: #1e293b; }
     .pp-bayar .pp-bayar-t small { font-weight: 400; color: #64748b; font-size: .74rem; }
     .pp-bayar .pp-bayar-r { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     .pp-bayar .pp-bayar-pn { font-size: .76rem; color: #64748b; }
-    .pp-rte-body li.pp-flash { animation: ppSlide .35s ease both, ppFlash 1.4s ease-out; }
+    .pp-rte-body li.pp-flash, .po-editor-content li.pp-flash { animation: ppSlide .35s ease both, ppFlash 1.4s ease-out; }
     @keyframes ppSlide { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
     @keyframes ppFlash { 0% { background: #fef08a; } 100% { background: transparent; } }
     .pp-rte.pp-locked .pp-rte-bar [data-cmd] { opacity: .35; pointer-events: none; }
     .pp-rte.pp-locked .pp-rte-body { background: #f8fafc; cursor: default; }
+    /* editor baru (PoRte): teks otomatis terkunci = toolbar redup, isi abu-abu */
+    .po-editor-wrap.pp-locked .po-editor-toolbar { opacity: .4; pointer-events: none; }
+    .po-editor-wrap.pp-locked .po-editor-content { background: #f8fafc; cursor: default; }
+    .pp-lockrow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 7px 10px; background: #fff; border-bottom: 1px solid #eef0f3; }
+    .pp-lockrow .pp-rte-st { border: 0; padding: 0; flex: 1; min-width: 180px; }
+    .po-editor-wrap .pp-rte-ask { border-top: 1px solid #e2e8f0; }
     .pp-rte-st { display: flex; align-items: center; gap: 6px; font-size: .74rem; color: #94a3b8; padding: 7px 12px; border-top: 1px solid #eef0f3; }
     .pp-rte-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; background: #f1f5f9; border-top: 1px solid #e2e8f0; font-size: .8rem; color: #475569; }
     .pp-rte-ask span { flex: 1; min-width: 140px; }
@@ -451,10 +457,29 @@
     .pp-judul { font-weight: 700; margin-bottom: 18px !important; }
     .pp-sec { font-weight: 700; margin: 0 0 4px; margin-left: 72px; }
     .pp-sec.flush { margin-left: 0; }
-    .pp-rich { margin-left: 76px; text-align: justify; margin-bottom: 14px !important; }
+    .pp-rich { margin-left: 76px; text-align: justify; margin-bottom: 0 !important; display: flow-root; }
+    .pp-rich.last { margin-bottom: 14px !important; }
     .pp-rich ol:not([type]) { list-style-type: lower-alpha; }
     .pp-rich ol, .pp-rich ul { margin: 0 0 3px; padding-left: 26px; }
     .pp-rich p { margin: 0 0 3px; }
+    .pp-rich ol.list-alpha, .pp-rich ol.list-alpha > li { list-style-type: lower-alpha !important; }
+    .pp-rich ol.list-alpha-upper, .pp-rich ol.list-alpha-upper > li { list-style-type: upper-alpha !important; }
+    .pp-rich ol.list-roman, .pp-rich ol.list-roman > li { list-style-type: lower-roman !important; }
+    .pp-rich ol.list-roman-upper, .pp-rich ol.list-roman-upper > li { list-style-type: upper-roman !important; }
+    .pp-rich ol[type="1"] { list-style-type: decimal; }
+    /* Penomoran bertingkat ikut nomor bagian (3.1, 3.2, 3.2.1); nomor bagian dari --po-pre */
+    .pp-rich ol.list-sec, .pp-rich ol.list-sec ol { list-style: none !important; counter-reset: sec; padding-left: 0; }
+    .pp-rich ol.list-sec > li, .pp-rich ol.list-sec ol > li { list-style: none !important; counter-increment: sec; position: relative; padding-left: 2.6em; }
+    .pp-rich ol.list-sec ol > li { padding-left: 3.4em; }
+    .pp-rich ol.list-sec ol ol > li { padding-left: 4.2em; }
+    .pp-rich ol.list-sec > li::before, .pp-rich ol.list-sec ol > li::before { content: var(--po-pre, "") "." counters(sec, "."); position: absolute; left: 0; top: 0; }
+    .pp-rich.lst ol, .pp-rich.lst ul { margin-bottom: 0; }
+    .pp-rich.lst.le ol, .pp-rich.lst.le ul { margin-bottom: 3px; }
+    .pp-rich table, .pp-cell table { border-collapse: collapse; }
+    .pp-rt { margin-left: 0 !important; width: 100% !important; table-layout: fixed; font-size: 11pt; line-height: 1.3; }
+    .pp-rt.last { margin-bottom: 14px !important; }
+    .pp-rt th, .pp-rt td { text-align: left; vertical-align: top; }
+    .pp-rt th { font-weight: 700; }
     .pp-sans { font-family: Calibri, Carlito, 'Segoe UI', Arial, sans-serif; font-size: 10.5pt; line-height: 1.3; }
     .pp-sans th { background: #d9d9d9; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     .pp-sans td, .pp-sans th { text-align: center; }
@@ -595,6 +620,7 @@
 </style>
 
 <include href="petunjuk_operasional/_tema_po.html" />
+<include href="petunjuk_operasional/_editor_po.html" />
 <include href="petunjuk_operasional/_penandatangan.html" />
 <include href="petunjuk_operasional/_tab_po.html" />
 <include href="petunjuk_operasional/_modal_order_kalibrasi.html" />
@@ -644,7 +670,7 @@
                         </div>
                         <div class="col-12">
                             <label class="form-label">Alamat perusahaan</label>
-                            <div class="pp-rte sm" data-rte="alamat" data-ph="Jl. Contoh No. 1, ..."></div>
+                            <textarea class="form-control form-control-sm" id="ppAlamat" data-bind="alamat" rows="1" placeholder="Jl. Contoh No. 1, ..." style="resize:none;overflow:hidden"></textarea>
                         </div>
                     </div>
                 </div>
@@ -755,7 +781,8 @@
             <section class="pp-card">
                 <h3><span class="pp-num">3</span>Ruang Lingkup</h3>
                 <div class="pp-body">
-                    <div class="pp-rte" data-rte="ruang"></div>
+                    <div class="pp-rte" data-rte="ruang" data-ph="Isi ruang lingkup kegiatan....."></div>
+                    <div class="pp-hint">Diisi bebas oleh tim kerja. Kode [perusahaan], [no_penawaran], [tgl_penawaran] bisa dipakai.</div>
                     <label class="form-label mt-3">Daftar alat yang dikalibrasi</label>
                     <div class="table-responsive pp-ss">
                         <table class="pp-tbl">
@@ -991,7 +1018,7 @@ window.PO_URLS = {
 
     var DEF_DASAR = '<ol><li>Permintaan dari [perusahaan] pada ...</li></ol>';   // baris "Bukti bayar" ditambahkan dari pilihan tanggal bukti bayar
     var DEF_TUJUAN = '<p>Membantu menjaga ketelitian dan kebenaran penunjukkan peralatan laboratorium dari [perusahaan]</p><p>Alamat : [alamat]</p>';
-    var DEF_RUANG = '<p>List Alat yang dilayani jasa kalibrasi BBSPJIS terlampir pada Surat Penawaran dari BBSPJIS Nomor [no_penawaran] tanggal [tgl_penawaran] dengan [perusahaan]. Dengan rincian sebagai berikut:</p>';
+    var DEF_RUANG = '';   // Ruang lingkup diisi bebas oleh tim kerja (tidak otomatis / tidak terkunci)
 
     function todayMonth() {
         var d = new Date();
@@ -1006,7 +1033,7 @@ window.PO_URLS = {
     function blank0() {
         return {
             urut: '', tanggal: todayMonth(), perusahaan: '', alamat: '', judul: '',
-            noPenawaran: '', tglPenawaran: '', idSuratKeluar: '', tglBuktiBayar: '', tglPermintaan: '', kunci: { dasar: true, tujuan: true, ruang: true },
+            noPenawaran: '', tglPenawaran: '', idSuratKeluar: '', tglBuktiBayar: '', tglPermintaan: '', kunci: { dasar: true, tujuan: true },
             dasar: DEF_DASAR, tujuan: DEF_TUJUAN, ruang: DEF_RUANG,
             alat: [{ nama: '', jumlah: 1, menit: '', ket: '' }],
             tim: [],   // form baru: kosong; anggota dipilih lewat Pilih dari daftar pegawai
@@ -1043,7 +1070,17 @@ window.PO_URLS = {
     }
     function koma(x, d) { var f = Math.pow(10, d); return String(Math.round(x * f) / f).replace('.', ','); }
 
-    var ALLOWED = { b: 1, strong: 1, i: 1, em: 1, u: 1, ol: 1, ul: 1, li: 1, p: 1, div: 1 };
+    var ALLOWED = { b: 1, strong: 1, i: 1, em: 1, u: 1, ol: 1, ul: 1, li: 1, p: 1, div: 1, span: 1, table: 1, thead: 1, tbody: 1, tfoot: 1, tr: 1, th: 1, td: 1, colgroup: 1, col: 1 };
+    var STY_OK = /^(text-align|text-indent|font-size|font-weight|font-style|text-decoration|width|height|border|border-top|border-bottom|border-left|border-right|border-collapse|border-color|border-style|border-width|padding|padding-top|padding-bottom|padding-left|padding-right|background-color|table-layout|vertical-align|margin|margin-top|margin-bottom|margin-left|margin-right|list-style-type|white-space)$/;
+    function cleanStyle(raw) {
+        var out = [];
+        String(raw || '').split(';').forEach(function (d) {
+            var k = d.indexOf(':'); if (k < 1) { return; }
+            var pr = d.slice(0, k).trim().toLowerCase(), v = d.slice(k + 1).trim();
+            if (STY_OK.test(pr) && v && v.length < 80 && /^[\w\s#%.,()\-+!]*$/.test(v) && !/url|expression|script/i.test(v)) { out.push(pr + ':' + v); }
+        });
+        return out.join(';');
+    }
     function cleanNode(n) {
         var out = '';
         Array.prototype.forEach.call(n.childNodes, function (c) {
@@ -1054,9 +1091,19 @@ window.PO_URLS = {
             var inner = cleanNode(c);
             if (!ALLOWED[t]) { out += inner; return; }
             var at = '';
-            if (t === 'ol' || t === 'ul') { var ty = c.getAttribute('type'); if (ty && /^[1aAiI]$/.test(ty)) { at += ' type="' + ty + '"'; } }
-            var al = c.style && c.style.textAlign;
-            if (al && /^(left|right|center|justify)$/.test(al)) { at += ' style="text-align:' + al + '"'; }
+            if (t === 'ol' || t === 'ul') {
+                var ty = c.getAttribute('type'); if (ty && /^[1aAiI]$/.test(ty)) { at += ' type="' + ty + '"'; }
+                var cl = (c.getAttribute('class') || '').split(/\s+/).filter(function (x) { return /^list-(alpha|alpha-upper|roman|roman-upper|sec)$/.test(x); });
+                if (cl.length) { at += ' class="' + cl.join(' ') + '"'; }
+                var st0 = parseInt(c.getAttribute('start'), 10); if (t === 'ol' && st0 > 1 && st0 < 1000) { at += ' start="' + st0 + '"'; }
+            }
+            if (t === 'td' || t === 'th') {
+                var cs = parseInt(c.getAttribute('colspan'), 10), rs = parseInt(c.getAttribute('rowspan'), 10);
+                if (cs > 1 && cs < 30) { at += ' colspan="' + cs + '"'; }
+                if (rs > 1 && rs < 60) { at += ' rowspan="' + rs + '"'; }
+            }
+            var sty = cleanStyle(c.getAttribute('style'));
+            if (sty) { at += ' style="' + sty + '"'; }
             out += '<' + t + at + '>' + inner + '</' + t + '>';
         });
         return out;
@@ -1157,9 +1204,57 @@ window.PO_URLS = {
 
     /* ---------------- builder dokumen ---------------- */
     function ph(v, fb) { return v ? esc(v) : '<span class="pp-ph">' + fb + '</span>'; }
-    function richBlock(html) {
+    // Isi tersimpan -> HTML untuk editor besar. Isi lama (ol tanpa type = a, b, c) dipertahankan tampilannya di editor model OPTI
+    function ppLoadBesar(v) {
+        v = String(v == null ? '' : v);
+        if (!/<\/?(p|div|br|b|i|u|strong|em|ol|ul|li|span|table)(\s|\/|>)/i.test(v)) { return cleanHtml(ppToHtml(v)); }
+        var tpl = document.createElement('template'); tpl.innerHTML = cleanHtml(v);
+        Array.prototype.forEach.call(tpl.content.querySelectorAll('ol'), function (ol) {
+            var p = ol.parentNode, nested = false;
+            while (p && p !== tpl.content) { if (p.nodeName === 'LI' || p.nodeName === 'OL') { nested = true; break; } p = p.parentNode; }
+            if (!nested && !ol.getAttribute('type') && !ol.className) { ol.setAttribute('type', 'a'); ol.className = 'list-alpha'; }
+        });
+        var d = document.createElement('div'); d.appendChild(tpl.content); return d.innerHTML;
+    }
+    // Isi editor dipecah per paragraf / butir daftar / baris tabel supaya paginasi bisa memotongnya di antara halaman
+    function richBlock(html, bag) {
+        var pre = bag ? ' style=\'--po-pre:"' + bag + '"\'' : '';   // nomor bagian untuk penomoran bertingkat (3.1, 3.2.1)
         var h = tok(cleanHtml(html));
-        return '<div class="pp-rich blk">' + (h || '<span class="pp-ph">-</span>') + '</div>';
+        if (!h) { return '<div class="pp-rich blk last"><span class="pp-ph">-</span></div>'; }
+        var tpl = document.createElement('template'); tpl.innerHTML = h;
+        // daftar bersarang yang tersimpan sebagai saudara <li> (hasil tombol Tab di editor) dimasukkan ke butir di atasnya, supaya sub-butir ikut tampil di dokumen
+        Array.prototype.slice.call(tpl.content.querySelectorAll('ol > ol, ol > ul, ul > ol, ul > ul')).forEach(function (sub) {
+            var pv = sub.previousElementSibling;
+            if (!pv || pv.nodeName !== 'LI') { pv = document.createElement('li'); pv.style.listStyle = 'none'; sub.parentNode.insertBefore(pv, sub); }
+            pv.appendChild(sub);
+        });
+        var out = [], run = '';
+        var flush = function () { if (run.replace(/<br>|\s|&nbsp;/g, '') !== '') { out.push('<div class="pp-rich blk">' + run + '</div>'); } run = ''; };
+        Array.prototype.forEach.call(tpl.content.childNodes, function (n) {
+            if (n.nodeType === 3) { run += esc(n.nodeValue); return; }
+            if (n.nodeType !== 1) { return; }
+            var t = n.nodeName;
+            if (t === 'TABLE') { flush(); n.setAttribute('data-split', '1'); n.className = 'pp-rt blk'; out.push(n.outerHTML); return; }
+            if (t === 'OL' || t === 'UL') {
+                flush();
+                var items = Array.prototype.filter.call(n.children, function (x) { return x.nodeName === 'LI'; });
+                var base = t === 'OL' ? (parseInt(n.getAttribute('start'), 10) || 1) : 0;
+                items.forEach(function (li, k) {
+                    var cl = n.cloneNode(false);
+                    if (t === 'OL') { cl.setAttribute('start', base + k); if (cl.classList.contains('list-sec')) { cl.setAttribute('style', 'counter-reset:sec ' + (base + k - 1)); } }
+                    cl.appendChild(li.cloneNode(true));
+                    out.push('<div class="pp-rich blk lst' + (k === items.length - 1 ? ' le' : '') + '"' + pre + '>' + cl.outerHTML + '</div>');
+                });
+                return;
+            }
+            if (t === 'P' || t === 'DIV') { flush(); out.push('<div class="pp-rich blk">' + n.outerHTML + '</div>'); return; }
+            run += n.outerHTML;
+        });
+        flush();
+        if (!out.length) { return '<div class="pp-rich blk last"><span class="pp-ph">-</span></div>'; }
+        var i = out.length - 1;
+        out[i] = out[i].replace(/^<div class="pp-rich blk/, '<div class="pp-rich blk last').replace(/^<table([^>]*?) class="pp-rt blk"/, '<table$1 class="pp-rt blk last"');
+        return out.join('');
     }
     function sec(no, teks, flush) { return '<div class="pp-sec keep blk' + (flush ? ' flush' : '') + '">' + no + '.&nbsp;&nbsp; ' + teks + '</div>'; }
 
@@ -1252,9 +1347,9 @@ window.PO_URLS = {
         return '<div class="pp-doc-title blk">PETUNJUK OPERASIONAL (PO)</div>' +
             '<div class="pp-doc-nomor blk">Nomor : ' + nomor + '</div>' +
             '<div class="pp-judul blk">Judul : ' + ph(j, 'Judul kegiatan') + '</div>' +
-            sec(1, 'DASAR') + richBlock(S.dasar) +
-            sec(2, 'TUJUAN') + richBlock(S.tujuan) +
-            sec(3, 'RUANG LINGKUP') + richBlock(S.ruang) + alatHtml(c) +
+            sec(1, 'DASAR') + richBlock(S.dasar, 1) +
+            sec(2, 'TUJUAN') + richBlock(S.tujuan, 2) +
+            sec(3, 'RUANG LINGKUP') + richBlock(S.ruang, 3) + alatHtml(c) +
             sec(4, 'TIM PELAKSANA', true) + timHtml() +
             sec(5, 'RENCANA ANGGARAN BIAYA') + rabHtml(c) +
             jadwalTtdHtml();
@@ -2046,11 +2141,15 @@ window.PO_URLS = {
     }
 
     /* ---------------- sinkron form <-> state ---------------- */
+    function fitArea(el) { el.style.height = 'auto'; if (el.scrollHeight > 0) { el.style.height = (el.scrollHeight + 2) + 'px'; } }
     function fmtBind(el, v) {
         if (el.type === 'checkbox') { el.checked = !!v; }
         else if (el.dataset.type === 'money') { el.value = v ? rupiah(num(v)) : ''; }
-        else { el.value = v == null ? '' : v; }
+        else { el.value = v == null ? '' : v; if (el.tagName === 'TEXTAREA') { fitArea(el); } }
     }
+    document.addEventListener('input', function (e) { if (e.target && e.target.id === 'ppAlamat') { fitArea(e.target); } });
+    window.addEventListener('load', function () { var a = document.getElementById('ppAlamat'); if (a) { fitArea(a); } });
+    window.addEventListener('resize', function () { var a = document.getElementById('ppAlamat'); if (a) { fitArea(a); } });
     var ttdUi = null;
     function pasangTtd() {
         S.ttd = PoTtd.baru(S.ttd);
@@ -2059,9 +2158,16 @@ window.PO_URLS = {
     /* ---------------- DASAR / TUJUAN / RUANG LINGKUP: teks otomatis + kunci ----------------
        Terkunci: isi = templat otomatis (nama perusahaan, tanggal, dst. tampil apa adanya, bukan kode dalam kurung)
        dan ikut berubah kalau datanya diganti. Dibuka kuncinya: isi diketik manual dan tidak berubah sendiri. */
-    var AUTO_RTE = ['dasar', 'tujuan', 'ruang'];
+    var AUTO_RTE = ['dasar', 'tujuan'];
     var ISO_TGL = /^\d{4}-\d{2}-\d{2}$/;
     function terkunci(f) { return !!(S.kunci && S.kunci[f]); }
+    // editor teks besar memakai PoRte (.po-editor-content); yang kecil (alamat) tetap editor ringkas (.pp-rte-body)
+    function rteBody(w) { return w.querySelector('.po-editor-content') || w.querySelector('.pp-rte-body'); }
+    function rteIsi(w, html) {
+        if (w._poSiap && w.setEditorValue) { w._diam = true; try { w.setEditorValue(ppLoadBesar(html)); } finally { w._diam = false; } return; }
+        var b = rteBody(w); if (b) { b.innerHTML = html; }
+    }
+    var NOMOR_RTE = { dasar: 1, tujuan: 2, ruang: 3 };
     function autoTpl(f) {
         if (f === 'tujuan') { return DEF_TUJUAN; }
         if (f === 'ruang') { return DEF_RUANG; }
@@ -2074,14 +2180,14 @@ window.PO_URLS = {
     function teksDari(h) { var d = document.createElement('div'); d.innerHTML = h || ''; return (d.textContent || '').replace(/\s+/g, ' ').trim(); }
     function paintKunci(f) {
         var w = document.querySelector('[data-rte="' + f + '"]'); if (!w) { return; }
-        var on = terkunci(f), body = w.querySelector('.pp-rte-body'), btn = w.querySelector('[data-lock]'), st = w.querySelector('.pp-rte-st');
+        var on = terkunci(f), body = rteBody(w), btn = w.querySelector('[data-lock]'), st = w.querySelector('.pp-rte-st');
         w.classList.toggle('pp-locked', on);
         body.contentEditable = on ? 'false' : 'true';
         btn.className = 'pp-lock' + (on ? ' on' : '');
         btn.innerHTML = on ? '<i class="bi bi-lock-fill"></i>Terkunci &middot; Klik untuk ubah' : '<i class="bi bi-unlock"></i>Sedang diubah &middot; Kunci lagi';
         btn.title = on ? 'Klik untuk membuka kunci dan mengubah teks sendiri' : 'Klik untuk mengunci dan kembali ke teks otomatis';
         st.innerHTML = '<i class="bi bi-info-circle"></i>' + (on
-            ? 'Terkunci: isi mengikuti data di form' + (f === 'dasar' ? ', poin b muncul otomatis dari tanggal bukti bayar di atas' : '') + '. Klik tombol di kanan atas kalau mau mengubah sendiri.'
+            ? 'Terkunci: isi mengikuti data di form' + (f === 'dasar' ? ', poin b muncul otomatis dari tanggal bukti bayar di atas' : '') + '. Klik tombol kunci di sebelah kiri kalau mau mengubah sendiri.'
             : 'Kamu sedang mengubah sendiri. Isi tidak lagi mengikuti data form; klik "Kunci lagi" untuk kembali ke teks otomatis.');
     }
     function autoSync() {
@@ -2089,8 +2195,8 @@ window.PO_URLS = {
             var w = document.querySelector('[data-rte="' + f + '"]'); if (!w) { return; }
             if (terkunci(f)) {
                 S[f] = autoTpl(f);
-                var body = w.querySelector('.pp-rte-body'), h = rteHtml(f);
-                if (w.dataset.last !== h) { body.innerHTML = h; w.dataset.last = h; }
+                var h = rteHtml(f);
+                if (w.dataset.last !== h) { rteIsi(w, h); w.dataset.last = h; }
             }
             paintKunci(f);
         });
@@ -2099,7 +2205,7 @@ window.PO_URLS = {
         var w = document.querySelector('[data-rte="' + f + '"]'), ask = w.querySelector('.pp-rte-ask');
         if (terkunci(f)) {
             S.kunci[f] = false; S[f] = rteHtml(f); w.dataset.last = ''; ask.hidden = true;   // jadikan teks biasa (nama/tanggal sudah tertulis)
-            paintKunci(f); schedule(); w.querySelector('.pp-rte-body').focus();
+            paintKunci(f); schedule(); rteBody(w).focus();
         } else if (teksDari(rteHtml(f)) === teksDari(tok(autoTpl(f)))) {
             S.kunci[f] = true; w.dataset.last = ''; autoSync(); schedule();   // belum diubah: kunci langsung
         } else { ask.hidden = !ask.hidden; }
@@ -2108,7 +2214,7 @@ window.PO_URLS = {
     /* Tanggal bukti bayar -> baris b Dasar. Terkunci: otomatis lewat autoSync. Edit manual: baris itu saja yang disentuh. */
     function bayarUi() { $('ppTglBayarHapus').hidden = !S.tglBuktiBayar; }
     function flashBayar() {   // sorot poin b (Bukti bayar) yang baru muncul / berubah
-        var lis = document.querySelectorAll('[data-rte="dasar"] .pp-rte-body li');
+        var lis = document.querySelectorAll('[data-rte="dasar"] .po-editor-content li, [data-rte="dasar"] .pp-rte-body li');
         Array.prototype.forEach.call(lis, function (li) {
             if (/^\s*bukti\s+bayar/i.test(li.textContent)) {
                 li.classList.remove('pp-flash'); void li.offsetWidth; li.classList.add('pp-flash');
@@ -2138,7 +2244,7 @@ window.PO_URLS = {
                 if (!ortu.children.length && ortu.parentNode) { ortu.parentNode.removeChild(ortu); }
             }
             S.dasar = box.innerHTML;
-            document.querySelector('[data-rte="dasar"] .pp-rte-body').innerHTML = rteHtml('dasar');
+            rteIsi(document.querySelector('[data-rte="dasar"]'), rteHtml('dasar'));
         }
         if (S.tglBuktiBayar && S.tglBuktiBayar !== lama) { flashBayar(); }
         bayarUi(); schedule();
@@ -2155,12 +2261,12 @@ window.PO_URLS = {
             var v = getPath(S, el.dataset.bind);
             fmtBind(el, v);
         });
-        Array.prototype.forEach.call(document.querySelectorAll('[data-rte]'), function (w) { w.querySelector('.pp-rte-body').innerHTML = rteHtml(w.dataset.rte); if (w.dataset.ph) { w.querySelector('.pp-rte-body').setAttribute('data-placeholder', w.dataset.ph); } });
+        Array.prototype.forEach.call(document.querySelectorAll('[data-rte]'), function (w) { rteIsi(w, rteHtml(w.dataset.rte)); if (w.dataset.ph) { rteBody(w).setAttribute('data-placeholder', w.dataset.ph); } });
         buildTim(); buildAlat(); buildRab(); buildJad(); jdUi(null, false);
         bayarUi();
         spTampil();
         render();
-        var rt = document.querySelectorAll('.pp-rte.pp-locked'); Array.prototype.forEach.call(rt, function (w) { w.classList.add('pp-pulse'); });
+        var rt = document.querySelectorAll('[data-rte].pp-locked'); Array.prototype.forEach.call(rt, function (w) { w.classList.add('pp-pulse'); });
         setTimeout(function () { Array.prototype.forEach.call(rt, function (w) { w.classList.remove('pp-pulse'); }); }, 2800);
     }
 
@@ -2176,7 +2282,26 @@ window.PO_URLS = {
         var bar = '<div class="pp-rte-bar">' + tools.map(function (t) {
             return t === '|' ? '<span class="sep"></span>' : '<button type="button" data-cmd="' + t[0] + '" title="' + t[2] + '">' + t[1] + '</button>';
         }).join('') + '</div>';
+        // editor besar (Dasar, Tujuan, Ruang lingkup) = editor model OPTI (PoRte); isi kecil (alamat) tetap editor ringkas
+        function pasangBesar(w) {
+            var f = w.dataset.rte, auto = AUTO_RTE.indexOf(f) >= 0;
+            w.classList.remove('pp-rte');
+            window.PoRte.pasang(w, {
+                value: ppLoadBesar(rteHtml(f)), placeholder: w.dataset.ph || '',
+                nomorBagian: function () { return NOMOR_RTE[f] || ''; },
+                onChange: function (val) { if (w._diam || terkunci(f)) { return; } S[f] = val; w.classList.remove('pp-bad'); schedule(); }
+            });
+            if (!auto) { return; }
+            var row = document.createElement('div'); row.className = 'pp-lockrow';
+            row.innerHTML = '<button type="button" class="pp-lock on" data-lock="' + f + '"></button><span class="pp-rte-st"></span>';
+            w.insertBefore(row, w.querySelector('.po-editor-content'));
+            var ask = document.createElement('div'); ask.className = 'pp-rte-ask'; ask.hidden = true;
+            ask.innerHTML = '<span>Kunci lagi? Teks kembali ke versi otomatis dan hasil ketikanmu hilang.</span><button type="button" class="btn btn-sm btn-light border" data-lk="no">Batal</button><button type="button" class="btn btn-sm btn-dark" data-lk="yes">Ya, kunci</button>';
+            w.appendChild(ask);
+            w.querySelector('.po-editor-content').contentEditable = 'false';
+        }
         Array.prototype.forEach.call(document.querySelectorAll('[data-rte]'), function (w) {
+            if (window.PoRte && !w.classList.contains('sm')) { pasangBesar(w); return; }
             if (AUTO_RTE.indexOf(w.dataset.rte) >= 0) {
                 w.innerHTML = bar.replace(/<\/div>$/, '<span class="pp-sp"></span><button type="button" class="pp-lock on" data-lock="' + w.dataset.rte + '"></button></div>')
                     + '<div class="pp-rte-body" contenteditable="false" spellcheck="true"></div><div class="pp-rte-st"></div>'
@@ -2200,6 +2325,7 @@ window.PO_URLS = {
             wk.querySelector('.pp-rte-ask').hidden = true; return;
         }
         var b = e.target.closest('[data-cmd]');
+        if (b && b.closest('.po-editor-wrap')) { return; }
         if (b) {
             var body = b.closest('.pp-rte').querySelector('.pp-rte-body'); body.focus();
             var cmd = b.dataset.cmd;
@@ -2481,8 +2607,12 @@ window.PO_URLS = {
         // PO yang sudah tersimpan: isi form dari data tersimpan (bukan dari order)
         var b0 = blank();
         S = PO_SAVED.data;
+        S.alamat = ppPlain(S.alamat || '').replace(/\s+$/, '');   // PO lama: alamat dulu tersimpan dari editor (HTML), sekarang teks biasa
         if (S.kunci === undefined) { S.kunci = { dasar: false, tujuan: false, ruang: false }; }   // PO lama: isi yang sudah tersimpan tidak ditimpa otomatis
         Object.keys(b0).forEach(function (k) { if (S[k] === undefined) { S[k] = b0[k]; } });
+        // PO lama: Ruang lingkup dulu otomatis & terkunci; sekarang bebas, teks lama dijadikan teks biasa
+        if (S.kunci && S.kunci.ruang) { S.ruang = tok(ppToHtml(S.ruang)); }
+        if (S.kunci) { delete S.kunci.ruang; }
         if (!PO_SAVED.nomor) { S.tanggal = todayMonth(); }   // belum bernomor: bulan/tahun mengikuti hari ini
         $('ppObGanti').hidden = true;
     } else if (ORDER && ORDER.id) { isiDariOrder(ORDER); }
@@ -2541,7 +2671,7 @@ window.PO_URLS = {
     function setBusy(on, aksi) {
         $('btnDraft').disabled = on; $('btnKirim').disabled = on;
         $('btnDraft').innerHTML = on && aksi === 'draft' ? '<span class="spinner-border spinner-border-sm me-1"></span> Menyimpan...' : '<i class="bi bi-save me-1"></i> Simpan sebagai Draft';
-        $('btnKirim').innerHTML = on && aksi === 'kirim' ? '<span class="spinner-border spinner-border-sm me-1"></span> Mengirim...' : '<i class="bi bi-send me-1"></i> Kirim';
+        $('btnKirim').innerHTML = on && aksi === 'kirim' ? '<span class="spinner-border spinner-border-sm me-1"></span> Mengirim...' : '<i class="bi bi-send me-1"></i> Kirim';
         if (!on && window.pkSegarkan) { window.pkSegarkan(); }
     }
     // satu permintaan ke server -> objek JSON {ok, ...}; gagal jaringan dibalas {ok:false, message}
@@ -2621,7 +2751,7 @@ window.PO_URLS = {
     function fokusKe(el) {
         if (!el) { return; }
         try { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (x) {}
-        var f = (el.matches('input,textarea,select') || el.isContentEditable) ? el : (el.querySelector('.pp-rte-body') || el.querySelector('input,textarea,select'));
+        var f = (el.matches('input,textarea,select') || el.isContentEditable) ? el : (el.querySelector('.pp-rte-body') || el.querySelector('.po-editor-content') || el.querySelector('input,textarea,select'));
         try { if (f) { f.focus({ preventScroll: true }); } } catch (x) {}
     }
     function popupBelumLengkap(m) {

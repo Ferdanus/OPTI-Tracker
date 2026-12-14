@@ -347,8 +347,8 @@ class PoSchema
             return '';
         }
         $kol = ($alias === '' || $alias === null) ? 'layanan' : $alias . '.layanan';
-        // PO layanan lain yang ikut tabel po_kegiatan (Sertifikasi, Kalibrasi, Pendampingan Teknis) bukan PO OPTI
-        return " AND ({$kol} IS NULL OR {$kol} NOT IN ('" . self::SERTIFIKASI . "', 'kalibrasi', 'pendampingan_teknis'))";
+        // PO layanan lain yang ikut tabel po_kegiatan (Sertifikasi, Kalibrasi, Pendampingan Teknis, Uji Profisiensi) bukan PO OPTI
+        return " AND ({$kol} IS NULL OR {$kol} NOT IN ('" . self::SERTIFIKASI . "', 'kalibrasi', 'pendampingan_teknis', 'uji_profesiensi', 'inspeksi'))";
     }
 
     /** 'lingkungan' / 'selulosa' -> 'opti-lingkungan' / 'opti-selulosa' (selain itu null). */

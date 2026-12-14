@@ -212,6 +212,8 @@ class Controller {
         $this->f3->set('is_tim_pendampingan', $this->isTimPendampingan());
         // Role layanan Kalibrasi (Tim PO Kalibrasi) -> menu Daftar PO terkunci ke layanan Kalibrasi (tanpa Daftar Proposal)
         $this->f3->set('is_tim_kalibrasi', $this->isTimKalibrasi());
+        $this->f3->set('is_tim_profisiensi', $this->isTimProfisiensi());
+        $this->f3->set('is_tim_inspeksi', $this->isTimInspeksi());
         $this->f3->set('divisi_tim_kerja', $this->getDivisiTimKerja());
         $bolehDaftarOrder = $this->bolehDaftarOrder();
         $this->f3->set('boleh_daftar_order', $bolehDaftarOrder);
@@ -529,6 +531,17 @@ try {
 }
 $this->f3->set('jumlah_notif_po_lingkungan', $notifPo['lingkungan']);
 $this->f3->set('jumlah_notif_po_selulosa', $notifPo['selulosa']);
+// [BARU] Badge Daftar PO Ketua Tim Pengujian = PO Pengujian yang menunggu reviewnya (sama dengan isi tab "Perlu Tindakan" di Daftar PO)
+$notifPoPengujian = 0;
+try {
+    if ($role === 'ketua_tim_pengujian' || ($role === 'ketua_tim' && strtolower(trim((string) $layanan)) === 'pengujian')) {
+        $rPg = $this->db->exec("SELECT COUNT(*) AS c FROM po_kegiatan p WHERE p.layanan = 'pengujian' AND p.status NOT IN ('draft', 'disetujui') AND p.validasi_keuangan_at IS NULL AND COALESCE(p.status_review, '') NOT IN ('disetujui', 'perlu_revisi')");
+        $notifPoPengujian = (int) ($rPg[0]['c'] ?? 0);
+    }
+} catch (\Throwable $ePg) {
+    $notifPoPengujian = 0;
+}
+$this->f3->set('jumlah_notif_po_pengujian', $notifPoPengujian);
 
         // Hitung notifikasi antrean Pembayaran untuk Tim Keuangan, Ka Tim OPTI & Superadmin ("bebas semua oleh tim keuangan")
         $notifKeuanganCount = 0;
@@ -971,6 +984,24 @@ $this->f3->set('jumlah_notif_po_selulosa', $notifPo['selulosa']);
             || (($r === 'tim_kerja' || $r === 'pic_po') && strtolower((string) ($_SESSION['jenis_layanan_opti'] ?? '')) === 'kalibrasi')) {
             return 'tim_kerja_kalibrasi';
         }
+        // Tim PO Uji Profisiensi (si_opti pic_po_profisiensi): sesinya tercatat 'tim_kerja' / 'pic_po' dengan layanan 'profisiensi' (atau 'pic_po_profisiensi').
+        // Disatukan jadi role 'tim_kerja_profisiensi' supaya tidak tercampur dengan Tim Kerja OPTI.
+        if ($r === 'pic_po_profisiensi' || $r === 'tim_po_profisiensi'
+            || (($r === 'tim_kerja' || $r === 'pic_po') && strtolower((string) ($_SESSION['jenis_layanan_opti'] ?? '')) === 'profisiensi')) {
+            return 'tim_kerja_profisiensi';
+        }
+        // Tim PO Pengujian (si_opti pic_po_pengujian): sesinya tercatat 'tim_kerja' / 'pic_po' dengan layanan 'pengujian' (atau 'pic_po_pengujian').
+        // Disatukan jadi role 'tim_kerja_pengujian' supaya memakai menu Daftar PO Pengujian (bukan menu Tim Kerja OPTI: Daftar Order & Daftar Proposal).
+        if ($r === 'pic_po_pengujian' || $r === 'tim_po_pengujian'
+            || (($r === 'tim_kerja' || $r === 'pic_po') && strtolower((string) ($_SESSION['jenis_layanan_opti'] ?? '')) === 'pengujian')) {
+            return 'tim_kerja_pengujian';
+        }
+        // Tim PO Inspeksi (si_opti pic_po_inspeksi): sesinya tercatat 'tim_kerja' / 'pic_po' dengan layanan 'inspeksi' (atau 'pic_po_inspeksi').
+        // Disatukan jadi role 'tim_kerja_inspeksi' supaya tidak tercampur dengan Tim Kerja OPTI.
+        if ($r === 'pic_po_inspeksi' || $r === 'tim_po_inspeksi'
+            || (($r === 'tim_kerja' || $r === 'pic_po') && strtolower((string) ($_SESSION['jenis_layanan_opti'] ?? '')) === 'inspeksi')) {
+            return 'tim_kerja_inspeksi';
+        }
         return $r;
     }
 
@@ -1104,7 +1135,7 @@ $this->f3->set('jumlah_notif_po_selulosa', $notifPo['selulosa']);
      * (Tim PO dan Ketua Tim-nya). Layanan lain belum diubah.
      */
     public function bolehDaftarOrder(): bool {
-        if ($this->isTimKalibrasi() || $this->isTimPendampingan()) {
+        if ($this->isTimKalibrasi() || $this->isTimPendampingan() || $this->isTimProfisiensi() || $this->isTimInspeksi() || $this->getUserRole() === 'tim_kerja_pengujian') {
             return false;
         }
         if ($this->getUserRole() === 'ketua_tim') {
@@ -1119,6 +1150,16 @@ $this->f3->set('jumlah_notif_po_selulosa', $notifPo['selulosa']);
     /** Tim PO Kalibrasi (si_opti: pic_po_kalibrasi -> role 'tim_kerja_kalibrasi', lihat getUserRole()). */
     public function isTimKalibrasi(): bool {
         return $this->getUserRole() === 'tim_kerja_kalibrasi';
+    }
+
+    /** Tim PO Uji Profisiensi (si_opti: pic_po_profisiensi -> role 'tim_kerja_profisiensi', lihat getUserRole()). */
+    public function isTimProfisiensi(): bool {
+        return $this->getUserRole() === 'tim_kerja_profisiensi';
+    }
+
+    /** Tim PO Inspeksi (si_opti: pic_po_inspeksi -> role 'tim_kerja_inspeksi', lihat getUserRole()). */
+    public function isTimInspeksi(): bool {
+        return $this->getUserRole() === 'tim_kerja_inspeksi';
     }
 
     /** Ketua Tim Sertifikasi (si_opti: ketua_tim_sertifikasi / katim_sertifikasi -> sesi role 'ketua_tim', layanan 'sertifikasi'). */

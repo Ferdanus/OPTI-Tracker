@@ -53,6 +53,10 @@
 <include href="petunjuk_operasional/_modal_order_kalibrasi.html" />
 <!-- Modal pilih order Pendampingan Teknis: lihat petunjuk_operasional/_modal_order_pendampingan.html -->
 <include href="petunjuk_operasional/_modal_order_pendampingan.html" />
+<!-- Modal pilih order Uji Profisiensi: lihat petunjuk_operasional/_modal_order_uji_profisiensi.html -->
+<include href="petunjuk_operasional/_modal_order_uji_profisiensi.html" />
+<!-- Modal pilih order Inspeksi: lihat petunjuk_operasional/_modal_order_inspeksi.html -->
+<include href="petunjuk_operasional/_modal_order_inspeksi.html" />
 
 <style>
     .jenis-po-card {
@@ -97,6 +101,14 @@ document.addEventListener('DOMContentLoaded', function () {
                 cardPilihOrder.classList.add('d-none');
                 boxJenisLain.classList.add('d-none');
                 bukaModalPendampingan();
+            } else if (card.dataset.slug === 'uji_profesiensi') {
+                cardPilihOrder.classList.add('d-none');
+                boxJenisLain.classList.add('d-none');
+                bukaModalUjiProfisiensi();
+            } else if (card.dataset.slug === 'inspeksi') {
+                cardPilihOrder.classList.add('d-none');
+                boxJenisLain.classList.add('d-none');
+                bukaModalInspeksi();
             } else {
                 cardPilihOrder.classList.add('d-none');
                 boxJenisLain.classList.remove('d-none');
@@ -107,7 +119,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Dari Daftar PO dengan filter Sertifikasi / Kalibrasi (?jenis=sertifikasi atau ?jenis=kalibrasi): langsung buka pilihan order layanan itu.
     // Pengujian sengaja TIDAK dibuka otomatis: kartu Pengujian ditekan dulu, baru muncul pilihan jenis (air, kertas, udara, dst).
     var jenisAwal = new URLSearchParams(window.location.search).get('jenis');
-    if (jenisAwal === 'sertifikasi' || jenisAwal === 'kalibrasi') {
+    if (jenisAwal === 'sertifikasi' || jenisAwal === 'kalibrasi' || jenisAwal === 'uji_profesiensi' || jenisAwal === 'inspeksi') {
         var kartuAwal = document.querySelector('.jenis-po-card[data-slug="' + jenisAwal + '"]');
         if (kartuAwal) { kartuAwal.click(); }
     }

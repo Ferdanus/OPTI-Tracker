@@ -1,0 +1,280 @@
+/*
+  SUMBER: app/views/auth/login.html
+  Isi: CSS dari <style> di view tersebut (salinan, view asli tidak diubah)
+*/
+
+/* ---- blok <style> 1 dari 1 (baris 22 di view) ---- */
+        :root {
+            --color-primary: #334155;
+            --color-primary-hover: #1e293b;
+            --color-primary-dark: #0f172a;
+            --color-primary-light: #f1f5f9;
+            --color-accent: #64748b;
+            --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+            --font-body: 'Inter', system-ui, -apple-system, sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: var(--font-body);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0;
+            padding: 2rem 1rem;
+            position: relative;
+            overflow-x: hidden;
+            background-color: #f8fafc;
+            background-image: 
+                radial-gradient(at 15% 15%, rgba(51, 65, 85, 0.07) 0px, transparent 55%),
+                radial-gradient(at 85% 20%, rgba(100, 116, 139, 0.05) 0px, transparent 50%),
+                radial-gradient(at 75% 85%, rgba(51, 65, 85, 0.06) 0px, transparent 55%),
+                radial-gradient(at 20% 80%, rgba(148, 163, 184, 0.03) 0px, transparent 50%);
+            background-attachment: fixed;
+            color: #0f172a;
+        }
+
+        /* Subtle Architectural Grid Texture */
+        body::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-size: 32px 32px;
+            background-image: 
+                linear-gradient(to right, rgba(15, 23, 42, 0.02) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(15, 23, 42, 0.02) 1px, transparent 1px);
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        .login-box {
+            width: 100%;
+            max-width: 440px;
+            position: relative;
+            z-index: 2;
+        }
+
+        .login-card {
+            background: #ffffff;
+            border: 1px solid rgba(226, 232, 240, 0.85);
+            border-radius: 20px;
+            padding: 2.5rem 2.25rem;
+            box-shadow: 
+                0 25px 50px -15px rgba(15, 23, 42, 0.07),
+                0 10px 25px -5px rgba(15, 23, 42, 0.02);
+            position: relative;
+        }
+
+        .brand-emblem-wrap {
+            display: inline-flex;
+            padding: 5px;
+            border-radius: 18px;
+            background: linear-gradient(135deg, rgba(51, 65, 85, 0.12) 0%, rgba(30, 41, 59, 0.04) 100%);
+            margin-bottom: 0.75rem;
+            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+        }
+
+        .brand-emblem {
+            width: 72px;
+            height: 72px;
+            border-radius: 14px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            box-shadow: 0 4px 16px rgba(15, 23, 42, 0.25);
+            background: #233548;
+        }
+
+        .brand-emblem img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        .brand-title {
+            font-family: var(--font-display);
+            font-weight: 800;
+            font-size: 1.55rem;
+            color: #0f172a;
+            letter-spacing: -0.03em;
+            margin-bottom: 0.15rem;
+            line-height: 1.2;
+        }
+
+        .text-primary {
+            color: var(--color-primary) !important;
+        }
+
+        .brand-subtitle-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.775rem;
+            font-weight: 600;
+            color: #64748b;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            padding: 4px 12px;
+            border-radius: 20px;
+            margin-bottom: 1.75rem;
+        }
+
+        .brand-subtitle-badge i {
+            color: var(--color-primary);
+        }
+
+        .form-label {
+            font-size: 0.825rem;
+            font-weight: 600;
+            color: #334155;
+            margin-bottom: 0.45rem;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .input-group-custom {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .input-icon-left {
+            position: absolute;
+            left: 14px;
+            color: #94a3b8;
+            font-size: 1.1rem;
+            z-index: 4;
+            pointer-events: none;
+            transition: color 0.15s ease;
+        }
+
+        .form-control-custom {
+            width: 100%;
+            height: 48px;
+            padding: 10px 14px 10px 44px;
+            font-size: 0.925rem;
+            font-family: var(--font-body);
+            color: #0f172a;
+            background-color: #f8fafc;
+            border: 1.5px solid #e2e8f0;
+            border-radius: 12px;
+            transition: all 0.2s ease;
+        }
+
+        .form-control-custom:focus {
+            background-color: #ffffff;
+            border-color: var(--color-primary);
+            box-shadow: 0 0 0 4px rgba(51, 65, 85, 0.12);
+            outline: none;
+        }
+
+        .input-group-custom:focus-within .input-icon-left {
+            color: var(--color-primary);
+        }
+
+        .btn-toggle-pwd {
+            position: absolute;
+            right: 8px;
+            background: none;
+            border: none;
+            color: #94a3b8;
+            padding: 6px 10px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.15rem;
+            transition: color 0.15s ease;
+        }
+
+        .btn-toggle-pwd:hover {
+            color: #334155;
+        }
+
+        .btn-login {
+            background: linear-gradient(135deg, var(--color-primary) 0%, #1e293b 100%);
+            border: none;
+            color: #ffffff;
+            font-family: var(--font-display);
+            font-weight: 700;
+            font-size: 0.95rem;
+            height: 48px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            width: 100%;
+            transition: all 0.2s ease;
+            box-shadow: 0 6px 18px rgba(51, 65, 85, 0.22);
+            cursor: pointer;
+            margin-top: 0.5rem;
+        }
+
+        .btn-login:hover {
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            box-shadow: 0 8px 22px rgba(51, 65, 85, 0.32);
+            color: #ffffff;
+            transform: translateY(-1px);
+        }
+
+        .btn-login:active {
+            transform: translateY(0);
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-7px); }
+            40%, 80% { transform: translateX(7px); }
+        }
+
+        .shake-anim {
+            animation: shake 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+        }
+
+        .swal2-popup.custom-swal-popup {
+            font-family: var(--font-body) !important;
+            border-radius: 20px !important;
+            padding: 2rem 1.75rem !important;
+            box-shadow: 0 25px 60px -15px rgba(15, 23, 42, 0.35) !important;
+        }
+
+        .swal2-title.custom-swal-title {
+            font-family: var(--font-display) !important;
+            font-weight: 800 !important;
+            font-size: 1.35rem !important;
+            color: #0f172a !important;
+            margin-top: 0.5rem !important;
+        }
+
+        .custom-swal-btn {
+            background: linear-gradient(135deg, var(--color-primary) 0%, #1e293b 100%) !important;
+            border: none !important;
+            border-radius: 10px !important;
+            padding: 10px 26px !important;
+            font-weight: 700 !important;
+            font-size: 0.9rem !important;
+            box-shadow: 0 4px 14px rgba(51, 65, 85, 0.25) !important;
+            transition: all 0.2s ease !important;
+        }
+
+        .custom-swal-btn:hover {
+            box-shadow: 0 6px 18px rgba(51, 65, 85, 0.35) !important;
+            transform: translateY(-1px) !important;
+        }
+
+        .footer-text {
+            color: #94a3b8 !important;
+            font-size: 0.775rem !important;
+            text-align: center !important;
+            margin-top: 1.5rem !important;
+            line-height: 1.5 !important;
+            font-weight: 400 !important;
+        }

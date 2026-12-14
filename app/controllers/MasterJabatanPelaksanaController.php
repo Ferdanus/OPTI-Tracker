@@ -23,10 +23,18 @@ class MasterJabatanPelaksanaController extends MasterTimPelaksanaController {
     /** true = Ketua Tim Layanan boleh membuka & mengelola halaman ini (daftar jabatan berlaku untuk semua layanan). */
     const KETUA_TIM_KELOLA = true;
 
-    protected function izinkanJabatan($json = false) {
+    /** true = boleh tambah/ubah/hapus. PIC PO Pengujian boleh, tapi hanya untuk layanan Pengujian. */
+    protected function bisaKelolaJabatan() {
+        return $this->isSuperadmin()
+            || (self::KETUA_TIM_KELOLA && $this->getUserRole() === 'ketua_tim' && $this->layananTerkunci() !== null)
+            || ($this->getUserRole() === 'tim_kerja_pengujian' && $this->layananTerkunci() === 'pengujian');
+    }
+
+    /** Aksi tulis: hanya yang boleh kelola. Halaman daftar ($hanyaLihatBoleh = true): PIC PO Pengujian boleh melihat. */
+    protected function izinkanJabatan($json = false, $hanyaLihatBoleh = false) {
         $this->requireAuth();
-        $ok = $this->isSuperadmin()
-            || (self::KETUA_TIM_KELOLA && $this->getUserRole() === 'ketua_tim' && $this->layananTerkunci() !== null);
+        $ok = $this->bisaKelolaJabatan()
+            || ($hanyaLihatBoleh && $this->getUserRole() === 'tim_kerja_pengujian' && $this->layananTerkunci() !== null);
         if ($ok) { return; }
         if ($json) { $this->keluarkanJson(['ok' => false, 'pesan' => 'Anda tidak punya akses untuk aksi ini.'], 403); }
         $this->setFlashError('Anda tidak punya akses ke halaman Master Jabatan Pelaksana PO.');
@@ -36,7 +44,7 @@ class MasterJabatanPelaksanaController extends MasterTimPelaksanaController {
 
     /** GET /master-jabatan-pelaksana */
     public function index($f3) {
-        $this->izinkanJabatan(false);
+        $this->izinkanJabatan(false, true);
         $ok = $this->pastikanSkema();
         $lock = $this->layananTerkunci();
 
@@ -59,12 +67,13 @@ class MasterJabatanPelaksanaController extends MasterTimPelaksanaController {
 
         $layOpts = [];
         foreach ($this->dataLayanan() as $l) { $layOpts[] = ['k' => $l[0], 'v' => $l[1]]; }
-        $cfg = ['su' => $this->isSuperadmin(), 'lock' => (string) $lock];
+        $kelola = $this->bisaKelolaJabatan();
+        $cfg = ['su' => $this->isSuperadmin(), 'lock' => (string) $lock, 'kelola' => $kelola];
         if ($this->isSuperadmin()) {
             $sub = 'Daftar jabatan yang bisa dipilih di bagian Tim Pelaksana pada form PO, dicatat per layanan supaya tidak tercampur. Hanya jabatan aktif yang muncul di pilihan.';
         } else {
             $nama = isset(self::$LAYANAN[$lock]) ? self::$LAYANAN[$lock] : '';
-            $sub = 'Daftar jabatan layanan ' . $nama . ' yang bisa dipilih di bagian Tim Pelaksana pada form PO. Hanya jabatan aktif yang muncul di pilihan.';
+            $sub = 'Daftar jabatan layanan ' . $nama . ' yang bisa dipilih di bagian Tim Pelaksana pada form PO. Hanya jabatan aktif yang muncul di pilihan.' . ($kelola ? '' : ' Anda hanya bisa melihat daftar ini.');
         }
 
         // tabel di view dirender dengan <repeat> dari mtp_jab_rows; mtp_jab_json hanya bahan form Tambah/Ubah
@@ -74,6 +83,7 @@ class MasterJabatanPelaksanaController extends MasterTimPelaksanaController {
         $f3->set('mtp_n_non',    count($rows) - $aktif);
         $f3->set('mtp_lay_opts', $layOpts);
         $f3->set('mtp_lock',     (string) $lock);
+        $f3->set('mtp_kelola',   $kelola);
         $f3->set('mtp_subjudul', $sub);
         $f3->set('mtp_layanan_json', $this->json($this->dataLayanan()));
         $f3->set('mtp_cfg_json', $this->json($cfg));

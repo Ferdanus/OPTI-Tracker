@@ -1,0 +1,150 @@
+/*
+  SUMBER: app/views/order/proposal_index.html
+  Isi: CSS dari <style> di view tersebut (salinan, view asli tidak diubah)
+*/
+
+/* ---- blok <style> 1 dari 1 (baris 1 di view) ---- */
+/* Filter Tabs Wrapper & Pill Buttons (Sesuai Daftar Order Layanan) */
+.filter-tabs-wrapper {
+    background: #ffffff;
+    border-bottom: 1px solid #e2e8f0;
+    padding: 10px 16px;
+}
+.filter-tab-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.4rem 0.75rem;
+    border-radius: 20px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #475569;
+    background-color: #ffffff;
+    border: 1px solid #e2e8f0;
+    text-decoration: none;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+    cursor: pointer;
+    line-height: 1.2;
+}
+.filter-tab-pill:hover {
+    color: #0f172a;
+    background-color: #f8fafc;
+    border-color: #cbd5e1;
+}
+.filter-tab-pill .count-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 9999px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    background-color: #f1f5f9;
+    color: #475569;
+    border: 1px solid #e2e8f0;
+}
+.filter-tab-pill.active {
+    color: #ffffff !important;
+    background-color: #1e293b !important;
+    border-color: #1e293b !important;
+}
+.filter-tab-pill.active .count-chip {
+    background-color: rgba(255, 255, 255, 0.25) !important;
+    border-color: transparent !important;
+    color: #ffffff !important;
+}
+.filter-tab-pill.active i {
+    color: #ffffff !important;
+}
+
+/* Status Pill (Sesuai Standar Daftar Order) */
+.status-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.38rem;
+    padding: 0.3rem 0.65rem;
+    border-radius: 12px;
+    font-size: 0.73rem;
+    font-weight: 600;
+    line-height: 1.25;
+    text-align: center;
+    white-space: normal;
+    border: 1px solid transparent;
+    transition: all 0.15s ease-in-out;
+}
+.status-pill i {
+    font-size: 0.8rem;
+    line-height: 1;
+    flex-shrink: 0;
+}
+.status-pill-blue {
+    background-color: #f8fafc !important;
+    color: #334155 !important;
+    border-color: #cbd5e1 !important;
+}
+.status-pill-blue i { color: #64748b !important; }
+
+.status-pill-sky {
+    background-color: #f8fafc !important;
+    color: #334155 !important;
+    border-color: #cbd5e1 !important;
+}
+.status-pill-sky i { color: #64748b !important; }
+
+.status-pill-amber {
+    background-color: #f8fafc !important;
+    color: #334155 !important;
+    border-color: #cbd5e1 !important;
+}
+.status-pill-amber i { color: #64748b !important; }
+
+.status-pill-indigo {
+    background-color: #f8fafc !important;
+    color: #334155 !important;
+    border-color: #cbd5e1 !important;
+}
+.status-pill-indigo i { color: #64748b !important; }
+
+.status-pill-emerald {
+    background-color: #f8fafc !important;
+    color: #334155 !important;
+    border-color: #cbd5e1 !important;
+}
+.status-pill-emerald i { color: #64748b !important; }
+
+/* Khusus Status Alur Revisi / Perbaikan / Ditolak = Berwarna Merah */
+.status-pill-rose,
+.status-pill-danger,
+.status-pill-red {
+    background-color: #fef2f2 !important;
+    color: #b91c1c !important;
+    border-color: #fca5a5 !important;
+    font-weight: 700 !important;
+}
+.status-pill-rose i,
+.status-pill-danger i,
+.status-pill-red i { color: #dc2626 !important; }
+
+.status-pill-slate {
+    background-color: #f8fafc !important;
+    color: #475569 !important;
+    border-color: #e2e8f0 !important;
+}
+.status-pill-slate i { color: #64748b !important; }
+
+.btn-lampiran-clip {
+    background-color: #ffffff !important;
+    border: 1px solid #cbd5e1 !important;
+    color: #475569 !important;
+    transition: all 0.15s ease-in-out;
+}
+.btn-lampiran-clip:hover {
+    background-color: #f1f5f9 !important;
+    border-color: #94a3b8 !important;
+    color: #0f172a !important;
+    transform: translateY(-1px);
+}

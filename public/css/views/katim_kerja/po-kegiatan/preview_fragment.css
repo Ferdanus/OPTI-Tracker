@@ -1,0 +1,147 @@
+/*
+  SUMBER: app/views/katim_kerja/po-kegiatan/preview_fragment.html
+  Isi: CSS dari <style> di view tersebut (salinan, view asli tidak diubah)
+*/
+
+/* ---- blok <style> 1 dari 2 (baris 1 di view) ---- */
+    .po-xl-src { font-family: system-ui, 'Segoe UI', Arial, sans-serif; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; background: #ecfdf3; color: #15803d; border: 1px dashed #15803d; border-radius: 8px; padding: 6px 10px; font-size: 12px; margin: 0 0 10px; }
+    .po-xl-src .po-xl-sp { flex: 1; }
+    .po-xl-src .po-xl-tag { font-size: 10.5px; color: #64748b; font-style: italic; }
+    .po-xl-btn { font: inherit; font-size: 12px; font-weight: 600; border: 1px solid #15803d; background: transparent; color: #15803d; border-radius: 999px; padding: 2px 10px; cursor: pointer; text-decoration: none; }
+    .po-xl-btn:hover { background: #15803d; color: #fff; }
+    @media print { .no-print { display: none !important; } }
+
+/* ---- blok <style> 2 dari 2 (baris 9 di view) ---- */
+    .po-doc-scope { font-family: 'Times New Roman', Times, serif; color: #000; font-size: 12pt; }
+    .po-doc-sheet {
+        position: relative;
+        background: #fff;
+        width: 210mm;
+        min-height: 297mm;
+        padding: 20mm 20mm 20mm 20mm; /* Simetris kiri dan kanan */
+        margin: 0 auto;
+        box-sizing: border-box;
+        box-shadow: 0 4px 20px rgba(0,0,0,.25);
+    }
+    .po-doc-title { text-align: center; font-weight: bold; font-size: 14pt; text-decoration: underline; }
+    .po-doc-nomor { text-align: center; font-weight: bold; font-size: 14pt; margin-bottom: 20px; }
+    /* [BARU] Judul & Jenis: label tebal, titik dua, isi (tidak tebal) sejajar satu kolom, baris panjang menggantung */
+    .po-doc-meta { display: flex; font-size: 12pt; margin-bottom: 4px; }
+    .po-doc-meta .po-ml { flex: 0 0 52px; font-weight: bold; }
+    .po-doc-meta .po-mc { flex: 0 0 12px; }
+    .po-doc-meta .po-mv { flex: 1; min-width: 0; text-align: justify; }
+    .po-section-title { font-weight: bold; font-size: 12pt; margin: 18px 0 8px; text-transform: uppercase; display: flex; }
+    .po-section-title .po-no { flex: 0 0 30px; }
+
+    /* [BARU] tata letak ala surat dinas: nomor bagian di tepi kiri, judul + seluruh isi teks sejajar di kolom judul.
+       Poin a./b./c. & daftar 1./2. nomornya mulai dari kolom judul, teksnya menggantung. (Tabel tetap selebar kertas.) */
+    .po-doc-sheet .po-body { padding-left: 30px; }
+    .po-doc-sheet .po-body div[style*="display:flex"] { gap: 0 !important; }
+    .po-doc-sheet .po-body div[style*="display:flex"] > span:first-child { flex: 0 0 22px !important; }
+    .po-doc-sheet .po-body p { margin: 0 0 3px; }
+    /* Uraian Tugas Tim Pelaksana (isi dari editor teks) */
+    .po-doc-sheet td.po-uraian-rt { text-align: left; }
+    .po-doc-sheet td.po-uraian-rt p, .po-doc-sheet td.po-uraian-rt div { margin: 0 0 2px; }
+    .po-doc-sheet td.po-uraian-rt ol, .po-doc-sheet td.po-uraian-rt ul { margin: 0 0 2px; padding-left: 20px; }
+    .po-doc-sheet td.po-uraian-rt ol { list-style: decimal; }
+    .po-doc-sheet td.po-uraian-rt ul { list-style: disc; }
+    .po-doc-sheet td.po-uraian-rt ol[type="a"], .po-doc-sheet td.po-uraian-rt ol.list-alpha { list-style-type: lower-alpha; }
+    .po-doc-sheet td.po-uraian-rt ol.list-alpha-upper { list-style-type: upper-alpha; }
+    .po-doc-sheet td.po-uraian-rt ol.list-roman { list-style-type: lower-roman; }
+    .po-doc-sheet td.po-uraian-rt ol.list-roman-upper { list-style-type: upper-roman; }
+    .po-doc-sheet td.po-uraian-rt li { margin: 0; }
+    .po-doc-sheet td.po-uraian-rt table { border-collapse: collapse; margin: 3px 0; }
+    .po-doc-sheet td.po-uraian-rt table td, .po-doc-sheet td.po-uraian-rt table th { border: 1px solid #000; padding: 2px 5px; }
+    .po-doc-sheet .po-body ol, .po-doc-sheet .po-body ul { list-style: none !important; margin: 0 0 3px; padding: 0; }
+    .po-doc-sheet .po-body li { list-style: none !important; position: relative; padding-left: 22px; margin-bottom: 3px; text-align: justify; }
+    .po-doc-sheet .po-body ol > li::before { content: counter(list-item) "."; position: absolute; left: 0; }
+    .po-doc-sheet .po-body ol[type="a"] > li::before, .po-doc-sheet .po-body ol.list-alpha > li::before { content: counter(list-item, lower-alpha) "."; }
+    .po-doc-sheet .po-body ol.list-alpha-upper > li::before { content: counter(list-item, upper-alpha) "."; }   /* A. B. C. (kelas, karena type="A" dianggap sama dengan type="a" oleh CSS) */
+    .po-doc-sheet .po-body ol.list-roman > li::before { content: counter(list-item, lower-roman) "."; }   /* i. ii. iii. */
+    .po-doc-sheet .po-body ol.list-roman-upper > li::before { content: counter(list-item, upper-roman) "."; }   /* I. II. III. */
+    .po-doc-sheet .po-body ul > li::before { content: "\2022"; position: absolute; left: 6px; }
+    .po-doc-sheet .po-body li > ol, .po-doc-sheet .po-body li > ul { margin-top: 3px; margin-bottom: 0; }
+
+    .po-doc-sheet table {
+        width: 100%;
+        table-layout: fixed;       /* [PENTING] tabel gak boleh lebih lebar dari kertas, apapun isinya */
+        border-collapse: collapse;
+        margin-bottom: 8px;
+        font-size: 12pt;
+    }
+    .po-doc-sheet table th, .po-doc-sheet table td {
+        border: 1px solid #000; padding: 5px 8px; vertical-align: middle;
+    }
+    .po-doc-sheet table th { background: transparent; font-weight: bold; text-align: center; }
+    .po-doc-sheet table.po-inline-table, .po-doc-sheet .point-row table {
+        table-layout: fixed;
+        width: 100%;
+        margin: 6px 0 10px 0;
+        font-size: 12pt;
+        white-space: normal !important;
+        word-break: break-word;
+    }
+    /* Tabel isian: garis penuh hitam, judul kolom tanpa warna (warna garis bawaan editor abu muda diganti hitam) */
+    .po-doc-sheet table.po-inline-table[data-border-color="#cbd5e1"] th, .po-doc-sheet table.po-inline-table[data-border-color="#cbd5e1"] td { border-color: #000 !important; }
+    .po-doc-sheet table.po-inline-table[data-border-color="#cbd5e1"] thead tr, .po-doc-sheet table.po-inline-table[data-border-color="#cbd5e1"] th { background: transparent !important; }
+    .po-doc-sheet table.po-inline-table th { text-align: center; font-weight: bold; }
+    /* Tabel buatan editor di bagian isian (Ruang Lingkup, Metode, dst): tampil sama seperti tabel Bahan Kimia (garis penuh hitam, judul tebal rata tengah, huruf Times 12 pt) */
+    .po-doc-sheet .po-body table:not(.rab-table):not(.po-jadwal-table), .po-doc-sheet table.po-inline-table { border-collapse: collapse !important; width: 100% !important; font-size: 12pt !important; }
+    .po-doc-sheet .po-body table:not(.rab-table):not(.po-jadwal-table) th, .po-doc-sheet .po-body table:not(.rab-table):not(.po-jadwal-table) td, .po-doc-sheet table.po-inline-table th, .po-doc-sheet table.po-inline-table td { font-family: inherit !important; font-size: 12pt !important; color: #000 !important; text-transform: none !important; letter-spacing: normal !important; padding: 5px 8px !important; vertical-align: middle !important; }
+    .po-doc-sheet .po-body table:not(.rab-table):not(.po-jadwal-table) th, .po-doc-sheet table.po-inline-table th { background: transparent !important; font-weight: bold !important; text-align: center !important; }
+    .po-doc-sheet .po-body table:not(.rab-table):not(.po-jadwal-table) thead tr, .po-doc-sheet table.po-inline-table thead tr { background: transparent !important; }
+    .po-doc-sheet .po-body table:not(.rab-table):not(.po-jadwal-table):not([data-border-color]) th, .po-doc-sheet .po-body table:not(.rab-table):not(.po-jadwal-table):not([data-border-color]) td,
+    .po-doc-sheet .po-body table:not(.rab-table):not(.po-jadwal-table)[data-border-color="#cbd5e1"] th, .po-doc-sheet .po-body table:not(.rab-table):not(.po-jadwal-table)[data-border-color="#cbd5e1"] td { border-color: #000 !important; }
+    .po-doc-sheet ol[type="a"], .po-doc-sheet ol.list-alpha { list-style-type: lower-alpha !important; }
+    .po-doc-sheet ol.list-alpha-upper { list-style-type: upper-alpha !important; }
+    .po-doc-sheet ol.list-roman { list-style-type: lower-roman !important; }
+    .po-doc-sheet ol.list-roman-upper { list-style-type: upper-roman !important; }
+
+    /* [BARU] tabel RAB berjenjang (lingkungan) -- banyak kolom sempit (Kali/Jumlah/Hari),
+       padding & font dikecilin dikit biar gak kepenuhan / kepotong di kertas A4. */
+    .rab-table th, .rab-table td { padding: 4px 5px; font-size: 10pt; }
+    /* [BARU] nilai Rupiah (Satuan Biaya/Biaya/Total Biaya/Nilai Kontrak) -- dipaksa satu baris
+       biar sejajar antar baris (gak ada yang "Rp" turun baris misahin dari angkanya), tanpa
+       ngubah lebar kolom/tabelnya -- fontnya dikecilin dikit biar tetep muat satu baris. */
+    .rab-table .rab-uang { white-space: nowrap; font-size: 8.5pt; }
+
+    .po-doc-sheet .po-badge-status {
+        position: absolute;
+        top: 14mm;
+        right: 16mm;
+        font-size: 10.5px;
+        font-weight: bold;
+        padding: 3px 9px;
+        border-radius: 6px;
+        letter-spacing: 0.5px;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .po-status-draft { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
+    .po-status-terkirim { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+    .po-jadwal-cell { width: 26px; height: 20px; }
+    .po-jadwal-cell.on { background: var(--color-primary, #334155); }
+ 
+
+    /* Khusus tabel Jadwal -- proporsional, border tegas, rapih untuk 1 s/d 12 bulan */
+    .po-jadwal-table { font-size: 7.5pt !important; border-collapse: collapse !important; width: 100% !important; border: 1.5px solid #1e293b !important; margin-bottom: 6px !important; }
+    .po-jadwal-table th, .po-jadwal-table td { border: 1px solid #334155 !important; padding: 3px 2px !important; text-align: center !important; vertical-align: middle !important; }
+    .po-jadwal-table th { background: transparent !important; font-weight: 700 !important; color: #0f172a !important; line-height: 1.2; }
+    .po-jadwal-table th:first-child, .po-jadwal-table td:first-child {
+        width: 32% !important; min-width: 140px !important; text-align: left !important; font-size: 8pt !important; padding-left: 6px !important; padding-right: 4px !important; word-break: break-word !important;
+    }
+    .po-jadwal-cell { height: 14px; }
+
+   
+    .po-signature-row {
+    display: flex;
+    justify-content: center;
+    gap: 60px;
+    margin-top: 30px;
+    font-size: 12pt;
+    text-align: center;
+}
+.po-signature-row > div {
+    width: 220px;
+    flex: 0 0 auto;
+}
+.po-signature-row .ttd-jabatan { white-space: nowrap; }

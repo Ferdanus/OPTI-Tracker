@@ -1,0 +1,47 @@
+<check if="{{ @tampil_modal_layanan }}">
+<!-- Modal pratinjau PO Pengujian (ikon mata pada baris layanan Pengujian di Daftar PO gabungan Superadmin) -->
+<div class="modal fade" id="modalPreviewPoPengujian" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header">
+                <h6 class="modal-title fw-bold"><i class="bi bi-clipboard2-data text-primary me-2"></i>Preview Petunjuk Operasional</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-0" style="background:#e9ecef;">
+                <div id="modalPoPengujianBody" class="p-3" style="overflow-x:auto;">
+                    <div class="text-center py-5">
+                        <div class="spinner-border text-primary" role="status"></div>
+                        <p class="small text-muted mt-2 mb-0">Memuat PO...</p>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer justify-content-center gap-2">
+                <a href="#" id="btnEditPoPengujian" class="btn btn-outline-secondary"><i class="bi bi-pencil me-1"></i> Edit</a>
+                <a href="#" id="btnPdfPoPengujian" target="_blank" rel="noopener" class="btn btn-primary"><i class="bi bi-download me-1"></i> Download PDF</a>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+(function () {
+    var BASE_PO = '{{ @BASE }}';
+    document.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-po-pengujian]');
+        if (!b) { return; }
+        var id = b.getAttribute('data-po-pengujian');
+        var body = document.getElementById('modalPoPengujianBody');
+        body.innerHTML = '<div class="text-center py-5"><div class="spinner-border text-primary" role="status"></div><p class="small text-muted mt-2 mb-0">Memuat PO...</p></div>';
+        var edit = document.getElementById('btnEditPoPengujian');
+        var url = b.getAttribute('data-edit') || '';
+        edit.href = url || '#';
+        edit.style.display = (b.getAttribute('data-status') === 'draft' && url) ? '' : 'none';
+        document.getElementById('btnPdfPoPengujian').href = BASE_PO + '/petunjuk-operasional/pengujian/' + id + '/cetak';
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('modalPreviewPoPengujian')).show();
+        fetch(BASE_PO + '/petunjuk-operasional/pengujian/' + id + '/preview', { credentials: 'same-origin' })
+            .then(function (r) { if (!r.ok) { throw new Error('gagal'); } return r.text(); })
+            .then(function (html) { body.innerHTML = html; })
+            .catch(function () { body.innerHTML = '<div class="text-center text-danger py-5">Gagal memuat data PO.</div>'; });
+    });
+})();
+</script>
+</check>

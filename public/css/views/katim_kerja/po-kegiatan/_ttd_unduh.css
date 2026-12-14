@@ -1,0 +1,39 @@
+/*
+  SUMBER: app/views/katim_kerja/po-kegiatan/_ttd_unduh.html
+  Isi: CSS dari <style> di view tersebut (salinan, view asli tidak diubah)
+*/
+
+/* ---- blok <style> 1 dari 1 (baris 6 di view) ---- */
+.ott-ov{position:fixed;inset:0;z-index:2100;background:rgba(15,23,42,.5);display:grid;place-items:center;padding:16px;font-family:inherit}
+.ott-dlg{background:#fff;color:#0f172a;border-radius:14px;width:min(520px,100%);max-height:calc(100vh - 32px);overflow:auto;box-shadow:0 24px 60px rgba(15,23,42,.35);font-size:14px;line-height:1.45}
+.ott-hd{padding:14px 18px;border-bottom:1px solid #e2e8f0;font-weight:700;font-size:15px}
+.ott-bd{padding:16px 18px;display:grid;gap:12px}
+.ott-ft{padding:12px 18px;border-top:1px solid #e2e8f0;display:flex;justify-content:flex-end;gap:8px}
+.ott-cards{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ott-pick{border:1px solid #e2e8f0;border-radius:12px;padding:12px;cursor:pointer;display:grid;gap:8px;align-content:start;background:#fff}
+.ott-pick.on{border-color:#1e293b;box-shadow:0 0 0 1px #1e293b}
+.ott-pick.off{opacity:.55;cursor:not-allowed}
+.ott-top{display:flex;gap:8px;align-items:center;font-weight:600;font-size:13px}
+.ott-top input{accent-color:#1e293b;width:16px;height:16px;margin:0}
+.ott-mini{min-height:54px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;border-radius:8px;background:#f1f5f9;padding:8px;font-size:12px;text-align:center;color:#475569}
+.ott-mini.blank{background:#fff;border:1px dotted #94a3b8}
+.ott-mini.doc{display:block;padding:0;background:none;min-height:0}
+.ott-doc{display:flex;gap:8px;justify-content:space-around;background:#fff;border:1px solid #cbd5e1;border-radius:6px;padding:8px 6px 6px;font-family:'Times New Roman',Times,serif;font-size:10px;color:#000;box-shadow:0 1px 4px rgba(15,23,42,.08)}
+.ott-col{flex:1;text-align:center;min-width:0}
+.ott-sg{height:36px;display:grid;place-items:center;font-family:system-ui,sans-serif;font-size:9px;color:#94a3b8}
+.ott-sg svg{height:32px}
+.ott-col i{display:block;height:1px;background:#000;margin:2px 6px 0}
+.ott-chip{display:inline-block;border:1px solid #1e293b;border-radius:99px;padding:1px 8px;font-size:11px;font-weight:600;color:#1e293b;background:#fff}
+.ott-chip.no{border-color:#94a3b8;color:#64748b}
+.ott-nz{border:1px dashed #1e293b;background:#f1f5f9;border-radius:10px;padding:12px;display:grid;gap:10px;font-size:12.5px}
+.ott-nz label{display:flex;gap:8px;align-items:flex-start;cursor:pointer}
+.ott-nz input[type=checkbox]{accent-color:#1e293b;width:16px;height:16px;margin-top:1px}
+.ott-ok{border:1px solid #1e293b;border-radius:10px;padding:10px 12px;font-size:12.5px}
+.ott-note{font-size:12px;color:#64748b}
+.ott-btn{font:inherit;font-size:13px;font-weight:600;padding:7px 14px;border-radius:8px;border:1px solid #1e293b;background:#fff;color:#1e293b;cursor:pointer}
+.ott-btn.solid{background:#1e293b;color:#fff}
+.ott-btn[disabled]{opacity:.4;cursor:not-allowed}
+.ott-btn.sm{padding:4px 10px;font-size:12px}
+.ott-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:2200;background:#1e293b;color:#fff;padding:9px 16px;border-radius:10px;font-size:13px;box-shadow:0 8px 24px rgba(15,23,42,.3);max-width:calc(100vw - 32px)}
+.ott-toast.err{background:#b42318}
+@media (max-width:520px){.ott-cards{grid-template-columns:1fr}}

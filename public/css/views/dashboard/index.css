@@ -1,0 +1,356 @@
+/*
+  SUMBER: app/views/dashboard/index.html
+  Isi: CSS dari <style> di view tersebut (salinan, view asli tidak diubah)
+*/
+
+/* ---- blok <style> 1 dari 1 (baris 1 di view) ---- */
+/* =========================================================
+   EXECUTIVE DASHBOARD — CLEAN SLATE DESIGN (SILOPTI BBSPJIS)
+   ========================================================= */
+:root {
+    --opti-sel: #dc2626;
+    --opti-ling: #0d9488;
+    --opti-danger: #dc2626;
+}
+.dash-wrap {
+    color: #0f172a;
+    container-type: inline-size;
+    container-name: dash;
+}
+/* Responsive KPI Grid berbasis lebar area konten (adaptif terhadap sidebar & resolusi layar) */
+.dash-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    gap: 0.75rem;
+}
+.dash-skp-grid {
+    display: grid;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    gap: 0.75rem;
+}
+@container dash (min-width: 480px) {
+    .dash-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .dash-skp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container dash (min-width: 760px) {
+    .dash-kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container dash (min-width: 920px) {
+    .dash-skp-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@container dash (max-width: 1179px) {
+    .dash-kpi-card {
+        padding: 1.15rem 1.3rem;
+    }
+    .dash-kpi-card .dash-kpi-label {
+        font-size: 0.85rem;
+    }
+    .dash-kpi-card .dash-kpi-label i {
+        font-size: 0.95rem !important;
+    }
+    .dash-kpi-card .dash-kpi-num {
+        font-size: 2.25rem;
+    }
+    .dash-kpi-card .dash-kpi-footer {
+        font-size: 0.82rem;
+        margin-top: 14px;
+        padding-top: 10px;
+    }
+    .dash-kpi-card .kpi-solid-pill {
+        font-size: 0.76rem;
+        padding: 0.16rem 0.55rem;
+    }
+}
+@container dash (min-width: 1180px) {
+    .dash-kpi-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+.dash-kpi-card {
+    padding: 1rem 1.05rem;
+    min-width: 0;
+    overflow: hidden;
+}
+/* Solid colorful card tones (card berwarna cerah modern, teks putih bersih) */
+.kpi-solid {
+    border: none !important;
+    color: #ffffff !important;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.10);
+}
+.kpi-solid:hover {
+    box-shadow: 0 8px 22px rgba(15, 23, 42, 0.16);
+    transform: translateY(-2px);
+}
+.kpi-solid .dash-kpi-label,
+.kpi-solid .dash-kpi-num,
+.kpi-solid i,
+.kpi-solid strong {
+    color: #ffffff !important;
+}
+.kpi-solid .dash-kpi-label {
+    opacity: 0.92;
+}
+.kpi-solid .dash-kpi-footer,
+.kpi-solid .dash-skp-footer {
+    border-top: 1px solid rgba(255, 255, 255, 0.22);
+    color: rgba(255, 255, 255, 0.92) !important;
+}
+.kpi-solid .dash-dot {
+    box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.92);
+}
+.kpi-solid-pill {
+    background: rgba(255, 255, 255, 0.2);
+    color: #ffffff !important;
+    padding: 0.12rem 0.45rem;
+    border-radius: 9999px;
+    font-size: 0.68rem;
+    font-weight: 700;
+}
+.kpi-tone-slate   { background: linear-gradient(135deg, #1e3a5f 0%, #0f172a 100%) !important; }
+.kpi-tone-emerald { background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important; }
+.kpi-tone-blue    { background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%) !important; }
+.kpi-tone-red     { background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%) !important; }
+.kpi-tone-amber   { background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%) !important; }
+.kpi-tone-violet  { background: linear-gradient(135deg, #ec4899 0%, #be185d 100%) !important; }
+.kpi-tone-sky     { background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%) !important; }
+.kpi-tone-teal    { background: linear-gradient(135deg, #14b8a6 0%, #0d9488 100%) !important; }
+.dash-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+}
+.dash-card:hover {
+    border-color: #cbd5e1;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.05);
+}
+.dash-card-clickable {
+    cursor: pointer;
+}
+.dash-card-clickable:hover {
+    transform: translateY(-2px);
+    border-color: #cbd5e1;
+}
+.dash-kpi-label {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #64748b;
+    letter-spacing: 0.01em;
+}
+.dash-kpi-num {
+    font-size: 1.9rem;
+    font-weight: 700;
+    color: #0f172a;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+}
+.dash-kpi-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    margin-top: 12px;
+    padding-top: 9px;
+    border-top: 1px solid rgba(15, 23, 42, 0.08);
+    font-size: 0.7rem;
+    color: #475569;
+}
+.dash-dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+.dash-dot-sel  { background: var(--opti-sel); }
+.dash-dot-ling { background: var(--opti-ling); }
+
+.dash-section-title {
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: #0f172a;
+    margin: 0;
+}
+.dash-section-sub {
+    font-size: 0.74rem;
+    color: #64748b;
+    margin-top: 2px;
+}
+
+/* Header Controls */
+.dash-year-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    padding: 5px 12px;
+    font-size: 0.8rem;
+}
+.dash-year-pill select {
+    border: none;
+    background: transparent;
+    font-weight: 700;
+    color: #0f172a;
+    outline: none;
+    cursor: pointer;
+}
+.dash-clock-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 6px 12px;
+    font-size: 0.78rem;
+    color: #475569;
+}
+.dash-clock-time {
+    font-weight: 700;
+    color: #0f172a;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Revenue Bar */
+.rev-bar-track {
+    height: 8px;
+    border-radius: 9999px;
+    background: #f1f5f9;
+    overflow: hidden;
+    display: flex;
+}
+.rev-bar-sel  { background: var(--opti-sel); height: 100%; transition: width 0.4s ease; }
+.rev-bar-ling { background: var(--opti-ling); height: 100%; transition: width 0.4s ease; }
+
+/* Table */
+.dash-table thead th {
+    font-size: 0.69rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.045em;
+    color: #475569;
+    background: #f1f5f9;
+    border-top: none;
+    border-bottom: 1.5px solid #e2e8f0;
+    padding: 0.72rem 0.9rem;
+    white-space: nowrap;
+    vertical-align: middle;
+}
+.dash-table tbody td {
+    padding: 0.78rem 0.9rem;
+    border-bottom: 1px solid #f1f5f9;
+    color: #1e293b;
+    font-size: 0.82rem;
+    vertical-align: middle;
+}
+.dash-table thead th:first-child,
+.dash-table tbody td:first-child { padding-left: 1.1rem; }
+.dash-table thead th:last-child,
+.dash-table tbody td:last-child  { padding-right: 1.1rem; }
+.dash-table tbody tr:last-child td { border-bottom: none; }
+.dash-table tbody tr:hover > td { background-color: #f8fafc; }
+.row-dash-terlambat > td { background-color: #fef2f2 !important; }
+.row-dash-terlambat:hover > td { background-color: #fee2e2 !important; }
+.row-dash-terlambat > td:first-child { box-shadow: inset 3.5px 0 0 #dc2626; }
+.row-dash-selesai > td { background-color: #f0fdf4 !important; }
+.row-dash-selesai:hover > td { background-color: #dcfce7 !important; }
+.row-dash-selesai > td:first-child { box-shadow: inset 3.5px 0 0 #16a34a; }
+.dash-filter-control,
+.dash-filter-group .input-group-text,
+.dash-filter-group .form-control {
+    height: 36px !important;
+    min-height: 36px !important;
+    font-size: 0.8rem !important;
+    border-color: #e2e8f0 !important;
+    box-shadow: none !important;
+}
+.dash-filter-group .input-group-text {
+    border-radius: 8px 0 0 8px !important;
+    padding: 0 0.65rem;
+}
+.dash-filter-group .form-control {
+    border-radius: 0 8px 8px 0 !important;
+}
+.dash-filter-control {
+    border-radius: 8px !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+}
+.dash-modal-tab-btn {
+    background: #ffffff !important;
+    color: #334155 !important;
+    border: 1px solid #cbd5e1 !important;
+    font-weight: 500;
+    gap: 0 !important;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.dash-modal-tab-btn:hover {
+    background: #f1f5f9 !important;
+    color: #0f172a !important;
+    border-color: #94a3b8 !important;
+}
+.dash-modal-tab-btn.active,
+.dash-modal-tab-btn.active:hover {
+    background: #1e293b !important;
+    color: #ffffff !important;
+    border-color: #1e293b !important;
+}
+/* Compact modal table agar semua kolom muat rapi tanpa terpotong */
+.dash-modal-table thead th {
+    padding: 0.68rem 0.7rem;
+    font-size: 0.67rem;
+}
+.dash-modal-table tbody td {
+    padding: 0.68rem 0.7rem;
+    font-size: 0.78rem;
+}
+.dash-modal-table thead th:first-child,
+.dash-modal-table tbody td:first-child { padding-left: 1rem; }
+.dash-modal-table thead th:last-child,
+.dash-modal-table tbody td:last-child  { padding-right: 1rem; }
+.dash-pay-summary-tile {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 0.65rem 0.9rem;
+}
+
+/* Output Dokumen SKP Mini-Cards */
+.dash-skp-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 1rem 1.2rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.dash-skp-card:hover {
+    border-color: #cbd5e1;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.05);
+}
+.dash-skp-footer {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    margin-top: 12px;
+    padding-top: 9px;
+    border-top: 1px solid rgba(15, 23, 42, 0.08);
+    font-size: 0.72rem;
+    color: #475569;
+}
+.dash-realisasi-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 0.25rem 0.65rem;
+    border-radius: 9999px;
+    font-variant-numeric: tabular-nums;
+}

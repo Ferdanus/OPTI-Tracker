@@ -6,26 +6,1071 @@ namespace petunjuk_operasional;
  *
  * Sengaja DIPISAH dari modul PO OPTI (PoKegiatanController dkk): beda folder
  * (app/controllers/petunjuk_operasional/), beda namespace, beda folder view
- * (app/views/petunjuk_operasional/po_uji_profisiensi/), beda URL (/petunjuk-operasional/...).
+ * (app/views/petunjuk_operasional/po_uji_profisiensi/), beda URL (/petunjuk-operasional/uji-profisiensi/...).
+ * Kerangkanya sama dengan PoUjiProfisiensiController (satu order = satu PO).
  *
- * TAHAP 1 (sekarang): hanya halaman "create" (frontend) -- form + editor teks +
- * live preview dokumen. Belum ada simpan ke database; itu tahap berikutnya.
+ * ALUR:
+ *   0. Daftar PO -> "Tambah PO" -> kartu Uji Profisiensi -> modal "Pilih Order Uji Profisiensi" (daftar order di kiri, rincian di kanan)
+ *      -> "Buat PO dari order ini" -> /petunjuk-operasional/uji-profisiensi/create?order=<sil2020.tb_ujiprofisiensi.id_ujiprofisiensi>.
+ *      Daftar order: GET /petunjuk-operasional/uji-profisiensi/order?q=... (JSON). Order yang sudah punya PO tidak ditampilkan lagi.
+ *   1. /petunjuk-operasional/uji-profisiensi/create?order=ID -> form PO; mitra, jumlah sampel, keterangan pengujian dan nilai kontrak
+ *      terisi awal dari order (semuanya masih bisa diubah). Tanpa ?order= / order tidak ditemukan -> dialihkan ke Daftar PO.
+ *
+ * Sumber data & aturan baca skema: lihat model PoUjiProfisiensi (app/models/PoUjiProfisiensi.php).
+ * Akses: Superadmin dan Tim PO Uji Profisiensi (si_opti pic_po_profisiensi -> role tim_kerja_profisiensi).
+ *
+ *   2. Simpan: "Simpan sebagai Draft" -> status 'draft' (belum bernomor); "Kirim" -> status 'terkirim' dan Nomor PO diterbitkan SEKALI
+ *      dari tabel po_nomor_urut (satu deret per tahun bareng PO layanan lain), format "N/PO/BBSPJIS/ROMAWI/TAHUN".
+ *      Data disimpan di po_kegiatan dengan layanan = 'uji_profesiensi', order_id = id_ujiprofisiensi; isi form lengkap ada di kolom isi_form (JSON).
+ *      PO terkirim hanya bisa dilihat (belum ada alur review Ketua Tim Uji Profisiensi).
  *
  * Kompatibel PHP 7.2.
  */
 class PoUjiProfisiensiController extends \Controller {
 
-    /** GET /petunjuk-operasional/uji-profisiensi/create */
+    /** Batas baris daftar order di modal (sisanya dicari lewat kolom cari). */
+    const BATAS_ORDER = 300;
+
+    /** Superadmin dan Tim PO Uji Profisiensi (penyusun PO layanan ini). */
+    protected function izinProfisiensi() {
+        return $this->isSuperadmin() || $this->isTimProfisiensi();
+    }
+
+    protected function json($data, $status = 200) {
+        http_response_code($status);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR);
+    }
+
+    protected function jsonHive($data) {
+        return json_encode($data, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_PARTIAL_OUTPUT_ON_ERROR);
+    }
+
+    /**
+     * GET /petunjuk-operasional/uji-profisiensi/order[?q=kata]
+     * JSON daftar order uji profisiensi (sil2020.tb_ujiprofisiensi) untuk modal pilih order. Order yang sudah punya PO disembunyikan.
+     */
+    public function daftarOrder($f3) {
+        $this->requireAuth();
+        if (!$this->izinProfisiensi()) {
+            return $this->json(['ok' => false, 'message' => 'PO Uji Profisiensi hanya bisa diakses Superadmin dan Tim PO Uji Profisiensi.'], 403);
+        }
+        $kendala = \PoUjiProfisiensi::kendala($this->db);
+        if ($kendala !== '') {
+            return $this->json(['ok' => false, 'message' => $kendala], 500);
+        }
+        if ((string) $f3->get('GET.debug') === '1') {
+            // pemeriksaan skema (Superadmin saja): kolom tabel yang terdeteksi + contoh baris
+            if (!$this->isSuperadmin()) { return $this->json(['ok' => false, 'message' => 'Hanya Superadmin.'], 403); }
+            try { return $this->json(['ok' => true, 'debug' => \PoUjiProfisiensi::diagnosa($this->db)]); }
+            catch (\Throwable $e) { return $this->json(['ok' => false, 'message' => $e->getMessage()], 500); }
+        }
+        $q = trim((string) $f3->get('GET.q'));
+        $q = function_exists('mb_substr') ? mb_substr($q, 0, 100) : substr($q, 0, 100);
+        $kecualiPo = (int) ($f3->get('GET.po') ?? 0);
+        try {
+            // satu order = satu PO: order yang sudah punya PO Uji Profisiensi (selain PO yang sedang diedit) disembunyikan
+            $terpakai = array();
+            foreach ($this->orderTerpakaiArr() as $oid => $inf) {
+                if ((int) $inf['po_id'] !== $kecualiPo) { $terpakai[(int) $oid] = $inf; }
+            }
+            $rows = \PoUjiProfisiensi::daftar($this->db, $q, self::BATAS_ORDER + count($terpakai));
+            $out = array();
+            foreach ($rows as $r) {
+                if (isset($terpakai[(int) $r['id']])) { continue; }
+                $out[] = $r;
+                if (count($out) >= self::BATAS_ORDER) { break; }
+            }
+            return $this->json([
+                'ok'        => true,
+                'data'      => $out,
+                'terpakai'  => (object) $terpakai,
+                'batas'     => self::BATAS_ORDER,
+                'terpotong' => count($out) >= self::BATAS_ORDER,
+                'catatan'   => \PoUjiProfisiensi::catatan(),
+            ]);
+        } catch (\Throwable $e) {
+            error_log('[PO Uji Profisiensi] gagal baca daftar order: ' . $e->getMessage());
+            return $this->json(['ok' => false, 'message' => 'Gagal membaca data order uji profisiensi (sil2020.tb_ujiprofisiensi). Pastikan tabelnya ada dan user MySQL punya akses baca.'], 500);
+        }
+    }
+
+    /** Peta id order -> ['po_id','nomor','status'] untuk order yang sudah masuk PO Uji Profisiensi (array biasa). */
+    protected function orderTerpakaiArr() {
+        $out = array();
+        try {
+            \PoSchema::pastikan($this->db);
+            $this->pastikanTabelOrder();
+            foreach ($this->db->exec(
+                'SELECT x.order_id AS oid, p.id AS pid, p.nomor_po AS nomor, p.status AS st FROM `' . self::TABEL_ORDER_PO . '` x JOIN po_kegiatan p ON p.id = x.po_id WHERE p.layanan = ?',
+                array(1 => \PoUjiProfisiensi::LAYANAN)
+            ) as $r) {
+                $out[(int) $r['oid']] = array('po_id' => (int) $r['pid'], 'nomor' => (string) ($r['nomor'] ?? ''), 'status' => (string) ($r['st'] ?? ''));
+            }
+            foreach ($this->db->exec('SELECT order_id AS oid, id AS pid, nomor_po AS nomor, status AS st FROM po_kegiatan WHERE layanan = ? AND order_id > 0', array(1 => \PoUjiProfisiensi::LAYANAN)) as $r) {
+                if (!isset($out[(int) $r['oid']])) { $out[(int) $r['oid']] = array('po_id' => (int) $r['pid'], 'nomor' => (string) ($r['nomor'] ?? ''), 'status' => (string) ($r['st'] ?? '')); }
+            }
+        } catch (\Throwable $e) { error_log('[PO Uji Profisiensi] gagal baca order yang sudah dipakai: ' . $e->getMessage()); }
+        return $out;
+    }
+
+    /** GET /petunjuk-operasional/uji-profisiensi/create?order=ID  atau  ?order=ID1,ID2,... (beberapa order dalam satu PO; order pertama = order utama) */
     public function create($f3) {
         $this->requireAuth();
+        if (!$this->izinProfisiensi()) {
+            $this->setFlashError('PO Uji Profisiensi hanya bisa diakses Superadmin dan Tim PO Uji Profisiensi.');
+            $f3->reroute('/dashboard');
+            return;
+        }
 
-        // Tahap frontend: semua data diisi manual di halaman. Nanti (tahap backend)
-        // di sini ditambah: data order/mitra, master tim pelaksana, dsb.
+        $ids = array();
+        foreach (explode(',', trim((string) $f3->get('GET.order'))) as $t) {
+            $t = trim($t);
+            if ($t !== '' && ctype_digit($t) && (int) $t > 0 && !in_array((int) $t, $ids, true)) { $ids[] = (int) $t; }
+        }
+        if (!$ids) {
+            // PO Uji Profisiensi selalu dibuat dari order: ke Daftar PO dan buka modal pilih order
+            $f3->reroute('/petunjuk-operasional?layanan=uji_profesiensi&buat=1');
+            return;
+        }
+        if (count($ids) > 30) { $ids = array_slice($ids, 0, 30); }
+
+        $orders = array();
+        foreach ($ids as $idOrder) {
+            $order = null;
+            try {
+                $order = \PoUjiProfisiensi::satu($this->db, $idOrder);
+            } catch (\Throwable $e) {
+                error_log('[PO Uji Profisiensi] gagal baca order: ' . $e->getMessage());
+            }
+            if ($order === null) {
+                $this->setFlashError('Order uji profisiensi tidak ditemukan atau sudah tidak tersedia. Pilih ulang order.');
+                $f3->reroute('/petunjuk-operasional?layanan=uji_profesiensi&buat=1');
+                return;
+            }
+            $orders[] = $order;
+        }
+
+        // satu order hanya boleh ada di satu PO: order yang sudah punya PO langsung dibuka di halaman edit PO-nya
+        $this->kendalaSkema();
+        foreach ($orders as $k => $o) {
+            try {
+                $ada = $this->cariPoOrder((int) $o['id']);
+                if ($ada) {
+                    if (count($orders) === 1) {
+                        $f3->reroute('/petunjuk-operasional/uji-profisiensi/' . (int) $ada['id'] . '/edit');
+                        return;
+                    }
+                    $this->setFlashError('Order ' . ($o['nomor'] !== '' ? $o['nomor'] : '#' . $o['id']) . ' sudah dipakai PO lain. Pilih order yang belum punya PO, atau buka PO-nya dari Daftar PO.');
+                    $f3->reroute('/petunjuk-operasional?layanan=uji_profesiensi&buat=1');
+                    return;
+                }
+            } catch (\Throwable $e) {
+                error_log('[PO Uji Profisiensi] gagal cek PO yang sudah ada: ' . $e->getMessage());
+            }
+        }
+
+        foreach ($orders as $k => $o) { $this->bersihkanKlaimYatim((int) $o['id']); $orders[$k]['klaim'] = $this->klaimUntukView((int) $o['id']); }
+        $order = $orders[0];
+        $f3->set('order_json', $this->jsonHive($order));
+        $f3->set('orders_json', $this->jsonHive($orders));
+        $f3->set('klaim_json', $this->jsonHive($order['klaim']));
+        $this->setVarMaster($f3);
+        $f3->set('po_json', 'null');
+        $f3->set('mode_lihat', 'false');
         $f3->set('tanggal_default', date('Y-m-d'));
+        $f3->set('csrf_po', (string) ($f3->get('csrf_token') ?? ''));
 
         $this->render(
             'petunjuk_operasional/po_uji_profisiensi/create.html',
             'Buat PO Uji Profisiensi',
+            'po_uji_profisiensi'
+        );
+    }
+
+    /* ================================================================
+     * SIMPAN KE DATABASE (po_kegiatan, layanan = 'uji_profesiensi')
+     * ================================================================ */
+
+    protected static $kolomProf = array(
+        'isi_form'    => 'LONGTEXT NULL',
+        'order_nomor' => 'VARCHAR(150) NULL',
+    );
+    protected static $kolomProfSiap = false;
+
+    /** Kolom khusus Uji Profisiensi di po_kegiatan (dibuat sekali bila belum ada; tidak menyentuh PO layanan lain). */
+    protected function pastikanKolomProf() {
+        if (self::$kolomProfSiap) { return ''; }
+        self::$kolomProfSiap = true;
+        try {
+            $ada = array();
+            foreach ($this->db->exec('SHOW COLUMNS FROM po_kegiatan') as $c) { $ada[] = $c['Field']; }
+            $kurang = array();
+            foreach (self::$kolomProf as $nama => $def) {
+                if (in_array($nama, $ada, true)) { continue; }
+                try { $this->db->exec('ALTER TABLE po_kegiatan ADD COLUMN `' . $nama . '` ' . $def); }
+                catch (\Throwable $e) { error_log('[PO Uji Profisiensi] ' . $e->getMessage()); $kurang[] = 'ADD COLUMN `' . $nama . '` ' . $def; }
+            }
+            if ($kurang) {
+                return 'Kolom po_kegiatan untuk PO Uji Profisiensi belum berhasil dibuat otomatis. Cek hak ALTER TABLE user MySQL, atau jalankan manual: ALTER TABLE po_kegiatan ' . implode(', ', $kurang) . ';';
+            }
+        } catch (\Throwable $e) {
+            error_log('[PO Uji Profisiensi] ' . $e->getMessage());
+            return 'Gagal memeriksa kolom po_kegiatan.';
+        }
+        return '';
+    }
+
+    /** Pastikan skema po_kegiatan siap; return pesan kendala ('' = aman). */
+    protected function kendalaSkema() {
+        \PoSchema::pastikan($this->db);
+        \PoSchema::pastikanTanggalDikirim($this->db);
+        $k = \PoSchema::kendalaSertifikasi();
+        if ($k !== '') { return $k; }
+        $k = $this->pastikanKolomProf();
+        if ($k !== '') { return $k; }
+        return $this->pastikanTabelOrder();
+    }
+
+    protected static $tabelOrderSiap = false;
+    const TABEL_ORDER_PO = 'po_uji_profisiensi_order';
+
+    /**
+     * Satu PO Uji Profisiensi bisa memuat beberapa order (tiap order punya surat penawaran sendiri di bagian Dasar).
+     * Tabel penghubung PO <-> order; order_id UNIQUE = satu order hanya boleh ada di satu PO. po_kegiatan.order_id tetap berisi order pertama.
+     */
+    protected function pastikanTabelOrder() {
+        if (self::$tabelOrderSiap) { return ''; }
+        try {
+            $this->db->exec('CREATE TABLE IF NOT EXISTS `' . self::TABEL_ORDER_PO . '` (
+                `id` INT(11) NOT NULL AUTO_INCREMENT,
+                `po_id` INT(11) NOT NULL,
+                `order_id` INT(11) NOT NULL,
+                `order_nomor` VARCHAR(150) NULL,
+                `urut` INT(11) NOT NULL DEFAULT 0,
+                PRIMARY KEY (`id`),
+                UNIQUE KEY `uq_order` (`order_id`),
+                KEY `k_po` (`po_id`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+            self::$tabelOrderSiap = true;
+        } catch (\Throwable $e) {
+            error_log('[PO Uji Profisiensi] ' . $e->getMessage());
+            return 'Tabel penghubung PO-order (' . self::TABEL_ORDER_PO . ') belum berhasil dibuat otomatis. Cek hak CREATE TABLE user MySQL.';
+        }
+        return '';
+    }
+
+    /** PO Uji Profisiensi yang memuat order ini (sebagai order pertama atau order tambahan), atau null. */
+    protected function cariPoOrder($orderId) {
+        $this->pastikanTabelOrder();
+        $r = $this->db->exec(
+            'SELECT * FROM po_kegiatan WHERE layanan = ? AND (order_id = ? OR id IN (SELECT po_id FROM `' . self::TABEL_ORDER_PO . '` WHERE order_id = ?)) ORDER BY id DESC LIMIT 1',
+            array(1 => \PoUjiProfisiensi::LAYANAN, 2 => (int) $orderId, 3 => (int) $orderId)
+        );
+        return empty($r) ? null : $r[0];
+    }
+
+    /** Daftar id order sebuah PO sesuai urutan (cadangan: order_id di po_kegiatan untuk PO yang belum punya baris penghubung). */
+    protected function idOrderPo($po) {
+        $ids = array();
+        try {
+            foreach ($this->db->exec('SELECT order_id FROM `' . self::TABEL_ORDER_PO . '` WHERE po_id = ? ORDER BY urut ASC, id ASC', array(1 => (int) $po['id'])) as $r) { $ids[] = (int) $r['order_id']; }
+        } catch (\Throwable $e) { error_log('[PO Uji Profisiensi] idOrderPo: ' . $e->getMessage()); }
+        if (!$ids && (int) ($po['order_id'] ?? 0) > 0) { $ids[] = (int) $po['order_id']; }
+        return $ids;
+    }
+
+    /** Order-order sebuah PO (data order + klaim surat), untuk form. Order yang sudah tidak terbaca tetap muncul dari data tersimpan. */
+    protected function orderPoUntukView($po) {
+        $out = array();
+        foreach ($this->idOrderPo($po) as $id) {
+            $o = null;
+            try { $o = \PoUjiProfisiensi::satu($this->db, $id); } catch (\Throwable $e) { error_log('[PO Uji Profisiensi] baca order PO: ' . $e->getMessage()); }
+            if ($o === null) {
+                $o = array('id' => $id, 'nomor' => '', 'mitra' => '', 'alamat' => '', 'uraian' => '', 'pengujian' => '', 'keterangan' => '', 'jml_sampel' => 0,
+                           'tgl_order' => '', 'tgl_mulai' => '', 'tgl_selesai' => '', 'tgl_bayar' => '', 'total_bayar' => 0, 'terbayar' => 0, 'sisa' => 0);
+                if ($id === (int) ($po['order_id'] ?? 0)) { $o['nomor'] = (string) ($po['order_nomor'] ?? ''); $o['mitra'] = (string) ($po['nama_perusahaan'] ?? ''); }
+            }
+            $o['klaim'] = $this->klaimUntukView($id);
+            $out[] = $o;
+        }
+        return $out;
+    }
+
+    /**
+     * Order yang dikirim form (JSON array id di POST order_ids; cadangan order_id tunggal). Tiap order harus ada
+     * dan tidak boleh sudah masuk PO lain. Return [pesanError|null, array order, (PO yang sudah memuat order)].
+     */
+    protected function ordersDariInput($f3, $poId = 0) {
+        $ids = array();
+        $raw = (string) ($f3->get('POST.order_ids') ?? '');
+        if ($raw !== '') {
+            $j = json_decode($raw, true);
+            if (is_array($j)) { foreach ($j as $v) { $v = (int) $v; if ($v > 0 && !in_array($v, $ids, true)) { $ids[] = $v; } } }
+        }
+        if (!$ids) { $one = (int) ($f3->get('POST.order_id') ?? 0); if ($one > 0) { $ids[] = $one; } }
+        if (!$ids) { return array('PO harus dibuat dari order. Pilih order dulu lewat Petunjuk Operasional > Uji Profisiensi.', array()); }
+        if (count($ids) > 30) { return array('Terlalu banyak order dalam satu PO (maksimal 30).', array()); }
+        $out = array();
+        foreach ($ids as $id) {
+            try { $o = \PoUjiProfisiensi::satu($this->db, $id); }
+            catch (\Throwable $e) { error_log('[PO Uji Profisiensi] gagal validasi order saat simpan: ' . $e->getMessage()); $o = null; }
+            if ($o === null) { return array('Order uji profisiensi #' . $id . ' tidak ditemukan atau sudah tidak tersedia.', array()); }
+            try { $ada = $this->cariPoOrder($id); } catch (\Throwable $e) { $ada = null; }
+            if ($ada && (int) $ada['id'] !== (int) $poId) {
+                return array('Order ' . ($o['nomor'] !== '' ? $o['nomor'] : '#' . $id) . ' sudah dipakai PO lain.', array(), $ada);
+            }
+            $out[] = $o;
+        }
+        return array(null, $out);
+    }
+
+    /** Simpan ulang baris penghubung PO-order (dalam transaksi pemanggil). */
+    protected function simpanOrderPo($poId, array $orders) {
+        $this->db->exec('DELETE FROM `' . self::TABEL_ORDER_PO . '` WHERE po_id = ?', array(1 => (int) $poId));
+        $u = 0;
+        foreach ($orders as $o) {
+            $this->db->exec(
+                'INSERT INTO `' . self::TABEL_ORDER_PO . '` (po_id, order_id, order_nomor, urut) VALUES (?, ?, ?, ?)',
+                array(1 => (int) $poId, 2 => (int) $o['id'], 3 => self::teksOrNull(isset($o['nomor']) ? $o['nomor'] : '', 150), 4 => $u++)
+            );
+        }
+    }
+
+    protected static function nomorGabung(array $orders) {
+        $n = array();
+        foreach ($orders as $o) { $t = trim((string) ($o['nomor'] ?? '')); if ($t !== '') { $n[] = $t; } }
+        return implode(', ', $n);
+    }
+
+    /** Lepas klaim surat penawaran sebuah order (idempotent). */
+    protected function lepasKlaimOrder($orderId) {
+        try {
+            $this->pastikanKolomKlaim();
+            $this->db->exec(
+                "UPDATE sil2020.tb_surat_keluar SET dipilih_profisiensi = 'N', tgl_klaim_profisiensi = NULL, id_user_klaim_profisiensi = NULL, id_order_klaim_profisiensi = NULL
+                 WHERE id_order_klaim_profisiensi = ? AND dipilih_profisiensi = 'Y'",
+                array(1 => (int) $orderId)
+            );
+        } catch (\Throwable $e) { error_log('[PO Uji Profisiensi] lepasKlaimOrder: ' . $e->getMessage()); }
+    }
+
+    /**
+     * Klaim surat sebuah order yang BELUM punya PO tersimpan = sisa percobaan sebelumnya (form PO ditutup tanpa disimpan).
+     * Dilepas supaya PO baru selalu mulai tanpa surat yang sudah terklaim. Order yang sudah punya PO tidak disentuh.
+     */
+    protected function bersihkanKlaimYatim($orderId) {
+        try {
+            if (!$this->cariPoOrder((int) $orderId)) { $this->lepasKlaimOrder((int) $orderId); }
+        } catch (\Throwable $e) { error_log('[PO Uji Profisiensi] bersihkanKlaimYatim: ' . $e->getMessage()); }
+    }
+
+    protected function ambilPo($id) {
+        $r = $this->db->exec(
+            'SELECT * FROM po_kegiatan WHERE id = ? AND layanan = ? LIMIT 1',
+            array(1 => (int) $id, 2 => \PoUjiProfisiensi::LAYANAN)
+        );
+        return empty($r) ? null : $r[0];
+    }
+
+    protected function urlIndex($tab = 'draft') {
+        $base = \Base::instance()->get('BASE');
+        if ($this->isSuperadmin()) { return $base . '/po-kegiatan?tab=' . $tab; }
+        return $base . '/petunjuk-operasional?layanan=uji_profesiensi&tab=' . $tab;
+    }
+
+    protected function urlEdit($poId) {
+        return \Base::instance()->get('BASE') . '/petunjuk-operasional/uji-profisiensi/' . (int) $poId . '/edit';
+    }
+
+    protected function statusDariAksi($f3) {
+        return ((string) $f3->get('POST.aksi')) === 'kirim' ? 'terkirim' : 'draft';
+    }
+
+    protected function tglDikirimTeks($po) {
+        if (trim((string) ($po['nomor_po'] ?? '')) === '') { return ''; }
+        $t = (string) ($po['tanggal_dikirim'] ?? '');
+        if ($t === '' || strpos($t, '0000') === 0 || !strtotime($t)) { $t = (string) ($po['tanggal_po'] ?? ''); }
+        return ($t !== '' && strpos($t, '0000') !== 0 && strtotime($t)) ? date('d/m/Y', strtotime($t)) : '';
+    }
+
+    /** Daftar kekurangan isian (diisi bila aksi=kirim dan ada yang belum lengkap). */
+    protected $errKirim = array();
+
+    protected static function adaIsi($v) {
+        return !is_array($v) && trim((string) $v) !== '';
+    }
+
+    protected static function teksRte($html) {
+        $t = preg_replace('/<[^>]*>/', ' ', (string) $html);
+        $t = html_entity_decode($t, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $t = str_replace("\xC2\xA0", ' ', $t);
+        return trim((string) preg_replace('/\s+/u', ' ', $t));
+    }
+
+    /**
+     * Aturan Kirim (dicerminkan validasiKirim() di form): judul, mitra, surat penawaran, dasar/tujuan/ruang lingkup,
+     * sampel, nama tim, dan penandatangan wajib; ALAMAT boleh kosong. Draft tidak diperiksa.
+     * @return string[]
+     */
+    protected function kekuranganKirim(array $d) {
+        $m = array();
+        $isi = function ($v) { return PoUjiProfisiensiController::adaIsi($v); };
+        if (!$isi($d['judul'] ?? '')) { $m[] = 'Judul Kegiatan belum diisi'; }
+        if (!$isi($d['perusahaan'] ?? '')) { $m[] = 'Nama perusahaan / mitra belum diisi'; }
+        if (!empty($d['orders']) && is_array($d['orders'])) {
+            foreach ($d['orders'] as $i => $o) {
+                $nm = trim((string) (is_array($o) && isset($o['mitra']) ? $o['mitra'] : '')); $lb = $nm !== '' ? $nm : ('order ke-' . ($i + 1));
+                $no = is_array($o) && isset($o['noPenawaran']) ? (string) $o['noPenawaran'] : '';
+                if (!$isi($no) || preg_match('/\.{2,}/', $no)) { $m[] = 'Nomor surat penawaran ' . $lb . ' belum diisi'; }
+                if (!$isi(is_array($o) && isset($o['tglPenawaran']) ? $o['tglPenawaran'] : '')) { $m[] = 'Tanggal surat penawaran ' . $lb . ' belum diisi'; }
+            }
+        } else {
+            if (!$isi($d['noPenawaran'] ?? '') || preg_match('/\.{2,}/', (string) $d['noPenawaran'])) { $m[] = 'Nomor surat penawaran belum diisi'; }
+            if (!$isi($d['tglPenawaran'] ?? '')) { $m[] = 'Tanggal surat penawaran belum diisi'; }
+        }
+        if (self::teksRte($d['dasar'] ?? '') === '') { $m[] = 'Dasar belum diisi'; }
+        if (self::teksRte($d['tujuan'] ?? '') === '') { $m[] = 'Tujuan belum diisi'; }
+        if (self::teksRte($d['ruang'] ?? '') === '') { $m[] = 'Ruang lingkup belum diisi'; }
+        $alat = (isset($d['alat']) && is_array($d['alat'])) ? array_values($d['alat']) : array();
+        if (!$alat) { $m[] = 'Daftar sampel belum diisi'; }
+        foreach ($alat as $a) {
+            if (!is_array($a) || !$isi($a['nama'] ?? '')) { $m[] = 'Daftar sampel: ada nama sampel yang belum diisi'; break; }
+        }
+        $tim = (isset($d['tim']) && is_array($d['tim'])) ? array_values($d['tim']) : array();
+        if (!$tim) { $m[] = 'Tim pelaksana belum diisi'; }
+        foreach ($tim as $t) {
+            if (!is_array($t) || !$isi($t['nama'] ?? '')) { $m[] = 'Tim pelaksana: ada nama anggota yang belum diisi'; break; }
+        }
+        foreach (\PoTtd::kekurangan(\PoTtd::bersihkan(isset($d['ttd']) ? $d['ttd'] : array())) as $pesan) {
+            $m[] = $pesan;
+        }
+        return $m;
+    }
+
+    protected function tolakInput($err) {
+        $out = array('ok' => false, 'message' => $err);
+        if ($this->errKirim) { $out['errors'] = $this->errKirim; }
+        return $this->json($out, 422);
+    }
+
+    protected static function teksOrNull($v, $maks = 0) {
+        if (is_array($v) || $v === null) { return null; }
+        $t = trim((string) $v);
+        if ($t === '') { return null; }
+        if ($maks > 0) { $t = function_exists('mb_substr') ? mb_substr($t, 0, $maks) : substr($t, 0, $maks); }
+        return $t;
+    }
+
+    protected static function tglOrNull($v) {
+        $t = trim((string) $v);
+        $dt = \DateTime::createFromFormat('Y-m-d', $t);
+        return ($dt && $dt->format('Y-m-d') === $t) ? $t : null;
+    }
+
+    protected static function jsonKol($v) {
+        return json_encode($v, JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR);
+    }
+
+    /**
+     * Validasi & rapikan input. Form mengirim seluruh isian sebagai satu JSON di 'isi_form'; di sini disimpan utuh
+     * (kolom isi_form) dan dipecah ke kolom-kolom po_kegiatan. Return [pesanError|null, data].
+     */
+    protected function bacaInput($f3, $tglTetap = null) {
+        $post = $f3->get('POST');
+        $raw = (string) ($post['isi_form'] ?? '');
+        if ($raw === '' || strlen($raw) > 3000000) { return array('Data PO kosong atau terlalu besar.', null); }
+        $d = json_decode($raw, true);
+        if (!is_array($d)) { return array('Data PO tidak valid.', null); }
+        // RAB dari file Excel (sistem sama dengan PO OPTI): rujukan berkas dibersihkan; tidak valid / berkas tidak ada -> dibuang
+        if (isset($d['rab']) && is_array($d['rab']) && array_key_exists('sumber', $d['rab'])) {
+            $sx = class_exists('RabExcelLayanan') ? \RabExcelLayanan::bersihkan($d['rab']['sumber']) : null;
+            if ($sx) { $d['rab']['sumber'] = $sx; } else { unset($d['rab']['sumber']); }
+        }
+
+        $this->errKirim = array();
+        $judul = trim((string) ($post['judul_kegiatan'] ?? ''));
+        $d['judul'] = $judul;
+        if (((string) ($post['aksi'] ?? '')) === 'kirim') {
+            $kurang = $this->kekuranganKirim($d);
+            if ($kurang) {
+                $this->errKirim = $kurang;
+                return array('Data PO belum lengkap, semua isian wajib diisi kecuali alamat.', null);
+            }
+        }
+        if ($judul === '') { return array('Judul Kegiatan wajib diisi.', null); }
+        $judul = function_exists('mb_substr') ? mb_substr($judul, 0, 255) : substr($judul, 0, 255);
+
+        // Tanggal PO = hari PO pertama kali disimpan (WIB), lalu TETAP; bulan/tahun Nomor PO = hari PO dikirim
+        $tgl = ($tglTetap !== null && $tglTetap !== '') ? (string) $tglTetap : \PoSchema::hariIniWib();
+        $d['tanggal'] = substr($tgl, 0, 7);
+        $d['urut'] = '';
+
+        $alamat = self::teksRte(isset($d['alamat']) ? $d['alamat'] : '') === '' ? null : trim((string) $d['alamat']);
+        // beberapa order: no_penawaran = gabungan nomor tiap order, tanggal_penawaran = tanggal order pertama
+        $noGab = isset($d['noPenawaran']) ? (string) $d['noPenawaran'] : ''; $tglPertama = isset($d['tglPenawaran']) ? (string) $d['tglPenawaran'] : '';
+        if (!empty($d['orders']) && is_array($d['orders'])) {
+            $nn = array();
+            foreach ($d['orders'] as $i => $o) {
+                if (!is_array($o)) { continue; }
+                $t = trim((string) ($o['noPenawaran'] ?? '')); if ($t !== '') { $nn[] = $t; }
+                if ($i === 0) { $tglPertama = (string) ($o['tglPenawaran'] ?? ''); }
+            }
+            $noGab = implode('; ', $nn);
+        }
+        $kolom = array(
+            'isi_form'          => self::jsonKol($d),
+            'nama_perusahaan'   => self::teksOrNull($d['perusahaan'] ?? '', 255),
+            'no_penawaran'      => self::teksOrNull($noGab, 150),
+            'tanggal_penawaran' => self::tglOrNull($tglPertama),
+            'dasar'             => self::teksOrNull($d['dasar'] ?? ''),
+            'tujuan'            => self::teksOrNull($d['tujuan'] ?? ''),
+            'ruang_lingkup'     => self::jsonKol(array('teks' => isset($d['ruang']) ? $d['ruang'] : '', 'alat' => isset($d['alat']) ? $d['alat'] : array())),
+            'tim_pelaksana'     => self::jsonKol(isset($d['tim']) ? $d['tim'] : array()),
+            'rab'               => self::jsonKol(isset($d['rab']) ? $d['rab'] : array()),
+            'jadwal'            => self::jsonKol(isset($d['jadwal']) ? $d['jadwal'] : array()),
+            'ttd_json'          => self::jsonKol(\PoTtd::bersihkan(isset($d['ttd']) ? $d['ttd'] : array())),
+        );
+        return array(null, array('tanggal_po' => $tgl, 'judul' => $judul, 'alamat' => $alamat, 'kolom' => $kolom));
+    }
+
+    /**
+     * POST /petunjuk-operasional/uji-profisiensi/simpan  (AJAX, balasan JSON)
+     * Nomor PO diterbitkan hanya saat Kirim, bersama pembuatan baris po_kegiatan dalam satu transaksi.
+     */
+    public function simpan($f3) {
+        $this->requireAuth();
+        if (!$this->izinProfisiensi()) {
+            return $this->json(array('ok' => false, 'message' => 'PO Uji Profisiensi hanya bisa diakses Superadmin dan Tim PO Uji Profisiensi.'), 403);
+        }
+        $kendala = $this->kendalaSkema();
+        if ($kendala !== '') { return $this->json(array('ok' => false, 'message' => $kendala), 500); }
+
+        $hasilO = $this->ordersDariInput($f3, 0);
+        $errO = $hasilO[0]; $orders = $hasilO[1];
+        if ($errO !== null) {
+            if (!empty($hasilO[2])) { return $this->json(array('ok' => false, 'message' => 'Order ini sudah punya PO.', 'redirect' => $this->urlEdit($hasilO[2]['id'])), 409); }
+            return $this->json(array('ok' => false, 'message' => $errO), 422);
+        }
+        $orderId = (int) $orders[0]['id'];
+
+        list($err, $in) = $this->bacaInput($f3);
+        if ($err !== null) { return $this->tolakInput($err); }
+        $status = $this->statusDariAksi($f3);
+
+        try {
+            $ada = $this->cariPoOrder($orderId);
+            if ($ada) {
+                return $this->json(array('ok' => false, 'message' => 'Order ini sudah punya PO.', 'redirect' => $this->urlEdit($ada['id'])), 409);
+            }
+            \PoSchema::pastikanTabelNomor($this->db); // DDL harus di luar transaksi
+            $this->db->begin();
+            try {
+                $nomor = ($status === 'terkirim')
+                    ? \PoSchema::nomorBaru($this->db, \PoSchema::hariIniWib(), false)
+                    : array('id' => null, 'detail_nomor' => null);
+                $now = date('Y-m-d H:i:s');
+                $poId = \PoSchema::sisipPo($this->db, array_merge($in['kolom'], array(
+                    'order_id'           => $orderId,
+                    'order_nomor'        => self::teksOrNull(self::nomorGabung($orders), 150),
+                    'layanan'            => \PoUjiProfisiensi::LAYANAN,
+                    'jenis'              => '',
+                    'nomor_po'           => $nomor['detail_nomor'],
+                    'id_nomor_urut'      => $nomor['id'],
+                    'tanggal_po'         => $in['tanggal_po'],
+                    'tanggal_dikirim'    => ($status === 'terkirim') ? \PoSchema::sekarangWib() : null,
+                    'judul_kegiatan'     => $in['judul'],
+                    'alamat'             => $in['alamat'],
+                    'status'             => $status,
+                    'created_by'         => (int) $this->getUserId(),
+                    'created_at'         => $now,
+                    'updated_at'         => $now,
+                )));
+                if ($poId <= 0) { throw new \Exception('PO gagal dibuat.'); }
+                $this->simpanOrderPo($poId, $orders);
+                $this->db->commit();
+            } catch (\Throwable $e) {
+                try { $this->db->rollback(); } catch (\Throwable $eRb) {}
+                throw $e;
+            }
+        } catch (\Throwable $e) {
+            error_log('[PO Uji Profisiensi] gagal menyimpan PO: ' . $e->getMessage());
+            return $this->json(array('ok' => false, 'message' => 'Gagal menyimpan PO: ' . $e->getMessage()), 500);
+        }
+
+        $kirim = ($status === 'terkirim');
+        return $this->json(array(
+            'ok'             => true,
+            'message'        => $kirim ? 'PO berhasil dibuat dan dikirim.' : 'PO berhasil disimpan sebagai draft.',
+            'id'             => $poId,
+            'nomor'          => (string) $nomor['detail_nomor'],
+            'nomor_baru'     => $nomor['detail_nomor'] !== null,
+            'tanggal_po'     => $in['tanggal_po'],
+            'dikirim'        => $nomor['detail_nomor'] !== null ? date('d/m/Y') : '',
+            'dibuat'         => date('d/m/Y'),
+            'status'         => $status,
+            'redirect'       => $this->urlEdit($poId),
+            'redirect_index' => $this->urlIndex($kirim ? 'terkirim' : 'draft'),
+        ));
+    }
+
+    /**
+     * POST /petunjuk-operasional/uji-profisiensi/@id/update  (AJAX, balasan JSON)
+     * Nomor PO yang sudah terbit TIDAK berubah; draft yang dikirim pertama kali mendapat nomor sekarang.
+     */
+    public function update($f3, $params) {
+        $this->requireAuth();
+        if (!$this->izinProfisiensi()) {
+            return $this->json(array('ok' => false, 'message' => 'PO Uji Profisiensi hanya bisa diakses Superadmin dan Tim PO Uji Profisiensi.'), 403);
+        }
+        $kendala = $this->kendalaSkema();
+        if ($kendala !== '') { return $this->json(array('ok' => false, 'message' => $kendala), 500); }
+
+        try { $po = $this->ambilPo((int) $params['id']); } catch (\Throwable $e) { $po = null; }
+        if (!$po) { return $this->json(array('ok' => false, 'message' => 'PO Uji Profisiensi tidak ditemukan.'), 404); }
+        $statusLama = (string) ($po['status'] ?? 'draft');
+        if (!in_array($statusLama, array('', 'draft'), true)) {
+            return $this->json(array('ok' => false, 'message' => $statusLama === 'terkirim'
+                ? 'PO ini sudah terkirim dan tidak bisa diedit lagi.'
+                : 'PO ini sudah berstatus "' . $statusLama . '" dan tidak bisa diubah lagi.'), 409);
+        }
+        $status = $this->statusDariAksi($f3);
+
+        $tglLama = (string) ($po['tanggal_po'] ?? '');
+        $tglTetap = ($tglLama !== '' && strpos($tglLama, '0000') !== 0 && strtotime($tglLama)) ? date('Y-m-d', strtotime($tglLama)) : null;
+        list($err, $in) = $this->bacaInput($f3, $tglTetap);
+        if ($err !== null) { return $this->tolakInput($err); }
+        // order PO: kalau form mengirim daftar order, ikuti daftar itu (tambah / hapus order); kalau tidak, tetap seperti tersimpan
+        $orders = null; $dilepas = array();
+        if ((string) ($f3->get('POST.order_ids') ?? '') !== '') {
+            $hO = $this->ordersDariInput($f3, (int) $po['id']); $errO = $hO[0]; $orders = $hO[1];
+            if ($errO !== null) { return $this->json(array('ok' => false, 'message' => $errO), 422); }
+            $baru = array(); foreach ($orders as $o) { $baru[] = (int) $o['id']; }
+            foreach ($this->idOrderPo($po) as $lama) { if (!in_array((int) $lama, $baru, true)) { $dilepas[] = (int) $lama; } }
+        }
+
+        $sudahNomor = trim((string) ($po['nomor_po'] ?? '')) !== '';
+        $nomorBaru = null;
+        try {
+            $ubah = array_merge($in['kolom'], array(
+                'tanggal_po'     => $in['tanggal_po'],
+                'judul_kegiatan' => $in['judul'],
+                'alamat'         => $in['alamat'],
+                'status'         => $status,
+                'updated_at'     => date('Y-m-d H:i:s'),
+            ));
+            if ($orders) {
+                $ubah['order_id'] = (int) $orders[0]['id'];
+                $ubah['order_nomor'] = self::teksOrNull(self::nomorGabung($orders), 150);
+            }
+            if (!$sudahNomor && $status === 'terkirim') {
+                \PoSchema::pastikanTabelNomor($this->db); // DDL harus di luar transaksi
+                $this->db->begin();
+                try {
+                    $nomorBaru = \PoSchema::nomorBaru($this->db, \PoSchema::hariIniWib(), false);
+                    $ubah['tanggal_dikirim'] = \PoSchema::sekarangWib();
+                    $ubah['nomor_po']        = $nomorBaru['detail_nomor'];
+                    $ubah['id_nomor_urut']   = $nomorBaru['id'];
+                    \PoSchema::ubahPo($this->db, (int) $po['id'], $ubah);
+                    if ($orders) { $this->simpanOrderPo((int) $po['id'], $orders); }
+                    $this->db->commit();
+                } catch (\Throwable $e) {
+                    try { $this->db->rollback(); } catch (\Throwable $eRb) {}
+                    throw $e;
+                }
+            } else {
+                if ($orders) {
+                    $this->db->begin();
+                    try {
+                        \PoSchema::ubahPo($this->db, (int) $po['id'], $ubah);
+                        $this->simpanOrderPo((int) $po['id'], $orders);
+                        $this->db->commit();
+                    } catch (\Throwable $e) {
+                        try { $this->db->rollback(); } catch (\Throwable $eRb) {}
+                        throw $e;
+                    }
+                } else {
+                    \PoSchema::ubahPo($this->db, (int) $po['id'], $ubah);
+                }
+            }
+            foreach ($dilepas as $idLepas) { $this->lepasKlaimOrder($idLepas); }
+        } catch (\Throwable $e) {
+            error_log('[PO Uji Profisiensi] gagal memperbarui PO: ' . $e->getMessage());
+            return $this->json(array('ok' => false, 'message' => 'Gagal memperbarui PO: ' . $e->getMessage()), 500);
+        }
+        $nomorAkhir = $nomorBaru ? $nomorBaru['detail_nomor'] : (string) ($po['nomor_po'] ?? '');
+        $kirim = ($status === 'terkirim');
+        return $this->json(array(
+            'ok'             => true,
+            'message'        => $kirim ? 'PO berhasil diperbarui dan dikirim.' : 'PO berhasil diperbarui sebagai draft.',
+            'id'             => (int) $po['id'],
+            'nomor'          => $nomorAkhir,
+            'nomor_baru'     => $nomorBaru !== null,
+            'tanggal_po'     => $in['tanggal_po'],
+            'dikirim'        => $nomorBaru !== null ? date('d/m/Y') : $this->tglDikirimTeks($po),
+            'status'         => $status,
+            'redirect_index' => $this->urlIndex($kirim ? 'terkirim' : 'draft'),
+        ));
+    }
+
+    /** GET /petunjuk-operasional/uji-profisiensi/@id/edit */
+    /* ================================================================
+     * KLAIM SURAT PENAWARAN dari ARSIP SURAT KELUAR sekretariat (sil2020.tb_surat_keluar)
+     * Sama konsepnya dengan klaim di OPTI, tapi memakai penanda SENDIRI untuk Uji Profisiensi supaya tidak mengganggu klaim OPTI:
+     *   dipilih_profisiensi ('N' default -> 'Y' saat diklaim), tgl_klaim_profisiensi, id_user_klaim_profisiensi, id_order_klaim_profisiensi.
+     * Yang tampil di daftar: surat_penawaran='Y', dipilih_profisiensi='N', dan belum dipilih untuk layanan lain
+     * (dipilih_opti / dipilih_sis_opti / dipilih_sis_pengujian / dipilih_sis_sertifikasi / dipilih_kalibrasi / dipilih_pendampingan bukan 'Y').
+     * Satu order = satu surat; klaim ulang (Ganti) otomatis melepas klaim lama order itu.
+     * Input surat manual (ketik + upload) SENGAJA belum ada.
+     * ================================================================ */
+
+    protected static $kolomKlaimSiap = false;
+    /** Nama kolom penanda layanan lain yang ada di tb_surat_keluar (diisi pastikanKolomKlaim). */
+    protected static $kolomLain = array();
+    protected static $kolomKlaim = array(
+        'dipilih_profisiensi'        => "ENUM('Y','N') NOT NULL DEFAULT 'N'",
+        'tgl_klaim_profisiensi'      => 'DATETIME NULL',
+        'id_user_klaim_profisiensi'  => 'INT(11) NULL',
+        'id_order_klaim_profisiensi' => 'INT(11) NULL',
+    );
+
+    /** Pastikan kolom klaim Uji Profisiensi ada di sil2020.tb_surat_keluar; return pesan kendala ('' = aman). */
+    protected function pastikanKolomKlaim() {
+        if (self::$kolomKlaimSiap) { return ''; }
+        try {
+            // kolom klaim OPTI (dipilih_opti dkk) dipakai sebagai filter; ikut dipastikan ada
+            $sp = new \SuratPenawaran($this->db);
+            $sp->pastikanKolomKlaimSuratKeluar();
+            $ada = array();
+            foreach ($this->db->exec('SHOW COLUMNS FROM sil2020.tb_surat_keluar') as $c) { $ada[] = $c['Field']; }
+            $kurang = array();
+            foreach (self::$kolomKlaim as $nama => $def) {
+                if (in_array($nama, $ada, true)) { continue; }
+                try { $this->db->exec('ALTER TABLE sil2020.tb_surat_keluar ADD COLUMN `' . $nama . '` ' . $def); }
+                catch (\Throwable $e) { error_log('[PO Uji Profisiensi] ' . $e->getMessage()); $kurang[] = 'ADD COLUMN `' . $nama . '` ' . $def; }
+            }
+            if ($kurang) {
+                return 'Kolom klaim Uji Profisiensi di tb_surat_keluar belum berhasil dibuat otomatis. Cek hak ALTER TABLE user MySQL, atau jalankan manual: ALTER TABLE sil2020.tb_surat_keluar ' . implode(', ', $kurang) . ';';
+            }
+            self::$kolomLain = array_values(array_intersect(array('dipilih_opti', 'dipilih_sis_opti', 'dipilih_sis_pengujian', 'dipilih_sis_sertifikasi', 'dipilih_kalibrasi', 'dipilih_pendampingan'), $ada));
+            self::$kolomKlaimSiap = true;
+        } catch (\Throwable $e) {
+            error_log('[PO Uji Profisiensi] ' . $e->getMessage());
+            return 'Gagal memeriksa kolom tb_surat_keluar.';
+        }
+        return '';
+    }
+
+    /** Potongan SQL "surat belum dipilih layanan lain" (alias tabel $a); kolom yang belum ada di tabel dilewati. */
+    protected function sqlBebasLayananLain($a = 'sk') {
+        $s = '';
+        foreach (self::$kolomLain as $k) { $s .= " AND COALESCE({$a}.`{$k}`, 'N') <> 'Y'"; }
+        return $s;
+    }
+
+    /** Satu baris tb_surat_keluar (+ nama customer) -> bentuk untuk JSON. */
+    protected function petakanSurat(array $r, $idCustomerOrder = 0, $namaMitra = '') {
+        $base = \Base::instance()->get('BASE') ?: '';
+        $nama = '';
+        try { $nama = \Customer::formatNamaPerusahaan(isset($r['pt_cv']) ? $r['pt_cv'] : '', isset($r['nmcustomer']) ? $r['nmcustomer'] : ''); }
+        catch (\Throwable $e) { $nama = trim((isset($r['nmcustomer']) ? $r['nmcustomer'] : '')); }
+        if ($nama === '') { $nama = !empty($r['jabatan_surat']) ? (string) $r['jabatan_surat'] : ('Customer #' . (int) $r['id_customer']); }
+        $tgl = (string) ($r['tanggal_surat'] ?? '');
+        $tglOk = ($tgl !== '' && strpos($tgl, '0000') !== 0 && strtotime($tgl)) ? date('Y-m-d', strtotime($tgl)) : '';
+        $cocok = ($idCustomerOrder > 0 && (int) $r['id_customer'] === (int) $idCustomerOrder)
+            || ($namaMitra !== '' && $nama !== '' && strtolower(trim($namaMitra)) === strtolower(trim($nama)));
+        return array(
+            'id'          => (int) $r['id_surat_keluar'],
+            'no_surat'    => (string) ($r['no_surat'] ?? ''),
+            'tanggal'     => $tglOk,
+            'tanggal_fmt' => $tglOk !== '' ? date('d M Y', strtotime($tglOk)) : '-',
+            'perihal'     => (string) ($r['perihal_surat'] ?? ''),
+            'keterangan'  => (string) ($r['keterangan'] ?? ''),
+            'jabatan'     => (string) ($r['jabatan_surat'] ?? ''),
+            'customer'    => $nama,
+            'cocok'       => $cocok,
+            'berkas'      => basename((string) ($r['nama_berkas_surat_keluar'] ?? '')),
+            'preview_url' => $base . '/arsip-surat-keluar/' . (int) $r['id_surat_keluar'] . '/preview',
+        );
+    }
+
+    /** Surat yang sedang diklaim order ini (null = belum ada / kolom belum ada). */
+    protected function suratKlaimOrder($orderId) {
+        $r = $this->db->exec(
+            "SELECT sk.*, c.nmcustomer, c.pt_cv FROM sil2020.tb_surat_keluar sk
+             LEFT JOIN sil2020.tb_customer c ON c.id_customer = sk.id_customer
+             WHERE sk.dipilih_profisiensi = 'Y' AND sk.id_order_klaim_profisiensi = ? LIMIT 1",
+            array(1 => (int) $orderId)
+        );
+        return empty($r) ? null : $this->petakanSurat($r[0]);
+    }
+
+    /** Untuk form: klaim aktif order (null kalau belum ada atau kolom belum dibuat). */
+    protected function klaimUntukView($orderId) {
+        try { return $this->suratKlaimOrder($orderId); }
+        catch (\Throwable $e) { return null; }
+    }
+
+    /** PO order ini masih boleh diubah klaimnya? (belum ada PO, atau PO masih draft) */
+    protected function poMasihDraft($orderId) {
+        try {
+            $po = $this->cariPoOrder($orderId);
+            return !$po || in_array((string) ($po['status'] ?? ''), array('', 'draft'), true);
+        } catch (\Throwable $e) { return true; }
+    }
+
+    protected function cekAkses() {
+        $this->requireAuth();
+        if (!$this->izinProfisiensi()) {
+            $this->json(array('ok' => false, 'message' => 'PO Uji Profisiensi hanya bisa diakses Superadmin dan Tim PO Uji Profisiensi.'), 403);
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * GET /petunjuk-operasional/uji-profisiensi/surat-keluar?order=ID[&q=kata]
+     * Daftar surat penawaran di arsip sekretariat yang masih bebas (dipilih_profisiensi = 'N').
+     */
+    public function daftarSurat($f3) {
+        if (!$this->cekAkses()) { return; }
+        $kendala = $this->pastikanKolomKlaim();
+        if ($kendala !== '') { return $this->json(array('ok' => false, 'message' => $kendala), 500); }
+
+        $orderId = (int) $f3->get('GET.order');
+        if ((string) $f3->get('GET.hanya_klaim') === '1') {   // form PO: cukup klaim aktif order ini (dipakai saat order ditambahkan ke PO)
+            if ($orderId > 0) { $this->bersihkanKlaimYatim($orderId); }
+            return $this->json(array('ok' => true, 'klaim' => $orderId > 0 ? $this->klaimUntukView($orderId) : null));
+        }
+        $q = trim((string) $f3->get('GET.q'));
+        $idCust = 0; $namaMitra = '';
+        if ($orderId > 0) {
+            try { $o = \PoUjiProfisiensi::satu($this->db, $orderId); if ($o) { $idCust = (int) ($o['id_customer'] ?? 0); $namaMitra = (string) ($o['mitra'] ?? ''); } }
+            catch (\Throwable $e) { error_log('[PO Uji Profisiensi] daftarSurat order: ' . $e->getMessage()); }
+        }
+
+        $sql = "SELECT sk.*, c.nmcustomer, c.pt_cv
+                FROM sil2020.tb_surat_keluar sk
+                LEFT JOIN sil2020.tb_customer c ON c.id_customer = sk.id_customer
+                WHERE sk.surat_penawaran = 'Y'
+                  AND sk.dipilih_profisiensi = 'N'" . $this->sqlBebasLayananLain('sk');
+        $args = array(); $i = 1;
+        if ($q !== '') {
+            $sql .= ' AND (sk.no_surat LIKE ? OR sk.perihal_surat LIKE ? OR c.nmcustomer LIKE ? OR sk.keterangan LIKE ?)';
+            $like = '%' . $q . '%';
+            for ($k = 0; $k < 4; $k++) { $args[$i++] = $like; }
+        }
+        $sql .= ' ORDER BY ' . ($idCust > 0 ? '(sk.id_customer = ' . $idCust . ') DESC, ' : '') . 'sk.tanggal_surat DESC, sk.id_surat_keluar DESC LIMIT 300';
+
+        try { $rows = $this->db->exec($sql, $args); }
+        catch (\Throwable $e) {
+            error_log('[PO Uji Profisiensi] daftarSurat: ' . $e->getMessage());
+            return $this->json(array('ok' => false, 'message' => 'Gagal membaca arsip surat keluar.'), 500);
+        }
+        $out = array();
+        foreach ($rows as $r) { $out[] = $this->petakanSurat($r, $idCust, $namaMitra); }
+        // yang cocok dengan mitra order di atas (urutan sama dipertahankan)
+        usort($out, function ($a, $b) { return ((int) $b['cocok']) - ((int) $a['cocok']); });
+        return $this->json(array('ok' => true, 'total' => count($out), 'data' => $out));
+    }
+
+    /**
+     * POST /petunjuk-operasional/uji-profisiensi/surat-keluar/klaim  (order_id, id_surat_keluar)
+     * Klaim surat untuk order. Klaim lama order yang sama otomatis dilepas (kembali 'N').
+     */
+    public function klaimSurat($f3) {
+        if (!$this->cekAkses()) { return; }
+        $kendala = $this->pastikanKolomKlaim();
+        if ($kendala !== '') { return $this->json(array('ok' => false, 'message' => $kendala), 500); }
+
+        $orderId = (int) $f3->get('POST.order_id');
+        $idSk = (int) $f3->get('POST.id_surat_keluar');
+        if ($orderId <= 0 || $idSk <= 0) { return $this->json(array('ok' => false, 'message' => 'Order atau surat belum dipilih.'), 422); }
+        try { $order = \PoUjiProfisiensi::satu($this->db, $orderId); } catch (\Throwable $e) { $order = null; }
+        if ($order === null) { return $this->json(array('ok' => false, 'message' => 'Order uji profisiensi tidak ditemukan.'), 422); }
+        if (!$this->poMasihDraft($orderId)) {
+            return $this->json(array('ok' => false, 'message' => 'PO order ini sudah terkirim, surat penawarannya tidak bisa diganti lagi.'), 409);
+        }
+        $userId = (int) ($this->getUserId() ?? 0);
+
+        try {
+            $this->db->begin();
+            $r = $this->db->exec('SELECT * FROM sil2020.tb_surat_keluar WHERE id_surat_keluar = ? LIMIT 1 FOR UPDATE', array(1 => $idSk));
+            if (empty($r)) { $this->db->rollback(); return $this->json(array('ok' => false, 'message' => 'Surat tidak ditemukan di arsip surat keluar.'), 404); }
+            $sk = $r[0];
+            if (($sk['surat_penawaran'] ?? 'N') !== 'Y') { $this->db->rollback(); return $this->json(array('ok' => false, 'message' => 'Surat yang dipilih bukan kategori Surat Penawaran.'), 422); }
+            $dipakaiLain = (($sk['dipilih_profisiensi'] ?? 'N') === 'Y' && (int) ($sk['id_order_klaim_profisiensi'] ?? 0) !== $orderId);
+            foreach (self::$kolomLain as $kl) { if (($sk[$kl] ?? 'N') === 'Y') { $dipakaiLain = true; } }
+            if ($dipakaiLain) { $this->db->rollback(); return $this->json(array('ok' => false, 'message' => 'Surat ini sudah diklaim / dipilih untuk layanan atau order lain. Muat ulang daftar.'), 409); }
+
+            // lepas klaim lama order ini (kalau Ganti)
+            $this->db->exec(
+                "UPDATE sil2020.tb_surat_keluar SET dipilih_profisiensi = 'N', tgl_klaim_profisiensi = NULL, id_user_klaim_profisiensi = NULL, id_order_klaim_profisiensi = NULL
+                 WHERE id_order_klaim_profisiensi = ? AND id_surat_keluar <> ?",
+                array(1 => $orderId, 2 => $idSk)
+            );
+            $this->db->exec(
+                "UPDATE sil2020.tb_surat_keluar SET dipilih_profisiensi = 'Y', tgl_klaim_profisiensi = NOW(), id_user_klaim_profisiensi = ?, id_order_klaim_profisiensi = ?
+                 WHERE id_surat_keluar = ?",
+                array(1 => $userId > 0 ? $userId : null, 2 => $orderId, 3 => $idSk)
+            );
+            $this->db->commit();
+        } catch (\Throwable $e) {
+            try { $this->db->rollback(); } catch (\Throwable $e2) {}
+            error_log('[PO Uji Profisiensi] klaimSurat: ' . $e->getMessage());
+            return $this->json(array('ok' => false, 'message' => 'Gagal mengklaim surat. Coba lagi.'), 500);
+        }
+
+        $surat = null;
+        try { $surat = $this->suratKlaimOrder($orderId); } catch (\Throwable $e) {}
+        return $this->json(array('ok' => true, 'message' => 'Surat penawaran berhasil diklaim.', 'surat' => $surat));
+    }
+
+    /** POST /petunjuk-operasional/uji-profisiensi/surat-keluar/batal  (order_id) -- surat kembali ke daftar (dipilih_profisiensi = 'N'). */
+    public function batalKlaimSurat($f3) {
+        if (!$this->cekAkses()) { return; }
+        $kendala = $this->pastikanKolomKlaim();
+        if ($kendala !== '') { return $this->json(array('ok' => false, 'message' => $kendala), 500); }
+        $orderId = (int) $f3->get('POST.order_id');
+        if ($orderId <= 0) { return $this->json(array('ok' => false, 'message' => 'Order tidak valid.'), 422); }
+        if (!$this->poMasihDraft($orderId)) {
+            return $this->json(array('ok' => false, 'message' => 'PO order ini sudah terkirim, klaim surat tidak bisa dibatalkan.'), 409);
+        }
+        try {
+            $this->db->exec(
+                "UPDATE sil2020.tb_surat_keluar SET dipilih_profisiensi = 'N', tgl_klaim_profisiensi = NULL, id_user_klaim_profisiensi = NULL, id_order_klaim_profisiensi = NULL
+                 WHERE id_order_klaim_profisiensi = ? AND dipilih_profisiensi = 'Y'",
+                array(1 => $orderId)
+            );
+        } catch (\Throwable $e) {
+            error_log('[PO Uji Profisiensi] batalKlaimSurat: ' . $e->getMessage());
+            return $this->json(array('ok' => false, 'message' => 'Gagal membatalkan klaim. Coba lagi.'), 500);
+        }
+        return $this->json(array('ok' => true, 'message' => 'Klaim dibatalkan, surat kembali ke daftar arsip.'));
+    }
+
+    public function edit($f3, $params) { return $this->tampilkan($f3, $params, false); }
+
+    /** GET /petunjuk-operasional/uji-profisiensi/@id/lihat -- hanya pratinjau dokumen PO (tanpa form). */
+    public function lihat($f3, $params) { return $this->tampilkan($f3, $params, true); }
+
+    /**
+     * GET /petunjuk-operasional/uji-profisiensi/@id/berkas  (JSON)
+     * Tab Berkas di slide Lihat PO (Daftar PO): berkas yang terkait PO ini. Saat ini: surat penawaran yang diklaim dari arsip surat keluar.
+     */
+    public function berkas($f3, $params) {
+        if (!$this->cekAkses()) { return; }
+        $po = null;
+        try { $po = $this->ambilPo((int) $params['id']); } catch (\Throwable $e) { $po = null; }
+        if (!$po) { $this->json(array('ok' => false, 'message' => 'PO Uji Profisiensi tidak ditemukan.'), 404); return; }
+        $out = array();
+        $idOrders = $this->idOrderPo($po);
+        foreach ($idOrders as $idO) {
+            $k = $this->klaimUntukView((int) $idO);
+            if ($k) {
+                $out[] = array(
+                    'jenis'       => 'Surat Penawaran',
+                    'no_surat'    => $k['no_surat'],
+                    'tanggal_fmt' => $k['tanggal_fmt'],
+                    'customer'    => $k['customer'],
+                    'perihal'     => $k['perihal'],
+                    'berkas'      => $k['berkas'],
+                    'preview_url' => $k['preview_url'],
+                );
+            }
+        }
+        // Acuan biaya + pembayaran dari data order (kolom total_bayar dan total_bayar_terbayar), dalam bentuk yang sama dengan tab Berkas Kalibrasi
+        $biaya = null; $galat = '';
+        try {
+            $tot = 0.0; $byr = 0.0; $ketemu = 0;
+            foreach ($idOrders as $idO) {
+                $o = \PoUjiProfisiensi::satu($this->db, (int) $idO);
+                if ($o) { $tot += (float) $o['total_bayar']; $byr += (float) $o['terbayar']; $ketemu++; }
+            }
+            if ($ketemu > 0) {
+                $biaya = array(
+                    'kerjasama' => $tot, 'petugas' => 0, 'insitu' => 0, 'transportasi' => 0, 'pembulatan' => 0,
+                    'total' => $tot, 'bayar_kerjasama' => $byr, 'bayar_petugas' => 0,
+                );
+            } else { $galat = 'Data order tidak ditemukan.'; }
+        } catch (\Throwable $e) {
+            $galat = $e->getMessage();
+            error_log('[PO Uji Profisiensi] gagal baca biaya order: ' . $e->getMessage());
+        }
+        $this->json(array('ok' => true, 'berkas' => $out, 'biaya' => $biaya, 'biaya_galat' => $galat));
+    }
+
+    /**
+     * Pilihan Nama & Jabatan di Tim Pelaksana form PO: Data Master Tim Pelaksana PO dan Master Jabatan Pelaksana PO
+     * layanan Uji Profisiensi (yang aktif). Master kosong -> pilihan kosong (sama seperti Kalibrasi dan Pendampingan Teknis), tidak ada cadangan semua pegawai.
+     */
+    protected function setVarMaster($f3) {
+        $nama = array();
+        $jabatan = array();
+        try {
+            if (class_exists('MasterTimPelaksanaController')) {
+                foreach (\MasterTimPelaksanaController::ambilAktif($this->db, 'profisiensi') as $r) { $nama[] = (string) $r['nama']; }
+                $jabatan = \MasterTimPelaksanaController::ambilJabatanAktif($this->db, 'profisiensi');
+            }
+        } catch (\Throwable $e) { error_log('[PO Uji Profisiensi] gagal baca master tim pelaksana: ' . $e->getMessage()); }
+        $f3->set('master_pelaksana_json', $this->jsonHive(array_values(array_unique($nama))));
+        $f3->set('jabatan_pelaksana_json', $this->jsonHive(array_values($jabatan)));
+    }
+
+    protected function tampilkan($f3, $params, $lihat) {
+        $this->requireAuth();
+        if (!$this->izinProfisiensi()) {
+            $this->setFlashError('PO Uji Profisiensi hanya bisa diakses Superadmin dan Tim PO Uji Profisiensi.');
+            $f3->reroute('/dashboard');
+            return;
+        }
+        $this->kendalaSkema();
+        $po = null;
+        try { $po = $this->ambilPo((int) $params['id']); }
+        catch (\Throwable $e) { error_log('[PO Uji Profisiensi] gagal baca PO: ' . $e->getMessage()); }
+        if (!$po) {
+            $this->setFlashError('PO Uji Profisiensi tidak ditemukan.');
+            $f3->reroute('/petunjuk-operasional?layanan=uji_profesiensi');
+            return;
+        }
+        if (!$lihat && !in_array((string) ($po['status'] ?? ''), array('', 'draft'), true)) {
+            $this->setFlashWarning('PO yang sudah terkirim tidak bisa diedit lagi.');
+            $f3->reroute('/petunjuk-operasional/uji-profisiensi/' . (int) $po['id'] . '/lihat');
+            return;
+        }
+
+        // order-order PO ini (order yang sudah tidak terbaca tetap muncul dari data tersimpan, supaya PO tetap bisa dibuka)
+        $orders = $this->orderPoUntukView($po);
+        $order = $orders ? $orders[0] : array('id' => (int) $po['order_id'], 'nomor' => (string) ($po['order_nomor'] ?? ''), 'mitra' => (string) ($po['nama_perusahaan'] ?? ''),
+                           'alamat' => '', 'uraian' => '', 'pengujian' => '', 'keterangan' => '', 'jml_sampel' => 0,
+                           'tgl_order' => '', 'tgl_mulai' => '', 'tgl_selesai' => '', 'tgl_bayar' => '',
+                           'total_bayar' => 0, 'terbayar' => 0, 'sisa' => 0, 'klaim' => null);
+
+        $data = json_decode((string) ($po['isi_form'] ?? ''), true);
+        $tgl = (string) ($po['tanggal_po'] ?? '');
+        $poInfo = array(
+            'id'         => (int) $po['id'],
+            'nomor'      => (string) ($po['nomor_po'] ?? ''),
+            'tanggal_po' => ($tgl !== '' && strpos($tgl, '0000') !== 0 && strtotime($tgl)) ? date('Y-m-d', strtotime($tgl)) : '',
+            'dikirim'    => $this->tglDikirimTeks($po),
+            'dibuat'     => !empty($po['created_at']) && strtotime((string) $po['created_at']) ? date('d/m/Y', strtotime((string) $po['created_at'])) : '',
+            'judul'      => (string) ($po['judul_kegiatan'] ?? ''),
+            'status'     => (string) ($po['status'] ?? ''),
+            'data'       => is_array($data) ? $data : null,
+        );
+
+        $f3->set('order_json', $this->jsonHive($order));
+        $f3->set('orders_json', $this->jsonHive($orders ? $orders : array($order)));
+        $f3->set('klaim_json', $this->jsonHive($order['klaim']));
+        $this->setVarMaster($f3);
+        $f3->set('po_json', $this->jsonHive($poInfo));
+        $f3->set('mode_lihat', $lihat ? 'true' : 'false');
+        $f3->set('tanggal_default', date('Y-m-d'));
+        $f3->set('csrf_po', (string) ($f3->get('csrf_token') ?? ''));
+
+        $this->render(
+            'petunjuk_operasional/po_uji_profisiensi/create.html',
+            $lihat ? 'Preview PO Uji Profisiensi' : 'Edit PO Uji Profisiensi',
             'po_uji_profisiensi'
         );
     }

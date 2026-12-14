@@ -1,0 +1,194 @@
+/*
+  SUMBER: app/views/tim_mitra/surat Pelayanan/index.html
+  Isi: CSS dari <style> di view tersebut (salinan, view asli tidak diubah)
+*/
+
+/* ---- blok <style> 1 dari 1 (baris 1 di view) ---- */
+.table thead th,
+.table-responsive thead th {
+    vertical-align: middle !important;
+}
+
+.kb-badge-none {
+    display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: #94a3b8;
+    background: transparent; border: 1px dashed #cbd5e1; border-radius: 20px; padding: 3px 9px; white-space: nowrap;
+}
+.kb-badge-ada {
+    display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; color: #334155;
+    background: #ffffff; border: 1px solid #cbd5e1; border-radius: 20px; padding: 3px 9px; white-space: nowrap; text-decoration: none;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+    transition: all 0.15s ease-in-out;
+}
+.kb-badge-ada:hover { background: #f8fafc; color: #0f172a; border-color: #94a3b8; transform: translateY(-1px); }
+.kb-badge-ada i { color: #dc2626; font-size: 0.8rem; }
+
+.filter-tabs-wrapper {
+    background: #ffffff;
+    border-bottom: 1px solid #e2e8f0;
+    padding: 12px 18px;
+}
+.filter-tab-pill.nav-link,
+.filter-tab-pill {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 0.45rem !important;
+    padding: 0.45rem 0.85rem !important;
+    border-radius: 9999px !important;
+    font-size: 0.8rem !important;
+    font-weight: 600 !important;
+    color: #475569 !important;
+    background-color: #ffffff !important;
+    border: 1px solid #e2e8f0 !important;
+    text-decoration: none !important;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    white-space: nowrap !important;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.03) !important;
+    cursor: pointer !important;
+    line-height: 1.2 !important;
+}
+.filter-tab-pill.nav-link:hover,
+.filter-tab-pill:hover {
+    color: #0f172a !important;
+    background-color: #f8fafc !important;
+    border-color: #cbd5e1 !important;
+    transform: translateY(-1px) !important;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.05) !important;
+}
+.filter-tab-pill .count-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 9999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    background-color: #f1f5f9;
+    color: #475569;
+    border: 1px solid #e2e8f0;
+    transition: all 0.2s;
+}
+.filter-tab-pill .count-chip.chip-warning {
+    background-color: #f1f5f9;
+    color: #475569;
+    border-color: #e2e8f0;
+}
+.filter-tab-pill .count-chip.chip-success {
+    background-color: #f1f5f9;
+    color: #475569;
+    border-color: #e2e8f0;
+}
+.filter-tab-pill .count-chip.chip-danger {
+    background-color: #f1f5f9;
+    color: #475569;
+    border-color: #e2e8f0;
+}
+.filter-tab-pill.nav-link.active,
+.filter-tab-pill.active {
+    color: #ffffff !important;
+    background-color: var(--color-primary, #334155) !important;
+    border-color: var(--color-primary, #334155) !important;
+    box-shadow: 0 2px 6px rgba(51, 65, 85, 0.25) !important;
+}
+.filter-tab-pill.nav-link.active .count-chip,
+.filter-tab-pill.active .count-chip {
+    background-color: rgba(255, 255, 255, 0.25) !important;
+    border-color: transparent !important;
+    color: #ffffff !important;
+}
+.filter-tab-pill.nav-link.active i,
+.filter-tab-pill.active i {
+    color: #ffffff !important;
+}
+.filter-tab-pill.tab-batal.active {
+    color: #ffffff !important;
+    background-color: var(--color-primary, #334155) !important;
+    border-color: var(--color-primary, #334155) !important;
+    box-shadow: 0 2px 6px rgba(51, 65, 85, 0.25) !important;
+}
+.filter-tab-pill.tab-batal.active .count-chip {
+    background-color: rgba(255, 255, 255, 0.25) !important;
+    border-color: transparent !important;
+    color: #ffffff !important;
+}
+.filter-tab-pill.tab-batal.active i {
+    color: #ffffff !important;
+}
+
+/* Tabel Surat Penawaran — Opsi 1 (6 Kolom Ringkas, Senada Daftar Order) */
+.sp-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+.sp-table thead th {
+    background: #f8fafc;
+    color: #475569;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    padding: 0.75rem 0.85rem;
+    border-bottom: 1px solid #e2e8f0;
+    white-space: nowrap;
+}
+.sp-table tbody td {
+    padding: 0.9rem 0.85rem;
+    border-bottom: 1px solid #e2e8f0;
+    vertical-align: middle;
+    background-color: #ffffff;
+}
+.sp-table tbody tr:hover td {
+    background-color: #f8fafc;
+}
+.sp-table tbody tr.row-user-task td {
+    background-color: #fafcff;
+}
+.sp-table tbody tr.row-user-task:hover td {
+    background-color: #f1f5f9;
+}
+.sp-meta-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-top: 0.25rem;
+    font-size: 0.74rem;
+    color: #64748b;
+}
+.sp-req-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.1rem 0.42rem;
+    border-radius: 5px;
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    color: #475569;
+    font-family: var(--bs-font-monospace);
+    font-size: 0.7rem;
+    font-weight: 600;
+}
+.sp-divisi-chip {
+    display: inline-block;
+    padding: 0;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    margin-bottom: 0.2rem;
+    background: transparent;
+    color: #64748b;
+    border: none;
+}
+.sp-status-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    min-width: 122px;
+    padding: 0.34rem 0.65rem;
+    font-size: 0.74rem;
+    font-weight: 600;
+    border-radius: 6px;
+    white-space: nowrap;
+}

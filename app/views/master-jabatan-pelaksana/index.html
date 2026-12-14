@@ -81,6 +81,7 @@ table.mtp-tbl{width:100%;border-collapse:collapse}
 .mtp-float .mtp-btn.dng-f{background:#dc2626;border-color:#dc2626;color:#fff}
 .mtp-float .mtp-btn.dng-f:hover:not(:disabled){background:#b91c1c;border-color:#b91c1c}
 .mtp-ro .mtp-float{display:none!important}
+.mtp-ro #btnTambah,.mtp-ro th.r,.mtp-ro td.r{display:none!important}
 /* ---- popup hapus banyak: ringkas + daftar nama dilipat ---- */
 .mtp-bkm{max-width:440px}
 .mtp-bk.bk-show{animation:bkFade .2s ease-out}
@@ -133,7 +134,7 @@ table.mtp-tbl{width:100%;border-collapse:collapse}
 .mtp-toast.show{opacity:1;transform:none}.mtp-toast.err{background:#b91c1c}
 @media(max-width:520px){.mtp-title{font-size:1.35rem}}
 </style>
-<div class="mtp" id="mtpRoot">
+<div class="mtp{{ @mtp_kelola ? '' : ' mtp-ro' }}" id="mtpRoot">
 
 <!-- ===== DAFTAR ===== -->
 <div id="viewList">
@@ -177,7 +178,7 @@ table.mtp-tbl{width:100%;border-collapse:collapse}
           <td class="r keep"><button type="button" class="mtp-ibtn" data-jedit="{{ @j.id }}" title="Ubah nama"><i class="bi bi-pencil-square"></i></button><button type="button" class="mtp-ibtn dng" data-jhapus="{{ @j.id }}" title="{{ @j.aktif ? 'Nonaktifkan dulu untuk menghapus' : 'Hapus' }}"{{ @j.aktif ? ' disabled' : '' }}><i class="bi bi-trash"></i></button></td>
         </tr>
         </repeat>
-        <check if="{{ @mtp_n_semua == 0 }}"><tr><td colspan="6"><div class="mtp-empty">Belum ada jabatan. Klik Tambah Jabatan untuk membuat yang pertama.</div></td></tr></check>
+        <check if="{{ @mtp_n_semua == 0 }}"><tr><td colspan="6"><div class="mtp-empty">Belum ada jabatan.{{ @mtp_kelola ? ' Klik Tambah Jabatan untuk membuat yang pertama.' : '' }}</div></td></tr></check>
         <tr id="trKosong" hidden><td colspan="6"><div class="mtp-empty">Belum ada jabatan yang cocok.</div></td></tr>
       </tbody></table></div>
     <div class="mtp-pg" id="pgJab"></div>

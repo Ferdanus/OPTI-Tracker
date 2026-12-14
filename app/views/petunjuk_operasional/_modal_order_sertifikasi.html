@@ -1,34 +1,38 @@
-<!-- Modal pilih order Sertifikasi (data dari sisertifikasi2026.tb_arsip_sertifikasi). Tampilan disamakan dengan modal Pengujian,
-     tetapi SATU PO Sertifikasi = SATU order (pilih satu saja, bukan centang banyak).
-     Tiap baris: nomor order, mitra, kegiatan sertifikasi (mst_kegiatan_sertifikasi), nilai kontrak, tanggal order.
+<!-- Modal pilih order Sertifikasi: dua panel (daftar order di kiri, rincian order terpilih di kanan), tampilan sama dengan modal Kalibrasi/Inspeksi.
+     Data: GET /petunjuk-operasional/sertifikasi/order (JSON) dari sisertifikasi2026.tb_arsip_sertifikasi (+ nama kegiatan dari mst_kegiatan_sertifikasi).
+     Satu PO Sertifikasi = satu order (tidak ada centang): klik order di kiri untuk melihat rinciannya, lalu tombol "Buat PO dari order ini".
+     Hanya order yang kontraknya terbayar penuh dan BELUM dibuatkan PO yang tampil. Pencarian dan filter kegiatan dilakukan di browser.
      Dipakai di: /po-kegiatan/pilih dan /petunjuk-operasional (daftar PO layanan).
-     Hanya order yang BELUM dibuatkan PO yang tampil. Membuka modal: window.bukaModalSertifikasi() -->
+     Membuka modal: window.bukaModalSertifikasi()                                  -> tombol membuka form PO baru
+                    window.bukaModalSertifikasi({onPilih:function(order){...}})    -> tanpa pindah halaman -->
 <div class="modal fade" id="modalOrderSert" tabindex="-1" aria-labelledby="modalOrderSertLabel" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-scrollable modal-dialog-centered">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable modal-dialog-centered">
         <div class="modal-content border-0 shadow">
             <div class="modal-header">
                 <div>
                     <h5 class="modal-title fw-bold mb-0" id="modalOrderSertLabel">Pilih Order Sertifikasi</h5>
-                    <div class="small text-muted">Pilih satu order. Satu PO Sertifikasi hanya untuk satu order yang kontraknya sudah terbayar penuh.</div>
+                    <div class="small text-muted">Satu order untuk satu PO. Klik order di kiri untuk melihat rinciannya. Hanya order yang kontraknya sudah terbayar penuh dan belum dibuatkan PO yang tampil.</div>
                 </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
             </div>
             <div class="modal-body">
-                <div class="d-flex flex-wrap gap-2 mb-2">
-                    <input type="search" id="cariOrderSert" class="form-control flex-grow-1" style="flex-basis: 260px;" placeholder="Cari nomor order / nama mitra / kegiatan..." autocomplete="off">
+                <div class="kal-tools">
+                    <input type="search" id="cariOrderSert" class="form-control" placeholder="Cari nomor order / nama mitra / kegiatan / PKS..." autocomplete="off">
                     <select id="filterKegiatanSert" class="form-select" style="flex: 0 1 240px;" aria-label="Filter kegiatan sertifikasi">
                         <option value="">Semua kegiatan</option>
                     </select>
                 </div>
-                <div class="small text-muted mb-2" id="catatanOrderSert">Data yang ditampilkan merupakan data order terbaru. Apabila order yang dicari tidak terdapat pada daftar, silakan gunakan kolom pencarian di atas.</div>
                 <div id="stateOrderSert" class="text-center text-muted small py-4"></div>
-                <div class="list-group" id="listOrderSert"></div>
+                <div class="kal-two d-none" id="duaOrderSert">
+                    <div class="kal-list" id="listOrderSert"></div>
+                    <div class="kal-det" id="detOrderSert"></div>
+                </div>
             </div>
             <div class="modal-footer justify-content-between">
-                <div class="fw-bold" id="jmlOrderSert">Belum ada order dipilih</div>
+                <div class="small text-muted" id="jmlOrderSert"></div>
                 <div class="d-flex gap-2">
                     <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Batal</button>
-                    <button type="button" class="btn btn-primary" id="btnOkOrderSert" disabled><i class="bi bi-check-lg me-1"></i>Buat PO</button>
+                    <button type="button" class="btn kal-buat" id="btnBuatOrderSert" disabled><i class="bi bi-file-earmark-plus"></i><span>Buat PO dari order ini</span></button>
                 </div>
             </div>
         </div>
@@ -36,18 +40,47 @@
 </div>
 
 <style>
-    #stateOrderSert:empty { display: none; }
-    .order-sert-item { display: flex; align-items: flex-start; gap: 12px; text-align: left; cursor: pointer; margin: 0; }
-    .order-sert-item input[type=radio] { width: 18px; height: 18px; margin-top: 3px; flex: none; }
-    .order-sert-item .isi { flex: 1; min-width: 0; }
-    .order-sert-item .no { font-weight: 700; }
-    .order-sert-item .mitra { font-size: .85rem; color: #475569; }
-    .order-sert-item .meta { text-align: right; font-size: .8rem; color: #64748b; white-space: nowrap; }
-    .order-sert-item .nilai { font-weight: 600; color: #0f172a; }
-    .order-sert-item.dipilih { background: #eff6ff; }
-    .order-sert-item .tags { margin-top: 4px; display: flex; flex-wrap: wrap; gap: 4px; }
-    .order-sert-item .tags span { font-size: .7rem; padding: 1px 8px; border-radius: 999px; background: #f1f5f9; border: 1px solid #e2e8f0; color: #475569; }
-    .order-sert-item .tags span.kegiatan { background: #ecfdf5; border-color: #a7f3d0; color: #047857; font-weight: 600; }
+    #modalOrderSert .kal-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+    #modalOrderSert .kal-tools .form-control { flex: 1 1 260px; min-width: 0; }
+    #modalOrderSert .kal-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 14px; align-items: start; }
+    #modalOrderSert .kal-list { display: grid; gap: 6px; align-content: start; }
+    #modalOrderSert .kal-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: stretch; text-align: left; width: 100%; border: 1px solid #e2e8f0; background: #fff; border-radius: 10px; padding: 9px 11px; transition: border-color .15s, background .15s; }
+    #modalOrderSert .kal-item:hover { border-color: #94a3b8; }
+    #modalOrderSert .kal-item.cur { border-color: #334155; background: #f1f5f9; box-shadow: inset 3px 0 0 #1e293b; }
+    #modalOrderSert .kal-item:focus-visible { outline: 2px solid #1e293b; outline-offset: 2px; }
+    #modalOrderSert .kal-item .mitra { display: block; font-weight: 700; font-size: .88rem; overflow-wrap: anywhere; }
+    #modalOrderSert .kal-item .no { font-family: ui-monospace, Consolas, monospace; font-size: .76rem; font-weight: 600; color: #475569; }
+    #modalOrderSert .kal-item .ur { display: block; font-size: .8rem; color: #64748b; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    #modalOrderSert .kal-item .meta { display: flex; flex-direction: column; align-items: flex-end; justify-content: flex-end; gap: 6px; text-align: right; font-size: .76rem; color: #64748b; white-space: nowrap; }
+    #modalOrderSert .kal-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+    #modalOrderSert .kal-tags span { font-size: .7rem; padding: 1px 9px; border-radius: 999px; background: #f8fafc; border: 1px solid #e2e8f0; color: #475569; white-space: nowrap; }
+    #modalOrderSert .kal-tags span.dk { background: #1e293b; border-color: #1e293b; color: #fff; }
+    /* badge status order: merah kalem = belum selesai, hijau muda = selesai */
+    #modalOrderSert .st-sel, #modalOrderSert .st-blm { display: inline-block; font-size: .7rem; font-weight: 600; padding: 2px 10px; border-radius: 999px; border: 1px solid; white-space: nowrap; }
+    #modalOrderSert .kal-tags span.st-sel, #modalOrderSert .kal-tags span.st-blm { font-size: .7rem; font-weight: 600; padding: 2px 10px; border-radius: 999px; }
+    #modalOrderSert .st-blm, #modalOrderSert .kal-tags span.st-blm { background: #f9e9e9; border-color: #e2b4b4; color: #9a3030; }
+    #modalOrderSert .st-sel, #modalOrderSert .kal-tags span.st-sel { background: #e6f4ea; border-color: #b4dcc0; color: #2d6a44; }
+    #modalOrderSert .kal-det { position: sticky; top: 0; border: 1px solid #e2e8f0; border-radius: 12px; background: #f8fafc; padding: 14px; display: grid; gap: 12px; align-content: start; }
+    #modalOrderSert .kal-det h6 { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+    #modalOrderSert .kal-kv { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; font-size: .85rem; }
+    #modalOrderSert .kal-kv small { display: block; font-size: .64rem; letter-spacing: .06em; text-transform: uppercase; color: #64748b; font-weight: 700; }
+    #modalOrderSert .kal-kv span { overflow-wrap: anywhere; }
+    #modalOrderSert .kal-alat { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+    #modalOrderSert .kal-alat li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 8px; font-size: .82rem; }
+    #modalOrderSert .kal-alat .n { width: 22px; height: 22px; border-radius: 6px; background: #e2e8f0; display: grid; place-items: center; font-size: .7rem; font-weight: 700; }
+    #modalOrderSert .kal-alat small { display: block; color: #64748b; overflow-wrap: anywhere; }
+    #modalOrderSert .kal-lbl { font-size: .66rem; letter-spacing: .08em; text-transform: uppercase; font-weight: 700; color: #64748b; margin-bottom: 5px; display: block; }
+    #modalOrderSert .kal-biaya { border-top: 1px dashed #cbd5e1; padding-top: 10px; display: grid; gap: 3px; font-size: .82rem; }
+    #modalOrderSert .kal-biaya div { display: flex; justify-content: space-between; gap: 10px; }
+    #modalOrderSert .kal-biaya .tot { font-weight: 700; border-top: 1px solid #e2e8f0; padding-top: 4px; margin-top: 2px; }
+    #modalOrderSert .kal-buat { display: inline-flex; justify-content: center; align-items: center; gap: 6px; background: #1e293b; border-color: #1e293b; color: #fff; font-weight: 600; }
+    #modalOrderSert .kal-buat:hover:not(:disabled) { background: #0f172a; border-color: #0f172a; color: #fff; }
+    #modalOrderSert .kal-buat:disabled { background: #1e293b; border-color: #1e293b; color: #fff; opacity: .4; }
+    #modalOrderSert #stateOrderSert:empty { display: none; }
+    #modalOrderSert .kal-warn { display: flex; gap: 10px; align-items: flex-start; text-align: left; background: #fff8e6; border: 1px solid #f0d58a; color: #7a5a10; border-radius: 10px; padding: 11px 14px; font-size: .85rem; margin: 4px 0 10px; }
+    #modalOrderSert .kal-warn i { font-size: 1.05rem; line-height: 1.3; flex: none; }
+    #modalOrderSert .kal-warn b { color: #5f4508; }
+    @media (max-width: 767px) { #modalOrderSert .kal-two { grid-template-columns: 1fr; } #modalOrderSert .kal-det { position: static; } }
 </style>
 
 <script>
@@ -55,32 +88,85 @@ document.addEventListener('DOMContentLoaded', function () {
     var modalEl = document.getElementById('modalOrderSert');
     document.body.appendChild(modalEl);
     var listEl = document.getElementById('listOrderSert');
+    var detEl = document.getElementById('detOrderSert');
+    var duaEl = document.getElementById('duaOrderSert');
     var stateEl = document.getElementById('stateOrderSert');
     var cariEl = document.getElementById('cariOrderSert');
     var filterEl = document.getElementById('filterKegiatanSert');
     var jmlEl = document.getElementById('jmlOrderSert');
-    var okEl = document.getElementById('btnOkOrderSert');
+    var buatEl = document.getElementById('btnBuatOrderSert');
     var URL_ORDER_SERT = '{{ @BASE }}/petunjuk-operasional/sertifikasi/order';
     var URL_BUAT_SERT = '{{ @BASE }}/petunjuk-operasional/sertifikasi/create?order=';
-    var dipilih = null;      // order terpilih (objek lengkap), hanya satu
+    var semua = [];          // semua order dari server (disaring di browser)
+    var tampil = [];         // order setelah pencarian / filter
+    var cur = 0;             // nomor urut (_i) order yang rinciannya tampil
+    var opsi = { onPilih: null };
 
-    function rupiahSert(n) { return 'Rp ' + Math.round(n || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
     function elSert(tag, cls, txt) { var e = document.createElement(tag); if (cls) { e.className = cls; } if (txt != null) { e.textContent = txt; } return e; }
+    function rp(n) { n = Math.round(n || 0); return 'Rp ' + n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+    function tglId(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); return m ? (m[3] + '/' + m[2] + '/' + m[1]) : (iso || ''); }
+    function cariOrder(i) { for (var k = 0; k < tampil.length; k++) { if (tampil[k]._i === i) { return tampil[k]; } } return null; }
 
-    function hitungSert() {
-        if (dipilih) {
-            jmlEl.textContent = '1 order dipilih: ' + (dipilih.nomor_order || ('Order #' + dipilih.id));
-            jmlEl.classList.remove('text-muted');
-        } else {
-            jmlEl.textContent = 'Belum ada order dipilih';
-            jmlEl.classList.add('text-muted');
+    function gambarDetail() {
+        var o = cariOrder(cur);
+        detEl.innerHTML = '';
+        buatEl.disabled = !o;
+        if (!o) { detEl.appendChild(elSert('div', 'text-muted small', 'Pilih order di kiri.')); return; }
+        var head = elSert('div');
+        head.appendChild(elSert('h6', '', o.mitra || '(mitra tidak ditemukan)'));
+        head.appendChild(elSert('div', 'no text-muted small', o.nomor_order || ('Order #' + o.id)));
+        if (o.lunas === true) {
+            var stTags = elSert('div', 'kal-tags');
+            stTags.appendChild(elSert('span', 'st-sel', 'Kontrak terbayar penuh'));
+            head.appendChild(stTags);
         }
-        okEl.disabled = !dipilih;
+        detEl.appendChild(head);
+
+        var kv = elSert('div', 'kal-kv');
+        function sel(label, isi) { var d = elSert('div'); d.appendChild(elSert('small', '', label)); d.appendChild(elSert('span', '', isi || '-')); kv.appendChild(d); }
+        function penuh(label, isi) { var u = elSert('div'); u.style.gridColumn = '1 / -1'; u.appendChild(elSert('small', '', label)); u.appendChild(elSert('span', '', isi)); kv.appendChild(u); }
+        if (o.kegiatan) { penuh('Kegiatan sertifikasi', o.kegiatan); }
+        sel('ID order', o.no_id_order);
+        sel('No. PKS', o.no_pks);
+        sel('Tanggal order', o.tanggal_order);
+        sel('Tanggal pelunasan', tglId(o.tanggal_bayar));
+        if (o.status_order) { sel('Status order', o.status_order); }
+        if (o.alamat) { penuh('Alamat', o.alamat); }
+        if (o.keterangan) { penuh('Keterangan', o.keterangan); }
+        detEl.appendChild(kv);
+
+        var bi = elSert('div', 'kal-biaya');
+        var d = elSert('div', 'tot'); d.appendChild(elSert('span', '', 'Nilai kontrak')); d.appendChild(elSert('span', '', rp(o.nilai_kontrak)));
+        bi.appendChild(d);
+        detEl.appendChild(bi);
     }
 
-    function isiFilterKegiatan(rows) {
+    function gambarList() {
+        listEl.innerHTML = '';
+        tampil.forEach(function (o) {
+            var b = elSert('button', 'kal-item' + (o._i === cur ? ' cur' : ''));
+            b.type = 'button';
+            var kiri = elSert('div');
+            kiri.appendChild(elSert('span', 'mitra', o.mitra || '(mitra tidak ditemukan)'));
+            kiri.appendChild(elSert('span', 'no', o.nomor_order || ('Order #' + o.id)));
+            if (o.kegiatan) { kiri.appendChild(elSert('span', 'ur', o.kegiatan)); }
+            var tags = elSert('div', 'kal-tags');
+            if (o.no_pks) { tags.appendChild(elSert('span', '', 'PKS ' + o.no_pks)); }
+            if (tags.childNodes.length) { kiri.appendChild(tags); }
+            b.appendChild(kiri);
+            var meta = elSert('div', 'meta');
+            meta.appendChild(elSert('span', '', rp(o.nilai_kontrak)));
+            if (o.tanggal_order) { meta.appendChild(elSert('span', '', 'Order ' + o.tanggal_order)); }
+            if (o.lunas === true) { meta.appendChild(elSert('span', 'st-sel', 'Terbayar penuh')); }
+            b.appendChild(meta);
+            b.addEventListener('click', function () { cur = o._i; gambarList(); gambarDetail(); if (window.innerWidth < 768 && detEl.scrollIntoView) { detEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } });
+            listEl.appendChild(b);
+        });
+    }
+
+    function isiFilterKegiatan() {
         var nama = [];
-        rows.forEach(function (r) { if (r.kegiatan && nama.indexOf(r.kegiatan) < 0) { nama.push(r.kegiatan); } });
+        semua.forEach(function (r) { if (r.kegiatan && nama.indexOf(r.kegiatan) < 0) { nama.push(r.kegiatan); } });
         nama.sort(function (a, b) { return a.localeCompare(b); });
         filterEl.innerHTML = '';
         var o0 = elSert('option', '', 'Semua kegiatan'); o0.value = '';
@@ -89,85 +175,76 @@ document.addEventListener('DOMContentLoaded', function () {
         filterEl.classList.toggle('d-none', nama.length === 0);
     }
 
-    function tampilOrderSert(rows) {
-        listEl.innerHTML = '';
-        isiFilterKegiatan(rows);
-        rows.forEach(function (r) {
-            var a = elSert('label', 'list-group-item list-group-item-action order-sert-item');
-            a.dataset.id = r.id;
-            a.dataset.kegiatan = r.kegiatan || '';
-            a.dataset.cari = ((r.nomor_order || '') + ' ' + (r.no_id_order || '') + ' ' + (r.mitra || '') + ' ' + (r.no_pks || '') + ' ' + (r.kegiatan || '')).toLowerCase();
-            var rb = document.createElement('input');
-            rb.type = 'radio'; rb.name = 'pilihOrderSert'; rb.value = r.id;
-            a.appendChild(rb);
-            var kiri = elSert('div', 'isi');
-            kiri.appendChild(elSert('div', 'no', r.nomor_order || ('Order #' + r.id)));
-            kiri.appendChild(elSert('div', 'mitra', r.mitra || '(mitra tidak ditemukan)'));
-            var tags = elSert('div', 'tags');
-            if (r.kegiatan) { tags.appendChild(elSert('span', 'kegiatan', r.kegiatan)); }
-            if (r.no_id_order && r.no_id_order !== r.nomor_order) { tags.appendChild(elSert('span', '', 'ID order ' + r.no_id_order)); }
-            if (r.no_pks) { tags.appendChild(elSert('span', '', 'PKS ' + r.no_pks)); }
-            if (tags.childNodes.length) { kiri.appendChild(tags); }
-            var kanan = elSert('div', 'meta');
-            kanan.appendChild(elSert('div', 'nilai', rupiahSert(r.nilai_kontrak)));
-            kanan.appendChild(elSert('div', '', r.tanggal_order ? 'Order ' + r.tanggal_order : '-'));
-            a.appendChild(kiri); a.appendChild(kanan);
-            a._order = r;
-            listEl.appendChild(a);
+    function saring() {
+        var q = (cariEl.value || '').toLowerCase().trim(), kg = filterEl.value || '';
+        tampil = semua.filter(function (r) {
+            var teks = ((r.nomor_order || '') + ' ' + (r.no_id_order || '') + ' ' + (r.mitra || '') + ' ' + (r.no_pks || '') + ' ' + (r.kegiatan || '')).toLowerCase();
+            return (!q || teks.indexOf(q) !== -1) && (!kg || r.kegiatan === kg);
         });
-        saringOrderSert();
+        if (tampil.length && !tampil.some(function (o) { return o._i === cur; })) { cur = tampil[0]._i; }
+        if (!tampil.length) { cur = 0; }
+        duaEl.classList.toggle('d-none', tampil.length === 0);
+        stateEl.className = 'text-center text-muted small py-4';
+        stateEl.innerHTML = '';
+        if (!semua.length) {
+            stateEl.textContent = 'Tidak ada order sertifikasi yang perlu dibuatkan PO (semua order yang memenuhi syarat sudah punya PO).';
+        } else if (!tampil.length) {
+            stateEl.className = 'kal-warn';
+            var ik = document.createElement('i'); ik.className = 'bi bi-exclamation-triangle-fill';
+            var tx = document.createElement('div');
+            tx.appendChild(elSert('b', '', 'Order tidak ditemukan.'));
+            tx.appendChild(document.createElement('br'));
+            tx.appendChild(document.createTextNode('Tidak ada order yang cocok dengan pencarian atau filter. Order yang sudah dibuatkan PO tidak ditampilkan lagi.'));
+            stateEl.appendChild(ik); stateEl.appendChild(tx);
+        }
+        jmlEl.textContent = tampil.length ? tampil.length + ' order' : '';
+        gambarList();
+        gambarDetail();
     }
 
-    function saringOrderSert() {
-        var q = (cariEl.value || '').toLowerCase().trim(), kg = filterEl.value || '', n = 0, total = listEl.children.length;
-        Array.prototype.forEach.call(listEl.children, function (a) {
-            var ok = (!q || a.dataset.cari.indexOf(q) !== -1) && (!kg || a.dataset.kegiatan === kg);
-            a.classList.toggle('d-none', !ok);
-            if (ok) { n++; }
-        });
-        if (total === 0) { stateEl.textContent = 'Tidak ada order sertifikasi yang perlu dibuatkan PO (semua order yang memenuhi syarat sudah punya PO).'; }
-        else if (n === 0) { stateEl.textContent = 'Tidak ada order yang cocok dengan pencarian.'; }
-        else { stateEl.textContent = ''; }
-    }
-
-    window.bukaModalSertifikasi = function () {
-        cariEl.value = '';
-        filterEl.value = '';
-        dipilih = null;
-        hitungSert();
-        listEl.innerHTML = '';
+    function muat() {
         stateEl.className = 'text-center text-muted small py-4';
         stateEl.textContent = 'Memuat daftar order...';
-        bootstrap.Modal.getOrCreateInstance(modalEl).show();
         fetch(URL_ORDER_SERT, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
             .then(function (res) { return res.json().then(function (j) { return { status: res.status, body: j }; }); })
             .then(function (r) {
                 if (!r.body || !r.body.ok) { throw new Error((r.body && r.body.message) || 'Gagal memuat data.'); }
-                tampilOrderSert(r.body.data || []);
+                semua = r.body.data || [];
+                semua.forEach(function (o, i) { o._i = i + 1; });
+                isiFilterKegiatan();
+                saring();
             })
             .catch(function (err) {
+                semua = []; tampil = []; duaEl.classList.add('d-none'); jmlEl.textContent = ''; buatEl.disabled = true;
                 stateEl.className = 'text-center text-danger small py-4';
                 stateEl.textContent = (err && err.message) ? err.message : 'Gagal memuat data order.';
             });
+    }
+
+    window.bukaModalSertifikasi = function (o) {
+        o = o || {};
+        opsi = { onPilih: (typeof o.onPilih === 'function') ? o.onPilih : null };
+        cariEl.value = '';
+        filterEl.value = '';
+        semua = []; tampil = []; cur = 0;
+        listEl.innerHTML = ''; detEl.innerHTML = '';
+        duaEl.classList.add('d-none'); jmlEl.textContent = '';
+        buatEl.disabled = true;
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
+        muat();
     };
 
-    cariEl.addEventListener('input', saringOrderSert);
-    filterEl.addEventListener('change', saringOrderSert);
-    listEl.addEventListener('change', function (e) {
-        var rb = e.target.closest('input[type=radio]');
-        if (!rb) { return; }
-        var a = rb.closest('.order-sert-item');
-        Array.prototype.forEach.call(listEl.children, function (x) { x.classList.toggle('dipilih', x === a); });
-        dipilih = a._order || null;
-        hitungSert();
-    });
-    okEl.addEventListener('click', function () {
-        if (!dipilih) { return; }
-        var id = dipilih.id;
+    cariEl.addEventListener('input', saring);
+    filterEl.addEventListener('change', saring);
+    buatEl.addEventListener('click', function () {
+        var o = cariOrder(cur);
+        if (!o) { return; }
         var inst = bootstrap.Modal.getInstance(modalEl);
         if (inst) { inst.hide(); }
+        if (opsi.onPilih) { opsi.onPilih(o); return; }
+        // tutup modal dulu, baru loader halaman menyala
         if (typeof window.startLoading === 'function') { window.startLoading('Membuka form PO...'); }
-        window.location.href = URL_BUAT_SERT + encodeURIComponent(id);
+        window.location.href = URL_BUAT_SERT + encodeURIComponent(o.id);
     });
     modalEl.addEventListener('hidden.bs.modal', function () { cariEl.value = ''; filterEl.value = ''; });
 });

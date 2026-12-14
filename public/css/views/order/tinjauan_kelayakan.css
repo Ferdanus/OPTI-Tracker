@@ -1,0 +1,244 @@
+/*
+  SUMBER: app/views/order/tinjauan_kelayakan.html
+  Isi: CSS dari <style> di view tersebut (salinan, view asli tidak diubah)
+*/
+
+/* ---- blok <style> 1 dari 1 (baris 653 di view) ---- */
+/* PILAR CARD */
+.pilar-card {
+    border: 1.5px solid #e2e8f0;
+    border-radius: 9px;
+    background-color: #ffffff;
+    padding: 16px !important;
+    min-height: 64px;
+    transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+}
+.pilar-card:hover {
+    border-color: #cbd5e1;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+}
+.pilar-card .pilar-check,
+.pilar-card .form-check-input {
+    width: 1.25rem !important;
+    height: 1.25rem !important;
+    margin: 0 !important;
+    cursor: pointer;
+    border: 1.5px solid #cbd5e1 !important;
+    border-radius: 4px !important;
+    background-color: #ffffff;
+    box-shadow: none !important;
+    outline: none !important;
+    flex-shrink: 0;
+}
+.pilar-card .pilar-check:checked,
+.pilar-card .form-check-input:checked {
+    background-color: #16a34a !important;
+    border-color: #16a34a !important;
+}
+.pilar-card .pilar-check:focus,
+.pilar-card .form-check-input:focus {
+    border-color: #16a34a !important;
+    box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.18) !important;
+}
+
+/* PILAR CARD COLOR STATES */
+.pilar-card.pilar-danger {
+    border-color: #fca5a5 !important;
+    background-color: #fef2f2 !important;
+}
+.pilar-card.pilar-danger:hover {
+    border-color: #f87171 !important;
+    box-shadow: 0 2px 8px rgba(239, 68, 68, 0.08);
+}
+.pilar-card.pilar-warning {
+    border-color: #fcd34d !important;
+    background-color: #fffbeb !important;
+}
+.pilar-card.pilar-warning:hover {
+    border-color: #fbbf24 !important;
+    box-shadow: 0 2px 8px rgba(245, 158, 11, 0.08);
+}
+.pilar-badge-kondisi {
+    background-color: #fef3c7;
+    color: #92400e;
+    border: 1px solid #fde68a;
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 0.22rem 0.55rem;
+    border-radius: 9999px;
+    display: inline-flex;
+    align-items: center;
+    letter-spacing: -0.01em;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.btn-pencil-note {
+    transition: all 0.15s ease;
+}
+.btn-pencil-note:hover {
+    background-color: #e0f2fe !important;
+    color: #0284c7 !important;
+    border-color: #bae6fd !important;
+}
+
+.choice-radio-card {
+    background-color: #ffffff;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 9px;
+    cursor: pointer;
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    user-select: none;
+    display: flex;
+    align-items: center;
+    padding: 14px 18px;
+    gap: 14px;
+    min-height: 74px;
+}
+.choice-radio-card:hover {
+    border-color: #94a3b8;
+    background-color: #f8fafc;
+}
+.choice-radio-card.card-layak {
+    border-color: #cbd5e1;
+    background-color: #ffffff;
+}
+.choice-radio-card.card-layak .card-icon-wrap {
+    color: #16a34a;
+    background-color: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    border-radius: 8px;
+}
+.choice-radio-card.card-layak:hover {
+    border-color: #86efac !important;
+    background-color: #f0fdf4 !important;
+}
+.choice-radio-card.card-layak .card-title {
+    color: #15803d;
+}
+
+.choice-radio-card.card-tidak-layak {
+    border-color: #cbd5e1;
+    background-color: #ffffff;
+}
+.choice-radio-card.card-tidak-layak .card-icon-wrap {
+    color: #dc2626;
+    background-color: #fef2f2;
+    border: 1px solid #fecaca;
+    border-radius: 8px;
+}
+.choice-radio-card.card-tidak-layak:hover {
+    border-color: #fca5a5 !important;
+    background-color: #fef2f2 !important;
+}
+.choice-radio-card.card-tidak-layak .card-title {
+    color: #b91c1c;
+}
+
+.choice-radio-card .card-icon-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    flex-shrink: 0;
+    transition: all 0.2s ease;
+}
+.choice-radio-card .icon-fill {
+    display: none;
+}
+.choice-radio-card .icon-outline {
+    display: inline-block;
+}
+.choice-radio-card .card-text-wrap {
+    flex-grow: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    text-align: left;
+}
+.choice-radio-card .card-title {
+    font-weight: 700;
+    font-size: 0.9rem;
+    line-height: 1.25;
+}
+.choice-radio-card .card-subtitle {
+    color: #64748b;
+    font-size: 0.74rem;
+    line-height: 1.3;
+    margin-top: 2px;
+}
+
+/* Active State: Dapat Dilaksanakan */
+.btn-check:checked + .card-layak,
+input[type="radio"]:checked + .card-layak,
+#kep_layak:checked + .card-layak {
+    background-color: #f0fdf4 !important;
+    border: 2px solid #16a34a !important;
+    box-shadow: 0 2px 10px rgba(22, 163, 74, 0.15) !important;
+}
+.btn-check:checked + .card-layak .card-icon-wrap,
+input[type="radio"]:checked + .card-layak .card-icon-wrap,
+#kep_layak:checked + .card-layak .card-icon-wrap {
+    background-color: #16a34a !important;
+    border-color: #16a34a !important;
+    color: #ffffff !important;
+}
+.btn-check:checked + .card-layak .icon-outline,
+input[type="radio"]:checked + .card-layak .icon-outline,
+#kep_layak:checked + .card-layak .icon-outline {
+    display: none !important;
+}
+.btn-check:checked + .card-layak .icon-fill,
+input[type="radio"]:checked + .card-layak .icon-fill,
+#kep_layak:checked + .card-layak .icon-fill {
+    display: inline-block !important;
+    color: #ffffff !important;
+}
+.btn-check:checked + .card-layak .card-title,
+input[type="radio"]:checked + .card-layak .card-title,
+#kep_layak:checked + .card-layak .card-title {
+    color: #15803d !important;
+}
+.btn-check:checked + .card-layak .card-subtitle,
+input[type="radio"]:checked + .card-layak .card-subtitle,
+#kep_layak:checked + .card-layak .card-subtitle {
+    color: #166534 !important;
+}
+
+/* Active State: Tidak Dapat Dilaksanakan */
+.btn-check:checked + .card-tidak-layak,
+input[type="radio"]:checked + .card-tidak-layak,
+#kep_tidak_layak:checked + .card-tidak-layak {
+    background-color: #fef2f2 !important;
+    border: 2px solid #dc2626 !important;
+    box-shadow: 0 2px 10px rgba(220, 38, 38, 0.15) !important;
+}
+.btn-check:checked + .card-tidak-layak .card-icon-wrap,
+input[type="radio"]:checked + .card-tidak-layak .card-icon-wrap,
+#kep_tidak_layak:checked + .card-tidak-layak .card-icon-wrap {
+    background-color: #dc2626 !important;
+    border-color: #dc2626 !important;
+    color: #ffffff !important;
+}
+.btn-check:checked + .card-tidak-layak .icon-outline,
+input[type="radio"]:checked + .card-tidak-layak .icon-outline,
+#kep_tidak_layak:checked + .card-tidak-layak .icon-outline {
+    display: none !important;
+}
+.btn-check:checked + .card-tidak-layak .icon-fill,
+input[type="radio"]:checked + .card-tidak-layak .icon-fill,
+#kep_tidak_layak:checked + .card-tidak-layak .icon-fill {
+    display: inline-block !important;
+    color: #ffffff !important;
+}
+.btn-check:checked + .card-tidak-layak .card-title,
+input[type="radio"]:checked + .card-tidak-layak .card-title,
+#kep_tidak_layak:checked + .card-tidak-layak .card-title {
+    color: #b91c1c !important;
+}
+.btn-check:checked + .card-tidak-layak .card-subtitle,
+input[type="radio"]:checked + .card-tidak-layak .card-subtitle,
+#kep_tidak_layak:checked + .card-tidak-layak .card-subtitle {
+    color: #991b1b !important;
+}

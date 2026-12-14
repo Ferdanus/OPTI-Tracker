@@ -157,6 +157,8 @@ class PoPengujian
         'text-align', 'font-weight', 'font-style', 'text-decoration', 'width', 'height', 'vertical-align', 'background-color', 'color',
         'border', 'border-top', 'border-bottom', 'border-left', 'border-right', 'border-collapse', 'border-style', 'border-color',
         'border-width', 'padding', 'margin-left', 'table-layout',
+        // dipakai editor model OPTI (PoRte): ukuran huruf, jorok baris pertama, dan tipe penomoran (A., i., I., dst.)
+        'font-size', 'text-indent', 'list-style-type',
     );
 
     /**
@@ -417,10 +419,7 @@ class PoPengujian
         $jenis = trim((string) $jenis);
         if ($jenis !== '' && !isset(self::$JENIS[$jenis])) { return array(); }
         $sql = "SELECT a.id_arsip, a.nomor_surat, a.perihal, a.tanggal_surat, a.tanggal_terima, a.id_customer, a.layanan_Kd_contoh,
-                       c.nmcustomer, c.pt_cv, c.alamatcustomer,
-                       (SELECT pc.No_order FROM tb_penerimaan_contoh pc WHERE pc.id_arsip = a.id_arsip ORDER BY pc.id_pc DESC LIMIT 1) AS no_order_pc,
-                       (SELECT pc.Ket_contoh FROM tb_penerimaan_contoh pc WHERE pc.id_arsip = a.id_arsip ORDER BY pc.id_pc DESC LIMIT 1) AS ket_contoh_pc,
-                       (SELECT pc.Tanggal_order FROM tb_penerimaan_contoh pc WHERE pc.id_arsip = a.id_arsip ORDER BY pc.id_pc DESC LIMIT 1) AS tgl_order_pc
+                       c.nmcustomer, c.pt_cv, c.alamatcustomer
                 FROM tb_arsipsurat a
                 LEFT JOIN tb_customer c ON c.id_customer = a.id_customer
                 WHERE 1 = 1";
@@ -453,13 +452,322 @@ class PoPengujian
         $q = trim((string) $q);
         if ($q !== '') {
             $like = '%' . str_replace(array('\\', '%', '_'), array('\\\\', '\\%', '\\_'), $q) . '%';
-            $sql .= " AND (a.nomor_surat LIKE ? OR a.perihal LIKE ? OR c.nmcustomer LIKE ?)";
-            $args[$i++] = $like;
-            $args[$i++] = $like;
-            $args[$i++] = $like;
+            // cari di nomor surat, perihal, nama mitra, serta No. order dan keterangan contoh (tb_penerimaan_contoh)
+            // tiap kolom dicari di tabelnya sendiri lalu digabung (UNION) menjadi himpunan id_arsip: tidak ada OR lintas join yang berat
+            $sql .= " AND a.id_arsip IN ("
+                  . "SELECT pq.id_arsip FROM tb_penerimaan_contoh pq WHERE pq.No_order LIKE ? OR pq.Ket_contoh LIKE ?"
+                  . " UNION SELECT s1.id_arsip FROM tb_arsipsurat s1 WHERE s1.nomor_surat LIKE ? OR s1.perihal LIKE ?"
+                  . " UNION SELECT s2.id_arsip FROM tb_arsipsurat s2 WHERE s2.id_customer IN (SELECT cc.id_customer FROM tb_customer cc WHERE cc.nmcustomer LIKE ? OR cc.pt_cv LIKE ?))";
+            for ($n = 0; $n < 6; $n++) { $args[$i++] = $like; }
         }
         $sql .= " ORDER BY a.id_arsip DESC LIMIT " . max(1, (int) $batas);
-        return $db->exec($sql, $args);
+        $rows = $db->exec($sql, $args);
+        self::lengkapiPc($db, $rows);   // No. order / keterangan / tanggal order: satu query untuk semua baris (bukan 3 subquery per baris)
+        self::lengkapiBiaya($db, $rows);   // biaya kerja sama order (untuk dicocokkan dengan Nilai Kontrak di Excel RAB)
+
+        // Order yang TIDAK memenuhi syarat daftar (surat tidak ada di tb_arsipsurat / jenis belum diisi) tidak ditampilkan
+        // di daftar biasa, tetapi ikut muncul kalau dicari (>= 2 huruf) atau kalau dibaca lewat daftar id.
+        if ($id <= 0 && ((is_array($ids)) || (function_exists('mb_strlen') ? mb_strlen($q) : strlen($q)) >= 2)) {
+            try {
+                $extra = self::queryTanpaSurat($db, $q, $ids, $jenis, $kecualiSudahPo, $kecualiPo, $batas);
+                if ($extra) {
+                    $ada = array();
+                    foreach ($rows as $r) { $ada[(int) $r['id_arsip']] = true; }
+                    foreach ($extra as $r) { if (!isset($ada[(int) $r['id_arsip']])) { $rows[] = $r; } }
+                    usort($rows, function ($x, $y) { return (int) $y['id_arsip'] - (int) $x['id_arsip']; });
+                    $rows = array_slice($rows, 0, max(1, (int) $batas));
+                }
+            } catch (\Throwable $e) {
+                error_log('[PoPengujian] gagal membaca order tanpa surat: ' . $e->getMessage());
+            }
+        }
+        self::lengkapiDaerah($db, $rows);   // daerah (kabupaten/kota) perusahaan, untuk teks Dasar bawaan PO banyak order
+        return $rows;
+    }
+
+    /**
+     * Isi no_order_pc, ket_contoh_pc, tgl_order_pc tiap baris dari baris tb_penerimaan_contoh TERBARU (id_pc terbesar) per id_arsip.
+     * Satu query untuk semua baris -- sebelumnya 3 subquery per baris yang masing-masing memindai tabel (lambat di ribuan baris).
+     */
+    protected static function lengkapiPc($db, array &$rows)
+    {
+        $ids = array();
+        foreach ($rows as $r) { if (!array_key_exists('no_order_pc', $r)) { $ids[(int) $r['id_arsip']] = true; } }
+        $ids = array_keys($ids);
+        $peta = array();
+        if ($ids) {
+            $args = array(); $i = 1;
+            foreach ($ids as $x) { $args[$i++] = $x; }
+            $res = $db->exec("SELECT id_pc, id_arsip, No_order, Ket_contoh, Tanggal_order FROM tb_penerimaan_contoh WHERE id_arsip IN ("
+                . implode(',', array_fill(0, count($ids), '?')) . ") ORDER BY id_pc DESC", $args);
+            foreach ($res as $p) { $k = (int) $p['id_arsip']; if (!isset($peta[$k])) { $peta[$k] = $p; } }
+        }
+        foreach ($rows as $n => $r) {
+            if (array_key_exists('no_order_pc', $r)) { continue; }
+            $p = isset($peta[(int) $r['id_arsip']]) ? $peta[(int) $r['id_arsip']] : null;
+            $rows[$n]['no_order_pc']   = $p ? $p['No_order'] : '';
+            $rows[$n]['ket_contoh_pc'] = $p ? $p['Ket_contoh'] : '';
+            $rows[$n]['tgl_order_pc']  = $p ? $p['Tanggal_order'] : '';
+        }
+    }
+
+    /**
+     * Isi biaya_kerjasama tiap baris dari tb_arsipsurat.struktural_biaya_kerjasama (total biaya kerja sama order).
+     * Satu query untuk semua baris. Kolom tidak ada / query gagal -> biaya_kerjasama dibiarkan null (form hanya tidak membandingkan).
+     */
+    protected static $biayaTersedia = null;
+    protected static function lengkapiBiaya($db, array &$rows)
+    {
+        if (!$rows || self::$biayaTersedia === false) { return; }
+        $ids = array();
+        foreach ($rows as $r) { if (!array_key_exists('biaya_kerjasama', $r)) { $ids[(int) $r['id_arsip']] = true; } }
+        $ids = array_keys($ids);
+        if (!$ids) { return; }
+        $peta = array();
+        try {
+            $args = array(); $i = 1;
+            foreach ($ids as $x) { $args[$i++] = $x; }
+            $res = $db->exec("SELECT id_arsip, struktural_biaya_kerjasama AS biaya FROM tb_arsipsurat WHERE id_arsip IN ("
+                . implode(',', array_fill(0, count($ids), '?')) . ")", $args);
+            foreach ($res as $b) { $peta[(int) $b['id_arsip']] = $b['biaya']; }
+            self::$biayaTersedia = true;
+        } catch (\Throwable $e) {
+            self::$biayaTersedia = false;
+            error_log('[PoPengujian] kolom struktural_biaya_kerjasama tidak terbaca: ' . $e->getMessage());
+            return;
+        }
+        foreach ($rows as $n => $r) {
+            if (array_key_exists('biaya_kerjasama', $r)) { continue; }
+            $k = (int) $r['id_arsip'];
+            $rows[$n]['biaya_kerjasama'] = isset($peta[$k]) ? $peta[$k] : null;
+        }
+    }
+
+    /** Angka rupiah dari isi kolom biaya (boleh '1.500.000', '1500000.00', 'Rp 1.500.000'); kosong/tidak terbaca -> null. */
+    public static function angkaBiaya($v)
+    {
+        if ($v === null || $v === '') { return null; }
+        if (is_int($v) || is_float($v)) { return (float) $v; }
+        $t = trim((string) $v);
+        if ($t === '') { return null; }
+        $t = preg_replace('/[^0-9,.\-]/', '', $t);
+        if ($t === '' || $t === '-') { return null; }
+        // format Indonesia (titik ribuan, koma desimal) vs format SQL (titik desimal)
+        if (strpos($t, ',') !== false) { $t = str_replace('.', '', $t); $t = str_replace(',', '.', $t); }
+        elseif (preg_match('/^-?\d{1,3}(\.\d{3})+$/', $t)) { $t = str_replace('.', '', $t); }
+        return is_numeric($t) ? (float) $t : null;
+    }
+
+    /**
+     * Peta tabel kabupaten/kota di sil2020 (nama tabel dan kolom ditemukan sendiri, dibaca sekali per proses).
+     * Hasil: array('id' => array(nilai => nama), 'kode' => array(nilai => nama)) atau false bila tidak ketemu.
+     */
+    protected static $kabPeta = null;
+    protected static function petaKabupaten($db)
+    {
+        if (self::$kabPeta !== null) { return self::$kabPeta; }
+        self::$kabPeta = false;
+        try {
+            $cand = array();
+            foreach ($db->exec("SHOW TABLES FROM sil2020 LIKE '%kab%'") as $t) { $n = (string) reset($t); if (preg_match('/^[A-Za-z0-9_]+$/', $n)) { $cand[] = $n; } }
+            if (!$cand) { return false; }
+            usort($cand, function ($a, $b) {
+                $sa = preg_match('/^(tb_|m_)?kabupaten(_kota)?$/i', $a) ? 0 : 1; $sb = preg_match('/^(tb_|m_)?kabupaten(_kota)?$/i', $b) ? 0 : 1;
+                return $sa === $sb ? strlen($a) - strlen($b) : $sa - $sb;
+            });
+            $tabel = $cand[0]; $nama = ''; $idCol = ''; $kodeCol = '';
+            foreach ($db->exec('SHOW COLUMNS FROM sil2020.`' . $tabel . '`') as $c) {
+                $f = isset($c['Field']) ? (string) $c['Field'] : '';
+                if (!preg_match('/^[A-Za-z0-9_]+$/', $f)) { continue; }
+                if ($nama === '' && preg_match('/^((nama|nm)_?(kabupaten|kab|kota|kabkota|wilayah)?|(kabupaten|kota|name)(_?nama)?)$/i', $f)) { $nama = $f; }
+                elseif ($idCol === '' && preg_match('/^(id|id_?(kabupaten|kab|kota|kabkota))$/i', $f)) { $idCol = $f; }
+                elseif ($kodeCol === '' && preg_match('/^(kode|kd|(kode|kd)_?(kabupaten|kab|kota|kabkota))$/i', $f)) { $kodeCol = $f; }
+            }
+            if ($nama === '' || ($idCol === '' && $kodeCol === '')) { return false; }
+            $peta = array('id' => array(), 'kode' => array());
+            $pilih = array_filter(array($idCol, $kodeCol, $nama), 'strlen');
+            foreach ($db->exec('SELECT `' . implode('`, `', array_unique($pilih)) . '` FROM sil2020.`' . $tabel . '`') as $r) {
+                $v = trim((string) $r[$nama]);
+                if ($v === '') { continue; }
+                if ($idCol !== '' && isset($r[$idCol])) { $peta['id'][(string) $r[$idCol]] = $v; }
+                if ($kodeCol !== '' && isset($r[$kodeCol])) { $peta['kode'][(string) $r[$kodeCol]] = $v; }
+            }
+            self::$kabPeta = ($peta['id'] || $peta['kode']) ? $peta : false;
+        } catch (\Throwable $e) {
+            error_log('[PoPengujian] gagal membaca tabel kabupaten: ' . $e->getMessage());
+            self::$kabPeta = false;
+        }
+        return self::$kabPeta;
+    }
+
+    /** Rapikan nama daerah: "KABUPATEN BOGOR" -> "Bogor", huruf kapital semua -> Title Case. */
+    public static function rapikanDaerah($v)
+    {
+        $v = trim(preg_replace('/\s+/', ' ', (string) $v));
+        if ($v === '') { return ''; }
+        if ($v === strtoupper($v)) { $v = ucwords(strtolower($v)); }
+        $v = preg_replace('/^(kabupaten|kab\.?)\s+/i', '', $v);
+        return $v;
+    }
+
+    /** Isi daerah tiap baris (kabupaten/kota perusahaan). Tidak terbaca / kosong -> ''. Tidak pernah melempar galat. */
+    protected static $daerahTersedia = null;
+    protected static function lengkapiDaerah($db, array &$rows)
+    {
+        if (!$rows || self::$daerahTersedia === false) { return; }
+        $cust = array();
+        foreach ($rows as $r) { if (!array_key_exists('daerah', $r) && !empty($r['id_customer'])) { $cust[(int) $r['id_customer']] = true; } }
+        $cust = array_keys($cust);
+        if (!$cust) { return; }
+        $peta = array();
+        try {
+            // tabel kabupaten (bila ada) dipakai dulu; kalau tidak ada / tidak terbaca, daerah dibaca dari teks alamat perusahaan
+            $kab = self::petaKabupaten($db);
+            $args = array(); $i = 1;
+            foreach ($cust as $x) { $args[$i++] = $x; }
+            $in = implode(',', array_fill(0, count($cust), '?'));
+            try {
+                $cs = $db->exec("SELECT id_customer, id_kabupaten, kode_kabupaten, alamatcustomer, alamatcustomer_baru, lokasi_pabrik FROM tb_customer WHERE id_customer IN (" . $in . ")", $args);
+            } catch (\Throwable $e) {
+                $cs = $db->exec("SELECT id_customer, alamatcustomer FROM tb_customer WHERE id_customer IN (" . $in . ")", $args);
+            }
+            foreach ($cs as $c) {
+                $nm = '';
+                if ($kab) {
+                    $a = isset($c['id_kabupaten']) ? (string) $c['id_kabupaten'] : '';
+                    $b = isset($c['kode_kabupaten']) ? (string) $c['kode_kabupaten'] : '';
+                    if ($a !== '' && $a !== '0') { $nm = isset($kab['id'][$a]) ? $kab['id'][$a] : (isset($kab['kode'][$a]) ? $kab['kode'][$a] : ''); }
+                    if ($nm === '' && $b !== '' && $b !== '0') { $nm = isset($kab['kode'][$b]) ? $kab['kode'][$b] : (isset($kab['id'][$b]) ? $kab['id'][$b] : ''); }
+                    $nm = self::rapikanDaerah($nm);
+                }
+                if ($nm === '') {
+                    foreach (array('alamatcustomer_baru', 'alamatcustomer', 'lokasi_pabrik') as $kol) {
+                        if (!empty($c[$kol])) { $nm = self::daerahDariAlamat($c[$kol]); if ($nm !== '') { break; } }
+                    }
+                }
+                $peta[(int) $c['id_customer']] = $nm;
+            }
+        } catch (\Throwable $e) {
+            self::$daerahTersedia = false;
+            error_log('[PoPengujian] daerah perusahaan tidak terbaca: ' . $e->getMessage());
+            return;
+        }
+        foreach ($rows as $n => $r) {
+            if (array_key_exists('daerah', $r)) { continue; }
+            $k = !empty($r['id_customer']) ? (int) $r['id_customer'] : 0;
+            $rows[$n]['daerah'] = isset($peta[$k]) ? $peta[$k] : '';
+        }
+    }
+
+    /**
+     * Cadangan bila tabel kabupaten tidak ada: ambil daerah dari teks alamat, mis. "Jl. X No. 1, Kabupaten Bogor, Jawa Barat" -> "Bogor",
+     * "..., Kota Bandung, ..." -> "Kota Bandung". Tidak ketemu -> '' (isian bisa diketik sendiri).
+     */
+    public static function daerahDariAlamat($teks)
+    {
+        $t = trim(preg_replace('/\s+/', ' ', (string) $teks));
+        if ($t === '') { return ''; }
+        $stop = array('prov', 'provinsi', 'jawa', 'jabar', 'jateng', 'jatim', 'banten', 'kec', 'kecamatan', 'kel', 'kelurahan', 'desa', 'kode', 'kodepos', 'rt', 'rw', 'no', 'nomor', 'telp', 'tlp', 'indonesia');
+        $ambil = function ($kata) use ($stop) {
+            $out = array();
+            foreach (preg_split('/\s+/', trim($kata)) as $w) {
+                if ($w === '' || in_array(strtolower($w), $stop, true)) { break; }
+                $out[] = $w;
+                if (count($out) >= 3) { break; }
+            }
+            return implode(' ', $out);
+        };
+        if (preg_match('/(?:^|[,\s])(?:kabupaten|kab)\.?\s+([A-Za-z]+(?:\s+[A-Za-z]+){0,3})/i', $t, $m)) {
+            $n = $ambil($m[1]);
+            if ($n !== '') { return ucwords(strtolower($n)); }
+        }
+        if (preg_match('/(?:^|,\s*)kota\s+([A-Za-z]+(?:\s+[A-Za-z]+){0,3})/i', $t, $m)) {
+            $n = $ambil($m[1]);
+            if ($n !== '') { return 'Kota ' . ucwords(strtolower($n)); }
+        }
+        return '';
+    }
+
+    /** Peta kolom opsional di tb_penerimaan_contoh (id customer, nama perusahaan, kode jenis); '' = kolom tidak ditemukan. Dibaca sekali per proses. */
+    protected static $kolomPc = null;
+    public static function kolomPc($db)
+    {
+        if (self::$kolomPc !== null) { return self::$kolomPc; }
+        $peta = array('cust_id' => '', 'nama' => '', 'jenis' => '');
+        try {
+            foreach ($db->exec('SHOW COLUMNS FROM sil2020.tb_penerimaan_contoh') as $c) {
+                $n = isset($c['Field']) ? (string) $c['Field'] : '';
+                if (!preg_match('/^[A-Za-z0-9_]+$/', $n)) { continue; }
+                if ($peta['cust_id'] === '' && preg_match('/^(id_?customer|customer_?id|kd_?customer|id_?cust)$/i', $n)) { $peta['cust_id'] = $n; }
+                elseif ($peta['jenis'] === '' && preg_match('/^(layanan_?)?kd_?contoh$/i', $n)) { $peta['jenis'] = $n; }
+                elseif ($peta['nama'] === '' && preg_match('/^((nm|nama)_?(customer|pelanggan|perusahaan|pemohon|mitra)|pt_?cv|perusahaan|pelanggan|customer)$/i', $n)) { $peta['nama'] = $n; }
+            }
+        } catch (\Throwable $e) {
+            error_log('[PoPengujian] gagal membaca kolom tb_penerimaan_contoh: ' . $e->getMessage());
+        }
+        return self::$kolomPc = $peta;
+    }
+
+    /**
+     * Order dari tb_penerimaan_contoh yang TIDAK lolos syaratOrder(): id_arsip tidak ada di tb_arsipsurat, atau layanan_Kd_contoh
+     * belum diisi / tidak dikenal. Kuncinya tetap id_arsip (id_arsip = 0 tidak bisa dipakai, dilewati). Satu id_arsip = satu baris (No. order terbaru).
+     * Bentuk baris sama dengan queryOrder(), ditambah kolom tanpa_arsip.
+     */
+    protected static function queryTanpaSurat($db, $q, $ids, $jenis, $kecualiSudahPo, $kecualiPo, $batas)
+    {
+        $k = self::kolomPc($db);
+        $jenis = trim((string) $jenis);
+        if ($jenis !== '' && $k['jenis'] === '') { return array(); }   // jenisnya tidak bisa diketahui -> tidak ikut saat difilter per jenis
+        $kode = implode(',', array_map('intval', self::semuaKodeJenis()));
+        $selNama  = $k['nama'] !== '' ? 'pc.`' . $k['nama'] . '`' : "''";
+        $kodeExpr = $k['jenis'] !== '' ? 'COALESCE(NULLIF(pc.`' . $k['jenis'] . '`, 0), a.layanan_Kd_contoh, 0)' : 'COALESCE(a.layanan_Kd_contoh, 0)';
+        $custExpr = $k['cust_id'] !== '' ? 'COALESCE(NULLIF(pc.`' . $k['cust_id'] . '`, 0), a.id_customer)' : 'a.id_customer';
+        $sql = "SELECT pc.id_pc, pc.id_arsip, COALESCE(a.nomor_surat, '') AS nomor_surat, COALESCE(a.perihal, '') AS perihal,
+                       a.tanggal_surat, a.tanggal_terima, a.id_customer, " . $kodeExpr . " AS layanan_Kd_contoh,
+                       COALESCE(c.nmcustomer, " . $selNama . ") AS nmcustomer, c.pt_cv, c.alamatcustomer,
+                       pc.No_order AS no_order_pc, pc.Ket_contoh AS ket_contoh_pc, pc.Tanggal_order AS tgl_order_pc,
+                       (a.id_arsip IS NULL) AS tanpa_arsip
+                FROM tb_penerimaan_contoh pc
+                LEFT JOIN tb_arsipsurat a ON a.id_arsip = pc.id_arsip
+                LEFT JOIN tb_customer c ON c.id_customer = " . $custExpr . "
+                WHERE pc.id_arsip > 0
+                  AND (a.id_arsip IS NULL OR a.layanan_Kd_contoh IS NULL OR a.layanan_Kd_contoh NOT IN (" . $kode . "))";
+        $args = array();
+        $i = 1;
+        if ($jenis !== '') {
+            if (!isset(self::$JENIS[$jenis])) { return array(); }
+            $sql .= " AND " . $kodeExpr . " IN (" . implode(',', array_map('intval', self::$JENIS[$jenis]['kode'])) . ")";
+        }
+        if (is_array($ids)) {
+            $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+            if (!$ids) { return array(); }
+            $sql .= " AND pc.id_arsip IN (" . implode(',', array_fill(0, count($ids), '?')) . ")";
+            foreach ($ids as $x) { $args[$i++] = $x; }
+        }
+        if ($kecualiSudahPo) {
+            $sql .= " AND NOT EXISTS (SELECT 1 FROM po_kegiatan pk WHERE pk.id_arsip_surat = pc.id_arsip AND pk.layanan = ? AND pk.id <> ?)"
+                  . " AND NOT EXISTS (SELECT 1 FROM po_pengujian_order x WHERE x.id_arsip = pc.id_arsip AND x.id_po <> ?)";
+            $args[$i++] = self::LAYANAN;
+            $args[$i++] = (int) $kecualiPo;
+            $args[$i++] = (int) $kecualiPo;
+        }
+        $q = trim((string) $q);
+        if ($q !== '') {
+            $like = '%' . str_replace(array('\\', '%', '_'), array('\\\\', '\\%', '\\_'), $q) . '%';
+            $kond = "pc.No_order LIKE ? OR pc.Ket_contoh LIKE ? OR a.nomor_surat LIKE ? OR a.perihal LIKE ? OR c.nmcustomer LIKE ? OR c.pt_cv LIKE ?";
+            $n = 6;
+            if ($k['nama'] !== '') { $kond .= " OR " . $selNama . " LIKE ?"; $n = 7; }
+            $sql .= " AND (" . $kond . ")";
+            for ($j = 0; $j < $n; $j++) { $args[$i++] = $like; }
+        }
+        $sql .= " ORDER BY pc.id_pc DESC LIMIT " . (max(1, (int) $batas) * 4);
+        $out = array();
+        foreach ($db->exec($sql, $args) as $r) {
+            $aid = (int) $r['id_arsip'];
+            if (!isset($out[$aid])) { $out[$aid] = $r; }        // baris pertama = id_pc terbaru
+            if (count($out) >= max(1, (int) $batas)) { break; }
+        }
+        return array_values($out);
     }
 
     /** Baris tb_arsipsurat -> larik untuk JSON modal / banner form. */
@@ -475,9 +783,16 @@ class PoPengujian
             'alamat'        => trim((string) (isset($r['alamatcustomer']) ? $r['alamatcustomer'] : '')),
             'tanggal_surat' => $tglFmt,
             'tanggal_order' => (isset($r['tgl_order_pc']) && $r['tgl_order_pc'] !== '' && strpos((string) $r['tgl_order_pc'], '0000') !== 0 && strtotime($r['tgl_order_pc'])) ? date('d/m/Y', strtotime($r['tgl_order_pc'])) : '',
+            // total biaya kerja sama order (null = tidak ada / belum terisi); dipakai pengecekan Nilai Kontrak Excel RAB
+            'biaya'         => self::angkaBiaya(isset($r['biaya_kerjasama']) ? $r['biaya_kerjasama'] : null),
             'jenis'         => self::jenisDariKode(isset($r['layanan_Kd_contoh']) ? $r['layanan_Kd_contoh'] : 0),
+            // nama jenis untuk teks (Jenis Pengujian otomatis, Dasar bawaan); 'jenis' di atas hanya kunci ('limbah_padat')
+            'jenis_nama'    => (($k = self::jenisDariKode(isset($r['layanan_Kd_contoh']) ? $r['layanan_Kd_contoh'] : 0)) !== '' && isset(self::$JENIS[$k])) ? self::$JENIS[$k]['nama'] : '',
+            'daerah'        => isset($r['daerah']) ? (string) $r['daerah'] : '',
             'no_order'      => trim((string) (isset($r['no_order_pc']) ? $r['no_order_pc'] : '')),
             'ket_contoh'    => trim((string) (isset($r['ket_contoh_pc']) ? $r['ket_contoh_pc'] : '')),
+            // 'belum_surat' = surat tidak ada di arsip surat; 'jenis_kosong' = jenis layanan belum diisi/tidak dikenal; '' = normal
+            'catatan'       => !empty($r['tanpa_arsip']) ? 'belum_surat' : (self::jenisDariKode(isset($r['layanan_Kd_contoh']) ? $r['layanan_Kd_contoh'] : 0) === '' ? 'jenis_kosong' : ''),
         );
     }
 
@@ -588,6 +903,24 @@ class PoPengujian
         return $ids;
     }
 
+    /** Nomor surat penawaran sebuah order sudah terisi sungguhan? (kosong atau masih pola titik-titik = belum) */
+    public static function noPenawaranIsi($v)
+    {
+        $v = is_array($v) ? '' : trim((string) $v);
+        return $v !== '' && !preg_match('/\.{2,}/', $v);
+    }
+
+    /** Gabungan nomor surat penawaran semua order (unik, urut order), dipisah koma: dipakai kode [no_penawaran] di dokumen. */
+    public static function gabungNoPenawaran(array $orders)
+    {
+        $out = array();
+        foreach ($orders as $o) {
+            $n = is_array($o) && isset($o['noPenawaran']) ? trim((string) $o['noPenawaran']) : '';
+            if (self::noPenawaranIsi($n) && !in_array($n, $out, true)) { $out[] = $n; }
+        }
+        return implode(', ', $out);
+    }
+
     /** Pilihan jumlah kolom daftar mitra: 'auto' atau '1'..'4' (string). Selain itu dianggap 'auto'. */
     public static function pilihanKolomDaftar($v)
     {
@@ -616,6 +949,9 @@ class PoPengujian
                     'nomor_surat'   => trim((string) (isset($o['nomor_surat']) && !is_array($o['nomor_surat']) ? $o['nomor_surat'] : '')),
                     'tanggal_surat' => trim((string) (isset($o['tanggal_surat']) && !is_array($o['tanggal_surat']) ? $o['tanggal_surat'] : '')),
                     'alamat'        => trim((string) (isset($o['alamat']) && !is_array($o['alamat']) ? $o['alamat'] : '')),
+                    // surat penawaran milik order ini (nomor + tanggal Y-m-d); kosong bila belum diisi
+                    'no_penawaran'  => self::teks(isset($o['noPenawaran']) && !is_array($o['noPenawaran']) ? $o['noPenawaran'] : '', 150),
+                    'tgl_penawaran' => self::tanggalValid(isset($o['tglPenawaran']) && !is_array($o['tglPenawaran']) ? $o['tglPenawaran'] : ''),
                 );
             }
         }
@@ -737,10 +1073,18 @@ class PoPengujian
             foreach (self::larik(isset($r['tanda']) ? $r['tanda'] : null) as $k) {
                 if (is_string($k) && $k !== '') { $tanda[] = $k; }
             }
-            $jadwal['rows'][] = array(
+            $baris = array(
                 'nama'  => trim((string) (isset($r['nama']) && !is_array($r['nama']) ? $r['nama'] : '')),
                 'tanda' => $tanda,
             );
+            // bagian jadwal (nomor urut mulai 0) tempat kegiatan tampil; dipakai form untuk kegiatan yang bersambung antar bagian
+            $bagian = array();
+            foreach (self::larik(isset($r['bagian']) ? $r['bagian'] : null) as $x) {
+                if ((is_int($x) || (is_string($x) && ctype_digit($x))) && (int) $x >= 0 && (int) $x < 60) { $bagian[(int) $x] = (int) $x; }
+            }
+            ksort($bagian);
+            if ($bagian) { $baris['bagian'] = array_values($bagian); }
+            $jadwal['rows'][] = $baris;
         }
 
         return array(
