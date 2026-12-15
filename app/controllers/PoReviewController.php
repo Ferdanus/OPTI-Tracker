@@ -539,9 +539,28 @@ class PoReviewController extends Controller {
      * TANDA PERUBAHAN (merah): salinan dokumen PO terakhir yang ditinjau tiap pihak
      * ============================================================ */
 
+    /** Pastikan tabel po_baseline tersedia (self-healing untuk lokal maupun produksi). */
+    public static function pastikanTabelBaseline($db) {
+        static $sudahCek = false;
+        if ($sudahCek) { return; }
+        $sudahCek = true;
+        try {
+            $db->exec(
+                "CREATE TABLE IF NOT EXISTS `po_baseline` (
+                    `po_id` INT(11) NOT NULL,
+                    `sisi` VARCHAR(32) NOT NULL,
+                    `isi` LONGTEXT NULL,
+                    `diperbarui_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                    PRIMARY KEY (`po_id`, `sisi`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+            );
+        } catch (\Throwable $e) {}
+    }
+
     /** Simpan salinan HTML dokumen untuk satu pihak. $timpa = true menimpa, false hanya mengisi bila belum ada. */
     public static function simpanBaseline($db, $poId, $sisi, $html, $timpa) {
         if ((string) $html === '' || !in_array($sisi, ['katim', 'pembuat', 'ppk', 'kabalai'], true)) { return; }   // 'ppk' = pembanding slide review PPK BLU (diisi saat PPK BLU minta revisi / ajuan perbaikan dimulai); 'kabalai' = pembanding slide Kepala Balai (diisi saat Kepala Balai minta revisi)
+        self::pastikanTabelBaseline($db);
         try {
             if ($timpa) {
                 $db->exec("INSERT INTO po_baseline (po_id, sisi, isi, diperbarui_at) VALUES (?, ?, ?, NOW()) ON DUPLICATE KEY UPDATE isi = VALUES(isi), diperbarui_at = NOW()",
@@ -590,6 +609,7 @@ class PoReviewController extends Controller {
         // Tanda merah "berubah sejak terakhir Anda tinjau" hanya berguna selama PO masih dalam proses review.
         // PO yang sudah disetujui Ketua Tim (dan tidak sedang direvisi PPK BLU) atau yang ordernya sudah selesai: tidak ada pembanding, banner & teks merah tidak tampil.
         if ($s !== null && !$this->poSelesaiDitinjau($po)) {
+            self::pastikanTabelBaseline($this->db);
             try {
                 $r = $this->db->exec("SELECT isi FROM po_baseline WHERE po_id = ? AND sisi = ? LIMIT 1", [1 => (int) $po['id'], 2 => $s]);
                 if (!empty($r)) { $html = (string) $r[0]['isi']; }

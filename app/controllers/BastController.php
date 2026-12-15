@@ -335,6 +335,7 @@ class BastController extends Controller {
                     'link_url'        => "/order/{$orderId}",
                     'created_by'      => $uidCur ?: null,
                     'created_by_name' => $actorBast,
+                    'skip_wa'         => true,
                 ));
             }
         } catch (\Throwable $eNotifBastTtd) {}
@@ -512,7 +513,7 @@ class BastController extends Controller {
         $pks = $this->ambilPks($orderId);
         if ($pks) {   // nomor & tanggal PKS dikunci; isian lain: kalau kosong diisi bawaan PKS, kalau sudah diisi / diubah di BAST dipakai apa adanya
             $bawaan = array('perusahaan' => $this->namaPerusahaan($pks, $order), 'alamat' => $this->teksPolos($pks['alamat_perusahaan']),
-                            'ttdNama' => (string) $pks['ttd_nama'], 'ttdJabatan' => (string) $pks['ttd_jabatan'], 'judul' => $this->teksPolos($pks['judul']));
+                            'ttdNama' => trim((string) ($pks['ttd_nama'] ?? '')) !== '' ? trim((string) $pks['ttd_nama']) : trim((string) ($order['pic_klien'] ?? '')), 'ttdJabatan' => (string) $pks['ttd_jabatan'], 'judul' => $this->teksPolos($pks['judul']));
             foreach ($bawaan as $id => $nilaiPks) {
                 if (trim((string) (isset($v[$id]) ? $v[$id] : '')) === '') { $v[$id] = $nilaiPks; }
             }
@@ -630,6 +631,7 @@ class BastController extends Controller {
                             'pesan' => "Dokumen BAST No. {$nomorBast} untuk Order #{$order['nomor_order']} {$order['nama_perusahaan']} telah berhasil diterbitkan.",
                             'tipe' => 'success', 'icon' => 'bi-file-earmark-check-fill', 'link_url' => "/order/{$orderId}",
                             'created_by' => (int) $this->getUserId(), 'created_by_name' => $unama,
+                            'skip_wa' => true,
                         ));
                     } catch (\Throwable $e) {}
                 }
@@ -759,7 +761,11 @@ class BastController extends Controller {
     /** Notifikasi ke Tim Mitra dan Ketua Tim layanan order ini. Gagal kirim tidak menggagalkan penyimpanan. */
     protected function kabari($order, $judul, $pesan, $ikon) {
         $orderId = (int) $order['id'];
-        foreach (array(array('ketua_tim_mitra', 'semua'), array('ketua_tim', $order['jenis_layanan_opti'] ?? 'semua')) as $t) {
+        $targets = array(array('ketua_tim_mitra', 'semua'));
+        if (!($this->isKetuaTim() && $this->isKetuaTimForOrder($order))) {
+            $targets[] = array('ketua_tim', $order['jenis_layanan_opti'] ?? 'semua');
+        }
+        foreach ($targets as $t) {
             try {
                 \NotificationService::send($this->db, array(
                     'order_id' => $orderId, 'target_role' => $t[0], 'target_layanan' => $t[1], 'judul' => $judul, 'pesan' => $pesan,
@@ -1071,7 +1077,8 @@ class BastController extends Controller {
                         'icon'            => 'bi-check-all',
                         'link_url'        => "/order/{$orderId}",
                         'created_by'      => $userId,
-                        'created_by_name' => $_SESSION['nama_lengkap'] ?? 'Tim Mitra'
+                        'created_by_name' => $_SESSION['nama_lengkap'] ?? 'Tim Mitra',
+                        'skip_wa'         => true,
                     ]);
                 }
             } catch (\Exception $eNotif) {}

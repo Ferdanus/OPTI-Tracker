@@ -335,7 +335,7 @@
                             </thead>
                             <tbody>
                                 <repeat group="{{ @list_proposal }}" value="{{ @row }}" counter="{{ @ctr }}">
-                                    <tr class="{{ !empty(@row.is_user_task) ? 'row-user-task' : '' }}">
+                                    <tr class="{{ !empty(@row.is_user_task) ? 'row-user-task' : '' }} {{ !empty(@row.is_terlambat_sla) ? 'row-order-terlambat' : '' }}">
                                         <!-- No Urut -->
                                         <td class="text-center text-muted small">
                                             {{ @ctr }}

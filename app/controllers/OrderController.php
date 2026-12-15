@@ -4689,14 +4689,14 @@ class OrderController extends Controller {
                 'ppk_minta' => array('Putuskan Revisi PPK BLU', $urlPpk), 'ppk_katim_kerja' => array('Kerjakan Revisi PPK BLU', $urlPpk),
                 'ppk_katim_review' => array($putKatim > 0 ? 'Review Hasil Perbaikan' : 'Review Hasil Revisi', $urlPpk));
             if (isset($m[$state])) { $aksi = array('label' => $m[$state][0], 'url' => $m[$state][1], 'modal' => '', 'panel' => ($m[$state][1] === $urlDaftar && $poId > 0) ? $poId : 0); }
-        } elseif ($state === 'verif_mitra' && $isMitra && !$isSuper && $poId > 0) {
-            // Tim Mitra: slide verifikasi yang sama dengan halaman Verifikasi PO Tim Mitra, dibuka langsung di atas detail order
+        } elseif ($state === 'verif_mitra' && ($isMitra || $isSuper) && $poId > 0) {
+            // Tim Mitra / Superadmin: slide verifikasi yang sama dengan halaman Verifikasi PO Tim Mitra, dibuka langsung di atas detail order
             $aksi = array('label' => 'Verifikasi PO', 'url' => $base . '/po-kegiatan/validasi-mitra', 'modal' => '', 'panel' => $poId, 'panel_jenis' => 'mitra');
-        } elseif ($state === 'verif_ppk' && $isPpk && !$isSuper && $poId > 0) {
-            // PPK BLU: slide verifikasi yang sama dengan halaman Daftar Review PO PPK BLU, dibuka langsung di atas detail order
+        } elseif ($state === 'verif_ppk' && ($isPpk || $isSuper) && $poId > 0) {
+            // PPK BLU / Superadmin: slide verifikasi yang sama dengan halaman Daftar Review PO PPK BLU, dibuka langsung di atas detail order
             $aksi = array('label' => 'Verifikasi PO', 'url' => $base . '/po-ppk', 'modal' => '', 'panel' => $poId, 'panel_jenis' => 'ppk');
-        } elseif ($state === 'verif_kabalai' && $isKabalai && !$isSuper && $poId > 0) {
-            // Kepala Balai: slide verifikasi yang sama dengan halaman Daftar PO Kepala Balai, dibuka langsung di atas detail order
+        } elseif ($state === 'verif_kabalai' && ($isKabalai || $isSuper) && $poId > 0) {
+            // Kepala Balai / Superadmin: slide verifikasi yang sama dengan halaman Daftar PO Kepala Balai, dibuka langsung di atas detail order
             $aksi = array('label' => 'Verifikasi PO', 'url' => $base . '/po-kabalai', 'modal' => '', 'panel' => $poId, 'panel_jenis' => 'kabalai');
         } elseif ($isKabalai && !$isSuper && $poId > 0 && $sent) {
             $aksi = array('label' => 'Lihat PO', 'url' => '', 'modal' => '', 'panel' => 0, 'panel_lihat' => $poId, 'panel_jenis' => 'kabalai_lihat');
@@ -4800,7 +4800,7 @@ class OrderController extends Controller {
                 break;
             case 'verif_ppk':
                 $info = ($isPpk && !$isSuper) ? $bidang('warning', 'Silakan buka Verifikasi PO untuk memeriksa PO, kemudian lakukan verifikasi atau ajukan revisi disertai catatan.')
-                    : $bidang('info', ($rondePpk > 0 ? 'Hasil revisi (ronde ' . $rondePpk . ') telah dikirim kembali kepada <b>PPK BLU</b>.' : 'PO telah diverifikasi Tim Mitra dan saat ini berada pada <b>PPK BLU</b>. Tahap 8 hanya menampilkan posisi PO.'));
+                    : $bidang('info', ($rondePpk > 0 ? 'Hasil revisi (ronde ' . $rondePpk . ') telah dikirim kembali kepada <b>PPK BLU</b>.' : 'PO telah diverifikasi Tim Mitra dan saat ini berada pada <b>PPK BLU</b>. Tahap 9 hanya menampilkan posisi PO.'));
                 break;
         }
 
@@ -6705,7 +6705,18 @@ class OrderController extends Controller {
                 @mkdir($baseDir . '/' . $uploadDir, 0777, true);
             }
 
-            $newFileName = 'Proposal_Order_' . $id . '_' . time() . '.' . $ext;
+            $kodeOrdRaw = !empty($order['nomor_order']) ? $order['nomor_order'] : (!empty($order['nomor_permintaan']) ? $order['nomor_permintaan'] : ('ORD-' . $id));
+            $kodeOrdSafe = preg_replace('/[^A-Za-z0-9\-]+/', '-', trim((string)$kodeOrdRaw));
+            $kodeOrdSafe = trim((string)$kodeOrdSafe, '-');
+            $namaPtRaw = trim((string)($order['nama_perusahaan'] ?? ''));
+            $namaPtSafe = preg_replace('/[^A-Za-z0-9]+/', '_', $namaPtRaw);
+            $namaPtSafe = trim(substr((string)$namaPtSafe, 0, 32), '_');
+            $tglSuffix = date('Ymd');
+            $baseLabel = 'Proposal_' . $kodeOrdSafe . ($namaPtSafe !== '' ? ('_' . $namaPtSafe) : '') . '_' . $tglSuffix;
+            $newFileName = $baseLabel . '.' . $ext;
+            if (is_file($baseDir . '/' . $uploadDir . $newFileName)) {
+                $newFileName = $baseLabel . '_' . date('His') . '.' . $ext;
+            }
             $destPath = $uploadDir . $newFileName;
             $fullDest = $baseDir . '/' . $destPath;
 
@@ -7827,10 +7838,10 @@ class OrderController extends Controller {
             }
 
             $durasiSatuan = trim($post['spm_durasi_satuan'] ?? '');
-            if (!in_array($durasiSatuan, ['Hari Kerja', 'Hari Kalender', 'Minggu', 'Bulan'])) {
+            if (!in_array($durasiSatuan, ['Hari Kerja', 'Hari Kalender', 'Minggu', 'Bulan', 'Tahun'])) {
                 $durasiSatuan = !empty($order['spm_durasi_satuan']) ? $order['spm_durasi_satuan'] : 'Hari Kerja';
             }
-            if (!in_array($durasiSatuan, ['Hari Kerja', 'Hari Kalender', 'Minggu', 'Bulan'])) {
+            if (!in_array($durasiSatuan, ['Hari Kerja', 'Hari Kalender', 'Minggu', 'Bulan', 'Tahun'])) {
                 $durasiSatuan = 'Hari Kerja';
             }
 

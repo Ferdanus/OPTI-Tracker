@@ -295,7 +295,7 @@ class PksKontrakController extends Controller {
                         'icon'            => 'bi-file-earmark-check-fill',
                         'link_url'        => "/order/{$orderId}#pane-stage-10",
                         'created_by'      => $uidCur ?: null,
-                        'created_by_name' => $unama
+                        'created_by_name' => $unama,
                     ]);
                 }
 
@@ -312,7 +312,8 @@ class PksKontrakController extends Controller {
                         'icon'            => 'bi-file-earmark-check-fill',
                         'link_url'        => "/order/{$orderId}#pane-stage-10",
                         'created_by'      => $uidCur ?: null,
-                        'created_by_name' => $unama
+                        'created_by_name' => $unama,
+                        'skip_wa'         => true,
                     ]);
                 }
             } catch (\Throwable $eNotifTtd) {}

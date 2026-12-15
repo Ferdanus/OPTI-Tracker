@@ -240,7 +240,9 @@ class OrderLayanan extends \DB\SQL\Mapper {
             $durasiSatuan = !empty($r['spm_durasi_satuan']) ? $r['spm_durasi_satuan'] : 'Hari Kerja';
         } elseif (!empty($r['proposal_durasi']) && preg_match('/(\d+)/', $r['proposal_durasi'], $mProp)) {
             $durasiTotalNilai = (int)$mProp[1];
-            if (stripos($r['proposal_durasi'], 'kalender') !== false) {
+            if (stripos($r['proposal_durasi'], 'tahun') !== false) {
+                $durasiSatuan = 'Tahun';
+            } elseif (stripos($r['proposal_durasi'], 'kalender') !== false) {
                 $durasiSatuan = 'Hari Kalender';
             } elseif (stripos($r['proposal_durasi'], 'bulan') !== false) {
                 $durasiSatuan = 'Bulan';
@@ -330,7 +332,7 @@ class OrderLayanan extends \DB\SQL\Mapper {
                 $durasiTampil = "Selesai Telat {$telatHari} Hari";
                 $durasiShortLabel = "Telat {$telatHari} Hari";
                 $durasiIconClass = 'bi-exclamation-triangle-fill';
-                $badgeClass = 'bg-danger text-white border border-danger';
+                $badgeClass = 'bg-danger-subtle text-danger border border-danger-subtle';
                 $tooltip = "Selesai melewati target SLA {$telatHari} hari (Batas: " . date('d/m/Y', strtotime($deadlineEfektif)) . ", Selesai: " . date('d/m/Y', strtotime($tglSelesaiSistem)) . ")";
             }
         } elseif ($isSpmStarted && $durasiDitentukan && !empty($deadlineEfektif)) {
@@ -369,7 +371,7 @@ class OrderLayanan extends \DB\SQL\Mapper {
                 $isTerlambatSla = true;
                 $durasiTampil = "Telat {$lewat} {$satuanPendek}";
                 $durasiShortLabel = "Telat {$lewat} Hari";
-                $badgeClass = 'bg-danger text-white border border-danger';
+                $badgeClass = 'bg-danger-subtle text-danger border border-danger-subtle';
                 $durasiIconClass = 'bi-exclamation-triangle-fill';
                 $tooltip = "TERLAMBAT: Melewati batas waktu {$lewat} {$satuanPendek} (Target: {$tglDeadlineFmt})";
             }

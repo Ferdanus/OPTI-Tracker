@@ -1101,6 +1101,14 @@
             background-color: #e2ecf5 !important;
         }
 
+        tr.row-order-terlambat,
+        tr.row-order-terlambat > td {
+            background-color: #fef2f2 !important;
+        }
+        tr.row-order-terlambat:hover > td {
+            background-color: #fee2e2 !important;
+        }
+
         /* Tombol filter "Tugas Saya di Tab Ini" global (seragam dengan Daftar Order) */
         .btn-filter-tugas-saya {
             display: inline-flex;
@@ -1371,6 +1379,17 @@
             color: var(--color-text-main);
             background-color: #ffffff;
             transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .form-select {
+            -webkit-appearance: none;
+            -moz-appearance: none;
+            appearance: none;
+            padding-right: 2.25rem;
+        }
+
+        .form-select.form-select-sm {
+            padding-right: 2rem;
         }
 
         .form-control:focus, .form-select:focus {
@@ -4982,7 +5001,9 @@
 
                 renderButtons(barTop.ul, false);
 
-                renderButtons(barBottom.ul, true);
+                if (barBottom && barBottom.ul) {
+                    renderButtons(barBottom.ul, true);
+                }
 
 
 
@@ -4997,6 +5018,9 @@
 
 
             function renderButtons(ul, isBottom) {
+                if (!ul || typeof ul.appendChild !== 'function') {
+                    return;
+                }
 
                 ul.innerHTML = '';
 
@@ -5092,7 +5116,7 @@
 
                     }
 
-                    addBtn(totalPages, isBottom);
+                    addBtn(ul, totalPages, isBottom);
 
                 }
 
@@ -5133,6 +5157,9 @@
 
 
             function addBtn(ul, p, isBottom) {
+                if (!ul || typeof ul.appendChild !== 'function') {
+                    return;
+                }
 
                 var li = document.createElement('li');
 

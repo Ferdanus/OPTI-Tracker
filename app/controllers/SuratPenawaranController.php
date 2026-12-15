@@ -1330,6 +1330,12 @@ $daftarPegawai = $arsipUser->find(
                     $post['is_revisi_baru'] = 0;
                     $post['mode'] = 'edit';
                     $post['action_status'] = 'deal';
+                    if (!empty($spExisting['nomor_surat'])) {
+                        $post['nomor_surat'] = $spExisting['nomor_surat'];
+                    }
+                    if (!empty($spExisting['nominal_penawaran']) && (float)$spExisting['nominal_penawaran'] > 0) {
+                        $post['nominal_penawaran'] = $spExisting['nominal_penawaran'];
+                    }
                 }
             } else {
                 if ($actionStatus === 'nego' || $actionStatus === 'terkirim') {

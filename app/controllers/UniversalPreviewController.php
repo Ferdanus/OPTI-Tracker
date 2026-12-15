@@ -526,8 +526,11 @@ class UniversalPreviewController extends Controller
      */
     protected function handleProposal($orderId)
     {
-        $proposalModel = new OptiProposalRiset($this->db);
-        $prop = $proposalModel->getByOrderId($orderId);
+        $rows = $this->db->exec(
+            "SELECT * FROM opti_proposal_riset WHERE order_id = ? ORDER BY id DESC LIMIT 1",
+            [1 => (int)$orderId]
+        );
+        $prop = !empty($rows) ? $rows[0] : null;
 
         if (!$prop) {
             $this->jsonResponse(['success' => false, 'message' => 'Proposal Teknis untuk order ini belum dibuat.']);

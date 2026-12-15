@@ -190,7 +190,7 @@ class DashboardOptiController extends Controller {
         $maskEnabled = $fieldConfigModel->isMaskClientNameEnabled();
         $f3->set('mask_client_name', $maskEnabled);
 
-        $this->render('dashboard/index.html', 'Executive Report & Dashboard OPTI BBSPJIS', 'dashboard');
+        $this->render('dashboard/index.html', 'Dashboard', 'dashboard');
     }
 
     /**

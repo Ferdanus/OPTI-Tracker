@@ -1113,7 +1113,9 @@
             color: #0f172a;
         }
 
-        .stage-nav-btn.active {
+        .stage-nav-btn.active,
+        .stage-nav-btn.active:hover,
+        .stage-nav-btn.active:focus {
             background: #1e293b !important;
             color: #ffffff !important;
             border-color: #1e293b !important;
@@ -1178,10 +1180,15 @@
         }
 
         /* Active styling overrides for badges */
-        .stage-nav-btn.active .stage-status-badge.bg-light border {
+        .stage-nav-btn.active .stage-status-badge.bg-light.border.text-success {
             background-color: #059669 !important;
             color: #ffffff !important;
             border-color: transparent !important;
+        }
+        .stage-nav-btn.active .stage-status-badge.bg-light.text-dark {
+            background-color: rgba(255, 255, 255, 0.2) !important;
+            color: #ffffff !important;
+            border-color: rgba(255, 255, 255, 0.3) !important;
         }
         .stage-nav-btn.active .stage-status-badge.bg-warning {
             background-color: #f59e0b !important;
@@ -4305,13 +4312,42 @@
                                                         </check>
                                                     </div>
 
-                                                    <div class="d-flex align-items-center justify-content-between mb-1 mt-2">
-                                                        <label class="form-label small fw-semibold text-dark mb-0" style="font-size: 0.78rem;">
-                                                            METODOLOGI &amp; RUANG LINGKUP DARI PIC PROPOSAL:
+                                                    <div class="d-flex align-items-center justify-content-between mb-2 mt-3">
+                                                        <label for="inputRuangLingkupDetail" class="form-label small fw-bold text-dark mb-0">
+                                                            Metodologi &amp; Ruang Lingkup <span class="text-danger">*</span>
                                                         </label>
                                                     </div>
-                                                    <textarea name="ruang_lingkup" id="inputRuangLingkupDetail" class="form-control form-control-sm p-2" rows="3" 
-                                                              placeholder="Tuliskan metodologi, uraian parameter uji, metode standar, atau alur pengujian teknis dari PIC Proposal..." required {{ !@can_edit_proposal ? 'disabled' : '' }}>{{ @proposal.ruang_lingkup }}</textarea>
+                                                    <div class="editor-wrapper-box">
+                                                        <check if="{{ @can_edit_proposal }}">
+                                                            <div class="editor-toolbar-box">
+                                                                <span class="text-secondary fw-semibold text-nowrap" style="font-size: 0.74rem;">
+                                                                    <i class="bi bi-pencil-square text-primary me-1"></i>Format:
+                                                                </span>
+                                                                <button type="button" class="editor-tool-btn text-nowrap" onclick="insertCatatanNumbering('main', 'inputRuangLingkupDetail')" title="Sisipkan / Format Poin Utama (1., 2., 3.)">
+                                                                    <i class="bi bi-list-ol text-primary"></i>
+                                                                    <span class="editor-tool-badge">1.</span>
+                                                                    <span>Poin Utama</span>
+                                                                </button>
+                                                                <button type="button" class="editor-tool-btn text-nowrap" onclick="insertCatatanNumbering('sub', 'inputRuangLingkupDetail')" title="Sisipkan / Format Sub-Poin Berinden (1), 2), 3))">
+                                                                    <i class="bi bi-list-nested text-success"></i>
+                                                                    <span class="editor-tool-badge">1)</span>
+                                                                    <span>Sub-Poin</span>
+                                                                </button>
+                                                                <button type="button" class="editor-tool-btn text-nowrap" onclick="insertCatatanNumbering('sub_alpha', 'inputRuangLingkupDetail')" title="Sisipkan / Format Sub-Poin Huruf (a), b), c))">
+                                                                    <i class="bi bi-fonts text-info"></i>
+                                                                    <span class="editor-tool-badge">a)</span>
+                                                                    <span>Huruf</span>
+                                                                </button>
+                                                            </div>
+                                                        </check>
+                                                        <textarea name="ruang_lingkup" id="inputRuangLingkupDetail" class="form-control font-monospace {{ @can_edit_proposal ? 'editor-textarea-attached' : '' }}" rows="4" spellcheck="false" style="font-size: 0.82rem; line-height: 1.55; background: #ffffff;"
+                                                                  placeholder="Tuliskan metodologi, uraian parameter uji, metode standar, atau alur pengujian teknis dari PIC Proposal..." onkeydown="handleCatatanKeydown(event)" required {{ !@can_edit_proposal ? 'disabled' : '' }}>{{ @proposal.ruang_lingkup }}</textarea>
+                                                    </div>
+                                                    <check if="{{ @can_edit_proposal }}">
+                                                        <small class="text-muted d-block mt-1.5" style="font-size: 0.72rem; margin-top: 6px;">
+                                                            <i class="bi bi-info-circle me-1 text-primary"></i>Klik tombol <strong>1.</strong>, <strong>1)</strong>, atau <strong>a)</strong> untuk menyisipkan nomor, atau tekan <strong>Enter</strong> untuk melanjutkan nomor otomatis.
+                                                        </small>
+                                                    </check>
                                                 </div>
 
                                                 <!-- 3. Durasi & Estimasi Biaya (RAB) -->
@@ -4326,7 +4362,6 @@
                                                             <select name="durasi_satuan" id="selectDurasiSatuanDetail" class="form-select bg-light text-dark fw-semibold" style="max-width: 122px;" onchange="checkKirimButtonStateDetail()" {{ !@can_edit_proposal ? 'disabled' : '' }}>
                                                                 <option value="Hari Kerja" {{ (!@durasi_satuan || @durasi_satuan == 'Hari Kerja') ? 'selected' : '' }}>Hari Kerja</option>
                                                                 <option value="Bulan" {{ @durasi_satuan == 'Bulan' ? 'selected' : '' }}>Bulan</option>
-                                                                <option value="Tahun" {{ @durasi_satuan == 'Tahun' ? 'selected' : '' }}>Tahun</option>
                                                             </select>
                                                         </div>
                                                     </div>
@@ -4364,13 +4399,8 @@
                                                                         <div class="text-dark fw-semibold font-monospace small text-break">
                                                                             {{ basename(@proposal.file_proposal) }}
                                                                         </div>
-                                                                        <div class="d-flex align-items-center gap-2" style="margin-top: 4px;">
-                                                                            <span class="badge bg-light border text-success border border-success-subtle px-2 py-0.5 rounded-pill" style="font-size: 0.68rem;">
-                                                                                Tersimpan
-                                                                            </span>
-                                                                            <check if="{{ @proposal.durasi_kegiatan }}">
-                                                                                <span class="text-muted small" style="font-size: 0.75rem;">{{ @proposal.durasi_kegiatan }}</span>
-                                                                            </check>
+                                                                        <div class="text-muted small" style="font-size: 0.73rem; margin-top: 2px;">
+                                                                            Dokumen Word (.{{ strtolower(pathinfo(@proposal.file_proposal, PATHINFO_EXTENSION) ?: 'docx') }})
                                                                         </div>
                                                                     </div>
                                                                 </div>
@@ -4394,18 +4424,18 @@
                                                         </div>
                                                     </check>
 
-                                                    <!-- Dropzone Upload (Khusus jika can_edit_proposal) -->
+                                                    <!-- Dropzone Upload (tampil jika belum ada berkas tersimpan; jika sudah ada cukup pakai tombol Ganti di atas) -->
                                                     <check if="{{ @can_edit_proposal }}">
-                                                        <div class="proposal-dropzone py-3 px-2" id="dropzoneContainerDetail" onclick="document.getElementById('file_proposal_detail').click()">
+                                                        <div class="proposal-dropzone py-3 px-2 {{ !empty(@proposal.file_proposal) ? 'd-none' : '' }}" id="dropzoneContainerDetail" onclick="document.getElementById('file_proposal_detail').click()">
                                                             <div class="text-secondary mb-1">
                                                                 <i class="bi bi-cloud-arrow-up fs-3"></i>
                                                             </div>
                                                             <div class="fw-semibold text-dark small">Pilih Dokumen Word (.doc / .docx) atau Tarik File ke Sini</div>
                                                             <div class="text-muted small" style="font-size: 0.75rem;">Maksimal 10 MB</div>
-
-                                                            <!-- Hidden Real File Input -->
-                                                            <input type="file" name="file_proposal" id="file_proposal_detail" class="d-none" data-required="1" data-visual-target="#dropzoneContainerDetail" data-has-file="{{ !empty(@proposal.file_proposal) ? '1' : '0' }}" accept=".doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onchange="handleFileSelectDetail(event)">
                                                         </div>
+
+                                                        <!-- Hidden Real File Input (tetap aktif meski dropzone disembunyikan saat file sudah tersimpan) -->
+                                                        <input type="file" name="file_proposal" id="file_proposal_detail" class="d-none" data-required="1" data-visual-target="#dropzoneContainerDetail" data-has-file="{{ !empty(@proposal.file_proposal) ? '1' : '0' }}" accept=".doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onchange="handleFileSelectDetail(event)">
 
                                                         <!-- Live Selected File Preview Box -->
                                                         <div id="selectedFilePreviewDetail" class="preview-card mt-2 d-none" style="padding: 12px 16px;">
@@ -4569,24 +4599,6 @@
                                                     </div>
                                                 </form>
                                             </div>
-                                        </div>
-                                    </check>
-                                    
-                                    <!-- Jika Status Sudah Approved / Siap Penawaran -->
-                                    <check if="{{ @order.status_proposal_biaya == 'siap_penawaran' && @is_proposal_approved }}">
-                                        <div class="alert alert-primary bg-primary-subtle text-primary border border-primary-subtle py-2.5 px-3 mb-0 d-flex justify-content-between align-items-center flex-wrap gap-2 small rounded-3 shadow-xs">
-                                            <div class="d-flex align-items-center gap-2">
-                                                <i class="bi bi-check-circle-fill text-primary fs-5 flex-shrink-0" style="margin-right: 0.65rem;"></i>
-                                                <div>
-                                                    <strong class="d-block">Proposal Teknis &amp; Biaya Telah Disetujui Ka. Tim</strong>
-                                                    <span class="text-secondary small">Alur selanjutnya berpindah ke <strong>Tahap 5: Surat Penawaran Resmi</strong> untuk diterbitkan oleh Tim Mitra BBSPJIS.</span>
-                                                </div>
-                                            </div>
-                                            <check if="{{ !@penawaran }}">
-                                                <button type="button" class="btn btn-sm btn-primary fw-bold shadow-xs d-inline-flex align-items-center gap-1.5" onclick="document.getElementById('tab-stage-5').click(); document.getElementById('cardPenawaran').scrollIntoView({behavior: 'smooth'}); return false;">
-                                                    <span>Lanjut ke Tahap 5: Surat Penawaran</span> <i class="bi bi-arrow-right"></i>
-                                                </button>
-                                            </check>
                                         </div>
                                     </check>
                                 </div>
@@ -4774,23 +4786,15 @@
                                                 <false>
                                                     <check if="{{ (@penawaran.status_respon_klien == 'deal') || (@order.status_penawaran == 'deal') || @is_locked_deal }}">
                                                         <true>
-                                                            <!-- STATUS DEAL: Kunci untuk Tim Mitra, tetapi bisa dibuka kembali oleh Superadmin atau jika order di-unlock -->
+                                                            <!-- STATUS DEAL: Tidak lagi membuat surat baru; cukup Koreksi Formulir bila Superadmin / Unlocked -->
                                                             <check if="{{ @is_superadmin || @can_koreksi }}">
                                                                 <true>
-                                                                    <button type="button" class="btn btn-sm btn-white border fw-semibold text-primary px-3 d-inline-flex align-items-center gap-1.5 shadow-xs" onclick="bukaFormPenawaranInline('baru')" title="Buat surat penawaran baru (Akses Superadmin / Unlocked)">
-                                                                        <i class="bi bi-file-earmark-plus"></i>
-                                                                        <span>Buat Surat Baru</span>
-                                                                    </button>
                                                                     <button type="button" class="btn btn-white btn-sm border fw-semibold shadow-sm text-secondary d-inline-flex align-items-center gap-1.5" onclick="bukaFormPenawaranInline('edit')" title="Buka dan sunting formulir penawaran (Akses Superadmin / Unlocked)">
                                                                         <i class="bi bi-pencil-square"></i>
                                                                         <span>Koreksi Formulir</span>
                                                                     </button>
                                                                 </true>
                                                                 <false>
-                                                                    <button type="button" class="btn btn-sm btn-light border fw-semibold text-muted px-3 d-inline-flex align-items-center gap-1.5 shadow-xs" disabled title="Surat penawaran telah deal dan dikunci. Hubungi Superadmin untuk membuka izin edit order ini.">
-                                                                        <i class="bi bi-lock-fill text-muted"></i>
-                                                                        <span>Buat Surat Baru</span>
-                                                                    </button>
                                                                     <button type="button" class="btn btn-light btn-sm border fw-semibold text-muted d-inline-flex align-items-center gap-1.5" disabled title="Surat penawaran telah deal dan dikunci. Hubungi Superadmin untuk membuka izin edit order ini.">
                                                                         <i class="bi bi-lock-fill text-muted"></i>
                                                                         <span>Koreksi Formulir</span>
@@ -6270,8 +6274,8 @@
                                         </div>
                                     </div>
                                 </check>
-                                <form action="{{ @BASE }}/order/{{ @order.id }}/terima-sampel" method="POST" enctype="multipart/form-data" class="p-3 border rounded bg-white mb-2 shadow-xs" id="formAktivasiSpmDetail" onsubmit="return handleAktivasiSpmSubmit(event, this);">
-                                    <div class="row g-2.5">
+                                <form action="{{ @BASE }}/order/{{ @order.id }}/terima-sampel" method="POST" enctype="multipart/form-data" class="p-3 p-md-4 border rounded-3 bg-white mb-2 shadow-xs" id="formAktivasiSpmDetail" onsubmit="return handleAktivasiSpmSubmit(event, this);">
+                                    <div class="row g-3">
                                         <div class="col-md-5">
                                             <label class="form-label small fw-bold text-dark mb-1">Titik Awal (Trigger):</label>
                                             <select name="spm_trigger_tipe" id="detail_spm_trigger_tipe" class="form-select form-select-sm" onchange="updateTriggerLabel(this.value)">
@@ -6302,8 +6306,8 @@
                                                 </div>
                                             </div>
                                         </div>
-                                        <div class="col-12 pt-2 mt-1">
-                                            <label class="form-label small fw-semibold text-dark mb-1.5">
+                                        <div class="col-12 mt-2">
+                                            <label class="form-label small fw-semibold text-dark mb-2">
                                                 Catatan / Bukti Titik Awal (Opsional):
                                             </label>
                                             <div class="editor-wrapper-box">
@@ -6330,26 +6334,28 @@
                                                 </div>
                                                 <textarea name="catatan_trigger_spm" id="catatan_trigger_spm" class="form-control font-monospace editor-textarea-attached" rows="4" style="font-size: 0.82rem; line-height: 1.55; background: #ffffff;" placeholder="Tuliskan catatan atau rincian bukti titik awal pengerjaan (contoh: penerimaan sampel, kick-off meeting, dsb)..." onkeydown="handleCatatanKeydown(event)">{{ @order.catatan_trigger_spm }}</textarea>
                                             </div>
-                                        </div>
-                                        <div class="col-12 pt-2">
-                                            <label for="inputFileBuktiSampel" class="form-label small fw-semibold text-dark mb-1">
-                                                <i class="bi bi-camera me-1 text-primary"></i>Gambar Bukti Fisik Sampel <span class="text-muted fw-normal">(Opsional)</span>:
-                                            </label>
-                                            <input type="file" name="file_bukti_sampel" id="inputFileBuktiSampel" class="form-control form-control-sm" accept="image/jpeg,image/png,image/webp,image/gif">
-                                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-1">
-                                                <small class="text-muted" style="font-size: 0.72rem;">Format: JPG, PNG, WEBP, GIF (Maks. 5 MB). Gambar akan otomatis masuk ke daftar Lampiran Order.</small>
-                                                <check if="{{ !empty(@order.file_bukti_sampel) }}">
-                                                    <button type="button" class="btn btn-link p-0 small text-primary text-decoration-none fw-semibold btn-preview-pdf" data-preview-pdf="{{ @BASE }}/{{ @order.file_bukti_sampel }}" data-title="Foto Bukti Fisik Sampel" data-subtitle="{{ basename(@order.file_bukti_sampel) }}" style="font-size: 0.74rem;">
-                                                        <i class="bi bi-image me-1"></i>Lihat gambar tersimpan ({{ basename(@order.file_bukti_sampel) }})
-                                                    </button>
-                                                </check>
-                                            </div>
-                                        </div>
-                                        <div class="col-12 d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-3 pt-3 mt-1">
-                                            <small class="text-muted" style="font-size: 0.72rem;">
+                                            <small class="text-muted d-block mt-2" style="font-size: 0.73rem;">
                                                 <i class="bi bi-info-circle me-1 text-primary"></i> Klik tombol <strong>1.</strong>, <strong>1)</strong>, atau <strong>a)</strong> untuk menyisipkan nomor, atau tekan <strong>Enter</strong> di dalam kotak untuk melanjutkan nomor otomatis.
                                             </small>
-                                            <div class="d-flex align-items-center gap-2 flex-shrink-0 flex-wrap">
+                                        </div>
+                                        <div class="col-12">
+                                            <div class="border-top pt-3 mt-1">
+                                                <label for="inputFileBuktiSampel" class="form-label fw-semibold text-dark mb-2 d-block" style="font-size: 0.84rem;">
+                                                    <i class="bi bi-camera me-1 text-primary"></i>Gambar Bukti Fisik Sampel <span class="text-muted fw-normal">(Opsional)</span>:
+                                                </label>
+                                                <input type="file" name="file_bukti_sampel" id="inputFileBuktiSampel" class="form-control py-2" accept="image/jpeg,image/png,image/webp,image/gif" style="font-size: 0.86rem; max-width: 560px;">
+                                                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-2">
+                                                    <small class="text-muted" style="font-size: 0.74rem;">Format: JPG, PNG, WEBP, GIF (Maks. 5 MB). Gambar akan otomatis masuk ke daftar Lampiran Order.</small>
+                                                    <check if="{{ !empty(@order.file_bukti_sampel) }}">
+                                                        <button type="button" class="btn btn-link p-0 small text-primary text-decoration-none fw-semibold btn-preview-pdf" data-preview-pdf="{{ @BASE }}/{{ @order.file_bukti_sampel }}" data-title="Foto Bukti Fisik Sampel" data-subtitle="{{ basename(@order.file_bukti_sampel) }}" style="font-size: 0.76rem;">
+                                                            <i class="bi bi-image me-1"></i>Lihat gambar tersimpan ({{ basename(@order.file_bukti_sampel) }})
+                                                        </button>
+                                                    </check>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="col-12">
+                                            <div class="border-top pt-3 mt-1 d-flex align-items-center justify-content-end gap-2 flex-wrap">
                                                 <input type="hidden" name="action_btn" id="action_btn_spm" value="{{ (@can_aktif_spm && @spm_prasyarat.all_ok) ? 'activate' : 'save_draft' }}">
                                                 <button type="button" class="btn btn-outline-primary btn-sm px-3.5 py-1.5 fw-semibold d-inline-flex align-items-center gap-1.5" id="btnDraftSpmDetail" onclick="setAktivasiSpmDraft(true); simpanDraftAjax(this, 'formAktivasiSpmDetail', 'action_btn', 'save_draft', function(){ window.location.hash = 'pane-stage-7'; window.location.reload(); });" title="Catat tanggal & bukti penerimaan sampel tanpa menyalakan timer SPM (otomatis mengabari Humas)">
                                                     <i class="bi bi-box-seam-fill"></i>
@@ -7455,7 +7461,7 @@ function pksAlurHtml(w) {
                                 <check if="{{ @kontrak_panel.boleh && (!@is_order_selesai || @can_koreksi) }}">
                                     <true>
                                         <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-1">
-                                            <div class="small text-secondary">Isi data PKS di bawah, lalu klik <b>Selesai</b>. Setelah PKS selesai, kartu BAST di bawahnya langsung terbuka.</div>
+                                            <div class="small text-secondary">Isi data PKS di bawah, lalu klik <b>Selesai</b>. Setelah PKS selesai, prasyarat kontrak pada <b>Aktivasi SPM (Tahap 8)</b> otomatis terpenuhi.</div>
                                             <check if="{{ @kontrak_panel.sedang_disusun }}">
                                                 <div class="dropdown" id="ktUnduhDraf">
                                                     <button type="button" class="btn btn-outline-secondary btn-sm py-1 px-2 fw-semibold dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false" id="ktUnduhDrafBtn"><i class="bi bi-download me-1"></i><span>Unduh PKS</span></button>
@@ -7838,7 +7844,7 @@ function pksAlurHtml(w) {
                                 <div class="kt-doc-no">{{ @bast.nomor_bast }}</div>
                                 <div class="kt-grid">
                                     <div><small>Tanggal</small><span>{{ date('d M Y', strtotime(@bast.tanggal_bast)) }}</span></div>
-                                    <div><small>Pihak Pertama</small><span>{{ @bast.pihak_pertama_nama ?: '-' }}</span></div>
+                                    <div><small>Pihak Pertama</small><span>{{ @bast.pihak_pertama_nama ?: (@order.pic_klien ?: '-') }}</span></div>
                                     <div><small>Pihak Kedua (Ketua Tim)</small><span>{{ @bast.pihak_kedua_nama ?: '-' }}</span></div>
                                     <div><small>Mitra</small><span>{{ @order.nama_perusahaan }}</span></div>
                                 </div>
@@ -8119,7 +8125,7 @@ function tutup() { if (!dd) { return; } dd.classList.remove('open'); var b = dd.
                                     </div>
                                     <div class="small text-secondary">
                                         <check if="{{ @bast.status_bast == 'selesai' }}">
-                                            <true>Tanggal: <strong>{{ date('d M Y', strtotime(@bast.tanggal_bast)) }}</strong> &bull; Pihak Pertama: <strong>{{ @bast.pihak_pertama_nama ?: '-' }}</strong></true>
+                                            <true>Tanggal: <strong>{{ date('d M Y', strtotime(@bast.tanggal_bast)) }}</strong> &bull; Pihak Pertama: <strong>{{ @bast.pihak_pertama_nama ?: (@order.pic_klien ?: '-') }}</strong></true>
                                             <false>
                                                 Pihak Kedua (Ketua Tim): <strong>{{ @bast.pihak_kedua_nama ?: '-' }}</strong>
                                                 <check if="{{ @bast.status_bast == 'proses_ttd' && @bast.dikirim_at }}">
@@ -13483,8 +13489,8 @@ function handleKonfirmasiPembayaranSubmit(e, form) {
     return false;
 }
 
-function insertCatatanNumbering(type) {
-    var ta = document.getElementById('catatan_trigger_spm');
+function insertCatatanNumbering(type, targetId) {
+    var ta = document.getElementById(targetId || 'catatan_trigger_spm');
     if (!ta) return;
 
     var start = ta.selectionStart;
@@ -13528,9 +13534,15 @@ function insertCatatanNumbering(type) {
         var currentLineStart = textBefore.lastIndexOf('\n') + 1;
         var currentLine = textBefore.substring(currentLineStart);
 
+        // Jika baris saat ini hanya berisi prefix nomor kosong (mis. "2. " hasil auto-Enter),
+        // ganti prefix baris tersebut secara bersih agar tidak menumpuk menjadi "2. 1)" atau "2) a)"
+        var isEmptyPrefixOnly = /^\s*(\d+[\.\)]|[a-zA-Z]\))\s*$/.test(currentLine);
+        var effectiveBefore = isEmptyPrefixOnly ? textBefore.substring(0, currentLineStart) : textBefore;
+        var effectiveLine = isEmptyPrefixOnly ? '' : currentLine;
+
         var insertPrefix = '';
         if (type === 'main') {
-            var mainMatches = val.match(/^(\d+)\.\s/gm);
+            var mainMatches = effectiveBefore.match(/^(\d+)\.\s/gm);
             var nextNum = 1;
             if (mainMatches && mainMatches.length > 0) {
                 mainMatches.forEach(function(m) {
@@ -13538,9 +13550,9 @@ function insertCatatanNumbering(type) {
                     if (n >= nextNum) nextNum = n + 1;
                 });
             }
-            insertPrefix = (currentLine.trim() === '' ? '' : '\n') + nextNum + '. ';
+            insertPrefix = (effectiveLine.trim() === '' ? '' : '\n') + nextNum + '. ';
         } else if (type === 'sub') {
-            var linesBeforeSub = textBefore.split(/\r?\n/);
+            var linesBeforeSub = effectiveBefore.split(/\r?\n/);
             var nextSub = 1;
             for (var si = linesBeforeSub.length - 1; si >= 0; si--) {
                 var sl = linesBeforeSub[si].trim();
@@ -13555,11 +13567,11 @@ function insertCatatanNumbering(type) {
                     break;
                 }
             }
-            var currentLinePrefix = currentLine.match(/^\s*/)[0];
+            var currentLinePrefix = effectiveLine.match(/^\s*/)[0];
             var indentPrefixSub = currentLinePrefix.length > 0 ? currentLinePrefix : '   ';
-            insertPrefix = (currentLine.trim() === '' ? (currentLinePrefix.length > 0 ? '' : '   ') : '\n' + indentPrefixSub) + nextSub + ') ';
+            insertPrefix = (effectiveLine.trim() === '' ? (currentLinePrefix.length > 0 ? '' : '   ') : '\n' + indentPrefixSub) + nextSub + ') ';
         } else if (type === 'sub_alpha' || type === 'alpha') {
-            var linesBeforeAlpha = textBefore.split(/\r?\n/);
+            var linesBeforeAlpha = effectiveBefore.split(/\r?\n/);
             var nextChar = 'a';
             for (var ai = linesBeforeAlpha.length - 1; ai >= 0; ai--) {
                 var al = linesBeforeAlpha[ai].trim();
@@ -13579,13 +13591,13 @@ function insertCatatanNumbering(type) {
                     break;
                 }
             }
-            var currentLinePrefixA = currentLine.match(/^\s*/)[0];
+            var currentLinePrefixA = effectiveLine.match(/^\s*/)[0];
             var indentPrefixAlpha = currentLinePrefixA.length > 0 ? currentLinePrefixA : '   ';
-            insertPrefix = (currentLine.trim() === '' ? (currentLinePrefixA.length > 0 ? '' : '   ') : '\n' + indentPrefixAlpha) + nextChar + ') ';
+            insertPrefix = (effectiveLine.trim() === '' ? (currentLinePrefixA.length > 0 ? '' : '   ') : '\n' + indentPrefixAlpha) + nextChar + ') ';
         }
 
-        ta.value = textBefore + insertPrefix + textAfter;
-        var newPos = start + insertPrefix.length;
+        ta.value = effectiveBefore + insertPrefix + textAfter;
+        var newPos = effectiveBefore.length + insertPrefix.length;
         ta.selectionStart = newPos;
         ta.selectionEnd = newPos;
     }

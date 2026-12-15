@@ -506,7 +506,7 @@ class WhatsAppService {
                 "SELECT u.id_user, u.nama_user, u.no_hp
                  FROM opti_user_map m
                  JOIN tb_arsipuser u ON u.id_user = m.id_user
-                 WHERE LOWER(m.role) IN ({$ph}){$laySql}{$phoneSql}{$exclSql}
+                 WHERE LOWER(m.role) IN ({$ph}) AND COALESCE(u.status, 1) = 1{$laySql}{$phoneSql}{$exclSql}
                  ORDER BY u.id_user ASC LIMIT {$limit}",
                 $params
             );
@@ -1003,7 +1003,7 @@ class WhatsAppService {
         }
 
         $rows = $db->exec(
-            "SELECT o.id, o.kode_order, o.layanan, o.nama_perusahaan, o.pic_klien, o.telepon_pic_klien,
+            "SELECT o.id, o.nomor_order, o.nomor_permintaan, o.jenis_layanan_opti, o.pic_klien, o.telepon_pic_klien,
                     c.nmcustomer, c.pt_cv, c.contactperson_opti, c.contactperson, c.nama_pribadi,
                     c.nohpcontactperson_opti, c.nohpcontactperson, c.notelpcustomer
              FROM silopti2026.order_layanan o
@@ -1034,18 +1034,15 @@ class WhatsAppService {
             $namaCp = 'Pimpinan';
         }
 
-        $namaCustomer = trim((string)($row['nama_perusahaan'] ?? ''));
-        if ($namaCustomer === '' || $namaCustomer === '-') {
-            $nm = trim((string)($row['nmcustomer'] ?? ''));
-            $ptCv = trim((string)($row['pt_cv'] ?? ''));
-            if ($ptCv !== '' && $nm !== '' && stripos($nm, $ptCv) !== 0) {
-                $namaCustomer = $ptCv . ' ' . $nm;
-            } else {
-                $namaCustomer = $nm !== '' ? $nm : '-';
-            }
+        $nm = trim((string)($row['nmcustomer'] ?? ''));
+        $ptCv = trim((string)($row['pt_cv'] ?? ''));
+        if ($ptCv !== '' && $nm !== '' && stripos($nm, $ptCv) !== 0) {
+            $namaCustomer = $ptCv . ' ' . $nm;
+        } else {
+            $namaCustomer = $nm !== '' ? $nm : '-';
         }
 
-        $layananKey = strtolower(trim((string)($row['layanan'] ?? '')));
+        $layananKey = strtolower(trim((string)($row['jenis_layanan_opti'] ?? '')));
         if ($layananKey === 'selulosa') {
             $jenisLayanan = 'Optimalisasi Pemanfaatan Teknologi Industri Selulosa (OPTI Selulosa)';
         } elseif ($layananKey === 'lingkungan') {

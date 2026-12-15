@@ -140,27 +140,78 @@ class NotificationService
 
         $notifId = (int)$db->lastInsertId();
 
-        // Mode Uji Coba WA Aman: jika wa_auto_send_notif=1 & wa_test_redirect_phone terisi di config.ini,
-        // langsung kirim setiap notifikasi ke nomor uji coba saja (tidak pernah ke nomor lain).
+        // Pengiriman WA otomatis saat wa_auto_send_notif=1 di config.ini:
+        // - Jika wa_test_redirect_phone terisi (uji coba): alihkan SEMUA WA hanya ke nomor uji coba.
+        // - Jika wa_test_redirect_phone kosong (produksi): kirim langsung ke nomor HP asli pegawai di sil2020.tb_arsipuser.
         try {
             $f3 = class_exists('\Base') ? \Base::instance() : null;
             $autoSendWa = $f3 ? in_array(strtolower(trim((string)$f3->get('wa_auto_send_notif'))), ['1', 'true', 'on'], true) : false;
             $testPhone  = $f3 ? trim((string)$f3->get('wa_test_redirect_phone')) : '';
-            if ($autoSendWa && $testPhone !== '' && class_exists('WhatsAppService')) {
-                $recipientName = WhatsAppService::resolveRecipientName($db, (int)($targetUserId ?? 0), (string)$targetRole, (string)$targetLayanan);
-                $actorName     = WhatsAppService::resolveActorName($db, $createdBy ? (int)$createdBy : null, (string)$createdByName);
-                $orderRef      = WhatsAppService::resolveOrderRef($db, $orderId ? (int)$orderId : null);
-                $waMsg = WhatsAppService::buildSimpleWaMessage([
-                    'judul'           => $judul,
-                    'pesan'           => $pesan,
-                    'tindakan'        => $data['tindakan'] ?? '',
-                    'created_by_name' => $actorName,
-                    'order_ref'       => $orderRef,
-                    'link_url'        => $linkUrl,
-                ], $recipientName);
-                WhatsAppService::SentWANotif($testPhone, $waMsg);
+
+            if ($autoSendWa && empty($data['skip_wa']) && class_exists('WhatsAppService')) {
+                $actorName = WhatsAppService::resolveActorName($db, $createdBy ? (int)$createdBy : null, (string)$createdByName);
+                $orderRef  = WhatsAppService::resolveOrderRef($db, $orderId ? (int)$orderId : null);
+
+                // Resolve penerima aktif terlebih dahulu (mengecualikan pelaku aksi sendiri agar tidak kirim WA ke diri sendiri)
+                $recipients = [];
+                $tUid = (int)($targetUserId ?? 0);
+                $actorUid = (int)($createdBy ?? 0);
+                if ($tUid > 0) {
+                    if ($tUid !== $actorUid) {
+                        $uRow = $db->exec(
+                            "SELECT id_user, nama_user, no_hp FROM sil2020.tb_arsipuser WHERE id_user = ? AND COALESCE(status, 1) = 1 AND no_hp IS NOT NULL AND TRIM(no_hp) != '' LIMIT 1",
+                            [1 => $tUid]
+                        );
+                        if (!empty($uRow)) {
+                            $recipients[] = $uRow[0];
+                        }
+                    }
+                } elseif ($targetRole !== '' && !in_array(strtolower((string)$targetRole), ['all', 'superadmin'], true)) {
+                    $recipients = WhatsAppService::resolveRoleRecipients(
+                        $db,
+                        (string)$targetRole,
+                        (string)$targetLayanan,
+                        true,
+                        10,
+                        $actorUid
+                    );
+                }
+
+                if (!empty($recipients)) {
+                    if ($testPhone !== '') {
+                        $rcpName = trim((string)($recipients[0]['nama_user'] ?? '')) ?: 'Bapak/Ibu';
+                        $waMsg = WhatsAppService::buildSimpleWaMessage([
+                            'judul'           => $judul,
+                            'pesan'           => $pesan,
+                            'tindakan'        => $data['tindakan'] ?? '',
+                            'created_by_name' => $actorName,
+                            'order_ref'       => $orderRef,
+                            'link_url'        => $linkUrl,
+                        ], $rcpName);
+                        WhatsAppService::SentWANotif($testPhone, $waMsg);
+                    } else {
+                        $sentPhones = [];
+                        foreach ($recipients as $rcp) {
+                            $hpNorm = WhatsAppService::normalizePhone((string)($rcp['no_hp'] ?? ''));
+                            if ($hpNorm === '' || isset($sentPhones[$hpNorm])) {
+                                continue;
+                            }
+                            $sentPhones[$hpNorm] = true;
+                            $rcpName = trim((string)($rcp['nama_user'] ?? '')) ?: 'Bapak/Ibu';
+                            $waMsg = WhatsAppService::buildSimpleWaMessage([
+                                'judul'           => $judul,
+                                'pesan'           => $pesan,
+                                'tindakan'        => $data['tindakan'] ?? '',
+                                'created_by_name' => $actorName,
+                                'order_ref'       => $orderRef,
+                                'link_url'        => $linkUrl,
+                            ], $rcpName);
+                            WhatsAppService::SentWANotif($hpNorm, $waMsg);
+                        }
+                    }
+                }
             }
-        } catch (\Throwable $eWaTest) {}
+        } catch (\Throwable $eWaAuto) {}
 
         // Hook persiapan notifikasi WA (hanya masuk antrean jika kirim_wa=true & wa_notif_enabled=1 di opti_config)
         if (!empty($data['kirim_wa'])) {

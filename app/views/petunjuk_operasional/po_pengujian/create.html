@@ -4642,7 +4642,7 @@ function updateDurasiBadge() {
     }
 
     var diffTime = d2.getTime() - d1.getTime();
-    var diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24)) + 1;
+    var diffDays = Math.max(1, Math.round(diffTime / (1000 * 60 * 60 * 24)));
     var months = hitungDurasiBulan(d1, d2);
 
     if (inDurasi && document.activeElement !== inDurasi) {
