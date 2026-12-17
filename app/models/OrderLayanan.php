@@ -240,7 +240,9 @@ class OrderLayanan extends \DB\SQL\Mapper {
             $durasiSatuan = !empty($r['spm_durasi_satuan']) ? $r['spm_durasi_satuan'] : 'Hari Kerja';
         } elseif (!empty($r['proposal_durasi']) && preg_match('/(\d+)/', $r['proposal_durasi'], $mProp)) {
             $durasiTotalNilai = (int)$mProp[1];
-            if (stripos($r['proposal_durasi'], 'kalender') !== false) {
+            if (stripos($r['proposal_durasi'], 'tahun') !== false) {
+                $durasiSatuan = 'Tahun';
+            } elseif (stripos($r['proposal_durasi'], 'kalender') !== false) {
                 $durasiSatuan = 'Hari Kalender';
             } elseif (stripos($r['proposal_durasi'], 'bulan') !== false) {
                 $durasiSatuan = 'Bulan';
@@ -330,7 +332,7 @@ class OrderLayanan extends \DB\SQL\Mapper {
                 $durasiTampil = "Selesai Telat {$telatHari} Hari";
                 $durasiShortLabel = "Telat {$telatHari} Hari";
                 $durasiIconClass = 'bi-exclamation-triangle-fill';
-                $badgeClass = 'bg-danger text-white border border-danger';
+                $badgeClass = 'bg-danger-subtle text-danger border border-danger-subtle';
                 $tooltip = "Selesai melewati target SLA {$telatHari} hari (Batas: " . date('d/m/Y', strtotime($deadlineEfektif)) . ", Selesai: " . date('d/m/Y', strtotime($tglSelesaiSistem)) . ")";
             }
         } elseif ($isSpmStarted && $durasiDitentukan && !empty($deadlineEfektif)) {
@@ -369,7 +371,7 @@ class OrderLayanan extends \DB\SQL\Mapper {
                 $isTerlambatSla = true;
                 $durasiTampil = "Telat {$lewat} {$satuanPendek}";
                 $durasiShortLabel = "Telat {$lewat} Hari";
-                $badgeClass = 'bg-danger text-white border border-danger';
+                $badgeClass = 'bg-danger-subtle text-danger border border-danger-subtle';
                 $durasiIconClass = 'bi-exclamation-triangle-fill';
                 $tooltip = "TERLAMBAT: Melewati batas waktu {$lewat} {$satuanPendek} (Target: {$tglDeadlineFmt})";
             }
@@ -1000,16 +1002,23 @@ class OrderLayanan extends \DB\SQL\Mapper {
                 // Disetujui PPK BLU = PO Aktif langsung (PO bertanda tangan opsional, tidak lagi jadi langkah): PO Aktif menunggu PKS (Humas) -> Laporan Akhir -> BAST.
                 // Order lama yang kolomnya belum ada (kunci pk_po_ttd_file tidak ada) tetap tampil 'PO Aktif'.
                 if (array_key_exists('pk_po_ttd_file', $o)) {
-                    if (array_key_exists('pk_kontrak_dibuat_at', $o) && empty($o['pk_kontrak_dibuat_at'])) {
-                        // PO sudah aktif, PKS belum selesai: Penyusunan PKS (draf sudah disimpan) atau PO Aktif (PKS belum dimulai)
-                        if (strtolower(trim((string) ($o['pk_pks_status'] ?? ''))) === 'draft') {
-                            return $r('Penyusunan PKS', 'Draf PKS sudah disimpan, Humas menyelesaikan PKS', 'humas_kontrak', true, $baca('kontrak_dibaca_at', 'Humas', 'tervalidasi_mitra_at'), 'Penyusunan PKS', 'blue');
-                        }
-                        return $r("PO Aktif \u{00B7} Menunggu PKS", 'PO disetujui PPK BLU dan sudah aktif, Humas membuat PKS', 'humas_kontrak', true, $baca('kontrak_dibaca_at', 'Humas', 'tervalidasi_mitra_at'), 'PO Aktif', 'emerald');
+                    $pksSelesaiPo = (strtolower(trim((string) ($o['pk_pks_status'] ?? ''))) === 'selesai')
+                        || !empty($o['pk_kontrak_dibuat_at']);
+                    $laBelumSelesai = array_key_exists('laporan_akhir_selesai_at', $o) && empty($o['laporan_akhir_selesai_at']);
+
+                    // Urutan pelaksanaan pasca PO Aktif: Laporan Akhir bisa berjalan paralel dengan PKS (Selulosa Opsi A)
+                    if ($laBelumSelesai) {
+                        $catLa = $pksSelesaiPo
+                            ? 'PKS sudah dibuat, Laporan Akhir belum diselesaikan'
+                            : 'PO aktif, Laporan Akhir sedang dikerjakan (PKS menyusul sebelum BAST)';
+                        return $r('Penyusunan Laporan Akhir', $catLa, '', false, null, 'Penyusunan Laporan Akhir', 'blue');
                     }
-                    // PKS sudah dibuat: urutan berikutnya Laporan Akhir lalu BAST (BAST baru terbuka kalau Laporan Akhir selesai)
-                    if (array_key_exists('laporan_akhir_selesai_at', $o) && empty($o['laporan_akhir_selesai_at'])) {
-                        return $r('Penyusunan Laporan Akhir', 'PKS sudah dibuat, Laporan Akhir belum diselesaikan', '', false, null, 'Penyusunan Laporan Akhir', 'blue');
+                    if (!$pksSelesaiPo) {
+                        // Laporan Akhir sudah selesai, tinggal menunggu PKS agar BAST dapat dibuka
+                        if (strtolower(trim((string) ($o['pk_pks_status'] ?? ''))) === 'draft') {
+                            return $r('Penyusunan PKS', 'Laporan Akhir selesai; Humas sedang menyelesaikan draf PKS sebelum BAST', 'humas_kontrak', true, $baca('kontrak_dibaca_at', 'Humas', 'tervalidasi_mitra_at'), 'Penyusunan PKS', 'blue');
+                        }
+                        return $r('Menunggu PKS', 'Laporan Akhir selesai; menunggu Humas menyelesaikan PKS sebelum BAST', 'humas_kontrak', true, $baca('kontrak_dibaca_at', 'Humas', 'tervalidasi_mitra_at'), 'Menunggu PKS', 'amber');
                     }
                     if (in_array(strtolower(trim((string) ($o['status_bast'] ?? ''))), array('proses_ttd', 'dikirim'), true)) {   // 'proses_ttd' = OptiBast::ST_KIRIM (sudah dikirim Ketua Tim, menunggu Humas menyelesaikan)
                         // BAST sudah dikirim Ketua Tim: bola ada di Humas (pilih pejabat yang mengetahui lalu selesaikan BAST). Penanda baca = kapan Humas pertama kali membuka BAST ini.
@@ -1162,9 +1171,41 @@ class OrderLayanan extends \DB\SQL\Mapper {
             || (!empty($o['surat_kesanggupan_bayar']) && $totalTerbayarLunas > 0)
             || ($biayaAcuanLunas > 0 && $totalTerbayarLunas >= $biayaAcuanLunas);
 
-        // Jika sudah DEAL & LUNAS, namun PO belum dibuat -> Alur masuk ke Tahap 7 (Sampel / Titik Awal SPM & PO)
+        // Jika sudah DEAL & LUNAS, namun PO belum dibuat -> Alur masuk ke Tahap 8 (Sampel / Titik Awal SPM & PO)
         if ($isDeal && $isLunas) {
             if (empty($o['tanggal_terima_sampel']) && empty($o['tanggal_spm_mulai'])) {
+                $tglDraftSpm = trim((string)($o['tanggal_spm_draft'] ?? ''));
+                $sampelDraftAda = ($tglDraftSpm !== '' && strpos($tglDraftSpm, '0000') !== 0)
+                    || !empty(trim((string)($o['catatan_trigger_spm'] ?? '')))
+                    || !empty($o['file_bukti_sampel']);
+                if ($sampelDraftAda) {
+                    $isPksWajibSpmList = (strtolower(trim((string)($o['jenis_layanan_opti'] ?? ''))) !== 'selulosa');
+                    $isPksSelesaiList = (strtolower(trim((string)($o['pk_pks_status'] ?? ''))) === 'selesai') || !empty($o['pk_kontrak_dibuat_at']);
+                    if ($isPksWajibSpmList && !$isPksSelesaiList) {
+                        return [
+                            'label' => 'Menunggu PKS',
+                            'class' => 'status-pill status-pill-amber',
+                            'icon'  => 'bi-file-earmark-ruled-fill',
+                            'user'  => 'Humas / Admin PKS',
+                            'keterangan_aksi'   => 'Menunggu Kontrak PKS',
+                            'keterangan_sub'    => 'Pelaksana: Humas / Admin PKS',
+                            'keterangan_detail' => 'Pembayaran & sampel siap; menunggu Kontrak PKS selesai sebelum aktivasi SPM',
+                            'keterangan_icon'   => 'bi-file-earmark-ruled text-warning',
+                            'aksi_badge' => 'bg-warning-subtle text-warning-emphasis border border-warning-subtle'
+                        ];
+                    }
+                    return [
+                        'label' => 'Siap Aktivasi SPM',
+                        'class' => 'status-pill status-pill-amber',
+                        'icon'  => 'bi-play-circle-fill',
+                        'user'  => $katimLabel,
+                        'keterangan_aksi'   => 'Siap Aktivasi SPM',
+                        'keterangan_sub'    => 'Pelaksana: ' . $katimLabel,
+                        'keterangan_detail' => 'Prasyarat wajib terpenuhi, silakan aktivasi titik awal pengerjaan (SPM)',
+                        'keterangan_icon'   => 'bi-play-circle text-warning',
+                        'aksi_badge' => 'bg-warning-subtle text-warning-emphasis border border-warning-subtle'
+                    ];
+                }
                 $triggerTipe = $o['spm_trigger_tipe'] ?? 'sampel';
                 if ($triggerTipe === 'kick_off') {
                     return [
@@ -1227,7 +1268,7 @@ class OrderLayanan extends \DB\SQL\Mapper {
                     if (($posisi['pemegang'] ?? '') === 'humas_kontrak') {
                         $labelAlur = 'Pembuatan PKS';
                         $ikonAlur  = 'bi-file-earmark-ruled-fill';
-                    } elseif (!empty($o['po_keg_kontrak_at'])) {
+                    } elseif (!empty($o['pk_kontrak_dibuat_at']) || strtolower(trim((string)($o['pk_pks_status'] ?? ''))) === 'selesai') {
                         $labelAlur = 'Pembuatan BAST';
                         $ikonAlur  = 'bi-file-earmark-check-fill';
                     }
@@ -1294,14 +1335,14 @@ class OrderLayanan extends \DB\SQL\Mapper {
             }
 
             return [
-                'label' => 'Menunggu Bayar',
+                'label' => 'Prasyarat SPM',
                 'class' => 'status-pill status-pill-amber',
-                'icon'  => 'bi-credit-card-2-front-fill',
-                'user'  => 'Tim Keuangan',
-                'keterangan_aksi'   => 'Menunggu Pembayaran',
+                'icon'  => 'bi-clipboard2-check-fill',
+                'user'  => 'Humas, Keuangan & OPTI',
+                'keterangan_aksi'   => 'Menunggu Prasyarat SPM',
                 'keterangan_sub'    => 'Klien: ' . (!empty($o['nama_perusahaan']) ? $o['nama_perusahaan'] : 'Mitra'),
-                'keterangan_detail' => 'Pelanggan belum membayar tagihan layanan',
-                'keterangan_icon'   => 'bi-credit-card text-warning',
+                'keterangan_detail' => 'PKS, Pembayaran & Data Sampel berjalan paralel',
+                'keterangan_icon'   => 'bi-clipboard2-check text-warning',
                 'aksi_badge' => 'bg-warning-subtle text-warning-emphasis border border-warning-subtle'
             ];
         }
@@ -2496,14 +2537,18 @@ class OrderLayanan extends \DB\SQL\Mapper {
                 if ($isOrderAktifTk && $isLayakTk && !empty($userId) && (int)($r['ketua_pelaksana_id'] ?? 0) === (int)$userId) {
                     $pmPo = (string) ($r['po_pemegang'] ?? '');
                     if (($pmPo === '' || $pmPo === 'pic') && (string) ($r['keterangan_aksi'] ?? '') !== 'PO Aktif') {
-                        $isTask = true;
                         if (empty($r['tanggal_spm_mulai']) && empty($r['tanggal_terima_sampel'])) {
-                            $isMenungguSampel = (($r['stage_label'] ?? '') === 'Menunggu Sampel');
-                            $reason = $isMenungguSampel 
-                                ? 'Anda ditunjuk sebagai Ketua Pelaksana (PIC PO). Menunggu penerimaan sampel & aktivasi jadwal SPM' 
-                                : 'Anda ditunjuk sebagai Ketua Pelaksana (PIC PO). Silakan aktivasi titik awal pengerjaan & jadwal SPM';
-                            $badge = $isMenungguSampel ? 'Menunggu Sampel' : 'Aktivasi SPM';
+                            $tglDraftTk = trim((string)($r['tanggal_spm_draft'] ?? ''));
+                            $sampelSudahDicatatTk = ($tglDraftTk !== '' && strpos($tglDraftTk, '0000') !== 0)
+                                || !empty(trim((string)($r['catatan_trigger_spm'] ?? '')))
+                                || !empty($r['file_bukti_sampel']);
+                            if (!$sampelSudahDicatatTk) {
+                                $isTask = true;
+                                $reason = 'Anda ditunjuk sebagai PIC PO. Silakan catat data penerimaan sampel di Tahap 8';
+                                $badge = 'Catat Data Sampel';
+                            }
                         } else {
+                            $isTask = true;
                             $reason = 'Anda adalah Ketua Pelaksana kegiatan ini';
                             $badge = 'Ketua Pelaksana';
                         }
@@ -2585,35 +2630,43 @@ class OrderLayanan extends \DB\SQL\Mapper {
                         && (($r['status_tinjauan'] ?? '') === 'layak')
                         && !$proposalSelesaiSelf;
 
-                    // 4. Penunjukan Pelaksana & Aktivasi SPM setelah DEAL & PEMBAYARAN DIKONFIRMASI / LUNAS
+                    // 4. Penunjukan Pelaksana & Aktivasi SPM (Alur Paralel Tahap 6-8 & Opsi A)
                     $isDeal = in_array($r['status'] ?? '', ['disetujui', 'penawaran_deal'])
                         || ($r['status_penawaran'] ?? '') === 'deal'
                         || ($r['status_respon_klien'] ?? '') === 'deal'
-                        || in_array($r['stage_label'] ?? '', ['Penunjukan Pelaksana', 'Menunggu Sampel', 'Aktivasi SPM', 'SPM Berjalan']);
+                        || in_array($r['stage_label'] ?? '', ['Prasyarat SPM', 'Penunjukan Pelaksana', 'Menunggu Sampel', 'Siap Aktivasi SPM', 'Menunggu PKS', 'Aktivasi SPM', 'SPM Berjalan']);
                     
                     $isBayarConfirmed = (($r['status_keuangan'] ?? '') === 'lunas' 
                         || (int)($r['punya_kesanggupan'] ?? 0) > 0
                         || (!empty($r['surat_kesanggupan_bayar']) && (float)($r['total_terbayar'] ?? 0) > 0)
-                        || in_array($r['stage_label'] ?? '', ['Penunjukan Pelaksana', 'Menunggu Sampel', 'Aktivasi SPM', 'SPM Berjalan']));
+                        || in_array($r['stage_label'] ?? '', ['Penunjukan Pelaksana', 'Menunggu Sampel', 'Siap Aktivasi SPM', 'Menunggu PKS', 'Aktivasi SPM', 'SPM Berjalan']));
 
-                    $perluTunjukPelaksana = $isDeal && $isBayarConfirmed 
-                        && empty($r['ketua_pelaksana_id']) 
-                        && ($r['status'] ?? '') !== 'selesai' 
-                        && ($r['status'] ?? '') !== 'ditolak';
+                    $perluTunjukPelaksana = $isDeal
+                        && empty($r['ketua_pelaksana_id'])
+                        && !in_array($r['status'] ?? '', ['selesai', 'ditolak', 'batal'], true);
 
-                    // 4b. Aktivasi Titik Awal & Jadwal SPM (Ketua Tim / PIC)
-                    $perluAktivasiSpm = $isDeal && $isBayarConfirmed 
+                    // 4b. Aktivasi Titik Awal & Jadwal SPM (Ketua Tim) — untuk Lingkungan tunggu PKS selesai jika sampel sudah dicatat
+                    $isPksWajibKt = (strtolower(trim((string)($r['jenis_layanan_opti'] ?? ''))) !== 'selulosa');
+                    $isPksSelesaiKt = (strtolower(trim((string)($r['pk_pks_status'] ?? ''))) === 'selesai') || !empty($r['pk_kontrak_dibuat_at']);
+                    $tglDraftKt = trim((string)($r['tanggal_spm_draft'] ?? ''));
+                    $sampelDicatatKt = ($tglDraftKt !== '' && strpos($tglDraftKt, '0000') !== 0)
+                        || !empty(trim((string)($r['catatan_trigger_spm'] ?? '')))
+                        || !empty($r['file_bukti_sampel']);
+                    $siapAktivasiKt = $isBayarConfirmed && (!$isPksWajibKt || $isPksSelesaiKt || !$sampelDicatatKt);
+                    $perluAktivasiSpm = $isDeal && $siapAktivasiKt
                         && empty($r['tanggal_spm_mulai']) 
                         && empty($r['tanggal_terima_sampel']) 
-                        && ($r['status'] ?? '') !== 'selesai' 
-                        && ($r['status'] ?? '') !== 'ditolak';
+                        && !in_array($r['status'] ?? '', ['selesai', 'ditolak', 'batal'], true);
 
                     // 5. PO Kegiatan sedang di meja Ketua Tim
                     $perluPoKatim = ((string) ($r['po_pemegang'] ?? '') === 'katim');
                     // 6. PO sudah disetujui PPK BLU: Ketua Tim mencetak dan meng-upload PO bertanda tangan
                     $perluUploadTtd = ((string) ($r['po_pemegang'] ?? '') === 'katim_ttd');
-                    // 7. PKS sudah dibuat, Laporan Akhir belum diselesaikan (Penyusunan Laporan Akhir)
-                    $perluLaporanAkhir = (($r['stage_label'] ?? '') === 'Penyusunan Laporan Akhir')
+                    // 7. PO Aktif, Laporan Akhir belum diselesaikan (termasuk Selulosa Opsi A saat PKS menyusul)
+                    $perluLaporanAkhir = (
+                            (($r['stage_label'] ?? '') === 'Penyusunan Laporan Akhir')
+                            || (!empty($r['pk_validasi_keuangan_at']) && empty($r['laporan_akhir_selesai_at']))
+                        )
                         && !in_array($r['status'] ?? '', ['selesai', 'ditolak', 'batal'], true);
 
                     if ($perluKajiKelayakan) {
@@ -2698,6 +2751,14 @@ class OrderLayanan extends \DB\SQL\Mapper {
                         || ($r['stage_label'] ?? '') === 'Lengkapi Berkas Deal'
                     );
 
+                $perluDisposisiKeuangan = $isDeal
+                    && !$berkasDealBelumLengkap
+                    && !in_array($r['status'] ?? '', ['selesai', 'ditolak', 'batal'], true)
+                    && (
+                        ($r['stage_label'] ?? '') === 'Menunggu Disposisi'
+                        || (empty($r['status_keuangan']) && (float)($r['total_terbayar'] ?? 0) <= 0)
+                    );
+
                 $isPoMitra = ((string) ($r['po_pemegang'] ?? '') === 'mitra');
 
                 if ($isPermohonanBaru) {
@@ -2721,39 +2782,32 @@ class OrderLayanan extends \DB\SQL\Mapper {
                     $isTask = true;
                     $reason = 'Penawaran deal, perlu lengkapi upload berkas persetujuan/TTD klien';
                     $badge = 'Lengkapi Berkas';
+                } elseif ($perluDisposisiKeuangan) {
+                    $isTask = true;
+                    $reason = 'Berkas deal sudah lengkap, silakan disposisikan ke Tim Keuangan';
+                    $badge = 'Disposisi Keuangan';
                 } elseif ($isPoMitra) {
                     $isTask = true;
                     $reason = 'PO Kegiatan menunggu verifikasi Tim Mitra';
                     $badge = 'Verifikasi PO';
                 }
             } elseif (in_array($userRole, ['keuangan', 'ketua_tim_keuangan'])) {
-                // Tahapan teknis pengerjaan / SPM / PO / Lab / BAST adalah wewenang Ketua Tim OPTI dan PIC PO
-                $isTahapTeknis = in_array($r['stage_label'] ?? '', [
-                    'Menunggu Sampel',
-                    'Menunggu Kick-Off',
-                    'Menunggu PKS',
-                    'Aktivasi SPM',
-                    'SPM Berjalan',
-                    'Penunjukan Pelaksana',
-                    'Penerbitan PO',
-                    'Review PO',
-                    'Pengujian Lab',
-                    'Selesai (BAST)',
-                    'BAST Selesai',
-                    'Order Selesai'
-                ]) || !empty($r['tanggal_spm_mulai']) || !empty($r['tanggal_terima_sampel']);
-
-                $isStageBayar = in_array($r['stage_label'] ?? '', ['Menunggu Bayar', 'Perlu Pembayaran']);
-
                 // Order baru jadi tugas Keuangan setelah Tim Mitra menekan "Disposisi ke Keuangan" (status_keuangan terisi); DEAL saja belum cukup
-                $isDeal = in_array($r['status_keuangan'] ?? '', ['menunggu_pembayaran', 'terbayar_sebagian']);
-                $belumLunas = ($r['status_keuangan'] ?? '') !== 'lunas' && (empty($r['disposisi_katim_at']) || ($r['status_keuangan'] ?? '') === 'terbayar_sebagian');   // bayar sebagian tetap jadi tugas Keuangan walau sudah diteruskan ke Ketua Tim
-                if ($isDeal && $belumLunas && ($r['status'] ?? '') !== 'selesai' && ($r['status'] ?? '') !== 'ditolak') {
+                $statusKeuRow = (string)($r['status_keuangan'] ?? '');
+                $isMasukKeu = in_array($statusKeuRow, ['menunggu_pembayaran', 'terbayar_sebagian'], true);
+                // Pembayaran sebagian (termasuk kasus SKB walau order sudah BAST/selesai) tetap menjadi tugas Keuangan sampai lunas
+                $belumLunas = ($statusKeuRow !== 'lunas') && (empty($r['disposisi_katim_at']) || $statusKeuRow === 'terbayar_sebagian');
+                $statusOrdKeu = (string)($r['status'] ?? '');
+                $bolehTampilKeu = !in_array($statusOrdKeu, ['ditolak', 'batal'], true)
+                    && ($statusOrdKeu !== 'selesai' || $statusKeuRow === 'terbayar_sebagian');
+                if ($isMasukKeu && $belumLunas && $bolehTampilKeu) {
                     $isTask = true;
-                    $reason = 'Menunggu pencatatan / verifikasi pembayaran pelanggan';
-                    $badge = 'Perlu Pembayaran';
+                    $reason = ($statusKeuRow === 'terbayar_sebagian')
+                        ? 'Menunggu pelunasan pembayaran / verifikasi termin berikutnya'
+                        : 'Menunggu pencatatan / verifikasi pembayaran pelanggan';
+                    $badge = ($statusKeuRow === 'terbayar_sebagian') ? 'Menunggu Pelunasan' : 'Perlu Pembayaran';
                 }
-            } elseif ($userRole === 'humas') {
+            } elseif (in_array($userRole, ['humas', 'admin_kontrak'], true)) {
                 $pmHumas = (string) ($r['po_pemegang'] ?? '');
                 if ($pmHumas === 'humas') {
                     $isTask = true;
@@ -2817,9 +2871,6 @@ class OrderLayanan extends \DB\SQL\Mapper {
         }
 
         $filterJenis = ($userRole === 'ketua_tim' && in_array($userLayanan, ['selulosa', 'lingkungan'])) ? $userLayanan : '';
-        if ($userRole === 'humas') {
-            $this->batasiUntukHumas(true);
-        }
 
         $allMasuk = $this->allWithRelasi($filterJenis, '', '', '', 'masuk', '');
         $userTasksMasuk = self::markRowsUserTasks($allMasuk, $userRole, $userId, $userLayanan);

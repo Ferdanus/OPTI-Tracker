@@ -784,32 +784,166 @@
         font-weight: 600;
     }
     .btn-selulosa-preview {
-        background: #ffffff;
-        border: 1px solid #e2e8f0;
-        color: #334155;
+        background: #1e293b;
+        border: 1px solid #1e293b;
+        color: #ffffff;
         font-weight: 600;
         font-size: 0.74rem;
-        padding: 4px 10px;
-        border-radius: 6px;
+        padding: 5px 12px;
+        border-radius: 7px;
         display: inline-flex;
         align-items: center;
         gap: 6px;
         line-height: 1.25;
         transition: all 0.15s ease;
-        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.16);
         cursor: pointer;
         text-decoration: none;
         white-space: nowrap;
+        margin-left: auto;
     }
     .btn-selulosa-preview:hover {
-        background: #fdf2f4;
-        border-color: #fecdd3;
-        color: #be123c;
-        box-shadow: 0 1px 3px rgba(225, 29, 72, 0.1);
+        background: #0f172a;
+        border-color: #0f172a;
+        color: #ffffff;
+        transform: translateY(-1px);
+        box-shadow: 0 3px 8px rgba(15, 23, 42, 0.22);
     }
     .btn-selulosa-preview i {
-        color: #e11d48;
-        font-size: 0.8rem;
+        color: #ffffff;
+        font-size: 0.84rem;
+    }
+
+    /* ===== FLOATING SPEED-DIAL FAB (PRATINJAU SURAT & PROPOSAL) ===== */
+    .sp-fab-dock {
+        position: fixed;
+        top: 76px;
+        right: 20px;
+        z-index: 1045;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 10px;
+    }
+    .sp-fab-main {
+        width: 46px;
+        height: 46px;
+        border-radius: 50%;
+        border: 1.5px solid rgba(255, 255, 255, 0.16);
+        background: linear-gradient(135deg, #1e3a5f 0%, #0f172a 100%);
+        color: #ffffff;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        box-shadow: 0 8px 22px rgba(15, 23, 42, 0.28), 0 2px 6px rgba(15, 23, 42, 0.16);
+        transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s ease, background 0.25s ease;
+        position: relative;
+    }
+    .sp-fab-main:hover {
+        transform: translateY(-2px) scale(1.06);
+        box-shadow: 0 12px 26px rgba(15, 23, 42, 0.36), 0 4px 10px rgba(15, 23, 42, 0.2);
+    }
+    .sp-fab-main:active {
+        transform: scale(0.95);
+    }
+    .sp-fab-main .sp-fab-icon-open,
+    .sp-fab-main .sp-fab-icon-close {
+        position: absolute;
+        font-size: 1.15rem;
+        color: #ffffff !important;
+        transition: transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s ease;
+    }
+    .sp-fab-main .sp-fab-icon-close {
+        opacity: 0;
+        transform: rotate(-90deg) scale(0.5);
+    }
+    .sp-fab-dock.is-open .sp-fab-main {
+        background: linear-gradient(135deg, #334155 0%, #0f172a 100%);
+    }
+    .sp-fab-dock.is-open .sp-fab-main .sp-fab-icon-open {
+        opacity: 0;
+        transform: rotate(90deg) scale(0.5);
+    }
+    .sp-fab-dock.is-open .sp-fab-main .sp-fab-icon-close {
+        opacity: 1;
+        transform: rotate(0deg) scale(1);
+    }
+    .sp-fab-items {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 9px;
+        pointer-events: none;
+    }
+    .sp-fab-dock.is-open .sp-fab-items {
+        pointer-events: auto;
+    }
+    .sp-fab-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        background: transparent;
+        border: none;
+        padding: 0;
+        cursor: pointer;
+        opacity: 0;
+        transform: translateY(-14px) scale(0.84);
+        transition: transform 0.34s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.22s ease;
+    }
+    .sp-fab-item:nth-child(1) { transition-delay: 0.04s; }
+    .sp-fab-item:nth-child(2) { transition-delay: 0s; }
+    .sp-fab-dock.is-open .sp-fab-item {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+    .sp-fab-dock.is-open .sp-fab-item:nth-child(1) { transition-delay: 0.03s; }
+    .sp-fab-dock.is-open .sp-fab-item:nth-child(2) { transition-delay: 0.09s; }
+    .sp-fab-label {
+        background: rgba(15, 23, 42, 0.92);
+        backdrop-filter: blur(6px);
+        color: #ffffff;
+        font-size: 0.74rem;
+        font-weight: 600;
+        padding: 5px 11px;
+        border-radius: 9999px;
+        white-space: nowrap;
+        box-shadow: 0 4px 12px rgba(15, 23, 42, 0.2);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        transition: transform 0.2s ease, background 0.2s ease;
+    }
+    .sp-fab-circle {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: #ffffff;
+        box-shadow: 0 6px 16px rgba(15, 23, 42, 0.22);
+        border: 1.5px solid rgba(255, 255, 255, 0.2);
+        transition: transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease;
+    }
+    .sp-fab-circle i {
+        font-size: 0.98rem;
+        color: #ffffff !important;
+    }
+    .sp-fab-circle-surat,
+    .sp-fab-circle-proposal {
+        background: linear-gradient(135deg, #1e3a5f 0%, #0f172a 100%);
+        border: 1.5px solid rgba(255, 255, 255, 0.22);
+    }
+    .sp-fab-circle-surat i,
+    .sp-fab-circle-proposal i {
+        color: #ffffff !important;
+    }
+    .sp-fab-item:hover .sp-fab-circle {
+        transform: scale(1.1);
+        box-shadow: 0 8px 20px rgba(15, 23, 42, 0.3);
+    }
+    .sp-fab-item:hover .sp-fab-label {
+        transform: translateX(-2px);
+        background: #0f172a;
     }
     @media (max-width: 576px) {
         .calc-source-top {
@@ -1056,10 +1190,10 @@
         white-space: nowrap;
     }
     .editor-tool-btn:hover {
-        background: #f8f9fa !important;
-        border-color: #0d6efd !important;
-        color: #0d6efd !important;
-        box-shadow: 0 2px 4px rgba(13,110,253,0.12);
+        background: #f1f5f9 !important;
+        border-color: #1e293b !important;
+        color: #1e293b !important;
+        box-shadow: 0 2px 4px rgba(30, 41, 59, 0.12);
     }
     .editor-tool-btn:active {
         background: #e9ecef !important;
@@ -1076,9 +1210,9 @@
         color: #212529;
     }
     .editor-tool-btn:hover .editor-tool-badge {
-        background: #e7f1ff;
-        border-color: #bad5ff;
-        color: #0d6efd;
+        background: #e2e8f0;
+        border-color: #cbd5e1;
+        color: #1e293b;
     }
     .editor-tool-reset:hover {
         border-color: #6c757d !important;
@@ -1398,17 +1532,22 @@
                                         <i class="bi bi-file-earmark-text-fill"></i>
                                     </div>
                                     <div class="min-w-0">
-                                        <div class="fw-bold text-dark mb-0.5" style="font-size: 0.92rem; line-height: 1.25;">Proposal Riset Selulosa</div>
-                                        </div>
+                                        <div class="fw-bold text-dark" style="font-size: 0.9rem; line-height: 1.3;">Proposal Teknis &amp; RAB (OPTI Selulosa)</div>
+                                        <check if="{{ !empty(@proposal.judul_proposal) || !empty(@order.judul_kegiatan) }}">
+                                            <div class="text-muted mt-1" style="font-size: 0.76rem; line-height: 1.4; white-space: normal;">
+                                                {{ @proposal.judul_proposal ?: @order.judul_kegiatan }}
+                                            </div>
+                                        </check>
+                                    </div>
                                 </div>
                                 <div class="calc-price-panel">
                                     <div class="calc-price-row">
-                                        <span class="label-text">Estimasi</span>
+                                        <span class="label-text">Harga Awal</span>
                                         <span class="value-text">Rp {{ number_format(@proposal.estimasi_total_biaya, 0, ',', '.') }}</span>
                                     </div>
                                     <div class="box-nego-ditawarkan calc-price-row" style="{{ (!@sp_existing || !@sp_existing.nominal_penawaran) ? 'display: none !important;' : '' }}">
                                         <span class="nego-badge-tag">
-                                            <i class="bi bi-tag-fill"></i> Nego
+                                            <i class="bi bi-tag-fill"></i> Harga Nego
                                         </span>
                                         <span class="label-nego-nominal value-nego">Rp {{ number_format(@sp_existing.nominal_penawaran ?: @default_nominal, 0, ',', '.') }}</span>
                                     </div>
@@ -1416,16 +1555,22 @@
                             </div>
                             <div class="calc-source-footer">
                                 <div class="calc-meta-chip">
-                                    <i class="bi bi-person text-secondary"></i>
-                                    <span>PIC:&nbsp;<strong class="text-dark">{{ @proposal.pic_nama ?: '-' }}</strong></span>
+                                    <i class="bi bi-person-badge text-secondary"></i>
+                                    <span>PIC Proposal:&nbsp;<strong class="text-dark">{{ @order.pic_proposal_nama ?: (@proposal.pic_nama ?: '-') }}</strong></span>
                                 </div>
+                                <check if="{{ !empty(@order.pic_proposal_cadangan_nama) }}">
+                                    <div class="calc-meta-chip">
+                                        <i class="bi bi-person text-secondary"></i>
+                                        <span>Wakil PIC:&nbsp;<strong class="text-dark">{{ @order.pic_proposal_cadangan_nama }}</strong></span>
+                                    </div>
+                                </check>
                                 <div class="calc-meta-chip">
                                     <i class="bi bi-clock text-secondary"></i>
                                     <span>Durasi:&nbsp;<strong class="text-dark">{{ @proposal.durasi_kegiatan ?: '30 Hari Kerja' }}</strong></span>
                                 </div>
                                 <button type="button" class="btn-selulosa-preview btn-preview-pdf" data-preview-pdf="{{ @BASE }}/order/{{ @order.id }}/proposal" data-title="Proposal Teknis" data-subtitle="Permintaan #{{ @order.nomor_permintaan ?: @order.nomor_order ?: ('REQ-' . @order.id) }} &bull; {{ @order.nama_perusahaan }}">
-                                    <i class="bi bi-file-earmark-pdf-fill"></i>
-                                    <span>Pratinjau Proposal PDF</span>
+                                    <i class="bi bi-file-earmark-text"></i>
+                                    <span>Pratinjau Proposal</span>
                                 </button>
                             </div>
                         </div>
@@ -1440,17 +1585,17 @@
                                         <i class="bi bi-calculator-fill"></i>
                                     </div>
                                     <div class="min-w-0">
-                                        <div class="fw-bold text-dark mb-0.5" style="font-size: 0.92rem; line-height: 1.25;">Rincian Pengujian Laboratorium</div>
-                                        </div>
+                                        <div class="fw-bold text-dark" style="font-size: 0.9rem; line-height: 1.3;">Rincian Biaya &amp; Pengujian (OPTI Lingkungan)</div>
+                                    </div>
                                 </div>
                                 <div class="calc-price-panel">
                                     <div class="calc-price-row">
-                                        <span class="label-text">Estimasi</span>
+                                        <span class="label-text">Harga Awal</span>
                                         <span class="value-text">Rp {{ number_format(@default_nominal ?: @order.estimasi_biaya, 0, ',', '.') }}</span>
                                     </div>
                                     <div class="box-nego-ditawarkan calc-price-row" style="{{ (!@sp_existing || !@sp_existing.nominal_penawaran) ? 'display: none !important;' : '' }}">
                                         <span class="nego-badge-tag">
-                                            <i class="bi bi-tag-fill"></i> Nego
+                                            <i class="bi bi-tag-fill"></i> Harga Nego
                                         </span>
                                         <span class="label-nego-nominal value-nego">Rp {{ number_format(@sp_existing.nominal_penawaran ?: @default_nominal, 0, ',', '.') }}</span>
                                     </div>
@@ -1497,7 +1642,7 @@
                     </span>
                     <div class="flex-grow-1">
                         <div class="section-header-text d-flex align-items-center gap-2">
-                            <span>Catatan &amp; Kesiapan Kaji Kelayakan Teknis (4 Pilar)</span>
+                            <span>Tinjauan Permintaan / Kontrak</span>
                         </div>
                         </div>
                     <div>
@@ -1513,7 +1658,7 @@
                         </check>
                         <check if="{{ !@has_kendala_kelayakan && !@has_catatan_kelayakan && @tinjauan }}">
                             <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1" style="font-size: 0.72rem;">
-                                <i class="bi bi-check2-circle me-1"></i> 4 Pilar Siap
+                                <i class="bi bi-check2-circle me-1"></i> Semua Siap
                             </span>
                         </check>
                         <check if="{{ !@tinjauan }}">
@@ -1532,7 +1677,7 @@
                                 <div class="text-dark">
                                     <div class="fw-bold mb-1">Pengingat untuk Tim Mitra:</div>
                                     <div class="text-secondary" style="line-height: 1.45;">
-                                        Terdapat catatan khusus atau kondisi teknis pada evaluasi 4 pilar di bawah. Harap diperhatikan sebagai pertimbangan penentuan estimasi waktu pelaksanaan (durasi hari), harga, atau komunikasi kesepakatan dengan customer.
+                                        Terdapat catatan khusus pada tinjauan di bawah. Harap perhatikan sebelum menentukan durasi, harga, dan penawaran ke pelanggan.
                                     </div>
                                 </div>
                             </div>
@@ -1737,7 +1882,7 @@
                         <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 text-muted small" style="font-size: 0.76rem;">
                             <div>
                                 <i class="bi bi-info-circle text-primary me-1"></i>
-                                Belum ada rekaman evaluasi 4 pilar kelayakan teknis untuk order ini. Catatan kendala dapat diisi melalui <strong>Form Pelayanan</strong> atau <strong>Kaji Kelayakan Teknis</strong>.
+                                Belum ada rekaman tinjauan permintaan / kontrak untuk order ini. Catatan kendala dapat diisi melalui <strong>Form Pelayanan</strong> atau <strong>Kaji Kelayakan Teknis</strong>.
                             </div>
                             <div class="d-none align-items-center gap-2">
                                 <a href="{{ @BASE }}/order/{{ @order.id }}/form-pelayanan" class="btn btn-outline-secondary btn-sm py-1 px-2" style="font-size: 0.72rem;">
@@ -1765,7 +1910,7 @@
                             </label>
                             <div class="input-group input-group-sm">
                                 <span class="input-group-text bg-light text-muted"><i class="bi bi-hash"></i></span>
-                                <input type="text" name="nomor_surat" id="input_nomor_surat" class="form-control form-control-sm font-monospace fw-bold" value="{{ @is_revisi_baru ? @nomor_surat_otomatis : (@sp_existing.nomor_surat ?: @nomor_surat_otomatis) }}" data-nomor-lama="{{ @nomor_surat_lama ?: (@sp_existing.nomor_surat ?? '') }}" data-nomor-baru="{{ @nomor_surat_baru ?: @nomor_surat_otomatis }}" placeholder="Contoh: B/.../BBSPJIS/MS/XI/2026 atau B/12/BBSPJIS/MS/XI/2026" required {{ !@can_edit ? 'disabled' : '' }}>
+                                <input type="text" name="nomor_surat" id="input_nomor_surat" class="form-control form-control-sm font-monospace fw-bold bg-light text-secondary" value="{{ @is_revisi_baru ? @nomor_surat_otomatis : (@sp_existing.nomor_surat ?: @nomor_surat_otomatis) }}" data-nomor-lama="{{ @nomor_surat_lama ?: (@sp_existing.nomor_surat ?? '') }}" data-nomor-baru="{{ @nomor_surat_baru ?: @nomor_surat_otomatis }}" required readonly tabindex="-1" style="cursor: not-allowed;" title="Nomor surat digenerate otomatis oleh sistem">
                             </div>
                         </div>
                         <div class="col-md-5">
@@ -1894,7 +2039,7 @@
                             </label>
                             <div class="input-group">
                                 <span class="input-group-text bg-light text-dark fw-bold px-3">Rp</span>
-                                <input type="text" id="inputNominalDisplay" class="form-control fw-bold fs-6 text-dark font-monospace" placeholder="0" oninput="formatNominalPenawaran(this)" autocomplete="off" required {{ !@can_edit ? 'disabled' : '' }}>
+                                <input type="text" id="inputNominalDisplay" class="form-control fw-bold fs-6 font-monospace {{ @is_locked_deal ? 'bg-light text-secondary' : 'text-dark' }}" placeholder="0" oninput="formatNominalPenawaran(this)" autocomplete="off" required {{ !@can_edit ? 'disabled' : '' }} {{ @is_locked_deal ? 'readonly title="Nilai penawaran terkunci karena status penawaran sudah DEAL"' : '' }}>
                                 <input type="hidden" name="nominal_penawaran" id="inputNominalReal" value="{{ (int)((@sp_existing && @sp_existing.nominal_penawaran > 0) ? @sp_existing.nominal_penawaran : (@default_nominal ?: @order.estimasi_biaya)) }}">
                             </div>
                             <div class="mt-1">
@@ -1940,7 +2085,7 @@
                                         <span>Sub-Poin</span>
                                     </button>
                                     <button type="button" class="editor-tool-btn text-nowrap" onclick="insertNumberingPattern('sub_alpha')" title="Sisipkan / Format Sub-Poin Huruf (a), b), c))">
-                                        <i class="bi bi-fonts text-info"></i>
+                                        <i class="bi bi-fonts text-dark"></i>
                                         <span class="editor-tool-badge">a)</span>
                                         <span>Huruf</span>
                                     </button>
@@ -1959,6 +2104,14 @@
                                     <i class="bi bi-info-circle me-1 text-primary"></i> Klik tombol <strong>1.</strong> atau <strong>1)</strong> untuk menyisipkan nomor, atau tekan <strong>Enter</strong> di dalam kotak untuk melanjutkan nomor otomatis.
                                 </small>
                             </div>
+                        </div>
+
+                        <!-- Kata Penyambung Halaman 1 (Opsional) -->
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold text-dark mb-1" for="input_kata_penyambung">
+                                Kata Penyambung Halaman 1 <span class="text-muted fw-normal">(Opsional)</span>
+                            </label>
+                            <input type="text" name="kata_penyambung" id="input_kata_penyambung" class="form-control form-control-sm" value="{{ @sp_existing.kata_penyambung }}" placeholder="Contoh: Untuk informasi lebih lanjut ....." {{ !@can_edit ? 'readonly' : '' }}>
                         </div>
 
                         <!-- Pejabat Penandatangan BBSPJIS (Selection Terpadu Master mst_penandatangan_lhu sil2020) -->
@@ -1995,7 +2148,6 @@
                                 <input type="hidden" name="pejabat_nama" id="input_pejabat_nama" value="{{ @sp_existing.pejabat_nama ?: (@sp_existing.pembuat_nama ?: @default_pejabat_nama) }}">
                                 <input type="hidden" name="pembuat_nama" id="input_pembuat_nama" value="{{ @sp_existing.pejabat_nama ?: (@sp_existing.pembuat_nama ?: @default_pejabat_nama) }}">
                             </div>
-
                         </div>
                     </div>
                 </div>
@@ -2110,8 +2262,8 @@
 
                     <!-- Panel Konten Opsi 2: Rincian Biaya -->
                     <div id="panelLampiran_rincian_biaya" class="{{ @sumber_lampiran_default == 'rincian_biaya' ? '' : 'd-none' }}">
-                        <div class="bg-white border rounded-3 overflow-hidden shadow-2xs" style="border-color: #e2e8f0 !important;">
-                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 border-bottom" style="background: #f8fafc; border-color: #e2e8f0 !important; padding: 0.65rem 0.9rem;">
+                        <div class="bg-white border rounded-3 shadow-2xs" style="border-color: #e2e8f0 !important; overflow: visible;">
+                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 border-bottom rounded-top-3" style="background: #f8fafc; border-color: #e2e8f0 !important; padding: 0.65rem 0.9rem;">
                                 <div class="d-flex align-items-center gap-2">
                                     <i class="bi bi-table text-secondary" style="font-size: 0.88rem;"></i>
                                     <span class="fw-semibold text-dark" style="font-size: 0.82rem;">Tabel Rincian Biaya</span>
@@ -2210,7 +2362,7 @@
                             <i class="bi bi-arrow-repeat fs-5 text-warning-emphasis flex-shrink-0"></i>
                             <div>
                                 <strong class="text-dark d-block">Penerbitan Surat Penawaran Baru (Revisi / Negosiasi)</strong>
-                                <span class="text-secondary">Surat penawaran sebelumnya (<strong class="font-monospace text-dark">{{ @nomor_surat_lama ?: @sp_existing.nomor_surat }}</strong>) telah ditolak / masuk tahap negosiasi. Nomor surat otomatis dinaikkan ke urutan berikutnya (<strong class="font-monospace text-dark">{{ @nomor_surat_otomatis }}</strong>). Anda tetap dapat mengubah nomor ini secara manual pada kolom nomor surat di atas jika diperlukan.</span>
+                                <span class="text-secondary">Surat penawaran sebelumnya (<strong class="font-monospace text-dark">{{ @nomor_surat_lama ?: @sp_existing.nomor_surat }}</strong>) telah ditolak / masuk tahap negosiasi. Nomor surat otomatis dinaikkan oleh sistem ke urutan berikutnya (<strong class="font-monospace text-dark">{{ @nomor_surat_otomatis }}</strong>).</span>
                             </div>
                         </div>
                     </check>
@@ -2264,16 +2416,13 @@
                             <i class="bi bi-exclamation-circle-fill flex-shrink-0" style="font-size: 0.85rem;"></i>
                             <span>Nomor surat belum diisi (ganti <strong>...</strong> dengan nomor agenda resmi)</span>
                         </div>
-                        <check if="{{ @is_locked_deal || (@sp_existing && @sp_existing.status_respon_klien == 'deal') || (@order.status_penawaran == 'deal') }}">
+                        <check if="{{ @is_locked_deal || (@sp_existing && @sp_existing.status != 'draft' && @sp_existing.status_respon_klien == 'deal') || (@order.status_penawaran == 'deal') }}">
                             <input type="hidden" name="action_status" id="inputActionStatus" value="deal">
-                            <button type="button" class="btn-draft-theme" onclick="simpanDraftPenawaranAjax(this)">
-                                <i class="bi bi-bookmark-fill"></i> <span>Simpan Draf</span>
-                            </button>
                             <button type="button" id="btnSimpanPerubahanDokumen" class="btn-submit-theme" onclick="confirmKirimPenawaran();" {{ (empty(@sumber_lampiran_default) || empty(@is_nomor_surat_lengkap)) ? 'disabled style="opacity: 0.45; cursor: not-allowed;" title="Lengkapi nomor surat penawaran dan tentukan opsi lampiran"' : '' }}>
-                                <i class="bi bi-send-fill"></i> Kirim
+                                <i class="bi bi-check2-circle"></i> Simpan Perubahan
                             </button>
                         </check>
-                        <check if="{{ !@is_locked_deal && (!@sp_existing || @sp_existing.status_respon_klien != 'deal') && (@order.status_penawaran != 'deal') }}">
+                        <check if="{{ !@is_locked_deal && (!@sp_existing || @sp_existing.status == 'draft' || @sp_existing.status_respon_klien != 'deal') && (@order.status_penawaran != 'deal') }}">
                             <input type="hidden" name="action_status" id="inputActionStatus" value="nego">
                             <button type="button" class="btn-draft-theme" onclick="simpanDraftPenawaranAjax(this)">
                                 <i class="bi bi-bookmark-fill"></i> <span>Simpan Draf</span>
@@ -2393,11 +2542,44 @@
         </div>
     </div>
 
-    <!-- Floating Launcher Button ketika Pratinjau Disembunyikan (Pojok Kanan Atas di Bawah Nama User) -->
-    <button type="button" id="btnFloatingLauncherSpPreview" class="btn btn-dark shadow-sm d-inline-flex align-items-center gap-1.5" onclick="toggleFloatingSpPreview(true)" title="Buka Pratinjau Surat Penawaran" style="position: fixed; top: 74px; right: 18px; z-index: 1045; border-radius: 9999px; border: 1px solid #475569; padding: 0.28rem 0.68rem; background: #1e293b; color: #ffffff; font-weight: 600; font-size: 0.72rem; line-height: 1.2; box-shadow: 0 3px 10px rgba(15, 23, 42, 0.18) !important; cursor: pointer;">
-        <i class="bi bi-file-earmark-text-fill text-info" style="font-size: 0.78rem;"></i>
-        <span>Pratinjau Surat</span>
-    </button>
+    <!-- Floating Speed-Dial FAB (Pojok Kanan Atas): klik untuk memunculkan Pratinjau Surat & Pratinjau Proposal -->
+    <div id="btnFloatingLauncherSpPreview" class="sp-fab-dock">
+        <button type="button" class="sp-fab-main" id="btnSpFabToggle" onclick="toggleSpFabMenu(event)" title="Pratinjau Dokumen (Surat &amp; Proposal)" aria-expanded="false">
+            <i class="bi bi-files sp-fab-icon-open"></i>
+            <i class="bi bi-x-lg sp-fab-icon-close"></i>
+        </button>
+        <div class="sp-fab-items" role="menu">
+            <button type="button" class="sp-fab-item" onclick="toggleSpFabMenu(event, false); toggleFloatingSpPreview(true);" title="Pratinjau Surat Penawaran">
+                <span class="sp-fab-label">Pratinjau Surat</span>
+                <span class="sp-fab-circle sp-fab-circle-surat">
+                    <i class="bi bi-envelope-paper-fill"></i>
+                </span>
+            </button>
+            <button type="button" class="sp-fab-item btn-preview-pdf" onclick="toggleSpFabMenu(event, false);" data-preview-pdf="{{ @BASE }}/order/{{ @order.id }}/proposal" data-title="Proposal Teknis" data-subtitle="Permintaan #{{ @order.nomor_permintaan ?: @order.nomor_order ?: ('REQ-' . @order.id) }} &bull; {{ @order.nama_perusahaan }}" title="Pratinjau Proposal Teknis">
+                <span class="sp-fab-label">Pratinjau Proposal</span>
+                <span class="sp-fab-circle sp-fab-circle-proposal">
+                    <i class="bi bi-file-earmark-text-fill"></i>
+                </span>
+            </button>
+        </div>
+    </div>
+    <script>
+    function toggleSpFabMenu(e, forceState) {
+        if (e && e.stopPropagation) e.stopPropagation();
+        var dock = document.getElementById('btnFloatingLauncherSpPreview');
+        var btn = document.getElementById('btnSpFabToggle');
+        if (!dock) return;
+        var nextOpen = (typeof forceState === 'boolean') ? forceState : !dock.classList.contains('is-open');
+        dock.classList.toggle('is-open', nextOpen);
+        if (btn) btn.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
+    }
+    document.addEventListener('click', function(e) {
+        var dock = document.getElementById('btnFloatingLauncherSpPreview');
+        if (dock && dock.classList.contains('is-open') && !dock.contains(e.target)) {
+            toggleSpFabMenu(null, false);
+        }
+    });
+    </script>
 </form>
 
 <!-- Opsi Tanpa Kop dihapus sesuai standar surat penawaran resmi BBSPJIS -->
@@ -2527,7 +2709,7 @@ function terbilangRupiah(angka) {
         }
         return hasil;
     }
-    return (sebut(angka) + ' Rupiah').trim();
+    return (sebut(angka) + ' Rupiah').replace(/\s+/g, ' ').trim();
 }
 
 function formatTanggalIndo(dateStr) {
@@ -2756,20 +2938,43 @@ function insertNumberingPattern(type) {
         var textAfter = val.substring(end);
         var currentLineStart = textBefore.lastIndexOf('\n') + 1;
         var currentLine = textBefore.substring(currentLineStart);
+        var isEmptyPrefixOnly = /^\s*(\d+[\.\)]|[a-zA-Z]\))\s*$/.test(currentLine);
+        var effectiveBefore = isEmptyPrefixOnly ? textBefore.substring(0, currentLineStart) : textBefore;
+        var effectiveLine = isEmptyPrefixOnly ? '' : currentLine;
+
+        var renumberAfter = function(afterStr, kind, insertedVal) {
+            if (!afterStr) return afterStr;
+            var arr = afterStr.split(/\r?\n/);
+            var cur = insertedVal;
+            for (var i = 0; i < arr.length; i++) {
+                var ln = arr[i];
+                if (kind === 'main') {
+                    var mm = ln.match(/^(\s*)(\d+)(\.\s.*)$/);
+                    if (mm) { cur++; arr[i] = mm[1] + cur + mm[3]; }
+                } else if (kind === 'sub') {
+                    if (/^\s*\d+\.\s/.test(ln)) break;
+                    var ms = ln.match(/^(\s*)(\d+)(\).*)$/);
+                    if (ms) { cur++; arr[i] = ms[1] + cur + ms[3]; }
+                } else if (kind === 'sub_alpha') {
+                    if (/^\s*\d+[\.\)]/.test(ln)) break;
+                    var ma = ln.match(/^(\s*)([a-zA-Z])(\).*)$/);
+                    if (ma && cur < 122) { cur++; arr[i] = ma[1] + String.fromCharCode(cur) + ma[3]; }
+                }
+            }
+            return arr.join('\n');
+        };
 
         var insertPrefix = '';
         if (type === 'main') {
-            var mainMatches = val.match(/^(\d+)\.\s/gm);
+            var mainMatches = effectiveBefore.match(/^(\d+)\.\s/gm);
             var nextNum = 1;
             if (mainMatches && mainMatches.length > 0) {
-                mainMatches.forEach(function(m) {
-                    var n = parseInt(m, 10);
-                    if (n >= nextNum) nextNum = n + 1;
-                });
+                nextNum = parseInt(mainMatches[mainMatches.length - 1], 10) + 1;
             }
-            insertPrefix = (currentLine.trim() === '' ? '' : '\n') + nextNum + '. ';
+            insertPrefix = (effectiveLine.trim() === '' ? '' : '\n') + nextNum + '. ';
+            textAfter = renumberAfter(textAfter, 'main', nextNum);
         } else if (type === 'sub') {
-            var linesBeforeSub = textBefore.split(/\r?\n/);
+            var linesBeforeSub = effectiveBefore.split(/\r?\n/);
             var nextSub = 1;
             for (var si = linesBeforeSub.length - 1; si >= 0; si--) {
                 var sl = linesBeforeSub[si].trim();
@@ -2784,9 +2989,10 @@ function insertNumberingPattern(type) {
                     break;
                 }
             }
-            insertPrefix = (currentLine.trim() === '' ? '' : '\n') + '   ' + nextSub + ') ';
+            insertPrefix = (effectiveLine.trim() === '' ? '' : '\n') + '   ' + nextSub + ') ';
+            textAfter = renumberAfter(textAfter, 'sub', nextSub);
         } else if (type === 'sub_alpha') {
-            var linesBeforeAlpha = textBefore.split(/\r?\n/);
+            var linesBeforeAlpha = effectiveBefore.split(/\r?\n/);
             var nextChar = 'a';
             for (var ai = linesBeforeAlpha.length - 1; ai >= 0; ai--) {
                 var al = linesBeforeAlpha[ai].trim();
@@ -2806,11 +3012,12 @@ function insertNumberingPattern(type) {
                     break;
                 }
             }
-            insertPrefix = (currentLine.trim() === '' ? '' : '\n') + '   ' + nextChar + ') ';
+            insertPrefix = (effectiveLine.trim() === '' ? '' : '\n') + '   ' + nextChar + ') ';
+            textAfter = renumberAfter(textAfter, 'sub_alpha', nextChar.charCodeAt(0));
         }
 
-        ta.value = textBefore + insertPrefix + textAfter;
-        var newPos = start + insertPrefix.length;
+        ta.value = effectiveBefore + insertPrefix + textAfter;
+        var newPos = effectiveBefore.length + insertPrefix.length;
         ta.selectionStart = newPos;
         ta.selectionEnd = newPos;
     }
@@ -3449,6 +3656,7 @@ document.addEventListener('DOMContentLoaded', function() {
         'select_penandatangan_master',
         'input_jabatan_pejabat',
         'input_pejabat_nama',
+        'input_kata_penyambung',
         'input_pembuat_nama'
     ];
 
@@ -3698,10 +3906,10 @@ function confirmKirimPenawaran() {
 
     var inpSumber = document.getElementById('opsiLampiranSumber');
     var valSumber = inpSumber ? (inpSumber.value || '').trim() : '';
-    if (!valSumber || ['proposal', 'upload', 'tanpa'].indexOf(valSumber) === -1 || !isLampiranTersedia()) {
-        var pesanLamp = 'Silakan pilih salah satu opsi Dokumen Lampiran Penawaran (Proposal Teknis, Upload File Baru, atau Tanpa Lampiran).';
+    if (!valSumber || ['proposal', 'upload', 'tanpa', 'rincian_biaya'].indexOf(valSumber) === -1 || !isLampiranTersedia()) {
+        var pesanLamp = 'Silakan pilih salah satu opsi Dokumen Lampiran Penawaran (Proposal Teknis atau Tabel Rincian Biaya).';
         if (valSumber === 'proposal' && !isLampiranTersedia()) {
-            pesanLamp = 'Berkas Proposal Teknis di Tahap 4 belum tersedia. Silakan pilih opsi "Upload File Baru" atau "Tanpa Lampiran" terlebih dahulu.';
+            pesanLamp = 'Berkas Proposal Teknis di Tahap 4 belum tersedia. Silakan pilih opsi "Tabel Rincian Biaya" terlebih dahulu.';
         } else if (valSumber === 'upload' && !isLampiranTersedia()) {
             pesanLamp = 'Anda memilih opsi "Upload File Baru", tetapi belum ada berkas lampiran yang diunggah.';
         }
@@ -3920,7 +4128,7 @@ function isNomorSuratValid() {
 function isLampiranTersedia() {
     var inp = document.getElementById('opsiLampiranSumber');
     var val = inp ? (inp.value || '').trim() : '';
-    if (val === 'tanpa') return true;
+    if (val === 'tanpa' || val === 'rincian_biaya') return true;
     if (val === 'proposal') return {{ @proposal_file_exists ? 'true' : 'false' }};
     if (val === 'upload') {
         var cardCustom = document.getElementById('cardCustomLampiranUploaded');
@@ -3937,7 +4145,7 @@ function isLampiranTersedia() {
 function updateSubmitButtonState() {
     var inp = document.getElementById('opsiLampiranSumber');
     var val = inp ? (inp.value || '').trim() : '';
-    var isOpsiDipilih = ['proposal', 'upload', 'tanpa'].indexOf(val) !== -1;
+    var isOpsiDipilih = ['proposal', 'upload', 'tanpa', 'rincian_biaya'].indexOf(val) !== -1;
     var isLampiranValid = isOpsiDipilih && isLampiranTersedia();
     var isNomorValid = isNomorSuratValid();
     var isValid = isLampiranValid && isNomorValid;
@@ -4587,7 +4795,7 @@ function unduhSpWord() {
         'nomor_surat', 'tanggal_surat', 'perusahaan', 'nama', 'alamat',
         'hal', 'lampiran_teks', 'nominal_penawaran', 'durasi_hari', 'durasi_satuan',
         'ruang_lingkup', 'jadwal_pelaksanaan', 'catatan_sampel',
-        'jabatan_pejabat', 'pejabat_nama', 'spm_layanan', 'permintaan_melalui'
+        'jabatan_pejabat', 'pejabat_nama', 'spm_layanan', 'permintaan_melalui', 'kata_penyambung'
     ];
     var spFormWord = document.getElementById('formPenawaranOrder') || document;
     fieldNames.forEach(function(fieldName) {
@@ -4670,7 +4878,7 @@ function buildLiveSpPdfUrl(withKop) {
         'nomor_surat', 'tanggal_surat', 'perusahaan', 'nama', 'alamat',
         'hal', 'lampiran_teks', 'nominal_penawaran', 'durasi_hari', 'durasi_satuan',
         'ruang_lingkup', 'jadwal_pelaksanaan', 'catatan_sampel',
-        'jabatan_pejabat', 'pejabat_nama', 'spm_layanan', 'permintaan_melalui',
+        'jabatan_pejabat', 'pejabat_nama', 'spm_layanan', 'permintaan_melalui', 'kata_penyambung',
         'opsi_lampiran_sumber', 'tabel_rincian_json'
     ];
     var spForm = document.getElementById('formPenawaranOrder') || document;
@@ -4678,7 +4886,7 @@ function buildLiveSpPdfUrl(withKop) {
         var el = spForm.querySelector('[name="' + fieldName + '"]');
         if (el && el.value !== undefined) {
             var trimmed = el.value.trim();
-            if (trimmed !== '' || fieldName === 'ruang_lingkup') {
+            if (trimmed !== '' || fieldName === 'ruang_lingkup' || fieldName === 'kata_penyambung') {
                 params.append(fieldName, trimmed);
             }
         }

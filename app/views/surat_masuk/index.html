@@ -15,55 +15,12 @@
         </div>
     </check>
 
-    <!-- KARTU METRIK KPI RINGKASAN -->
-    <div class="row g-3 mb-4">
-        <div class="col-12 col-md-4">
-            <div class="card border rounded-3 p-3 bg-white h-100 shadow-xs">
-                <div class="d-flex align-items-center justify-content-between">
-                    <div>
-                        <span class="text-muted text-uppercase fw-semibold" style="font-size: 0.72rem; letter-spacing: 0.04em;">Surat Masuk</span>
-                        <h3 class="fw-bold text-dark mb-0 mt-1">{{ @total_surat_tersedia }}</h3>
-                    </div>
-                    <div class="rounded-2 p-2 d-flex align-items-center justify-content-center" style="width: 40px; height: 40px; background-color: #f1f5f9; color: #334155;">
-                        <i class="bi bi-inbox fs-5"></i>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-12 col-md-4">
-            <div class="card border rounded-3 p-3 bg-white h-100 shadow-xs">
-                <div class="d-flex align-items-center justify-content-between">
-                    <div>
-                        <span class="text-muted text-uppercase fw-semibold" style="font-size: 0.72rem; letter-spacing: 0.04em;">Surat Ditolak</span>
-                        <h3 class="fw-bold text-danger mb-0 mt-1">{{ @total_ditolak }}</h3>
-                    </div>
-                    <div class="rounded-2 p-2 d-flex align-items-center justify-content-center" style="width: 40px; height: 40px; background-color: #fef2f2; color: #dc2626;">
-                        <i class="bi bi-x-octagon fs-5"></i>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-12 col-md-4">
-            <div class="card border rounded-3 p-3 bg-white h-100 shadow-xs">
-                <div class="d-flex align-items-center justify-content-between">
-                    <div>
-                        <span class="text-muted text-uppercase fw-semibold" style="font-size: 0.72rem; letter-spacing: 0.04em;">Tujuan Surat</span>
-                        <h3 class="fw-bold text-dark mb-0 mt-1">OPTI</h3>
-                    </div>
-                    <div class="rounded-2 p-2 d-flex align-items-center justify-content-center" style="width: 40px; height: 40px; background-color: #f8fafc; color: #475569;">
-                        <i class="bi bi-shield-check fs-5"></i>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
     <!-- FILTER & PENCARIAN -->
     <div class="card mb-4 border rounded-3 shadow-xs bg-white">
         <div class="card-body p-3">
-            <form method="GET" action="{{ @BASE }}/surat-masuk" class="row g-2 align-items-center" id="formFilterSurat">
+            <form method="GET" action="{{ @BASE }}/surat-masuk" class="d-flex flex-wrap align-items-center gap-2" id="formFilterSurat">
                 <!-- Filter Bulan -->
-                <div class="col-6 col-md-3 col-lg-2">
+                <div style="flex: 0 0 auto; min-width: 175px;">
                     <div class="input-group input-group-sm">
                         <span class="input-group-text bg-light text-muted"><i class="bi bi-calendar3"></i></span>
                         <select name="bulan" class="form-select form-select-sm fw-semibold" onchange="this.form.submit()" title="Filter Berdasarkan Bulan">
@@ -75,7 +32,7 @@
                     </div>
                 </div>
                 <!-- Filter Tahun -->
-                <div class="col-6 col-md-3 col-lg-2">
+                <div style="flex: 0 0 auto; min-width: 155px;">
                     <div class="input-group input-group-sm">
                         <span class="input-group-text bg-light text-muted"><i class="bi bi-calendar-event"></i></span>
                         <select name="tahun" class="form-select form-select-sm fw-semibold" onchange="this.form.submit()" title="Filter Berdasarkan Tahun">
@@ -87,7 +44,7 @@
                     </div>
                 </div>
                 <!-- Input Pencarian (Auto Search Live) -->
-                <div class="col-12 col-md-6 col-lg-8">
+                <div style="flex: 1 1 260px; min-width: 220px;">
                     <div class="input-group input-group-sm">
                         <span class="input-group-text bg-light border-end-0 text-muted"><i class="bi bi-search"></i></span>
                         <input type="text" id="suratSearchInput" class="form-control border-start-0" name="q" placeholder="Cari nomor surat, nama perusahaan/instansi, perihal, atau PIC..." value="{{ @search_q }}" autocomplete="off">
@@ -226,12 +183,12 @@
                                 <table class="table table-hover align-middle mb-0">
                                     <thead class="bg-light text-secondary small text-uppercase">
                                         <tr>
-                                            <th class="text-center py-3" style="width: 45px;">No</th>
-                                            <th style="width: 190px;">Nomor & Tgl Surat</th>
-                                            <th style="width: 250px;">Instansi Pengirim</th>
-                                            <th>Perihal Permohonan</th>
-                                            <th class="text-center" style="width: 90px;">Berkas</th>
-                                            <th class="text-center" style="width: 140px; white-space: nowrap;">Aksi</th>
+                                            <th class="text-center py-3" style="width: 42px;">No</th>
+                                            <th style="width: 155px;">Nomor &amp; Tgl Surat</th>
+                                            <th style="width: 175px;">Instansi Pengirim</th>
+                                            <th style="min-width: 240px;">Perihal Permohonan</th>
+                                            <th class="text-center" style="width: 82px;">Berkas</th>
+                                            <th class="text-center" style="width: 195px; white-space: nowrap;">Aksi</th>
                                         </tr>
                                     </thead>
                                     <tbody class="small">
@@ -274,12 +231,12 @@
                                                         <true>
                                                             <div class="d-inline-flex align-items-center gap-1">
                                                                 <!-- Tombol Buka Pop-up Konfirmasi Interaktif -->
-                                                                <button type="button" class="btn btn-primary btn-sm px-3 py-1 fw-semibold text-nowrap shadow-sm" data-bs-toggle="modal" data-bs-target="#modalKlaim_{{ @surat.id }}" title="Ambil dan Proses Surat Ini">
+                                                                <button type="button" class="btn btn-primary btn-sm px-2.5 py-1 fw-semibold text-nowrap shadow-sm" data-bs-toggle="modal" data-bs-target="#modalKlaim_{{ @surat.id }}" title="Ambil dan Proses Surat Ini">
                                                                     <i class="bi bi-box-arrow-in-down me-1"></i> Ambil Surat
                                                                 </button>
                                                                 <!-- Tombol Buka Pop-up Alasan Penolakan -->
                                                                 <button type="button" class="btn btn-outline-danger btn-sm px-2 py-1 fw-semibold text-nowrap shadow-sm d-inline-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#modalTolak_{{ @surat.id }}" title="Tolak Permohonan Order">
-                                                                    <i class="bi bi-x-circle"></i> <span>Tolak Order</span>
+                                                                    <i class="bi bi-x-circle"></i> <span>Tolak</span>
                                                                 </button>
                                                             </div>
                                                         </true>
@@ -312,12 +269,12 @@
                                 <table class="table table-hover align-middle mb-0">
                                     <thead class="bg-light text-secondary small text-uppercase">
                                         <tr>
-                                            <th class="text-center py-3" style="width: 45px;">No</th>
-                                            <th style="width: 190px;">Nomor & Tgl Surat</th>
-                                            <th style="width: 230px;">Instansi Pengirim</th>
-                                            <th>Perihal Permohonan</th>
-                                            <th style="width: 170px;">Waktu & Penolak</th>
-                                            <th class="text-center" style="width: 160px; white-space: nowrap;">Alasan Penolakan</th>
+                                            <th class="text-center py-3" style="width: 42px;">No</th>
+                                            <th style="width: 155px;">Nomor &amp; Tgl Surat</th>
+                                            <th style="width: 175px;">Instansi Pengirim</th>
+                                            <th style="min-width: 240px;">Perihal Permohonan</th>
+                                            <th style="width: 160px;">Waktu &amp; Penolak</th>
+                                            <th class="text-center" style="width: 150px; white-space: nowrap;">Alasan Penolakan</th>
                                         </tr>
                                     </thead>
                                     <tbody class="small">
@@ -793,8 +750,7 @@
                     + '<div class="mb-1"><span class="text-muted">Instansi:</span> <strong class="text-dark">' + esc(namaPerusahaan) + '</strong></div>'
                     + '<div class="mb-1"><span class="text-muted">PIC Pengirim Surat:</span> <strong class="text-dark">' + esc(picNama) + '</strong></div>'
                     + '<div><span class="text-muted">No. HP / WA:</span> <strong class="text-dark">' + esc(picTelp) + '</strong></div>'
-                    + '</div>'
-                    + '<div class="small text-muted mt-2">Pastikan data perusahaan dan PIC pengirim surat sudah sesuai.</div>',
+                    + '</div>',
                 showCancelButton: true,
                 confirmButtonText: 'Ya, Terima & Buat Order',
                 cancelButtonText: 'Batal',

@@ -2208,6 +2208,12 @@ $f3->set('jadwal_auto_json', json_encode($jadwalAuto, JSON_UNESCAPED_UNICODE | J
     public function store($f3) {
         $this->siapkanBalasanJson($f3);
         $this->requireAuth();
+        $rolePoStore = $this->getUserRole();
+        if (!$this->isSuperadmin() && !in_array($rolePoStore, ['tim_kerja', 'ketua_tim', 'tim_kerja_sertifikasi', 'tk_sertifikasi', 'tim_kerja_pendampingan', 'tim_kerja_pengujian', 'tim_kerja_kalibrasi'], true)) {
+            $this->setFlashError('Akses Ditolak: Pembuatan PO Kegiatan hanya dapat dilakukan oleh Tim Kerja / Ketua Tim terkait atau Superadmin.');
+            $f3->reroute('/po-kegiatan');
+            return;
+        }
         $tabTujuan = '';
         $idBaru = 0;
         $statusBaru = '';

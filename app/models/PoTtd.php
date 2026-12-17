@@ -165,7 +165,53 @@ class PoTtd
                 $tampil[] = $item;
             }
         }
-        return $tampil ? $tampil : $semua;
+
+        // Lengkapi Ketua Tim OPTI Selulosa (170) & Ketua Tim OPTI Lingkungan (190) aktif dari tb_arsipuser
+        // apabila belum terdaftar di mst_penandatangan_lhu (agar form PO Lingkungan tetap menemukan Ketua Tim Lingkungan)
+        $hasil = $tampil ? $tampil : $semua;
+        try {
+            if ($dbSekre) {
+                $rowsKetua = $dbSekre->exec(
+                    "SELECT id_user, nama_user, id_struktural_tim
+                     FROM tb_arsipuser
+                     WHERE COALESCE(status, 1) = 1
+                       AND id_struktural_tim IN (170, 190)
+                       AND nama_user IS NOT NULL AND TRIM(nama_user) != ''
+                     ORDER BY id_struktural_tim ASC, id_user ASC"
+                );
+                $jabMap = array(
+                    170 => 'Ketua Tim OPTI Selulosa',
+                    190 => 'Ketua Tim OPTI Lingkungan',
+                );
+                $existingNames = array();
+                foreach ($hasil as $hItem) {
+                    $existingNames[strtolower(trim((string) ($hItem['nama'] ?? '')))] = true;
+                }
+                foreach ((array) $rowsKetua as $rk) {
+                    $nmK = trim((string) ($rk['nama_user'] ?? ''));
+                    $stId = (int) ($rk['id_struktural_tim'] ?? 0);
+                    if ($nmK === '' || !isset($jabMap[$stId]) || isset($existingNames[strtolower($nmK)])) {
+                        continue;
+                    }
+                    $existingNames[strtolower($nmK)] = true;
+                    $jabK = $jabMap[$stId];
+                    $hasil[] = array(
+                        'id'       => 90000 + (int) ($rk['id_user'] ?? 0),
+                        'nama'     => $nmK,
+                        'nip'      => trim((string) ($rk['nip'] ?? '')),
+                        'jabatan'  => $jabK,
+                        'an'       => false,
+                        'baris'    => self::barisTampil(array($jabK)),
+                        'kategori' => 'Ketua Tim Kerja',
+                        'k'        => 'inf',
+                    );
+                }
+            }
+        } catch (\Throwable $eKetua) {
+            error_log('[PoTtd] gagal lengkapi Ketua Tim OPTI dari tb_arsipuser: ' . $eKetua->getMessage());
+        }
+
+        return $hasil;
     }
 
     /** Daftar cadangan bila master tidak terbaca (sama dengan cadangan di Surat Penawaran). */

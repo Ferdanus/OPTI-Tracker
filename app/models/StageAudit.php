@@ -1213,10 +1213,15 @@ class StageAudit {
                         ?: (!empty($order['ketua_pelaksana_nama']) ? $order['ketua_pelaksana_nama'] : 'PIC / Tim Teknis'))
                     : 'PIC / Tim Teknis';
 
+                $isSelulosaAudit = (strtolower(trim((string)($order['jenis_layanan_opti'] ?? ''))) === 'selulosa');
+                $teksPrasyaratAudit = $isSelulosaAudit
+                    ? 'prasyarat wajib (Pembayaran & Data Sampel; Kontrak PKS menyusul sebelum BAST)'
+                    : '3 prasyarat (Pembayaran, Data Sampel, Status PKS)';
+
                 $milestones[] = [
                     'urutan'     => 1,
                     'judul'      => 'Order Masuk ke Tahap Aktivasi SPM',
-                    'deskripsi'  => 'Pembayaran telah diverifikasi. Menunggu pencatatan data sampel dan pemenuhan 3 prasyarat aktivasi SPM.',
+                    'deskripsi'  => 'Penawaran telah DEAL. Tahap 6–8 berjalan paralel menunggu pencatatan data sampel dan pemenuhan ' . $teksPrasyaratAudit . '.',
                     'pelaku'     => $pelakuAktivasi,
                     'role'       => 'Ketua Tim OPTI',
                     'waktu'      => $waktuDisposisiVal,
@@ -1251,7 +1256,7 @@ class StageAudit {
                 $milestones[] = [
                     'urutan'     => 3,
                     'judul'      => 'Aktivasi Resmi Jadwal SPM',
-                    'deskripsi'  => 'Setelah 3 prasyarat (Pembayaran, Data Sampel, Status PKS) terpenuhi, Ketua Tim OPTI mengaktifkan jadwal SPM' . $spmTarget . '.',
+                    'deskripsi'  => 'Setelah ' . $teksPrasyaratAudit . ' terpenuhi, Ketua Tim OPTI mengaktifkan jadwal SPM' . $spmTarget . '.',
                     'pelaku'     => $pelakuAktivasi,
                     'role'       => $roleAktivasi,
                     'waktu'      => $isDone ? $waktuProses : null,

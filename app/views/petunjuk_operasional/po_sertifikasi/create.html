@@ -1146,7 +1146,7 @@ window.PO_URLS = {
         var d1 = tglObj($('jadMulai').value), d2 = tglObj($('jadSelesai').value), bd = $('jadBadge'), du = $('jadDurasi');
         if (!d1 || !d2) { bd.innerHTML = ''; return; }
         if (d2 < d1) { bd.innerHTML = '<span class="text-danger small fw-semibold"><i class="bi bi-exclamation-triangle-fill me-1"></i>Tanggal selesai lebih awal dari tanggal mulai!</span>'; return; }
-        var hari = Math.round((d2 - d1) / 86400000) + 1, bln = jmlBulan(d1, d2);
+        var hari = Math.max(1, Math.round((d2 - d1) / 86400000)), bln = jmlBulan(d1, d2);
         if (document.activeElement !== du) { du.value = bln; }
         if (hari <= 31) { bd.innerHTML = '<span class="badge bg-light text-primary border rounded-pill px-2 py-1 fw-bold"><i class="bi bi-calendar-date me-1"></i>' + hari + ' Hari (Mode Harian)</span>'; }
         else if (bln < 12) { bd.innerHTML = '<span class="badge bg-light text-primary border rounded-pill px-2 py-1 fw-bold"><i class="bi bi-calendar-range me-1"></i>' + bln + ' Bulan (' + hari + ' Hari)</span>'; }

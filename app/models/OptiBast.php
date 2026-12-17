@@ -338,7 +338,7 @@ class OptiBast extends \DB\SQL\Mapper {
             $id = (new self($db))->simpanFormulir(array(
                 'order_id' => $orderId, 'po_id' => !empty($order['po_id']) ? (int) $order['po_id'] : null,
                 'nomor_bast' => 'DRAFT-' . $orderId, 'nomor_urut' => '', 'id_nomor_urut' => null, 'tanggal_bast' => date('Y-m-d'),   // nomor BAST BERBEDA dari nomor PKS: diisi manual Humas; 'DRAFT-<id order>' = belum bernomor (nomor PKS tetap di pks_nomor)
-                'pihak_pertama_nama' => (string) $pks['ttd_nama'], 'pihak_pertama_jabatan' => (string) $pks['ttd_jabatan'],
+                'pihak_pertama_nama' => trim((string) ($pks['ttd_nama'] ?? '')) !== '' ? trim((string) $pks['ttd_nama']) : trim((string) ($order['pic_klien'] ?? '')), 'pihak_pertama_jabatan' => (string) $pks['ttd_jabatan'],
                 'pihak_pertama_perusahaan' => $perusahaan, 'pihak_pertama_alamat' => self::teksPolos($pks['alamat_perusahaan']),
                 'pihak_kedua_nama' => $katim ? trim((string) $katim['nama_user']) : '', 'pihak_kedua_jabatan' => '', 'pihak_kedua_nip' => '',
                 'judul_pekerjaan' => self::teksPolos($pks['judul']), 'mengetahui_nama' => '', 'mengetahui_jabatan' => '',

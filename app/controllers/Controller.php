@@ -974,13 +974,17 @@ $this->f3->set('jumlah_notif_po_pengujian', $notifPoPengujian);
         $cache = 0;
         try {
             $res = $this->db->exec(
-                "SELECT COUNT(DISTINCT o.id) AS c FROM po_kegiatan p
-                   JOIN order_layanan o ON o.id = p.order_id
-                  WHERE p.tervalidasi_mitra_at IS NOT NULL
-                    AND p.kontrak_dibuat_at IS NULL
+                "SELECT COUNT(DISTINCT o.id) AS c
+                   FROM order_layanan o
+                  WHERE LOWER(COALESCE(o.jenis_layanan_opti, '')) IN ('selulosa', 'lingkungan')
                     AND (o.status IS NULL OR o.status NOT IN ('selesai', 'batal', 'ditolak'))
-                    AND NOT EXISTS (SELECT 1 FROM opti_bast b WHERE b.order_id = o.id)"
-                . \PoSchema::bukanSertifikasi('p')
+                    AND NOT EXISTS (SELECT 1 FROM opti_bast b WHERE b.order_id = o.id)
+                    AND NOT EXISTS (SELECT 1 FROM pks_kontrak k WHERE k.order_id = o.id AND k.status = 'selesai')
+                    AND NOT EXISTS (SELECT 1 FROM po_kegiatan pk WHERE pk.order_id = o.id AND pk.kontrak_dibuat_at IS NOT NULL" . \PoSchema::bukanSertifikasi('pk') . ")
+                    AND (
+                        EXISTS (SELECT 1 FROM tb_surat_penawaran sp WHERE sp.order_id = o.id AND COALESCE(sp.status, '') <> 'draft' AND sp.status_respon_klien = 'deal')
+                        OR o.status_penawaran = 'deal'
+                    )"
             );
             $cache = (int) ($res[0]['c'] ?? 0);
         } catch (\Throwable $e) {

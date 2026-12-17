@@ -45,6 +45,9 @@ if (!function_exists('wordItalicizeForeignWords')) {
     mso-title-page: yes;
     mso-first-header: h1;
     mso-header: h1;
+    <?php if (!empty($kataPenyambung)): ?>
+    mso-first-footer: f1;
+    <?php endif; ?>
     mso-paper-source: 0;
 }
 div.Section1 { 
@@ -563,6 +566,11 @@ p {
             <p style="font-size: 10pt; color: #555555;">(Tersedia dan terlampir pada sistem OPTI Tracker BBSPJIS)</p>
         </div>
     </div>
+<?php endif; ?>
+<?php if (!empty($kataPenyambung)): ?>
+<div style="mso-element:footer;" id="f1">
+    <p class="MsoNormal" style="text-align: right; font-family: Arial, sans-serif; font-size: 11pt; margin: 0; color: #000000;"><?= htmlspecialchars(trim($kataPenyambung)) ?></p>
+</div>
 <?php endif; ?>
 </body>
 </html>

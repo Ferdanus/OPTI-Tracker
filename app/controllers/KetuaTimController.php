@@ -228,10 +228,10 @@ unset($o);
             return;
         }
 
-        // Validasi prasyarat alur: Penawaran sudah DEAL dan pembayaran telah dimulai / didisposisikan
+        // Validasi prasyarat alur: Penawaran sudah DEAL (alur paralel Tahap 6-8)
         $syaratPelaksana = $this->syaratTunjukPelaksanaTerpenuhi($orderId);
-        if (!$syaratPelaksana['ok'] && !$this->canEditSubmittedData(true, $orderId)) {
-            $this->setFlashError('Penunjukan PIC PO belum dibuka: pastikan penawaran sudah DEAL dan pembayaran telah dicatat/diverifikasi.');
+        if (empty($syaratPelaksana['deal']) && !$this->canEditSubmittedData(true, $orderId)) {
+            $this->setFlashError('Penunjukan PIC PO belum dibuka: pastikan surat penawaran sudah berstatus DEAL.');
             $f3->reroute($fallbackUrl);
             return;
         }
@@ -301,7 +301,6 @@ unset($o);
             $this->setFlashError('Gagal menyimpan: ' . $e->getMessage());
         }
 
-        $redirectUrl = $f3->get('POST.redirect_url');
         if (!empty($redirectUrl)) {
             $f3->reroute($redirectUrl);
             return;

@@ -296,7 +296,7 @@ class PksKontrakController extends Controller {
                         'icon'            => 'bi-file-earmark-check-fill',
                         'link_url'        => "/order/{$orderId}#pane-stage-10",
                         'created_by'      => $uidCur ?: null,
-                        'created_by_name' => $unama
+                        'created_by_name' => $unama,
                     ]);
                 }
 
@@ -313,7 +313,8 @@ class PksKontrakController extends Controller {
                         'icon'            => 'bi-file-earmark-check-fill',
                         'link_url'        => "/order/{$orderId}#pane-stage-10",
                         'created_by'      => $uidCur ?: null,
-                        'created_by_name' => $unama
+                        'created_by_name' => $unama,
+                        'skip_wa'         => true,
                     ]);
                 }
             } catch (\Throwable $eNotifTtd) {}
@@ -563,7 +564,7 @@ class PksKontrakController extends Controller {
             // Jika kontrak sebelumnya sudah selesai lalu dikembalikan menjadi draft, reset penanda kontrak di po_kegiatan (semua PO order ini)
             try {
                 $this->db->exec(
-                    "UPDATE po_kegiatan SET kontrak_dibuat_at = NULL, kontrak_dibuat_oleh = NULL, kontrak_dibuat_oleh_nama = NULL, kontrak_nomor = NULL WHERE order_id = ?",
+                    "UPDATE po_kegiatan SET kontrak_dibuat_at = NULL, kontrak_dibuat_oleh_id = NULL, kontrak_dibuat_oleh_nama = NULL, kontrak_nomor = NULL WHERE order_id = ?",
                     [1 => $poId]
                 );
             } catch (\Throwable $eResetK) {}

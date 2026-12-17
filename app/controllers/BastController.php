@@ -345,6 +345,7 @@ class BastController extends Controller {
                     'link_url'        => "/order/{$orderId}",
                     'created_by'      => $uidCur ?: null,
                     'created_by_name' => $actorBast,
+                    'skip_wa'         => true,
                 ));
             }
         } catch (\Throwable $eNotifBastTtd) {}
@@ -478,7 +479,7 @@ class BastController extends Controller {
 
     /**
      * Simpan BAST. $aksi: 'draft' (simpan), 'kirim' (Ketua Tim -> Humas), 'selesai' (Humas menyelesaikan).
-     * Nomor BAST = nomor PKS (tidak didaftarkan ke bast_nomor_urut lagi). Selesai: BAST berstatus selesai dan order otomatis ditutup
+     * Nomor BAST diisi manual oleh Humas (beda dari nomor PKS; tidak didaftarkan ke bast_nomor_urut lagi). Selesai: BAST berstatus selesai dan order otomatis ditutup
      * (Order Selesai) lewat OptiBast::tutupOrder.
      * Isian yang boleh diubah dibatasi menurut peran (bolehEdit); isian lain selalu diambil dari data tersimpan, bukan dari kiriman form.
      */
@@ -546,7 +547,7 @@ class BastController extends Controller {
         $pks = $this->ambilPks($orderId);
         if ($pks) {   // nomor & tanggal PKS dikunci; isian lain: kalau kosong diisi bawaan PKS, kalau sudah diisi / diubah di BAST dipakai apa adanya
             $bawaan = array('perusahaan' => $this->namaPerusahaan($pks, $order), 'alamat' => $this->teksPolos($pks['alamat_perusahaan']),
-                            'ttdNama' => (string) $pks['ttd_nama'], 'ttdJabatan' => (string) $pks['ttd_jabatan'], 'judul' => $this->teksPolos($pks['judul']));
+                            'ttdNama' => trim((string) ($pks['ttd_nama'] ?? '')) !== '' ? trim((string) $pks['ttd_nama']) : trim((string) ($order['pic_klien'] ?? '')), 'ttdJabatan' => (string) $pks['ttd_jabatan'], 'judul' => $this->teksPolos($pks['judul']));
             foreach ($bawaan as $id => $nilaiPks) {
                 if (trim((string) (isset($v[$id]) ? $v[$id] : '')) === '') { $v[$id] = $nilaiPks; }
             }
@@ -592,6 +593,20 @@ class BastController extends Controller {
             $ext = strtolower(pathinfo($_FILES['file_bast']['name'], PATHINFO_EXTENSION));
             if (!in_array($ext, array('pdf', 'doc', 'docx', 'png', 'jpg', 'jpeg'), true) || (int) $_FILES['file_bast']['size'] > 10 * 1024 * 1024) {
                 $this->json(array('ok' => false, 'pesan' => 'Berkas BAST harus PDF, DOC, DOCX, JPG, atau PNG dan maksimal 10 MB.'), 422);
+            }
+            if (function_exists('finfo_open')) {
+                $fiBast = @finfo_open(FILEINFO_MIME_TYPE);
+                $mimeBast = $fiBast ? (string)@finfo_file($fiBast, $_FILES['file_bast']['tmp_name']) : '';
+                if ($fiBast) { @finfo_close($fiBast); }
+                $allowedMimeBast = array(
+                    'application/pdf', 'application/x-pdf',
+                    'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                    'application/zip', 'application/octet-stream',
+                    'image/png', 'image/jpeg', 'image/pjpeg'
+                );
+                if ($mimeBast !== '' && !in_array($mimeBast, $allowedMimeBast, true)) {
+                    $this->json(array('ok' => false, 'pesan' => 'Tipe konten berkas BAST tidak valid (' . $mimeBast . '). Gunakan berkas PDF, Word, JPG, atau PNG yang sah.'), 422);
+                }
             }
             $dir = 'uploads/bast/';
             if (!is_dir($dir)) { @mkdir($dir, 0777, true); }
@@ -696,6 +711,7 @@ class BastController extends Controller {
                             'pesan' => "Dokumen BAST{$noTeks} untuk Order #{$order['nomor_order']} {$order['nama_perusahaan']} telah berhasil diterbitkan.",
                             'tipe' => 'success', 'icon' => 'bi-file-earmark-check-fill', 'link_url' => "/order/{$orderId}",
                             'created_by' => (int) $this->getUserId(), 'created_by_name' => $unama,
+                            'skip_wa' => true,
                         ));
                     } catch (\Throwable $e) {}
                 }
@@ -826,7 +842,11 @@ class BastController extends Controller {
     /** Notifikasi ke Tim Mitra dan Ketua Tim layanan order ini. Gagal kirim tidak menggagalkan penyimpanan. */
     protected function kabari($order, $judul, $pesan, $ikon) {
         $orderId = (int) $order['id'];
-        foreach (array(array('ketua_tim_mitra', 'semua'), array('ketua_tim', $order['jenis_layanan_opti'] ?? 'semua')) as $t) {
+        $targets = array(array('ketua_tim_mitra', 'semua'));
+        if (!($this->isKetuaTim() && $this->isKetuaTimForOrder($order))) {
+            $targets[] = array('ketua_tim', $order['jenis_layanan_opti'] ?? 'semua');
+        }
+        foreach ($targets as $t) {
             try {
                 \NotificationService::send($this->db, array(
                     'order_id' => $orderId, 'target_role' => $t[0], 'target_layanan' => $t[1], 'judul' => $judul, 'pesan' => $pesan,
@@ -1060,8 +1080,8 @@ class BastController extends Controller {
             $order = $orderModel->getDetail($orderId);
             $statusOrder = strtolower(trim((string)($order['status'] ?? '')));
             $statusBast  = strtolower(trim((string)($bast['status_bast'] ?? '')));
-            if (($statusOrder === 'selesai' || $statusBast === 'selesai') && !$this->canEditSubmittedData(true, $orderId)) {
-                throw new \Exception('Order / BAST sudah selesai dan dikunci. Hubungi Superadmin untuk membuka izin edit.');
+            if ($statusOrder === 'selesai' && !$this->canEditSubmittedData(true, $orderId)) {
+                throw new \Exception('Order sudah berstatus selesai dan dikunci. Hubungi Superadmin untuk membuka izin edit.');
             }
 
             if (!$this->poTtdSudahDiunggah($orderId) && !$this->canEditSubmittedData(true, $orderId)) {
@@ -1138,7 +1158,8 @@ class BastController extends Controller {
                         'icon'            => 'bi-check-all',
                         'link_url'        => "/order/{$orderId}",
                         'created_by'      => $userId,
-                        'created_by_name' => $_SESSION['nama_lengkap'] ?? 'Tim Mitra'
+                        'created_by_name' => $_SESSION['nama_lengkap'] ?? 'Tim Mitra',
+                        'skip_wa'         => true,
                     ]);
                 }
             } catch (\Exception $eNotif) {}
@@ -1172,7 +1193,16 @@ class BastController extends Controller {
                 return false;
             }
         }
-        return !empty($r[0]['kontrak_dibuat_at']) && $this->laporanAkhirSelesai($orderId);
+        $pksAdaBast = !empty($r[0]['kontrak_dibuat_at']);
+        if (!$pksAdaBast) {
+            try {
+                $cekPksBast = $this->db->exec("SELECT id FROM pks_kontrak WHERE order_id = ? AND status = 'selesai' LIMIT 1", array(1 => (int) $orderId));
+                if (!empty($cekPksBast)) {
+                    $pksAdaBast = true;
+                }
+            } catch (\Throwable $ePksBast) {}
+        }
+        return $pksAdaBast && $this->laporanAkhirSelesai($orderId);
     }
 
     /**

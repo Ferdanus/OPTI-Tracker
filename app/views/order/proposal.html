@@ -409,7 +409,6 @@
                                     <select name="durasi_satuan" id="selectDurasiSatuan" class="form-select bg-light text-dark fw-semibold" style="max-width: 122px;" onchange="checkKirimButtonState()" {{ !@can_edit ? 'disabled' : '' }}>
                                         <option value="Hari Kerja" {{ (!@durasi_satuan || @durasi_satuan == 'Hari Kerja') ? 'selected' : '' }}>Hari Kerja</option>
                                         <option value="Bulan" {{ @durasi_satuan == 'Bulan' ? 'selected' : '' }}>Bulan</option>
-                                        <option value="Tahun" {{ @durasi_satuan == 'Tahun' ? 'selected' : '' }}>Tahun</option>
                                     </select>
                                 </div>
                             </div>

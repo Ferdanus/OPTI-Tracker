@@ -233,7 +233,7 @@ $f3->route('POST /order/@id/proposal/save-editor-content', 'OrderController->sav
 $f3->route('POST /order/@id/respon-klien', 'OrderController->responKlien');
 $f3->route('POST /order/@id/terima-sampel', 'OrderController->simpanTerimaSampel');
 $f3->route('POST /order/@id/konfirmasi-pembayaran', 'OrderController->konfirmasiPembayaran');
-$f3->route('GET /order/@id/hapus-draf-pembayaran/@pay_id', 'OrderController->hapusDrafPembayaran');
+$f3->route('POST /order/@id/hapus-draf-pembayaran/@pay_id', 'OrderController->hapusDrafPembayaran');
 $f3->route('POST /order/@id/toggle-unlock', 'OrderController->toggleUnlockOrder');
 $f3->route('POST /pembayaran/@id/disposisi-katim', 'PembayaranOptiController->disposisiKatim');
 
@@ -345,6 +345,7 @@ $f3->route('GET /po-kegiatan/@id/catatan-form',         'PoRevisiPpkController->
 // $f3->route('GET /order/@id/pembayaran/tambah', 'PembayaranController->tambahDariOrder');
 // $f3->route('POST /order/@id/pembayaran/simpan', 'PembayaranController->simpanDariOrder');
 
+$f3->route('POST /preview/temp-word', 'UniversalPreviewController->previewTempWord');
 $f3->route('GET|POST /api/doc-preview', 'UniversalPreviewController->getPreviewData');
 $f3->route('GET /pembayaran', 'PembayaranOptiController->index');
 $f3->route('GET /pembayaran/tambah', 'PembayaranOptiController->tambah');

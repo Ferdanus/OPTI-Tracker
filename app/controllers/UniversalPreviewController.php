@@ -526,8 +526,11 @@ class UniversalPreviewController extends Controller
      */
     protected function handleProposal($orderId)
     {
-        $proposalModel = new OptiProposalRiset($this->db);
-        $prop = $proposalModel->getByOrderId($orderId);
+        $rows = $this->db->exec(
+            "SELECT * FROM opti_proposal_riset WHERE order_id = ? ORDER BY id DESC LIMIT 1",
+            [1 => (int)$orderId]
+        );
+        $prop = !empty($rows) ? $rows[0] : null;
 
         if (!$prop) {
             $this->jsonResponse(['success' => false, 'message' => 'Proposal Teknis untuk order ini belum dibuat.']);
@@ -1098,6 +1101,93 @@ class UniversalPreviewController extends Controller
         }
 
         return null;
+    }
+
+    /**
+     * POST /preview/temp-word
+     * Konversi berkas Word (.doc/.docx) sementara ke PDF untuk pratinjau sebelum unggah.
+     */
+    public function previewTempWord($f3)
+    {
+        $this->requireLogin();
+
+        $up = isset($_FILES['file']) ? $_FILES['file'] : null;
+        if (!$up || (int)($up['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || empty($up['tmp_name'])) {
+            http_response_code(422);
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(['ok' => false, 'message' => 'Berkas tidak valid atau gagal diunggah.']);
+            exit;
+        }
+
+        $ext = strtolower(pathinfo((string)$up['name'], PATHINFO_EXTENSION));
+        if (!in_array($ext, ['doc', 'docx'], true)) {
+            http_response_code(422);
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(['ok' => false, 'message' => 'Hanya berkas Word (.doc / .docx) yang didukung.']);
+            exit;
+        }
+
+        if ((int)($up['size'] ?? 0) > 10 * 1024 * 1024) {
+            http_response_code(422);
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(['ok' => false, 'message' => 'Ukuran berkas maksimal 10 MB.']);
+            exit;
+        }
+
+        $tmpDir = rtrim(str_replace('\\', '/', dirname(__DIR__, 2)), '/') . '/tmp/preview_word';
+        if (!is_dir($tmpDir)) {
+            @mkdir($tmpDir, 0777, true);
+        }
+
+        $token   = 'pv_' . time() . '_' . bin2hex(random_bytes(4));
+        $tmpWord = $tmpDir . '/' . $token . '.' . $ext;
+        $tmpPdf  = $tmpDir . '/' . $token . '.pdf';
+
+        if (!move_uploaded_file($up['tmp_name'], $tmpWord)) {
+            http_response_code(500);
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(['ok' => false, 'message' => 'Gagal menyimpan berkas sementara.']);
+            exit;
+        }
+
+        $pdfPath = $this->convertWordToPdf($tmpWord);
+        if (!$pdfPath || !is_file($pdfPath) || filesize($pdfPath) === 0) {
+            $ps1 = rtrim(str_replace('\\', '/', dirname(__DIR__)), '/') . '/helpers/convert_docx_to_pdf.ps1';
+            if (strtoupper(substr(PHP_OS, 0, 3)) === 'WIN' && is_file($ps1)) {
+                $cmd = 'powershell -NoProfile -ExecutionPolicy Bypass -File '
+                    . escapeshellarg(str_replace('/', DIRECTORY_SEPARATOR, $ps1))
+                    . ' -docxPath ' . escapeshellarg(str_replace('/', DIRECTORY_SEPARATOR, $tmpWord))
+                    . ' -pdfPath ' . escapeshellarg(str_replace('/', DIRECTORY_SEPARATOR, $tmpPdf))
+                    . ' 2>&1';
+                @exec($cmd, $psOut, $psCode);
+                if (is_file($tmpPdf) && filesize($tmpPdf) > 0) {
+                    $pdfPath = $tmpPdf;
+                }
+            }
+        }
+
+        @unlink($tmpWord);
+
+        if (!$pdfPath || !is_file($pdfPath) || filesize($pdfPath) === 0) {
+            @unlink($tmpPdf);
+            http_response_code(422);
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(['ok' => false, 'message' => 'Konversi Word ke PDF tidak tersedia di server.']);
+            exit;
+        }
+
+        $pdfBytes = file_get_contents($pdfPath);
+        @unlink($pdfPath);
+        if ($pdfPath !== $tmpPdf && is_file($tmpPdf)) {
+            @unlink($tmpPdf);
+        }
+
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode([
+            'ok'     => true,
+            'base64' => base64_encode($pdfBytes),
+        ]);
+        exit;
     }
 
     /**
