@@ -536,7 +536,7 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
         var BOLEH = {}; (DATA.boleh || []).forEach(function (id) { BOLEH[id] = true; });
         var AKSI = DATA.aksi || {};
         var WHO = { nomorUrut: 'Humas', pksNomorP1: 'Ketua Tim', tanggal: 'Humas', mengetahuiNama: 'Ketua Tim', mengetahuiJabatan: 'Ketua Tim', keduaNama: 'Ketua Tim', keduaJabatan: 'Ketua Tim', keduaNip: 'Ketua Tim' };
-        var BUKAN_WAJIB_KATIM = { tanggal: 1, nomorUrut: 1 };   // tanggal otomatis saat kirim; pejabat yang mengetahui wajib karena BAST langsung selesai saat dikirim (bawaan: Kepala)
+        var BUKAN_WAJIB_KATIM = { tanggal: 1, nomorUrut: 1, pksNomorP1: 1 };   // tanggal otomatis saat kirim; nomor PKS Pihak Pertama opsional untuk Ketua Tim (wajib hanya Humas / Superadmin); pejabat yang mengetahui wajib karena BAST langsung selesai saat dikirim (bawaan: Kepala)
         // Isian wajib sesuai peran: Katim = sampai kirim ke Humas (BAST langsung selesai); Humas / Superadmin = semua; lihat saja = tidak ada penanda
         var REQ = FIELDS.filter(function (f) { return f.req && !(f.id === 'keduaNip' && !BOLEH.keduaNip) && !(f.id === 'pksNomorP1' && !BOLEH.pksNomorP1 && !String((DATA.vals || {}).pksNomorP1 || '').trim()) && !(f.id === 'nomorUrut' && !BOLEH.nomorUrut) && (MODE === 'katim' ? !BUKAN_WAJIB_KATIM[f.id] : (MODE === 'lihat' ? false : true)) && (AKSI.draft || AKSI.kirim || AKSI.selesai); });
         var REQ_SET = {}; REQ.forEach(function (f) { REQ_SET[f.id] = true; });

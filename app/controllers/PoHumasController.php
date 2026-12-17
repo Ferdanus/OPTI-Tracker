@@ -308,7 +308,7 @@ class PoHumasController extends Controller {
         });
         $f3->set('arsip_json', json_encode($items, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP));
         $f3->set('error_message', $errorMessage);
-        $this->render('humas/arsip_po.html', 'Arsip PO', 'arsip_po_humas');
+        $this->render('humas/arsip_po.html', 'Daftar PO', 'arsip_po_humas');
     }
 
     /** POST /po-humas/@id/verifikasi */

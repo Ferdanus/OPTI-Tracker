@@ -578,6 +578,7 @@ class BastController extends Controller {
                     if (!in_array('nomorUrut', $boleh, true)) { continue; }
                     if ($lama && !self::nomorBastKosong((string) $lama['nomor_bast'])) { continue; }
                 }
+                if ($id === 'pksNomorP1' && $mode === 'katim') { continue; }   // nomor PKS Pihak Pertama (versi klien) opsional untuk Ketua Tim; wajib hanya untuk Humas / Superadmin
                 if ($id === 'keduaNip' && !in_array('keduaNip', $boleh, true)) { continue; }   // NIP diisi Ketua Tim; peran lain (mis. Humas pada BAST lama tanpa NIP) tidak bisa mengisinya, jadi tidak ditahan di sini
                 if (trim((string) $v[$id]) === '') { $kosong[] = $id; $label[] = $lbl; }
             }

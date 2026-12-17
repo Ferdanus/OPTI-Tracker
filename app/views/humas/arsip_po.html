@@ -1,6 +1,6 @@
 <!--
     app/views/humas/arsip_po.html
-    Arsip PO untuk Humas (hanya lihat): PO yang sudah lolos Tim Mitra (berjalan di PPK BLU / Kepala Balai) sampai yang sudah disetujui, dengan tombol Berkas PO dan Berkas PO Ditandatangani.
+    Daftar PO untuk Humas (hanya lihat): PO yang sudah lolos Tim Mitra (berjalan di PPK BLU / Kepala Balai) sampai yang sudah disetujui, dengan tombol Berkas PO dan Berkas PO Ditandatangani.
     Fragment (dirender di dalam layout lewat PoHumasController::arsip()). Data: arsip_json. Semua class berawalan "ar-".
     Susunan seperti halaman PKS: kartu filter di atas, lalu kartu berisi tab (Sedang Berjalan / PO Selesai / PO Order Selesai) dan tabel.
     Nomor halaman dibuat otomatis oleh pagination bersama di layout (tabel "table.table"), jadi tidak ada pager buatan sendiri di sini.
@@ -73,19 +73,32 @@
     .ar-belum { color: #94a3b8; font-size: .8rem; font-style: italic; }
     .ar-foot { padding: 10px 16px; border-top: 1px solid var(--ar-line); background: #f8fafc; font-size: .8rem; color: var(--ar-mut); }
     .ar-kosong { padding: 44px 16px; text-align: center; color: var(--ar-mut); }
-    .ar-ovl { position: fixed; inset: 0; background: rgba(15, 23, 42, .6); display: none; align-items: center; justify-content: center; padding: 14px; z-index: 2000; }
-    .ar-ovl.show { display: flex; }
-    .ar-dlg { background: #fff; border-radius: 12px; width: min(980px, 100%); height: min(92vh, 900px); display: flex; flex-direction: column; overflow: hidden; }
-    .ar-dlg header { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--ar-line); flex-wrap: wrap; }
-    .ar-dlg .ar-view { flex: 1; min-height: 0; background: #f1f5f9; }
-    .ar-dlg iframe { width: 100%; height: 100%; border: 0; background: #fff; display: block; }
-    .ar-x { border: 0; background: transparent; font-size: 1.6rem; line-height: 1; color: #475569; cursor: pointer; }
+    /* Viewer berkas PO: slide kanan (tampilan disamakan dengan viewer berkas di slide PKS) */
+    #arFvScrim { position: fixed; inset: 0; background: rgba(15, 23, 42, .45); z-index: 2000; opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s .3s; }
+    #arFvScrim.open { opacity: 1; visibility: visible; transition: opacity .3s; }
+    #arFv { position: fixed; top: 0; right: 0; bottom: 0; width: calc(100vw - var(--sidebar-expanded-width, 264px)); background: #fff; z-index: 2001; display: flex; flex-direction: column; transform: translateX(100%); visibility: hidden; transition: transform .42s cubic-bezier(.22, .9, .25, 1), visibility 0s .42s; box-shadow: -12px 0 40px rgba(15, 23, 42, .18); }
+    #arFv.open { transform: none; visibility: visible; transition: transform .42s cubic-bezier(.22, .9, .25, 1), visibility 0s; }
+    body.sidebar-collapsed #arFv { width: calc(100vw - var(--sidebar-mini-width, 74px)); }
+    @media (max-width: 991.98px) { #arFv, body.sidebar-collapsed #arFv { width: 100vw; } }
+    #arFv .ar-fv-top { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--ar-line); background: #fff; }
+    #arFv .ar-fv-back { width: 36px; height: 36px; flex-shrink: 0; border-radius: 50%; border: 0; background: #f1f5f9; color: #0f172a; display: grid; place-items: center; cursor: pointer; transition: background .15s, transform .2s; }
+    #arFv .ar-fv-back:hover { background: #e2e8f0; transform: translateX(-2px); }
+    #arFv .ar-fv-tt { flex: 1; min-width: 0; }
+    #arFv .ar-fv-tt b { display: block; font-size: .92rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #arFv .ar-fv-tt small { display: block; color: var(--ar-mut); font-size: .75rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #arFv .ar-fv-body { flex: 1; position: relative; min-height: 0; background: #e2e8f0; }
+    #arFv .ar-fv-body iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; }
+    #arFv .ar-fv-doc { position: absolute; inset: 0; overflow: auto; background: #e2e8f0; }
+    #arFv .ar-fv-kosong { position: absolute; inset: 0; display: grid; place-items: center; color: var(--ar-mut); text-align: center; padding: 20px; }
+    #arFv .ar-fv-kosong[hidden] { display: none; }
+    @media (max-width: 575.98px) { #arFv .ar-btn span { display: none; } }
+    @media (prefers-reduced-motion: reduce) { #arFv, #arFv.open, #arFvScrim { transition: none; } }
 </style>
 
 <div class="ar-root" id="arRoot">
     <div class="mb-3">
-        <h2 class="h4 fw-bold mb-0 text-dark d-flex align-items-center gap-2"><i class="bi bi-archive text-primary"></i> Arsip PO</h2>
-        <div class="ar-sub mt-1">Arsip PO dari yang masih berjalan di PPK BLU atau Kepala Balai, sampai yang ordernya sudah selesai. Halaman ini hanya untuk melihat dan mengunduh berkas.</div>
+        <h2 class="h4 fw-bold mb-0 text-dark d-flex align-items-center gap-2"><i class="bi bi-archive text-primary"></i> Daftar PO</h2>
+        <div class="ar-sub mt-1">Daftar PO dari yang masih berjalan di PPK BLU atau Kepala Balai, sampai yang ordernya sudah selesai. Halaman ini hanya untuk melihat dan mengunduh berkas.</div>
     </div>
 
     <check if="{{ @error_message }}">
@@ -106,19 +119,20 @@
 
 <include href="humas/_slide_layanan.html" />
 
-<div class="ar-ovl" id="arOvl">
-    <div class="ar-dlg" role="dialog" aria-modal="true" aria-labelledby="arMNo">
-        <header>
-            <div style="min-width:0;"><div class="ar-no" id="arMNo"></div><div class="ar-sub" id="arMSub"></div></div>
-            <div class="d-inline-flex gap-2 align-items-center">
-                <div class="ar-seg" id="arMSeg" style="min-width:300px;"><button type="button" data-j="po" class="on">Berkas PO</button><button type="button" data-j="ttd">Berkas PO Ditandatangani</button></div>
-                <a class="ar-btn" id="arMDl" href="#"><i class="bi bi-download"></i>Unduh</a>
-                <button type="button" class="ar-x" id="arMX" aria-label="Tutup">&times;</button>
-            </div>
-        </header>
-        <div class="ar-view" id="arMView"></div>
+<div id="arFvScrim"></div>
+<aside id="arFv" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="arFvJudul">
+    <div class="ar-fv-top">
+        <button type="button" class="ar-fv-back" id="arFvX" title="Kembali ke Daftar PO" aria-label="Kembali ke Daftar PO"><i class="bi bi-arrow-left"></i></button>
+        <div class="ar-fv-tt"><b id="arFvJudul">Berkas PO</b><small id="arFvSub"></small></div>
+        <a class="ar-btn" id="arFvUnduh" href="#" download><i class="bi bi-download"></i><span>Unduh</span></a>
+        <a class="ar-btn" id="arFvTab" href="#" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i><span>Tab Baru</span></a>
     </div>
-</div>
+    <div class="ar-fv-body">
+        <iframe id="arFvFrame" title="Pratinjau berkas PO"></iframe>
+        <div class="ar-fv-doc" id="arFvDoc" style="display:none;"></div>
+        <div class="ar-fv-kosong" id="arFvKosong" hidden></div>
+    </div>
+</aside>
 
 <script>
 (function () {
@@ -252,7 +266,7 @@
     function gambarIsi() {
         var rows = saring();
         if (!rows.length) {
-            $('arList').innerHTML = '<div class="ar-kosong">' + (DATA.length ? 'Tidak ada PO yang cocok dengan pencarian atau filter di tab ini.' : 'Belum ada PO di arsip.') + '</div>';
+            $('arList').innerHTML = '<div class="ar-kosong">' + (DATA.length ? 'Tidak ada PO yang cocok dengan pencarian atau filter di tab ini.' : 'Belum ada PO di daftar.') + '</div>';
         } else {
             // class "table" -> nomor halaman dibuat otomatis oleh pagination bersama di layout (atas dan bawah tabel)
             $('arList').innerHTML = '<div class="table-responsive"><table class="table table-hover align-middle mb-0 ar-table"><thead class="table-light"><tr><th class="text-center" style="width:46px;">No</th><th style="width:220px;">Nomor PO</th><th>Mitra dan judul</th><th style="width:150px;">Layanan</th>' + (S.tab === 'semua' ? '<th style="width:200px;">Status PO</th>' : '') + '<th style="width:130px;">Berkas PO</th><th style="width:240px;">Berkas PO Ditandatangani</th></tr></thead><tbody>' +
@@ -271,28 +285,34 @@
     }
     function semua() { gambarBar(); gambarTab(); gambarIsi(); }
 
-    var aktif = null;
-    function tampilModal(j) {
-        var p = aktif; if (!p) { return; }
-        var ttd = j === 'ttd', url = ttd ? p.url_ttd : p.url_po, dl = ttd ? p.url_ttd_dl : p.url_po_dl;
-        Array.prototype.forEach.call($('arMSeg').children, function (b) { b.classList.toggle('on', b.getAttribute('data-j') === j); });
-        var tombol = $('arMDl');
-        if (!url) {
-            $('arMView').innerHTML = '<div class="ar-kosong">' + (ttd ? 'Berkas PO ditandatangani belum diunggah.' : 'Berkas PO tidak tersedia untuk layanan ini.') + '</div>';
-            tombol.style.display = 'none'; return;
-        }
-        tombol.style.display = dl ? '' : 'none';
-        if (dl) { tombol.href = dl; }
-        $('arMView').innerHTML = '<iframe title="' + (ttd ? 'PO ditandatangani ' : 'PO ') + esc(p.nomor) + '" src="' + esc(url) + '"></iframe>';
-    }
+    var aktif = null, fvSeq = 0;
+    function fvTerbuka() { return $('arFv').classList.contains('open'); }
     function bukaModal(p, j) {
         aktif = p;
-        $('arMNo').textContent = p.nomor || '(belum bernomor)';
-        $('arMSub').textContent = (p.mitra || '') + (p.judul ? ' | ' + p.judul : '');
-        $('arOvl').classList.add('show');
-        tampilModal(j);
+        var ttd = j === 'ttd', url = ttd ? p.url_ttd : p.url_po, dl = ttd ? p.url_ttd_dl : p.url_po_dl, n = ++fvSeq;
+        $('arFvJudul').textContent = ttd ? 'Berkas PO Ditandatangani' : 'Berkas PO';
+        $('arFvSub').textContent = (p.nomor || '(belum bernomor)') + (p.mitra ? ' \u2022 ' + p.mitra : '');
+        var fr = $('arFvFrame'), dc = $('arFvDoc'), ko = $('arFvKosong'), un = $('arFvUnduh'), tab = $('arFvTab');
+        fr.src = 'about:blank'; fr.style.display = ''; dc.innerHTML = ''; dc.style.display = 'none';
+        if (!url) {
+            ko.textContent = ttd ? 'Berkas PO ditandatangani belum diunggah.' : 'Berkas PO tidak tersedia untuk layanan ini.';
+            ko.hidden = false; un.style.display = 'none'; tab.style.display = 'none';
+        } else {
+            ko.hidden = true;
+            un.style.display = dl ? '' : 'none'; if (dl) { un.href = dl; }
+            tab.style.display = ''; tab.href = url;
+            var aktifLagi = function () { return n === fvSeq && fvTerbuka(); };
+            if (window.optiTampilkanBerkas) { window.optiTampilkanBerkas(url, fr, dc, aktifLagi); }
+            else { fr.src = url; }
+        }
+        $('arFv').classList.add('open'); $('arFvScrim').classList.add('open'); $('arFv').setAttribute('aria-hidden', 'false');
+        setTimeout(function () { var x = $('arFvX'); if (x) { x.focus(); } }, 80);
     }
-    function tutupModal() { $('arOvl').classList.remove('show'); $('arMView').innerHTML = ''; aktif = null; }
+    function tutupModal() {
+        $('arFv').classList.remove('open'); $('arFvScrim').classList.remove('open'); $('arFv').setAttribute('aria-hidden', 'true');
+        fvSeq++; aktif = null;
+        setTimeout(function () { if (!fvTerbuka()) { $('arFvFrame').src = 'about:blank'; $('arFvDoc').innerHTML = ''; } }, 480);
+    }
 
     // ===== Slide kanan Lihat PO (halaman Daftar PO mode hanya lihat, dimuat di iframe layar penuh transparan; sama dengan slide di detail order) =====
     function slideMuat() {
@@ -355,12 +375,11 @@
         var map = { arB: 'bln', arT: 'thn', arDB: 'dB', arDT: 'dT', arSB: 'sB', arST: 'sT' };
         if (map[e.target.id]) { S[map[e.target.id]] = +e.target.value; gambarBar(); gambarTab(); gambarIsi(); }
     });
-    $('arMSeg').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { tampilModal(b.getAttribute('data-j')); } });
-    $('arMX').addEventListener('click', tutupModal);
-    $('arOvl').addEventListener('click', function (e) { if (e.target === $('arOvl')) { tutupModal(); } });
+    $('arFvX').addEventListener('click', tutupModal);
+    $('arFvScrim').addEventListener('click', tutupModal);
     document.addEventListener('keydown', function (e) {
         if (!$('arRoot')) { return; }
-        if (e.key === 'Escape') { if ($('arOvl').classList.contains('show')) { tutupModal(); } else if (S.dd) { S.dd = ''; gambarBar(); } }
+        if (e.key === 'Escape') { if (fvTerbuka()) { tutupModal(); } else if (S.dd) { S.dd = ''; gambarBar(); } }
     });
     semua();
 })();
