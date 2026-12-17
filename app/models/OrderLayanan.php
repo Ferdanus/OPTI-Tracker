@@ -592,7 +592,7 @@ class OrderLayanan extends \DB\SQL\Mapper {
         $pkKolom = '';
         foreach (array('judul_kegiatan', 'status', 'status_review', 'ppk_status', 'disetujui_at', 'verifikasi_humas_at', 'tervalidasi_mitra_at', 'validasi_keuangan_at',
                        'reviewed_at', 'minta_dibaca_at', 'revisi_dibaca_at', 'humas_dibaca_at', 'disposisi_humas_at', 'ppk_dibaca_at', 'mitra_dibaca_at',
-                       'ronde_ppk', 'ppk_status_at', 'ajuan_id', 'po_ttd_file', 'po_ttd_at', 'kontrak_dibuat_at', 'kontrak_dibaca_at') as $kcol) {
+                       'ronde_ppk', 'ppk_status_at', 'minta_dari', 'ajuan_id', 'po_ttd_file', 'po_ttd_at', 'kontrak_dibuat_at', 'kontrak_dibaca_at') as $kcol) {
             if (isset($pkAda[$kcol])) { $pkKolom .= ' pk.' . $kcol . ' AS pk_' . $kcol . ','; }
         }
         // Nomor putaran perbaikan dari Ketua Tim (catatan asal 'katim') pada ronde PPK BLU yang berjalan; kolomnya baru ada setelah fitur dipakai
@@ -981,16 +981,20 @@ class OrderLayanan extends \DB\SQL\Mapper {
                 }
                 return $r('Ajuan Perbaikan Menunggu Keputusan PPK BLU', 'PO versi lama tetap berlaku sampai PPK BLU memutuskan', 'ppk', false, null, 'Ajuan: Menunggu PPK BLU', 'blue');
             }
+            // Revisi yang sedang berjalan diminta Kepala Balai (minta_dari = 'kabalai') atau PPK BLU: teksnya mengikuti peminta
+            $kbMinta = ((string) ($o['pk_minta_dari'] ?? '') === 'kabalai');
+            $pRev = $kbMinta ? 'Revisi KBB' : 'Revisi PPK BLU';
+            $nRev = $kbMinta ? 'Kepala Balai' : 'PPK';
             switch ((string) ($o['pk_ppk_status'] ?? '')) {
-                case 'kabalai':        return $r('Menunggu Verifikasi Kepala Balai', 'PPK BLU sudah memverifikasi', 'kabalai', false, $baca('ppk_dibaca_at', 'Kepala Balai', 'ppk_status_at'), 'Verifikasi Kepala Balai');
-                case 'minta':          return $r('PPK Meminta Revisi', 'Menunggu keputusan Ketua Tim', 'katim', true, $baca('ppk_dibaca_at', 'Ketua Tim'), 'Revisi PPK BLU');
-                case 'katim_kerja':    return $r('Revisi PPK Dikerjakan Ketua Tim', 'Ketua Tim sedang memperbaiki PO', 'katim', true, null, 'Revisi PPK BLU');
+                case 'kabalai':        return $r('Menunggu Verifikasi Kepala Balai', $kbMinta ? 'Hasil revisi permintaan Kepala Balai' : 'PPK BLU sudah memverifikasi', 'kabalai', false, $baca('ppk_dibaca_at', 'Kepala Balai', 'ppk_status_at'), 'Verifikasi Kepala Balai');
+                case 'minta':          return $r($nRev . ' Meminta Revisi', 'Menunggu keputusan Ketua Tim', 'katim', true, $baca('ppk_dibaca_at', 'Ketua Tim'), $pRev);
+                case 'katim_kerja':    return $r('Revisi ' . $nRev . ' Dikerjakan Ketua Tim', 'Ketua Tim sedang memperbaiki PO', 'katim', true, null, $pRev);
                 case 'ketupel_kerja':
-                    if ($putKatim > 0) { return $r('Perbaikan Ulang Dikerjakan Pelaksana', 'Catatan dari Ketua Tim · perbaikan ke-' . $putKatim, 'pic', true, $baca('ppk_dibaca_at', 'Ketua Pelaksana'), 'Revisi PPK BLU'); }
-                    return $r('Revisi PPK Dikerjakan Pelaksana', 'Didisposisikan ke Ketua Pelaksana', 'pic', true, $baca('ppk_dibaca_at', 'Ketua Pelaksana'), 'Revisi PPK BLU');
+                    if ($putKatim > 0) { return $r('Perbaikan Ulang Dikerjakan Pelaksana', 'Catatan dari Ketua Tim · perbaikan ke-' . $putKatim, 'pic', true, $baca('ppk_dibaca_at', 'Ketua Pelaksana'), $pRev); }
+                    return $r('Revisi ' . $nRev . ' Dikerjakan Pelaksana', 'Didisposisikan ke Ketua Pelaksana', 'pic', true, $baca('ppk_dibaca_at', 'Ketua Pelaksana'), $pRev);
                 case 'katim_review':
-                    if ($putKatim > 0) { return $r('Review Hasil Perbaikan Ketua Tim', 'Perbaikan ke-' . $putKatim . ' · menunggu review Ketua Tim', 'katim', true, $baca('ppk_dibaca_at', 'Ketua Tim'), 'Revisi PPK BLU'); }
-                    return $r('Review Hasil Revisi PPK', 'Menunggu review Ketua Tim', 'katim', true, $baca('ppk_dibaca_at', 'Ketua Tim'), 'Revisi PPK BLU');
+                    if ($putKatim > 0) { return $r('Review Hasil Perbaikan Ketua Tim', 'Perbaikan ke-' . $putKatim . ' · menunggu review Ketua Tim', 'katim', true, $baca('ppk_dibaca_at', 'Ketua Tim'), $pRev); }
+                    return $r('Review Hasil Revisi ' . $nRev, 'Menunggu review Ketua Tim', 'katim', true, $baca('ppk_dibaca_at', 'Ketua Tim'), $pRev);
             }
             if (!empty($o['pk_validasi_keuangan_at'])) {
                 // Disetujui PPK BLU = PO Aktif langsung (PO bertanda tangan opsional, tidak lagi jadi langkah): PO Aktif menunggu PKS (Humas) -> Laporan Akhir -> BAST.
@@ -1027,7 +1031,7 @@ class OrderLayanan extends \DB\SQL\Mapper {
                 $ronde = (int) ($o['pk_ronde_ppk'] ?? 0);
                 if ($ronde > 0) {
                     $masuk = $jam($o['pk_ppk_status_at'] ?? '');
-                    $catatan = 'Ketua Tim mengirim hasil revisi (ronde ' . $ronde . ')' . (!empty($o['pk_ppk_status_at']) ? ' ' . $masuk : '');
+                    $catatan = 'Ketua Tim mengirim hasil revisi' . (((string) ($o['pk_minta_dari'] ?? '') === 'kabalai') ? ' permintaan Kepala Balai' : '') . ' (ronde ' . $ronde . ')' . (!empty($o['pk_ppk_status_at']) ? ' ' . $masuk : '');
                     return $r('Revisi Kembali ke PPK BLU', $catatan, 'ppk', false, $baca('ppk_dibaca_at', 'PPK BLU', 'ppk_status_at'), 'Verifikasi PPK BLU');
                 }
                 return $r('Menunggu Verifikasi PPK BLU', 'Tim Mitra sudah memverifikasi', 'ppk', false, $baca('ppk_dibaca_at', 'PPK BLU', 'tervalidasi_mitra_at'), 'Verifikasi PPK BLU');

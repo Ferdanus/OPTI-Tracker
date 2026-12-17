@@ -1,8 +1,0 @@
-/*
-  SUMBER: app/views/admin-order/kategori-pengujian/form.html
-  Isi: CSS dari <style> di view tersebut (salinan, view asli tidak diubah)
-*/
-
-/* ---- blok <style> 1 dari 1 (baris 72 di view) ---- */
-    .form-switch .form-check-input:checked { background-color: var(--color-primary); border-color: var(--color-primary); }
-    .form-switch .form-check-input:focus { border-color: var(--color-primary); box-shadow: 0 0 0 3px rgba(51, 65, 85, 0.12); }

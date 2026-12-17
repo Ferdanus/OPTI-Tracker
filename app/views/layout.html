@@ -2244,6 +2244,9 @@
                         <li>
                             <a class="sidebar-link {{ (@active_menu == 'po_layanan' || @active_menu == 'po_pengujian') ? 'active' : '' }}" href="{{ @BASE }}/petunjuk-operasional" title="Daftar PO Pengujian">
                                 <i class="bi bi-clipboard-check"></i> <span>Daftar PO</span>
+                                <check if="{{ @jumlah_notif_po_pengujian > 0 }}">
+                                    <span class="badge rounded-pill ms-auto sidebar-notif-badge" style="font-size: 0.68rem; padding: 0.25em 0.6em; background-color: #e11d48; color: #ffffff;">{{ @jumlah_notif_po_pengujian }}</span>
+                                </check>
                             </a>
                         </li>
                         <li>
@@ -2422,6 +2425,12 @@
                                 <check if="{{ @jumlah_notif_bast_humas > 0 }}">
                                     <span class="badge rounded-pill ms-auto sidebar-notif-badge" style="font-size: 0.68rem; padding: 0.25em 0.6em; background-color: #e11d48; color: #ffffff;">{{ @jumlah_notif_bast_humas }}</span>
                                 </check>
+                            </a>
+                        </li>
+                        <!-- Arsip PO: Humas melihat PO dan PO bertanda tangan (hanya lihat) -->
+                        <li>
+                            <a class="sidebar-link {{ @active_menu == 'arsip_po_humas' ? 'active' : '' }}" href="{{ @BASE }}/po-humas/arsip" title="Arsip PO: lihat PO dan PO bertanda tangan">
+                                <i class="bi bi-archive"></i> <span>Arsip PO</span>
                             </a>
                         </li>
                     </check>

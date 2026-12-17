@@ -16,8 +16,9 @@
  *   buka    = saat pihak itu pertama kali membuka PO (NULL bila tidak tercatat)
  *   selesai = saat pihak itu meneruskan / menyetujui
  *
- * Indeks langkah mengikuti OrderController::alurPoTahap8: 1 Peninjauan Ketua Tim, 2 Verifikasi Tim Mitra, 3 Verifikasi PPK BLU, 4 Penandatanganan PO.
- * Langkah 0 (Penyusunan) dan 5 (PO Aktif) tidak punya durasi.
+ * Indeks langkah mengikuti OrderController::alurPoTahap8: 1 Peninjauan Ketua Tim, 2 Verifikasi Tim Mitra, 3 Verifikasi PPK BLU, 4 Verifikasi Kepala Balai
+ * (hanya ada kalau PO melewati tahap Kepala Balai; putaran revisi permintaan Kepala Balai ikut masuk langkah ini), 5 setelah PO terverifikasi (menunggu berkas / PO Aktif).
+ * OrderController memetakan langkah 5 ke langkah 4 kalau tahap Kepala Balai tidak dipakai. Langkah 0 (Penyusunan) tidak punya durasi.
  *
  * Kompatibel PHP 7.2. Fungsi susun() murni (tanpa DB) supaya mudah diuji.
  */
@@ -70,7 +71,7 @@ class PoAlurWaktu {
         $turns = $lengkap ? self::dariLog($log) : self::dariKolom($po);
 
         $hasil = array();
-        foreach (array(1, 2, 3, 4) as $s) {
+        foreach (array(1, 2, 3, 4, 5) as $s) {
             $ts = array();
             foreach ($turns as $t) { if ($t['step'] === $s) { $ts[] = $t; } }
             if (!$ts) { continue; }
@@ -197,8 +198,8 @@ class PoAlurWaktu {
         $g = isset($w['giliran']) ? $w['giliran'] : array();
         if (!$g) { return ''; }
         $e = function ($s) { return htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8'); };
-        $nama = array('ppk' => 'PPK BLU', 'katim' => 'Ketua Tim OPTI', 'ketupel' => 'Ketua Pelaksana', 'mitra' => 'Tim Mitra', 'tim' => 'Tim OPTI');
-        $ini  = array('ppk' => 'PB', 'katim' => 'KT', 'ketupel' => 'KP', 'mitra' => 'TM', 'tim' => 'TO');
+        $nama = array('ppk' => 'PPK BLU', 'kabalai' => 'Kepala Balai', 'katim' => 'Ketua Tim OPTI', 'ketupel' => 'Ketua Pelaksana', 'mitra' => 'Tim Mitra', 'tim' => 'Tim OPTI');
+        $ini  = array('ppk' => 'PB', 'kabalai' => 'KB', 'katim' => 'KT', 'ketupel' => 'KP', 'mitra' => 'TM', 'tim' => 'TO');
         $bln  = array('', 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des');
         $gm = array(); $t0 = null; $t1 = null;
         foreach ($g as $i => $x) {
@@ -218,9 +219,9 @@ class PoAlurWaktu {
             return (date('Ymd', $t) === $mulaiHari) ? date('H:i', $t) : (int) date('j', $t) . ' ' . $bln[(int) date('n', $t)] . ' ' . date('H:i', $t);
         };
         // pihak "pemegang utama" langkah ini: PPK BLU (Verifikasi PPK BLU) atau Ketua Tim (Peninjauan Ketua Tim). Tiap giliran miliknya membuka putaran baru.
-        $adaPpk = false;
-        foreach ($g as $x) { if ($x['pihak'] === 'ppk') { $adaPpk = true; break; } }
-        $utama = $adaPpk ? 'ppk' : 'katim';
+        $adaPpk = false; $adaKb = false;
+        foreach ($g as $x) { if ($x['pihak'] === 'ppk') { $adaPpk = true; } if ($x['pihak'] === 'kabalai') { $adaKb = true; } }
+        $utama = $adaKb ? 'kabalai' : ($adaPpk ? 'ppk' : 'katim');
         $grup = array(); $putaran = 0;
         foreach (array_keys($gm) as $i) {
             $x = $g[$i];
@@ -228,6 +229,7 @@ class PoAlurWaktu {
                 $minta = (strpos((string) $x['aksi'], 'meminta') !== false);
                 if ($minta) { $putaran++; $nm = 'Putaran revisi ' . $putaran; }
                 elseif ($utama === 'ppk') { $nm = (strpos((string) $x['aksi'], 'Memverifikasi') !== false) ? 'Verifikasi akhir PPK BLU' : 'Pemeriksaan PPK BLU'; }
+                elseif ($utama === 'kabalai') { $nm = (strpos((string) $x['aksi'], 'Memverifikasi') !== false) ? 'Verifikasi akhir Kepala Balai' : 'Pemeriksaan Kepala Balai'; }
                 else { $nm = (strpos((string) $x['aksi'], 'menyetujui') !== false) ? 'Persetujuan akhir Ketua Tim' : 'Peninjauan Ketua Tim'; }
                 $grup[] = array('nama' => $nm, 'it' => array());
             }
@@ -240,9 +242,9 @@ class PoAlurWaktu {
             $tot[$p] = (isset($tot[$p]) ? $tot[$p] : 0) + $kw; $kerja += $kw; $tunggu += $tw;
         }
         $semua = max(1, $kerja);
-        $warna = array('ppk' => 'ppk', 'katim' => 'katim', 'ketupel' => 'ketupel', 'mitra' => 'mitra', 'tim' => 'tim');
+        $warna = array('ppk' => 'ppk', 'kabalai' => 'kabalai', 'katim' => 'katim', 'ketupel' => 'ketupel', 'mitra' => 'mitra', 'tim' => 'tim');
         $stk = ''; $leg = '';
-        foreach (array('ppk', 'tim', 'katim', 'ketupel', 'mitra') as $p) {
+        foreach (array('ppk', 'kabalai', 'tim', 'katim', 'ketupel', 'mitra') as $p) {
             if (!isset($tot[$p])) { continue; }
             $stk .= '<div class="pa-s-' . $warna[$p] . '" style="width:' . round($tot[$p] / $semua * 100, 2) . '%" title="' . $e($nama[$p] . ': ' . self::durasi($tot[$p])) . '"></div>';
             $leg .= '<span><i class="pa-s-' . $warna[$p] . '"></i>' . $e($nama[$p]) . ' <b>' . $e(self::durasi($tot[$p])) . '</b></span>';
@@ -282,11 +284,18 @@ class PoAlurWaktu {
             if ($t['pihak'] === 'ketupel') { return 'Memperbaiki PO'; }
             return $a === 'minta_revisi' ? 'Meninjau & meminta revisi' : ($a === 'setuju' ? 'Meninjau & menyetujui' : 'Meninjau PO');
         }
-        if ($t['step'] === 3) {
-            if ($t['pihak'] === 'ppk') { return $a === 'minta_revisi' ? 'Memeriksa & meminta revisi' : ($a === 'verifikasi' ? 'Memverifikasi PO' : 'Memeriksa PO'); }
+        if ($t['step'] === 3 || $t['step'] === 4) {
+            $kb = ($t['step'] === 4);   // putaran yang berpusat pada Kepala Balai (permintaan revisi Kepala Balai ikut di sini)
+            if ($t['pihak'] === 'ppk') {
+                if ($a === 'minta_revisi') { return 'Memeriksa & meminta revisi'; }
+                if ($a === 'teruskan') { return 'Memverifikasi & meneruskan ke Kepala Balai'; }
+                return $a === 'verifikasi' ? 'Memverifikasi PO' : 'Memeriksa PO';
+            }
+            if ($t['pihak'] === 'kabalai') { return $a === 'minta_revisi' ? 'Memeriksa & meminta revisi' : ($a === 'verifikasi' ? 'Memverifikasi PO' : 'Memeriksa PO'); }
             if ($t['pihak'] === 'ketupel') { return 'Memperbaiki PO'; }
-            if (!empty($t['review'])) { return $a === 'disposisi' ? 'Meninjau & meminta perbaikan lagi' : 'Meninjau & mengirim ke PPK BLU'; }
-            return $a === 'disposisi' ? 'Mendisposisikan revisi' : 'Memperbaiki PO & mengirim ke PPK BLU';
+            $tujuan = ($a === 'kirim_kabalai') ? 'Kepala Balai' : (($a === 'kirim_ppk') ? 'PPK BLU' : ($kb ? 'Kepala Balai atau PPK BLU' : 'PPK BLU'));
+            if (!empty($t['review'])) { return $a === 'disposisi' ? 'Meninjau & meminta perbaikan lagi' : 'Meninjau & mengirim ke ' . $tujuan; }
+            return $a === 'disposisi' ? 'Mendisposisikan revisi' : 'Memperbaiki PO & mengirim ke ' . $tujuan;
         }
         return '';
     }
@@ -319,15 +328,20 @@ class PoAlurWaktu {
             } elseif ($k === 'tervalidasi_mitra_at') {
                 if ($cur !== null && $cur['step'] === 2) { $tutup('verifikasi', $t); $cur = self::mulai(3, 'ppk', $t); }
             } elseif ($k === 'ppk_status') {
-                if ($cur === null || $cur['step'] !== 3) { continue; }
-                if ($v === 'minta' && $cur['pihak'] === 'ppk') { $tutup('minta_revisi', $t); $cur = self::mulai(3, 'katim', $t); }
-                elseif ($v === 'ketupel_kerja' && $cur['pihak'] === 'katim') { $tutup('disposisi', $t); $cur = self::mulai(3, 'ketupel', $t); }
-                elseif ($v === 'katim_review' && $cur['pihak'] === 'ketupel') { $tutup('kirim_katim', $t); $cur = self::mulai(3, 'katim', $t, true); }
-                elseif ($v === '-' && $cur['pihak'] === 'katim') { $tutup('kirim_ppk', $t); $cur = self::mulai(3, 'ppk', $t); }
+                if ($cur === null || ($cur['step'] !== 3 && $cur['step'] !== 4)) { continue; }
+                $st = $cur['step']; $ph = $cur['pihak'];
+                if ($v === 'kabalai' && ($ph === 'ppk' || $ph === 'katim')) {   // diteruskan PPK BLU, atau dikirim langsung Ketua Tim, ke Kepala Balai
+                    $tutup($ph === 'ppk' ? 'teruskan' : 'kirim_kabalai', $t); $cur = self::mulai(4, 'kabalai', $t);
+                }
+                elseif ($v === 'minta' && $ph === 'ppk') { $tutup('minta_revisi', $t); $cur = self::mulai($st, 'katim', $t); }
+                elseif ($v === 'minta' && $ph === 'kabalai') { $tutup('minta_revisi', $t); $cur = self::mulai(4, 'katim', $t); }   // revisi permintaan Kepala Balai
+                elseif ($v === 'ketupel_kerja' && $ph === 'katim') { $tutup('disposisi', $t); $cur = self::mulai($st, 'ketupel', $t); }
+                elseif ($v === 'katim_review' && $ph === 'ketupel') { $tutup('kirim_katim', $t); $cur = self::mulai($st, 'katim', $t, true); }
+                elseif ($v === '-' && $ph === 'katim') { $tutup('kirim_ppk', $t); $cur = self::mulai($st, 'ppk', $t); }
             } elseif ($k === 'validasi_keuangan_at') {
-                if ($cur !== null && $cur['step'] === 3 && $cur['pihak'] === 'ppk') { $tutup('verifikasi', $t); $cur = self::mulai(4, 'katim', $t); }
+                if ($cur !== null && ($cur['step'] === 3 || $cur['step'] === 4) && ($cur['pihak'] === 'ppk' || $cur['pihak'] === 'kabalai')) { $tutup('verifikasi', $t); $cur = self::mulai(5, 'katim', $t); }
             } elseif ($k === 'po_ttd_at') {
-                if ($cur !== null && $cur['step'] === 4) { $tutup('unggah', $t); }
+                if ($cur !== null && $cur['step'] === 5) { $tutup('unggah', $t); }
             }
         }
         if ($cur !== null) { $turns[] = $cur; }   // giliran yang masih berjalan (selesai = null)
@@ -352,7 +366,7 @@ class PoAlurWaktu {
             $turns[] = array('step' => 3, 'pihak' => 'ppk', 'terima' => $mitra, 'buka' => $b, 'selesai' => $ppk, 'akhir' => 'verifikasi', 'review' => false);
         }
         if ($ppk !== null) {
-            $turns[] = array('step' => 4, 'pihak' => 'katim', 'terima' => $ppk, 'buka' => null, 'selesai' => $ttd, 'akhir' => 'unggah', 'review' => false);
+            $turns[] = array('step' => 5, 'pihak' => 'katim', 'terima' => $ppk, 'buka' => null, 'selesai' => $ttd, 'akhir' => 'unggah', 'review' => false);
         }
         return $turns;
     }

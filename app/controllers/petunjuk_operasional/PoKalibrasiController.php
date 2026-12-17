@@ -744,7 +744,9 @@ class PoKalibrasiController extends \Controller {
      * Tab Berkas di slide Lihat PO (Daftar PO): berkas yang terkait PO ini. Saat ini: surat penawaran yang diklaim dari arsip surat keluar.
      */
     public function berkas($f3, $params) {
-        if (!$this->cekAkses()) { return; }
+        // Humas / Admin PKS boleh MELIHAT berkas PO (tab Berkas di slide Lihat PO), seperti halaman lihatnya
+        if (in_array($this->getUserRole(), ['humas', 'admin_kontrak'], true)) { $this->requireAuth(); }
+        elseif (!$this->cekAkses()) { return; }
         $po = null;
         try { $po = $this->ambilPo((int) $params['id']); } catch (\Throwable $e) { $po = null; }
         if (!$po) { $this->json(array('ok' => false, 'message' => 'PO Kalibrasi tidak ditemukan.'), 404); return; }
@@ -801,7 +803,8 @@ class PoKalibrasiController extends \Controller {
 
     protected function tampilkan($f3, $params, $lihat) {
         $this->requireAuth();
-        if (!$this->izinKalibrasi()) {
+        // Humas / Admin PKS: boleh MELIHAT PO (halaman lihat saja), tidak boleh mengedit
+        if (!$this->izinKalibrasi() && !($lihat && in_array($this->getUserRole(), ['humas', 'admin_kontrak'], true))) {
             $this->setFlashError('PO Kalibrasi hanya bisa diakses Superadmin dan Tim PO Kalibrasi.');
             $f3->reroute('/dashboard');
             return;

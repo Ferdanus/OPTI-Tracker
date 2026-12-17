@@ -221,9 +221,16 @@
         }
 
         /* ---------- Unduh Word / PDF dari server ---------- */
-        function unduhBerkas(id, fmt) {
+        /* Bagian rute PKS: PKS dibuat per ORDER (rute /pks/o/@order), sebelum PO ada, jadi id PO bisa kosong / 0. Rute lama /pks/@id (id PO) hanya dipakai kalau id order tidak ada. */
+        function rutePks(c) {
+            var o = parseInt(c && c.order, 10) || 0;
+            if (o > 0) { return 'o/' + o; }
+            var i = parseInt(c && c.id, 10) || 0;
+            return i > 0 ? String(i) : '';
+        }
+        function unduhBerkas(rute, fmt) {
             var pdf = fmt === 'pdf';
-            return fetch(BASE + '/pks/' + id + '/' + (pdf ? 'pdf' : 'unduh'), { credentials: 'same-origin' }).then(function (r) {
+            return fetch(BASE + '/pks/' + rute + '/' + (pdf ? 'pdf' : 'unduh'), { credentials: 'same-origin' }).then(function (r) {
                 if (pdf && r.status === 501) { var e = new Error('PDF otomatis belum tersedia'); e.kode = 'tanpa_pdf'; throw e; }
                 var tipe = r.headers.get('Content-Type') || '';
                 if (!r.ok || tipe.indexOf(pdf ? 'pdf' : 'wordprocessingml') === -1) {
@@ -312,14 +319,19 @@
                 .then(function (r) { if (!r.ok) { throw new Error('http ' + r.status); } return r.json(); })
                 .then(function (j) { if (!j || j.ok === false) { throw new Error('ditolak'); } return j; });
         }
-        function muatBerkasGabung(id) {
-            var urls = [BASE + '/po-kegiatan/' + id + '/berkas', BASE + '/po-humas/' + id + '/berkas', BASE + '/po-kegiatan/' + id + '/validasi-detail'];
-            var utama = urls.reduce(function (pr, u) { return pr.catch(function () { return ambilJson(u); }); }, Promise.reject(new Error('mulai'))).catch(function () { return null; });
-            var akhir = ambilJson(BASE + '/po-berkas-akhir/' + id + '?po_ttd=1').catch(function () { return null; });
+        function muatBerkasGabung(id, order) {
+            /* PKS dibuat per order, sebelum PO ada: tanpa id PO, berkas PO dilewati dan berkas PKS / laporan akhir / BAST diambil lewat id order */
+            var adaPo = (parseInt(id, 10) || 0) > 0, o = parseInt(order, 10) || 0;
+            var urls = adaPo ? [BASE + '/po-kegiatan/' + id + '/berkas', BASE + '/po-humas/' + id + '/berkas', BASE + '/po-kegiatan/' + id + '/validasi-detail'] : [];
+            var utama = adaPo ? urls.reduce(function (pr, u) { return pr.catch(function () { return ambilJson(u); }); }, Promise.reject(new Error('mulai'))).catch(function () { return null; }) : Promise.resolve(null);
+            var akhir = ambilJson(BASE + '/po-berkas-akhir/' + (adaPo ? id : 0) + '?po_ttd=1' + (o > 0 ? '&order=' + o : '')).catch(function () { return null; });
             return Promise.all([utama, akhir]).then(function (r) {
-                if (!r[0] && !r[1]) { throw new Error('Berkas PO belum bisa dimuat.'); }
+                if (!r[0] && !r[1]) { throw new Error(adaPo ? 'Berkas PO belum bisa dimuat.' : 'Berkas belum bisa dimuat.'); }
                 var j = r[0] || { ok: true, dokumen: [], termin: [] };
-                if (r[1]) { j.dokumen_akhir = r[1].dokumen_akhir; }
+                if (r[1]) {
+                    j.dokumen_akhir = r[1].dokumen_akhir;
+                    if (!r[0]) { j.dokumen = r[1].dokumen || []; j.termin = r[1].termin || []; }   // tanpa PO: berkas order (surat masuk, proposal, penawaran, SKB, bukti bayar) dari endpoint order
+                }
                 return j;
             });
         }
@@ -330,8 +342,8 @@
                 $('dpkBerkasList').innerHTML = '<div class="dpk-bk-info"><i class="bi bi-folder2-open" style="font-size:26px"></i>Berkas order untuk PO Sertifikasi dilihat di modul Sertifikasi.</div>';
                 return;
             }
-            $('dpkBerkasList').innerHTML = '<div class="dpk-bk-load"><span class="dpk-spin"></span>Memuat berkas PO...</div>';
-            muatBerkasGabung(p.id)
+            $('dpkBerkasList').innerHTML = '<div class="dpk-bk-load"><span class="dpk-spin"></span>Memuat berkas...</div>';
+            muatBerkasGabung(p.id, p.order)
                 .then(function (j) {
                     if (no !== berkasSeq) { return; }
                     renderBerkas(j);
@@ -364,7 +376,7 @@
         }
         /* cfg: { id (id PO), nomor_pks, mitra, layanan, sub, unduh, berkas } ; aksi: 'word' | 'pdf' | 'print' | 'menu' dijalankan setelah dokumen termuat */
         function bukaSlide(cfg, aksi) {
-            if (!cfg || !cfg.id) { return; }
+            if (!cfg || !rutePks(cfg)) { return; }
             clearTimeout(slTimer);
             cur = cfg; slId = cfg.id; tunda = (cfg.unduh === false) ? null : (aksi || null);
             terapkanIzin(cfg);
@@ -373,7 +385,7 @@
             gambarBerkas(cfg);
             tutupMenu();
             $('dpkSlLoad').classList.remove('off');
-            $('dpkSlFrame').src = BASE + '/pks/' + cfg.id + '/form?embed=1&lihat=1';
+            $('dpkSlFrame').src = BASE + '/pks/' + rutePks(cfg) + '/form?embed=1&lihat=1';
             $('dpkSl').classList.add('on'); $('dpkSl').setAttribute('aria-hidden', 'false');
             $('dpkScrim').classList.add('on');
             document.body.style.overflow = 'hidden';
@@ -520,10 +532,10 @@
             sibuk(true, nama);
             var proses = fmt === 'pdf'
                 ? unduhPdfLangsung().catch(function (e) {
-                    if (e && e.kode === 'tanpa_lib') { return unduhBerkas(slId, 'pdf'); }
+                    if (e && e.kode === 'tanpa_lib') { return unduhBerkas(rutePks(cur), 'pdf'); }
                     throw e;
                 })
-                : unduhBerkas(slId, fmt);
+                : unduhBerkas(rutePks(cur), fmt);
             proses.catch(function (e) {
                 if (e.kode === 'tanpa_pdf') {
                     toast('PDF otomatis belum aktif di server ini. Dialog cetak dibuka: pilih "Simpan sebagai PDF" di pilihan printer.');
@@ -536,7 +548,7 @@
         function cfgDariKartu() {
             var k = document.getElementById('ktDoc');
             if (!k) { return null; }
-            return { id: k.getAttribute('data-po'), nomor_pks: k.getAttribute('data-nomor'), mitra: k.getAttribute('data-mitra'), layanan: k.getAttribute('data-layanan'), unduh: k.getAttribute('data-unduh') !== '0', berkas: k.getAttribute('data-berkas') !== '0',
+            return { id: k.getAttribute('data-po'), order: k.getAttribute('data-order'), nomor_pks: k.getAttribute('data-nomor'), mitra: k.getAttribute('data-mitra'), layanan: k.getAttribute('data-layanan'), unduh: k.getAttribute('data-unduh') !== '0', berkas: k.getAttribute('data-berkas') !== '0',
                 sub: (k.getAttribute('data-mitra') || '') + (k.getAttribute('data-at') ? ' · Dibuat ' + k.getAttribute('data-at') : '') };
         }
         function pilihArah(dd) {
@@ -581,7 +593,7 @@
                         setTimeout(cek, 150);
                     })();
                 });
-                f.src = BASE + '/pks/' + c.id + '/form?embed=1&lihat=1';
+                f.src = BASE + '/pks/' + rutePks(c) + '/form?embed=1&lihat=1';
                 document.body.appendChild(f);
             });
         }
@@ -602,7 +614,7 @@
                 if (!pdf) { dicetak = true; cetakDiBingkai(f); return; }
                 return buatPdfDari(f.contentDocument, c, function (t) { kartuSibuk(true, t); });
             }).catch(function (e) {
-                if (pdf && e && e.kode === 'tanpa_lib') { return unduhBerkas(c.id, 'pdf'); }   // pembuat PDF di browser tidak ada: coba PDF dari server
+                if (pdf && e && e.kode === 'tanpa_lib') { return unduhBerkas(rutePks(c), 'pdf'); }   // pembuat PDF di browser tidak ada: coba PDF dari server
                 throw e;
             }).catch(function (e) {
                 if (e && e.kode === 'tanpa_pdf' && bingkai) {
@@ -620,7 +632,7 @@
             if (!c || c.unduh === false) { return; }
             if (fmt === 'word') {
                 toast('Menyiapkan Word...');
-                unduhBerkas(c.id, 'word').catch(function (e) { toast(e.message, true); });
+                unduhBerkas(rutePks(c), 'word').catch(function (e) { toast(e.message, true); });
                 return;
             }
             unduhSenyap(c, fmt === 'pdf' ? 'pdf' : 'print');   // PDF langsung terunduh; Cetak langsung membuka dialog printer (kertas sesuai pilihan di menu)

@@ -16,6 +16,8 @@
       });
 -->
 <style>
+    /* Dialog loading tidak punya ikon bawaan SweetAlert; gaya global layout memaksa lingkaran ikon selalu tampil, jadi di sini disembunyikan */
+    html body .swal2-popup.pnd-popup:not(.swal2-toast) .swal2-icon:not(.swal2-success):not(.swal2-error) { display: none !important; }
     .pnd-spin { width: 54px; height: 54px; margin: 6px auto 14px; border-radius: 50%; border: 4px solid #e2e8f0; border-top-color: #334155; animation: pndSpin .8s linear infinite; }
     .pnd-spin.ok { animation: none; border-color: #16a34a; background: #f0fdf4; position: relative; }
     .pnd-spin.ok::after { content: ''; position: absolute; left: 17px; top: 8px; width: 11px; height: 21px; border: solid #16a34a; border-width: 0 4px 4px 0; transform: rotate(45deg); }
@@ -56,7 +58,7 @@
             '<div class="pnd-prog"><i id="pndBar"></i></div>';
         Swal.fire({
             title: 'Menetapkan nomor PO...', html: html, showConfirmButton: false, showCancelButton: false,
-            allowOutsideClick: false, allowEscapeKey: false, customClass: KELAS, buttonsStyling: false,
+            allowOutsideClick: false, allowEscapeKey: false, customClass: { popup: KELAS.popup + ' pnd-popup', title: KELAS.title, htmlContainer: KELAS.htmlContainer }, buttonsStyling: false,
             didOpen: function () {
                 var bar = el('pndBar');
                 if (bar) {

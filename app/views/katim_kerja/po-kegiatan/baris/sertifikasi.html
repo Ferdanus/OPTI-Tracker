@@ -22,6 +22,7 @@
                                             <span class="fw-bold text-dark small font-monospace d-block" style="word-break: break-all;" title="{{ @p.nomor_po }}">{{ @p.nomor_po ?: '(belum bernomor)' }}</span>
                                         </check>
                                         <div class="text-muted small d-flex align-items-center gap-1" style="font-size: 0.73rem;"><i class="bi bi-calendar3"></i><span>{{ @p.tanggal_po }}</span></div>
+                                        <check if="{{ @p.ajuan_putusan }}"><div class="mt-1"><span class="po-ajuan-putusan {{ @p.ajuan_putusan }}" title="{{ @p.ajuan_putusan_tip }}"><span class="dot"></span>{{ @p.ajuan_putusan_label }}</span></div></check>
                                         <check if="{{ @p.dibuat_beda }}">
                                             <div class="text-muted small d-flex align-items-center gap-1" style="font-size: 0.73rem;"><i class="bi bi-pencil-square"></i><span>{{ @p.dibuat_beda }}</span></div>
                                         </check>
@@ -106,6 +107,7 @@
                                             </false>
                                         </check>
                                         <check if="{{ @p.ajuan_label }}"><div class="mt-1"><span class="po-ajuan-chip"><i class="bi bi-hourglass-split"></i>{{ @p.ajuan_label }}</span></div></check>
+                                        <check if="{{ @p.pottd_ada }}"><div class="mt-1"><a href="{{ @p.pottd_url }}" target="_blank" rel="noopener" class="po-ttd-chip" title="Buka PO bertanda tangan"><i class="bi bi-file-earmark-pdf"></i><span>{{ @p.pottd_nama }}</span></a></div></check>
                                     </td>
                                     </check>
                                     <td class="text-center">

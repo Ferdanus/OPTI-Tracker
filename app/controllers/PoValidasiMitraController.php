@@ -53,11 +53,19 @@ class PoValidasiMitraController extends Controller {
         // Tab 1: "Perlu Divalidasi" -- PO yang sudah disetujui Ketua Tim & diverifikasi Humas, belum divalidasi Tim Mitra.
         $errPerlu = null;
         $daftar = $this->ambilDaftar(
-            "p.status = 'terkirim' AND p.status_review = 'disetujui'" . \PoSchema::bukanSertifikasi('p') . $this->syaratHumas('p'),
+            "p.status = 'terkirim' AND p.status_review = 'disetujui'" . \PoSchema::bukanSertifikasi('p') . $this->syaratLewatHumas('p'),
             $this->kolomHumas('p') . " DESC, p.created_at DESC",
             $errPerlu
         );
         if ($errPerlu) { $errorMessage = 'Gagal memuat daftar: ' . $errPerlu; }
+        // PO Pengujian yang menunggu Tim Mitra tetapi tidak terjangkau query di atas (PO Pengujian dibuat dari surat masuk, tidak selalu punya order): ikut Perlu Tindakan
+        $errPg = null;
+        $pgPerlu = $this->ambilDaftarPengujian("p.status = 'terkirim' AND p.status_review = 'disetujui' AND p.tervalidasi_mitra_at IS NULL", $errPg);
+        if ($errPg && !$errorMessage) { $errorMessage = 'Gagal memuat PO Pengujian: ' . $errPg; }
+        if (!empty($pgPerlu)) {
+            $daftar = array_merge($daftar, $pgPerlu);
+            usort($daftar, function ($a, $b) { return strcmp((string) ($b['dikirim'] ?? ''), (string) ($a['dikirim'] ?? '')); });
+        }
 
         // Tab 2: "Sudah Disetujui" -- PO yang udah divalidasi Tim Mitra (termasuk yang sudah lanjut divalidasi PPK BLU).
         // Dikelompokkan per bulan+tahun dari tervalidasi_mitra_at, biar frontend bisa
@@ -74,7 +82,7 @@ class PoValidasiMitraController extends Controller {
         // PO draf yang belum pernah dikirim tidak ikut (status bukan 'terkirim').
         $errAwal = null;
         $daftarAwal = $this->ambilDaftar(
-            "p.status = 'terkirim' AND NOT (p.status_review = 'disetujui' AND " . $this->kolomHumas('p') . " IS NOT NULL)" . \PoSchema::bukanSertifikasi('p'),
+            "p.status = 'terkirim' AND NOT (p.status_review = 'disetujui' AND " . $this->ekspresiLewatHumas('p') . ")" . \PoSchema::bukanSertifikasi('p'),
             "p.created_at DESC",
             $errAwal
         );
@@ -103,6 +111,7 @@ class PoValidasiMitraController extends Controller {
                         sp.nominal_penawaran, sp.surat_kesanggupan_bayar,
                         EXISTS(SELECT 1 FROM opti_pembayaran pb WHERE pb.order_id = o.id AND pb.is_kesanggupan_bayar = 1 AND pb.status_verifikasi = 'terverifikasi') AS skb_terverifikasi,
                         " . $this->kolom('p', 'verifikasi_humas_at') . " AS verifikasi_humas_at,
+                        " . $this->kolom('p', 'layanan') . " AS layanan_po,
                         " . $this->kolom('p', 'humas_dibaca_at') . " AS humas_dibaca_at,
                         " . $this->kolom('p', 'disposisi_humas_at') . " AS disposisi_humas_at,
                         " . $this->kolom('p', 'catatan_humas') . " AS catatan_humas,
@@ -149,6 +158,69 @@ class PoValidasiMitraController extends Controller {
             $idk = isset($katim[$div]) ? (int) $katim[$div] : 0;
             $r['nama_pembuat'] = isset($peta[$idp]) ? $peta[$idp] : '';
             $r['nama_katim']   = isset($peta[$idk]) ? $peta[$idk] : '';
+            $hasil[] = $this->petakan($r);
+        }
+        return $this->perkayaInfoOrder($hasil);
+    }
+
+    /**
+     * PO PENGUJIAN yang TIDAK terjangkau ambilDaftar() (query itu memakai JOIN ke order_layanan + tb_customer, sedangkan PO Pengujian dibuat dari surat masuk
+     * dan tidak selalu punya order). Hanya baris yang memang terlewat yang diambil di sini (PO Pengujian yang punya order tetap lewat ambilDaftar(), jadi tidak dobel).
+     * Bentuk baris sama dengan petakan(); di tampilan, baris Pengujian membuka panel di Daftar PO layanan Pengujian. Tidak menyentuh query PO OPTI.
+     * $syaratStatus = potongan WHERE tambahan (alias tabel p).
+     */
+    protected function ambilDaftarPengujian($syaratStatus, &$galat) {
+        $galat = null;
+        if (!$this->kolomTersedia('layanan')) { return []; }
+        $adaArsip = $this->kolomTersedia('id_arsip_surat');
+        $nmPerusahaan = $this->kolomTersedia('nama_perusahaan') ? "NULLIF(TRIM(p.nama_perusahaan), '')" : 'NULL';
+        $nomorOrder = $this->kolomTersedia('daftar_order') ? "COALESCE(p.daftar_order, '')" : "''";
+        try {
+            $rows = $this->db->exec(
+                "SELECT p.id, p.nomor_po, p.status, p.created_at, p.updated_at, p.catatan_tim_mitra, p.tervalidasi_mitra_at, p.created_by,
+                        COALESCE(p.order_id, 0) AS order_id, {$nomorOrder} AS nomor_order, p.judul_kegiatan, 'pengujian' AS jenis_layanan_opti,
+                        0 AS estimasi_biaya, NULL AS ketua_pelaksana_id, NULL AS status_keuangan, NULL AS order_status, NULL AS laporan_akhir_selesai_at,
+                        " . ($adaArsip ? "COALESCE(NULLIF(TRIM(c.nmcustomer), ''), {$nmPerusahaan}, '-')" : "COALESCE({$nmPerusahaan}, '-')") . " AS nmcustomer,
+                        " . ($adaArsip ? 'c.pt_cv' : 'NULL') . " AS pt_cv,
+                        NULL AS nominal_penawaran, NULL AS surat_kesanggupan_bayar, 0 AS skb_terverifikasi,
+                        " . $this->kolom('p', 'verifikasi_humas_at') . " AS verifikasi_humas_at,
+                        " . $this->kolom('p', 'layanan') . " AS layanan_po,
+                        " . $this->kolom('p', 'humas_dibaca_at') . " AS humas_dibaca_at,
+                        " . $this->kolom('p', 'disposisi_humas_at') . " AS disposisi_humas_at,
+                        " . $this->kolom('p', 'catatan_humas') . " AS catatan_humas,
+                        " . $this->kolom('p', 'mitra_dibaca_at') . " AS mitra_dibaca_at,
+                        NULL AS tgl_proposal,
+                        " . $this->kolom('p', 'status_review') . " AS status_review,
+                        " . $this->kolom('p', 'ppk_status') . " AS ppk_status,
+                        " . $this->kolom('p', 'ppk_dibaca_at') . " AS ppk_dibaca_at,
+                        " . $this->kolom('p', 'validasi_keuangan_at') . " AS validasi_keuangan_at,
+                        " . $this->kolom('p', 'po_ttd_at') . " AS po_ttd_at,
+                        " . $this->kolom('p', 'kontrak_dibuat_at') . " AS kontrak_dibuat_at,
+                        " . $this->kolom('p', 'kontrak_nomor') . " AS kontrak_nomor,
+                        " . $this->kolom('p', 'po_ttd_nama') . " AS po_ttd_nama,
+                        " . $this->kolom('p', 'po_ttd_oleh_nama') . " AS po_ttd_oleh_nama,
+                        " . $this->kolom('p', 'kontrak_dibuat_oleh_nama') . " AS kontrak_dibuat_oleh_nama,
+                        " . $this->kolom('p', 'dikirim_at') . " AS kirim_at,
+                        " . $this->kolom('p', 'reviewed_at') . " AS katim_baca_at,
+                        " . $this->kolom('p', 'disetujui_at') . " AS disetujui_at,
+                        0 AS total_terbayar, NULL AS tanggal_bayar_terakhir
+                 FROM po_kegiatan p
+                 " . ($adaArsip ? "LEFT JOIN tb_arsipsurat s ON s.id_arsip = p.id_arsip_surat
+                 LEFT JOIN tb_customer c ON c.id_customer = s.id_customer" : '') . "
+                 WHERE p.layanan = 'pengujian' AND (" . $syaratStatus . ")
+                   AND NOT EXISTS (SELECT 1 FROM order_layanan o2 JOIN tb_customer c2 ON c2.id_customer = o2.id_customer WHERE o2.id = p.order_id)
+                 ORDER BY p.created_at DESC"
+            );
+        } catch (\Throwable $e) {
+            $galat = $e->getMessage();
+            error_log('[PO Validasi Mitra] PO Pengujian gagal dimuat: ' . $e->getMessage());
+            return [];
+        }
+        $peta = $this->petaNamaUser(array_map(function ($r) { return (int) ($r['created_by'] ?? 0); }, $rows));
+        $hasil = [];
+        foreach ($rows as $r) {
+            $r['nama_pembuat'] = isset($peta[(int) ($r['created_by'] ?? 0)]) ? $peta[(int) $r['created_by']] : '';
+            $r['nama_katim'] = '';
             $hasil[] = $this->petakan($r);
         }
         return $this->perkayaInfoOrder($hasil);
@@ -217,7 +289,9 @@ class PoValidasiMitraController extends Controller {
         $divalidasi = ((string) $r['status']) !== 'terkirim' && $tglValidasi !== '';
         // PO awal = sudah dikirim PIC tetapi belum giliran Tim Mitra (belum disetujui Ketua Tim, atau belum diverifikasi Humas). Hanya dilihat.
         $sr = strtolower(trim((string) ($r['status_review'] ?? '')));
-        $awal = ((string) $r['status']) === 'terkirim' && !($sr === 'disetujui' && $verif !== '');
+        // PO Pengujian: alurnya Ketua Tim -> Tim Mitra -> PPK BLU (tanpa Humas), jadi setelah disetujui Ketua Tim langsung giliran Tim Mitra
+        $pengujian = strtolower(trim((string) ($r['layanan_po'] ?? ''))) === 'pengujian';
+        $awal = ((string) $r['status']) === 'terkirim' && !($sr === 'disetujui' && ($verif !== '' || $pengujian));
         $awalKey = ''; $awalTeks = ''; $awalOleh = '';
         if ($awal) {
             if ($sr === 'perlu_revisi')      { $awalKey = 'revisi_po'; $awalTeks = 'Revisi PO dikerjakan';          $awalOleh = 'Ketua Pelaksana'; }
@@ -241,7 +315,9 @@ class PoValidasiMitraController extends Controller {
             'bisa_validasi'      => !$awal && ($lunas || $punyaKesanggupan),
             'tanggal_bayar'      => $r['tanggal_bayar_terakhir'],
             // waktu PO masuk ke Tim Mitra = saat Humas memverifikasi (cadangan: waktu terakhir PO diubah)
-            'dikirim'            => $verif !== '' ? $verif : (($awal && $tglKirim !== '') ? $tglKirim : self::tanggalJam((string) ($r['updated_at'] ?: $r['created_at']))),
+            'dikirim'            => $verif !== '' ? $verif : ($pengujian && self::tanggalJam((string) ($r['disetujui_at'] ?? '')) !== '' ? self::tanggalJam((string) $r['disetujui_at']) : (($awal && $tglKirim !== '') ? $tglKirim : self::tanggalJam((string) ($r['updated_at'] ?: $r['created_at'])))),
+            // PO Pengujian dikerjakan di Daftar PO layanan Pengujian (panel alurnya sendiri); baris di daftar gabungan ini hanya mengantar ke sana
+            'pengujian'          => $pengujian,
             'awal'               => $awal,
             'awal_key'           => $awalKey,
             'awal_teks'          => $awalTeks,
@@ -758,6 +834,19 @@ class PoValidasiMitraController extends Controller {
     /** Syarat SQL: hanya PO yang sudah diverifikasi Humas. Kolom belum ada = belum ada PO yang diverifikasi. */
     protected function syaratHumas($alias = 'p') {
         return $this->kolomHumasAda() ? ' AND ' . $alias . '.verifikasi_humas_at IS NOT NULL' : ' AND 1 = 0';
+    }
+
+    /** Ekspresi SQL "sudah lewat tahap Humas": verifikasi Humas terisi, atau PO Pengujian (alur Pengujian tidak lewat Humas). */
+    protected function ekspresiLewatHumas($alias = 'p') {
+        $bagian = [];
+        if ($this->kolomHumasAda()) { $bagian[] = $alias . '.verifikasi_humas_at IS NOT NULL'; }
+        if ($this->kolomTersedia('layanan')) { $bagian[] = $alias . ".layanan = 'pengujian'"; }
+        return $bagian ? '(' . implode(' OR ', $bagian) . ')' : '1 = 0';
+    }
+
+    /** Seperti syaratHumas(), tetapi PO Pengujian ikut (tidak ada tahap Humas di alurnya). */
+    protected function syaratLewatHumas($alias = 'p') {
+        return ' AND ' . $this->ekspresiLewatHumas($alias);
     }
 
     /**

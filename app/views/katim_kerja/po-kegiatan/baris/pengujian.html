@@ -57,6 +57,7 @@
                                             <span class="fw-bold text-dark small font-monospace d-block" style="word-break: break-all;" title="{{ @p.nomor_po }}">{{ @p.nomor_po ?: '(belum bernomor)' }}</span>
                                         </check>
                                         <div class="text-muted small d-flex align-items-center gap-1" style="font-size: 0.73rem;"><i class="bi bi-calendar3"></i><span>{{ @p.tanggal_po }}</span></div>
+                                        <check if="{{ @p.ajuan_putusan }}"><div class="mt-1"><span class="po-ajuan-putusan {{ @p.ajuan_putusan }}" title="{{ @p.ajuan_putusan_tip }}"><span class="dot"></span>{{ @p.ajuan_putusan_label }}</span></div></check>
                                         <check if="{{ @p.dibuat_beda }}">
                                             <div class="text-muted small d-flex align-items-center gap-1" style="font-size: 0.73rem;"><i class="bi bi-pencil-square"></i><span>{{ @p.dibuat_beda }}</span></div>
                                         </check>
@@ -138,6 +139,7 @@
                                             </false>
                                         </check>
                                         <check if="{{ @p.ajuan_label }}"><div class="mt-1"><span class="po-ajuan-chip"><i class="bi bi-hourglass-split"></i>{{ @p.ajuan_label }}</span></div></check>
+                                        <check if="{{ @p.pottd_ada }}"><div class="mt-1"><a href="{{ @p.pottd_url }}" target="_blank" rel="noopener" class="po-ttd-chip" title="Buka PO bertanda tangan"><i class="bi bi-file-earmark-pdf"></i><span>{{ @p.pottd_nama }}</span></a></div></check>
                                     </td>
                                     </check>
                                     <td class="text-center">
@@ -146,13 +148,17 @@
                                                 <!-- PO draft: tombol Edit di depan (langsung ke halaman Edit), tombol Lihat jadi ikon di belakangnya, sama dengan PO OPTI -->
                                                 <a href="{{ @p.url_edit }}" class="btn btn-sm btn-primary btn-lihat-geser py-1 px-2" title="Edit PO" aria-label="Edit PO"><i class="bi bi-pencil-square"></i><span class="aksi-lbl">Edit</span></a>
                                             </check>
-                                            <check if="{{ @p.url_lihat }}">
-                                                <button type="button" class="btn btn-sm {{ (!@p.hanya_lihat && @p.url_edit && @p.po_status == 'draft') ? 'btn-outline-secondary' : 'btn-primary' }} btn-lihat-geser py-1 px-2" title="{{ @p.panel_label ?: 'Lihat' }} PO (buka panel)" data-po-kal="{{ @p.po_id }}" data-layanan="pengujian" data-lihat="{{ @p.url_lihat }}" data-nomor="{{ @p.nomor_po }}" data-order="{{ @p.nomor_order }}" data-mitra="{{ @p.nama_mitra }}" data-judul="{{ @p.judul_kegiatan }}" data-tgl="{{ @p.tanggal_po }}" data-status="{{ @p.po_status }}" data-edit="{{ @p.hanya_lihat ? '' : @p.url_edit }}"><i class="bi bi-eye"></i><span class="lihat-lbl">{{ @p.panel_label ?: 'Lihat' }}</span></button>
+                                            <check if="{{ @p.edit_langsung && @p.url_edit }}">
+                                                <!-- Yang harus merevisi PO: langsung ke halaman Edit PO (sama dengan Daftar PO OPTI). onclick: catat "dibuka" lewat state supaya titik biru hilang -->
+                                                <a href="{{ @p.url_edit }}" class="btn btn-sm btn-primary btn-lihat-geser py-1 px-2" style="--w:4.4em" title="Edit PO" aria-label="Edit PO" onclick="try{fetch('{{ @BASE }}/petunjuk-operasional/pengujian/{{ @p.po_id }}/alur/state',{credentials:'same-origin',keepalive:true});}catch(e){}"><i class="bi bi-pencil-square"></i><span class="aksi-lbl">Edit PO</span></a>
                                             </check>
-                                            <check if="{{ !@p.hanya_lihat && @p.po_id }}">
+                                            <check if="{{ @p.url_lihat }}">
+                                                <button type="button" class="btn btn-sm {{ ((!@p.hanya_lihat && @p.url_edit && @p.po_status == 'draft') || (@p.edit_langsung && @p.url_edit)) ? 'btn-outline-secondary' : 'btn-primary' }} btn-lihat-geser py-1 px-2" title="{{ @p.panel_label ?: 'Lihat' }} PO (buka panel)" data-po-kal="{{ @p.po_id }}" data-layanan="pengujian" data-aksi-langsung="{{ @p.aksi_langsung }}" data-lihat="{{ @p.url_lihat }}" data-nomor="{{ @p.nomor_po }}" data-order="{{ @p.nomor_order }}" data-mitra="{{ @p.nama_mitra }}" data-judul="{{ @p.judul_kegiatan }}" data-tgl="{{ @p.tanggal_po }}" data-status="{{ @p.po_status }}" data-edit="{{ @p.hanya_lihat ? '' : @p.url_edit }}"><i class="bi bi-eye"></i><span class="lihat-lbl">{{ (@p.edit_langsung && @p.url_edit) ? 'Panel' : (@p.panel_label ?: 'Lihat') }}</span></button>
+                                            </check>
+                                            <check if="{{ !@p.hanya_lihat && @p.po_id && !@p.aksi_ringkas }}">
                                                 <a href="{{ @BASE }}/petunjuk-operasional/pengujian/{{ @p.po_id }}/cetak" target="_blank" rel="noopener" class="btn btn-sm btn-outline-dark py-1 px-2" title="Cetak / Download PDF"><i class="bi bi-file-earmark-pdf"></i></a>
                                             </check>
-                                            <check if="{{ @p.url_lihat }}">
+                                            <check if="{{ @p.url_lihat && !@p.aksi_ringkas }}">
                                                 <button type="button" class="btn btn-sm py-1 px-2 d-inline-flex align-items-center justify-content-center shadow-none btn-lampiran-clip btn-modal-lampiran-po" data-jenis="layanan" data-layanan="pengujian" data-nomor-order="{{ @p.nomor_order ?: '-' }}" data-nomor-po="{{ @p.nomor_po }}" data-judul="{{ @p.judul_kegiatan }}" data-url-po="{{ @p.url_lihat }}" title="Lihat Semua Lampiran &amp; Media (PO, Surat Kesanggupan Bayar, Bukti Bayar)"><i class="bi bi-paperclip fs-6"></i></button>
                                             </check>
                                             <check if="{{ !@p.url_lihat }}">

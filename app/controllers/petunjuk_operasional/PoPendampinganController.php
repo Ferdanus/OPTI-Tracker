@@ -972,7 +972,8 @@ class PoPendampinganController extends \Controller {
 
     protected function tampilkan($f3, $params, $lihat) {
         $this->requireAuth();
-        if (!$this->izinPendampingan()) {
+        // Humas / Admin PKS: boleh MELIHAT PO (halaman lihat saja), tidak boleh mengedit
+        if (!$this->izinPendampingan() && !($lihat && in_array($this->getUserRole(), ['humas', 'admin_kontrak'], true))) {
             $this->setFlashError('PO Pendampingan Teknis hanya bisa diakses Superadmin dan Tim PO Pendampingan Teknis.');
             $f3->reroute('/dashboard');
             return;

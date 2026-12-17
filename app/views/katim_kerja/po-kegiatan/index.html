@@ -51,7 +51,35 @@
     .po-periode-panel { position: absolute; top: 44px; right: 0; z-index: 30; width: 360px; max-width: calc(100vw - 32px); background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 14px; box-shadow: 0 14px 36px rgba(15,23,42,.18); display: flex; flex-direction: column; gap: 12px; animation: poPanelBuka .18s ease; }
     .po-periode-panel.d-none { display: none !important; }
     @keyframes poPanelBuka { from { opacity: 0; transform: translateY(-6px) scale(.98); } to { opacity: 1; transform: none; } }
+    .po-ttd-chip { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; border: 1.5px solid #cbd5e1; border-radius: 9999px; padding: 2px 10px 2px 8px; background: #ecfdf5; color: #15803d; font-size: .72rem; font-weight: 700; text-decoration: none; line-height: 1.3; }
+    .po-ttd-chip:hover { background: #d1fae5; color: #166534; }
+    .po-ttd-chip i { flex: none; font-size: .85rem; }
+    .po-ttd-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
+    .po-ttdf { position: relative; }
+    .po-ttdf-trg { display: inline-flex; align-items: center; gap: 8px; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; height: 40px; padding: 0 12px 0 11px; color: #0f172a; cursor: pointer; font-size: .85rem; text-align: left; width: 100%; }
+    .po-ttdf-trg:hover { background: #f8fafc; }
+    .po-ttdf-trg.buka { border-color: var(--color-primary, #334155); box-shadow: 0 0 0 3px rgba(51, 65, 85, .10); }
+    .po-ttdf-trg .ic { color: #64748b; display: inline-flex; }
+    .po-ttdf-trg .v { font-weight: 600; white-space: nowrap; flex: 1; }
+    .po-ttdf-trg.aktif .v { color: var(--color-primary, #334155); }
+    .po-ttdf-trg .car { font-size: .7rem; color: #64748b; transition: transform .2s; margin-left: 2px; }
+    .po-ttdf-trg.buka .car { transform: rotate(180deg); }
+    .po-ttdf-menu { position: absolute; top: 46px; left: 0; max-width: calc(100vw - 32px); z-index: 40; min-width: 230px; background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 6px; box-shadow: 0 14px 36px rgba(15, 23, 42, .18); display: none; }
+    .po-ttdf-menu.show { display: block; }
+    .po-ttdf-menu.po-ttdf-ka { left: auto; right: 0; }
+    .po-ttdf-it { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: transparent; padding: 8px 10px; border-radius: 9px; font-size: .85rem; color: #1e293b; cursor: pointer; text-align: left; }
+    .po-ttdf-it:hover { background: #f1f5f9; }
+    .po-ttdf-it .cek { width: 16px; flex: none; color: var(--color-primary, #334155); visibility: hidden; font-size: .9rem; }
+    .po-ttdf-it.on { background: #f1f5f9; font-weight: 700; }
+    .po-ttdf-it.on .cek { visibility: visible; }
+    .po-ttdf-it .t { flex: 1; }
+    .po-ttdf-it .n { font-size: .72rem; color: #64748b; background: #fff; border: 1px solid #e2e8f0; border-radius: 9999px; padding: 0 7px; min-width: 24px; text-align: center; font-weight: 600; }
+    .po-ttdf-it.kosong { color: #94a3b8; }
     .po-ajuan-chip { display: inline-flex; align-items: center; gap: 5px; border: 1px dashed #94a3b8; border-radius: 8px; padding: 2px 8px; font-size: .7rem; font-weight: 600; color: #1e293b; background: #fff; }
+    .po-ajuan-putusan { display: inline-flex; align-items: center; gap: 5px; border: 1px solid #94a3b8; border-radius: 6px; padding: 1px 8px; font-size: .68rem; font-weight: 700; color: #0f172a; background: #f1f5f9; white-space: nowrap; cursor: help; }
+    .po-ajuan-putusan .dot { width: 8px; height: 8px; border-radius: 50%; background: #0f172a; display: inline-block; }
+    .po-ajuan-putusan.ditolak { background: #fff; border: 1px dashed #0f172a; }
+    .po-ajuan-putusan.ditolak .dot { background: #fff; border: 2px solid #0f172a; }
     .po-seg { display: flex; padding: 3px; gap: 2px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; }
     .po-seg button { flex: 1; border: 0; background: transparent; padding: 7px 8px; border-radius: 8px; font-weight: 600; font-size: .8rem; color: #64748b; cursor: pointer; white-space: nowrap; transition: background .2s, color .2s; }
     .po-seg button[aria-pressed="true"] { background: #334155; color: #fff; }
@@ -375,6 +403,7 @@
                             <option value="" {{ !@filter_jenis ? 'selected' : '' }}>Semua Revisi</option>
                             <option value="katim" {{ @filter_jenis == 'katim' ? 'selected' : '' }}>Revisi Ketua Tim</option>
                             <option value="ppk" {{ @filter_jenis == 'ppk' ? 'selected' : '' }}>Revisi PPK BLU</option>
+                            <check if="{{ @tampil_kbb }}"><option value="kbb" {{ @filter_jenis == 'kbb' ? 'selected' : '' }}>Revisi KBB</option></check>
                         </select></div>
                     </div>
                     <div class="col-6 col-sm-auto {{ (@tab_aktif == 'tindakan' || @tab_aktif == 'tinjau') ? '' : 'd-none' }}" data-filter-tab="tindakan">
@@ -384,7 +413,19 @@
                             <option value="baru" {{ @filter_tindak == 'baru' ? 'selected' : '' }}>Review PO Baru</option>
                             <option value="revisi" {{ @filter_tindak == 'revisi' ? 'selected' : '' }}>Review Hasil Revisi</option>
                             <option value="ppk" {{ @filter_tindak == 'ppk' ? 'selected' : '' }}>Revisi PPK BLU</option>
+                            <check if="{{ @tampil_kbb }}"><option value="kbb" {{ @filter_tindak == 'kbb' ? 'selected' : '' }}>Revisi KBB</option></check>
                         </select></div>
+                    </div>
+                    <div class="col-6 col-sm-auto" data-filter-tab="ttd">
+                        <div class="po-ttdf">
+                            <input type="hidden" name="ttd" value="{{ @filter_ttd }}">
+                            <button type="button" class="po-ttdf-trg {{ @filter_ttd ? 'aktif' : '' }}" id="poTtdTrg" aria-haspopup="true" aria-expanded="false" aria-label="Filter tanda tangan PO"><span class="ic"><i class="bi bi-file-earmark-check"></i></span><span class="v">{{ @filter_ttd == 'ada' ? 'Sudah ditandatangani' : (@filter_ttd == 'belum' ? 'Belum ditandatangani' : 'Semua PO') }}</span><i class="bi bi-chevron-down car"></i></button>
+                            <div class="po-ttdf-menu" id="poTtdMenu">
+                                <button type="button" class="po-ttdf-it {{ !@filter_ttd ? 'on' : '' }}" data-v=""><i class="bi bi-check2 cek"></i><span class="t">Semua PO</span><span class="n">{{ @ttd_n_semua }}</span></button>
+                                <button type="button" class="po-ttdf-it {{ @filter_ttd == 'ada' ? 'on' : '' }} {{ @ttd_n_ada == 0 ? 'kosong' : '' }}" data-v="ada"><i class="bi bi-check2 cek"></i><span class="t">Sudah ditandatangani</span><span class="n">{{ @ttd_n_ada }}</span></button>
+                                <button type="button" class="po-ttdf-it {{ @filter_ttd == 'belum' ? 'on' : '' }} {{ @ttd_n_belum == 0 ? 'kosong' : '' }}" data-v="belum"><i class="bi bi-check2 cek"></i><span class="t">Belum ditandatangani</span><span class="n">{{ @ttd_n_belum }}</span></button>
+                            </div>
+                        </div>
                     </div>
                     <div class="col-auto">
                         <button type="button" id="btnResetFilter" class="btn-reset-filter d-none" title="Reset filter" aria-label="Reset filter"><i class="bi bi-arrow-counterclockwise"></i></button>
@@ -404,7 +445,7 @@
                 <check if="{{ @tampil_tab_tindakan && @tindakan_di_awal }}">
 <check if="{{ @sub_katim }}">
                 <div class="po-dd">
-                <a data-no-loader="true" aria-haspopup="menu" aria-expanded="false" data-tabs="tindakan,masuk,draft,tinjau,ajuan,ttd" class="po-tab filter-tab-pill po-dd-btn {{ @tindakan_aktif ? 'active' : '' }}" href="{{ @BASE }}/po-kegiatan?tab=tindakan&amp;divisi={{ @divisi }}&amp;bulan={{ @bulan_filter }}&amp;tahun={{ @tahun_filter }}&amp;q={{ @q_url }}{{ @semua_param }}"><i class="bi bi-exclamation-circle"></i>Perlu Tindakan <i class="bi bi-lock-fill po-kunci" title="Tugas Anda: selalu tampil semua, tidak ikut filter periode"></i> <span class="count-chip chip-danger">{{ @tab_counts.tindakan ?: 0 }}</span> <span class="po-dd-sub">{{ @tab_aktif == 'tindakan' ? '· Semua' : (@tab_aktif == 'masuk' ? '· PO Masuk' : (@tab_aktif == 'tinjau' ? '· Review' : (@tab_aktif == 'ajuan' ? '· Ajuan Perbaikan' : (@tab_aktif == 'ttd' ? '· Menunggu TTD' : '')))) }}</span><i class="bi bi-chevron-down po-dd-caret"></i></a>
+                <a data-no-loader="true" aria-haspopup="menu" aria-expanded="false" data-tabs="tindakan,masuk,draft,tinjau,ajuan,ttd" class="po-tab filter-tab-pill po-dd-btn {{ @tindakan_aktif ? 'active' : '' }}" href="{{ @BASE }}/po-kegiatan?tab=tindakan&amp;divisi={{ @divisi }}&amp;bulan={{ @bulan_filter }}&amp;tahun={{ @tahun_filter }}&amp;q={{ @q_url }}{{ @semua_param }}"><i class="bi bi-exclamation-circle"></i>Perlu Tindakan <i class="bi bi-lock-fill po-kunci" title="Tugas Anda: selalu tampil semua, tidak ikut filter periode"></i> <span class="count-chip chip-danger">{{ @tab_counts.tindakan ?: 0 }}</span> <span class="po-dd-sub">{{ @tab_aktif == 'tindakan' ? '· Semua' : (@tab_aktif == 'masuk' ? '· PO Masuk' : (@tab_aktif == 'tinjau' ? (@filter_tindak == 'kbb' ? '· Revisi KBB' : '· Review') : (@tab_aktif == 'ajuan' ? '· Ajuan Perbaikan' : (@tab_aktif == 'ttd' ? '· Menunggu TTD' : '')))) }}</span><i class="bi bi-chevron-down po-dd-caret"></i></a>
                 <div class="po-dd-menu" role="menu" aria-label="Jenis tindakan">
                     <a data-no-loader="true" role="menuitem" class="po-tab po-dd-item {{ @tab_aktif == 'tindakan' ? 'active' : '' }}" href="{{ @BASE }}/po-kegiatan?tab=tindakan&amp;divisi={{ @divisi }}&amp;bulan={{ @bulan_filter }}&amp;tahun={{ @tahun_filter }}&amp;q={{ @q_url }}{{ @semua_param }}"><i class="bi bi-list-ul"></i>Semua <span class="count-chip">{{ @tab_counts.tindakan ?: 0 }}</span></a>
                     <div class="po-dd-sep" role="separator"></div>
@@ -412,8 +453,11 @@
                     <a data-no-loader="true" role="menuitem" class="po-tab po-dd-item {{ @tab_aktif == 'masuk' ? 'active' : '' }}" href="{{ @BASE }}/po-kegiatan?tab=masuk&amp;divisi={{ @divisi }}&amp;bulan={{ @bulan_filter }}&amp;tahun={{ @tahun_filter }}&amp;q={{ @q_url }}{{ @semua_param }}"><i class="bi bi-inbox"></i>PO Masuk <span class="count-chip">{{ @tab_counts.masuk ?: 0 }}</span></a>
                     <a data-no-loader="true" role="menuitem" class="po-tab po-dd-item {{ @tab_aktif == 'draft' ? 'active' : '' }}" href="{{ @BASE }}/po-kegiatan?tab=draft&amp;divisi={{ @divisi }}&amp;bulan={{ @bulan_filter }}&amp;tahun={{ @tahun_filter }}&amp;q={{ @q_url }}{{ @semua_param }}"><i class="bi bi-pencil-square"></i>Draft <span class="count-chip">{{ @tab_counts.draft ?: 0 }}</span></a>
                     </check>
-                    <a data-no-loader="true" role="menuitem" class="po-tab po-dd-item {{ (@tab_aktif == 'tinjau' && @filter_tindak != 'ppk') ? 'active' : '' }}" href="{{ @BASE }}/po-kegiatan?tab=tinjau&amp;tindak=review&amp;divisi={{ @divisi }}&amp;bulan={{ @bulan_filter }}&amp;tahun={{ @tahun_filter }}&amp;q={{ @q_url }}{{ @semua_param }}"><i class="bi bi-eye"></i>Review <span class="count-chip">{{ @tinjau_review_n ?: 0 }}</span></a>
+                    <a data-no-loader="true" role="menuitem" class="po-tab po-dd-item {{ (@tab_aktif == 'tinjau' && @filter_tindak != 'ppk' && @filter_tindak != 'kbb') ? 'active' : '' }}" href="{{ @BASE }}/po-kegiatan?tab=tinjau&amp;tindak=review&amp;divisi={{ @divisi }}&amp;bulan={{ @bulan_filter }}&amp;tahun={{ @tahun_filter }}&amp;q={{ @q_url }}{{ @semua_param }}"><i class="bi bi-eye"></i>Review <span class="count-chip">{{ @tinjau_review_n ?: 0 }}</span></a>
                     <a data-no-loader="true" role="menuitem" class="po-tab po-dd-item {{ (@tab_aktif == 'tinjau' && @filter_tindak == 'ppk') ? 'active' : '' }}" href="{{ @BASE }}/po-kegiatan?tab=tinjau&amp;tindak=ppk&amp;divisi={{ @divisi }}&amp;bulan={{ @bulan_filter }}&amp;tahun={{ @tahun_filter }}&amp;q={{ @q_url }}{{ @semua_param }}"><i class="bi bi-arrow-counterclockwise"></i>Revisi PPK BLU <span class="count-chip">{{ @tinjau_ppk_n ?: 0 }}</span></a>
+                    <check if="{{ @tampil_kbb }}">
+                    <a data-no-loader="true" role="menuitem" class="po-tab po-dd-item {{ (@tab_aktif == 'tinjau' && @filter_tindak == 'kbb') ? 'active' : '' }}" href="{{ @BASE }}/po-kegiatan?tab=tinjau&amp;tindak=kbb&amp;divisi={{ @divisi }}&amp;bulan={{ @bulan_filter }}&amp;tahun={{ @tahun_filter }}&amp;q={{ @q_url }}{{ @semua_param }}"><i class="bi bi-arrow-counterclockwise"></i>Revisi KBB <span class="count-chip">{{ @tinjau_kbb_n ?: 0 }}</span></a>
+                    </check>
                     <check if="{{ @tampil_tab_ajuan }}">
                     <a data-no-loader="true" role="menuitem" class="po-tab po-dd-item {{ @tab_aktif == 'ajuan' ? 'active' : '' }}" href="{{ @BASE }}/po-kegiatan?tab=ajuan&amp;divisi={{ @divisi }}&amp;bulan={{ @bulan_filter }}&amp;tahun={{ @tahun_filter }}&amp;q={{ @q_url }}{{ @semua_param }}"><i class="bi bi-pencil-square"></i>Ajuan Perbaikan <span class="count-chip">{{ @tab_counts.ajuan ?: 0 }}</span></a>
                     </check>
@@ -429,13 +473,14 @@
                 </check>
 <check if="{{ @tampil_tab_perlu }}">
                 <div class="po-dd">
-                <a data-no-loader="true" aria-haspopup="menu" aria-expanded="false" data-tabs="perlu,masuk,revisi,ajuan,ttd" class="po-tab filter-tab-pill po-dd-btn {{ @perlu_aktif ? 'active' : '' }}" href="{{ @BASE }}/po-kegiatan?tab=perlu&amp;divisi={{ @divisi }}&amp;bulan={{ @bulan_filter }}&amp;tahun={{ @tahun_filter }}&amp;q={{ @q_url }}{{ @semua_param }}"><i class="bi bi-exclamation-circle"></i>Perlu Tindakan <i class="bi bi-lock-fill po-kunci" title="Tugas Anda: selalu tampil semua, tidak ikut filter periode"></i> <span class="count-chip chip-danger">{{ @tab_counts.perlu ?: 0 }}</span> <span class="po-dd-sub">{{ @tab_aktif == 'perlu' ? '· Semua' : (@tab_aktif == 'masuk' ? '· PO Masuk' : (@tab_aktif == 'revisi' ? '· Revisi' : (@tab_aktif == 'ajuan' ? '· Ajuan Perbaikan' : (@tab_aktif == 'ttd' ? '· Menunggu TTD' : '')))) }}</span><i class="bi bi-chevron-down po-dd-caret"></i></a>
+                <a data-no-loader="true" aria-haspopup="menu" aria-expanded="false" data-tabs="perlu,masuk,draft,revisi,ajuan,ttd" class="po-tab filter-tab-pill po-dd-btn {{ (@perlu_aktif || @tab_aktif == 'draft') ? 'active' : '' }}" href="{{ @BASE }}/po-kegiatan?tab=perlu&amp;divisi={{ @divisi }}&amp;bulan={{ @bulan_filter }}&amp;tahun={{ @tahun_filter }}&amp;q={{ @q_url }}{{ @semua_param }}"><i class="bi bi-exclamation-circle"></i>Perlu Tindakan <i class="bi bi-lock-fill po-kunci" title="Tugas Anda: selalu tampil semua, tidak ikut filter periode"></i> <span class="count-chip chip-danger">{{ @tab_counts.perlu ?: 0 }}</span> <span class="po-dd-sub">{{ @tab_aktif == 'perlu' ? '· Semua' : (@tab_aktif == 'masuk' ? '· PO Masuk' : (@tab_aktif == 'draft' ? '· Draft' : (@tab_aktif == 'revisi' ? '· Revisi' : (@tab_aktif == 'ajuan' ? '· Ajuan Perbaikan' : (@tab_aktif == 'ttd' ? '· Menunggu TTD' : ''))))) }}</span><i class="bi bi-chevron-down po-dd-caret"></i></a>
                 <div class="po-dd-menu" role="menu" aria-label="Jenis tindakan">
                     <a data-no-loader="true" role="menuitem" class="po-tab po-dd-item {{ @tab_aktif == 'perlu' ? 'active' : '' }}" href="{{ @BASE }}/po-kegiatan?tab=perlu&amp;divisi={{ @divisi }}&amp;bulan={{ @bulan_filter }}&amp;tahun={{ @tahun_filter }}&amp;q={{ @q_url }}{{ @semua_param }}"><i class="bi bi-list-ul"></i>Semua <span class="count-chip">{{ @tab_counts.perlu ?: 0 }}</span></a>
                     <div class="po-dd-sep" role="separator"></div>
                     <check if="{{ @tampil_tab_masuk }}">
                     <a data-no-loader="true" role="menuitem" class="po-tab po-dd-item {{ @tab_aktif == 'masuk' ? 'active' : '' }}" href="{{ @BASE }}/po-kegiatan?tab=masuk&amp;divisi={{ @divisi }}&amp;bulan={{ @bulan_filter }}&amp;tahun={{ @tahun_filter }}&amp;q={{ @q_url }}{{ @semua_param }}"><i class="bi bi-inbox"></i>PO Masuk <span class="count-chip">{{ @tab_counts.masuk ?: 0 }}</span></a>
                     </check>
+                    <a data-no-loader="true" role="menuitem" class="po-tab po-dd-item {{ @tab_aktif == 'draft' ? 'active' : '' }}" href="{{ @BASE }}/po-kegiatan?tab=draft&amp;divisi={{ @divisi }}&amp;bulan={{ @bulan_filter }}&amp;tahun={{ @tahun_filter }}&amp;q={{ @q_url }}{{ @semua_param }}"><i class="bi bi-pencil-square"></i>Draft <span class="count-chip">{{ @tab_counts.draft ?: 0 }}</span></a>
                     <a data-no-loader="true" role="menuitem" class="po-tab po-dd-item {{ @tab_aktif == 'revisi' ? 'active' : '' }}" href="{{ @BASE }}/po-kegiatan?tab=revisi&amp;divisi={{ @divisi }}&amp;bulan={{ @bulan_filter }}&amp;tahun={{ @tahun_filter }}&amp;q={{ @q_url }}{{ @semua_param }}"><i class="bi bi-arrow-counterclockwise"></i>Revisi <span class="count-chip">{{ @tab_counts.revisi ?: 0 }}</span></a>
                     <check if="{{ @tampil_tab_ajuan }}">
                     <a data-no-loader="true" role="menuitem" class="po-tab po-dd-item {{ @tab_aktif == 'ajuan' ? 'active' : '' }}" href="{{ @BASE }}/po-kegiatan?tab=ajuan&amp;divisi={{ @divisi }}&amp;bulan={{ @bulan_filter }}&amp;tahun={{ @tahun_filter }}&amp;q={{ @q_url }}{{ @semua_param }}"><i class="bi bi-pencil-square"></i>Ajuan Perbaikan <span class="count-chip">{{ @tab_counts.ajuan ?: 0 }}</span></a>
@@ -445,9 +490,6 @@
                     </check>
                 </div>
                 </div>
-                </check>
-                <check if="{{ @tampil_tab_pembuat }}">
-                <a data-no-loader="true" class="po-tab filter-tab-pill {{ @tab_aktif == 'draft' ? 'active' : '' }}" href="{{ @BASE }}/po-kegiatan?tab=draft&amp;divisi={{ @divisi }}&amp;bulan={{ @bulan_filter }}&amp;tahun={{ @tahun_filter }}&amp;q={{ @q_url }}{{ @semua_param }}"><i class="bi bi-pencil-square"></i>Draft <i class="bi bi-lock-fill po-kunci" title="Tugas Anda: selalu tampil semua, tidak ikut filter periode"></i> <span class="count-chip">{{ @tab_counts.draft ?: 0 }}</span></a>
                 </check>
                 <check if="{{ @tampil_tab_tindakan && !@tindakan_di_awal }}">
                 <a data-no-loader="true" class="po-tab filter-tab-pill {{ @tab_aktif == 'tindakan' ? 'active' : '' }}" href="{{ @BASE }}/po-kegiatan?tab=tindakan&amp;divisi={{ @divisi }}&amp;bulan={{ @bulan_filter }}&amp;tahun={{ @tahun_filter }}&amp;q={{ @q_url }}{{ @semua_param }}"><i class="bi bi-person-check"></i>Review Ketua Tim <i class="bi bi-lock-fill po-kunci" title="Tugas Anda: selalu tampil semua, tidak ikut filter periode"></i> <span class="count-chip chip-danger">{{ @tab_counts.tindakan ?: 0 }}</span></a>
@@ -528,6 +570,7 @@
                                             <check if="{{ @p.po_dikirim_at && @p.po_status != 'draft' }}">
                                                 <div class="text-muted small d-flex align-items-center gap-1" style="font-size: 0.73rem;"><i class="bi bi-send-check"></i><span>Dikirim {{ date('d/m/Y H:i', strtotime(@p.po_dikirim_at)) }}</span></div>
                                             </check>
+                                            <check if="{{ @p.ajuan_putusan }}"><div class="mt-1"><span class="po-ajuan-putusan {{ @p.ajuan_putusan }}" title="{{ @p.ajuan_putusan_tip }}"><span class="dot"></span>{{ @p.ajuan_putusan_label }}</span></div></check>
                                         </check>
                                         <check if="{{ !@p.po_id }}">
                                             <span class="text-muted fst-italic small">Belum dibuat PO</span>
@@ -612,6 +655,7 @@
                                             </false>
                                         </check>
                                         <check if="{{ @p.ajuan_label }}"><div class="mt-1"><span class="po-ajuan-chip"><i class="bi bi-hourglass-split"></i>{{ @p.ajuan_label }}</span></div></check>
+                                        <check if="{{ @p.pottd_ada }}"><div class="mt-1"><a href="{{ @p.pottd_url }}" target="_blank" rel="noopener" class="po-ttd-chip" title="Buka PO bertanda tangan"><i class="bi bi-file-earmark-pdf"></i><span>{{ @p.pottd_nama }}</span></a></div></check>
                                     </td>
                                     </check>
                                     <td class="text-center">
@@ -1253,6 +1297,37 @@
     #kalSheet.kal-pg .kal-tabdl:active { transform: scale(.97); }
     @media (max-width: 575.98px) { #kalSheet.kal-pg .kal-tabdl .tx { display: none; } }
     #kalSheet.kal-pg #kalUnduh { display: none; }
+    /* Saklar "Fokus RAB" (khusus PPK BLU), sama seperti slide PPK BLU di PO OPTI: dokumen hanya menampilkan RAB dan halaman yang punya catatan */
+    #kalSheet .kal-fokus-sw { margin-left: auto; margin-right: 10px; align-self: center; flex: none; display: inline-flex; align-items: center; gap: 8px; font-size: .8rem; font-weight: 600; color: #475569; white-space: nowrap; }
+    #kalSheet .kal-fokus-sw[hidden] { display: none; }
+    #kalSheet .kal-fokus-sw + .kal-tabdl { margin-left: 0 !important; }
+    /* PO Pengujian: Unduh PO di sebelah kiri saklar Fokus RAB (sama dengan slide revisi PPK BLU OPTI) */
+    #kalSheet.kal-pg .kal-tabdl:not([hidden]) { order: 1; }
+    #kalSheet.kal-pg .kal-fokus-sw + .kal-tabdl:not([hidden]) { margin-left: auto !important; }
+    #kalSheet.kal-pg .kal-fokus-sw { order: 2; margin-left: 10px; margin-right: 0; }
+    #kalSheet.kal-pg .kal-fokus-sw[hidden] ~ .kal-tabdl:not([hidden]) { margin-left: auto !important; }
+    /* Revisi PPK BLU (tampilan disamakan dengan slide revisi PPK BLU OPTI): tab Alur pindah ke tombol Detail, judul dengan titik, pita putaran revisi */
+    #kalSheet.kal-rv .kal-tab[data-kt="alur"] { display: none; }
+    #kalSheet .kal-cnt { display: inline-block; background: #f1f5f9; border-radius: 999px; font-size: .68rem; font-weight: 700; padding: 1px 7px; margin-left: 6px; color: #0f172a; }
+    #kalSheet .kal-pill.rv { background: #f8fafc; color: #0f172a; border-color: #cbd5e1; }
+    #kalSheet .kal-pdot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
+    #kalSheet .kal-rvban { display: flex; align-items: center; gap: 10px; border: 1px solid #e2e8f0; background: #fff; border-radius: 10px; padding: 9px 14px; font-size: .8rem; color: #0f172a; margin: 0 auto 12px; max-width: 794px; }
+    #kalSheet .kal-rvban .kal-rvik { color: #334155; font-size: .95rem; flex: none; }
+    /* Revisi PPK BLU: kotak Fokus RAB berhuruf dokumen dan pil "N catatan" merah, sama dengan slide OPTI */
+    #kalSheet.kal-rv .kal-fokus-ban { background: #fff; border-color: #e2e8f0; font-family: 'Times New Roman', Times, serif; font-size: .86rem; }
+    #kalSheet.kal-rv .pgc-nchip:not(.ok) { background: #fee2e2; color: #b91c1c; }
+    #kalSheet .kal-rvban b { font-size: .72rem; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
+    #kalSheet .kal-rvban button { margin-left: auto; border: 1px solid #e2e8f0; background: #fff; border-radius: 6px; padding: 3px 12px; font-weight: 700; font-size: .78rem; color: #0f172a; cursor: pointer; white-space: nowrap; }
+    #kalSheet .kal-rvban button:hover { border-color: #94a3b8; }
+    #kalSheet .kal-rvback { border: 1px solid #e2e8f0; background: #fff; border-radius: 8px; padding: 5px 12px; font-weight: 700; font-size: .8rem; color: #0f172a; cursor: pointer; margin-bottom: 12px; }
+    #kalSheet .kal-tg { width: 36px; height: 20px; border-radius: 99px; background: #cbd5e1; border: 0; position: relative; cursor: pointer; transition: background .15s; padding: 0; flex: none; }
+    #kalSheet .kal-tg::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left .15s; }
+    #kalSheet .kal-tg.on { background: #1e293b; }
+    #kalSheet .kal-tg.on::after { left: 18px; }
+    #kalSheet .kal-tg:focus-visible { outline: 2px solid #0f172a; outline-offset: 2px; }
+    #kalSheet .kal-fokus-ban { display: flex; align-items: center; gap: 10px; border: 1px solid #cbd5e1; background: #f8fafc; border-radius: 10px; padding: 8px 12px; font-size: .8rem; color: #334155; margin: 0 auto 12px; max-width: 794px; }
+    #kalSheet .kal-fokus-ban button { margin-left: auto; border: 0; background: none; font-weight: 800; color: #0f172a; cursor: pointer; text-decoration: underline; font-size: .8rem; white-space: nowrap; }
+    @media (max-width: 575.98px) { #kalSheet .kal-fokus-sw .tx { display: none; } }
     #kalSheet.kal-pg #kalFragDok { background: #f1f5f9; padding: 20px 14px; }
     #kalSheet.kal-pg #kalFragDok .po-doc-scope { width: 794px; margin: 0 auto; }
     #kalSheet .kal-sub2, #kalSheet .kal-meta, #kalSheet .kal-stepper, #kalSheet #kalInfo { display: none; }
@@ -1311,7 +1386,7 @@
     #kalSheet .kal-btn.dgr { color: #b91c1c; border-color: #fecaca; }
     #kalSheet .kal-btn.dgr:hover { background: #fef2f2; border-color: #b91c1c; color: #b91c1c; }
     #kalSheet .kal-btn[disabled] { opacity: .55; pointer-events: none; }
-    #kalSheet .kal-dock2 { flex-direction: column; align-items: stretch; gap: 8px; }
+    #kalSheet .kal-dock2 { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 8px; }
     #kalSheet .kal-dock2 .brs { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
     #kalSheet .kal-dock2 .grp { display: flex; gap: 8px; flex-wrap: wrap; }
     #kalSheet .kal-dock2 textarea { width: 100%; border: 1.5px solid #cbd5e1; border-radius: 9px; padding: 8px 11px; font-size: .84rem; resize: vertical; min-height: 70px; }
@@ -1320,6 +1395,26 @@
     #kalSheet .kal-dock2 .msg { font-size: .8rem; font-weight: 600; }
     #kalSheet .kal-dock2 .msg.err { color: #b91c1c; }
     #kalSheet .kal-dock2 .msg.ok { color: #047857; }
+    /* dialog konfirmasi aksi PO (sama seperti dialog Review PO OPTI) */
+    #kalDlg { position: fixed; inset: 0; z-index: 1090; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(15,23,42,.55); opacity: 0; transition: opacity .15s; font-family: inherit; }
+    #kalDlg[hidden] { display: none; }
+    #kalDlg.show { opacity: 1; }
+    #kalDlg .box { background: #fff; border-radius: 16px; width: 100%; max-width: 400px; padding: 26px 24px 20px; text-align: center; box-shadow: 0 24px 60px rgba(15,23,42,.3); transform: translateY(8px) scale(.98); transition: transform .15s; color: #0f172a; }
+    #kalDlg.show .box { transform: none; }
+    #kalDlg .ic { width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; margin: 0 auto 14px; font-size: 27px; background: #fef2f2; color: #dc2626; }
+    #kalDlg .ic.ok { background: #f1f5f9; color: #1e293b; }
+    #kalDlg h5 { font-size: 1.05rem; font-weight: 800; margin: 0 0 6px; }
+    #kalDlg p { color: #64748b; font-size: .85rem; margin: 0 0 18px; }
+    #kalDlg textarea { width: 100%; border: 1.5px solid #cbd5e1; border-radius: 9px; padding: 8px 11px; font-size: .84rem; resize: vertical; min-height: 80px; margin: -6px 0 12px; text-align: left; }
+    #kalDlg textarea[hidden] { display: none; }
+    #kalDlg textarea:focus { outline: none; border-color: #334155; }
+    #kalDlg textarea.err { border-color: #dc2626; }
+    #kalDlg .err-msg { color: #dc2626; font-size: .72rem; margin: -8px 0 10px; text-align: left; }
+    #kalDlg .btns { display: flex; gap: 10px; }
+    #kalDlg .b { flex: 1; padding: 10px; border: 1.5px solid #e2e8f0; background: #fff; color: #334155; border-radius: 9px; font-size: .82rem; font-weight: 700; }
+    #kalDlg .b:hover { border-color: #334155; }
+    #kalDlg .b.pri { background: #334155; border-color: #334155; color: #fff; }
+    #kalDlg .b.pri:hover { background: #1e293b; }
     #kalSheet .kal-sumgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 2px; }
     #kalSheet .kal-sum { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px 16px; min-width: 0; }
     #kalSheet .kal-sum .l { font-size: .72rem; font-weight: 600; color: #64748b; margin-bottom: 2px; }
@@ -1450,6 +1545,7 @@
         <button type="button" class="kal-tab on" data-kt="dok" role="tab">Dokumen PO</button>
         <button type="button" class="kal-tab" data-kt="berkas" role="tab" id="kalTabBerkas">Berkas</button>
         <button type="button" class="kal-tab" data-kt="alur" role="tab">Alur</button>
+        <span class="kal-fokus-sw" id="kalFokusSw" hidden><span class="tx">Fokus RAB</span><button type="button" class="kal-tg" id="kalFokus" role="switch" aria-checked="false" aria-label="Fokus RAB" title="Fokus RAB: tampilkan RAB saja"></button></span>
         <button type="button" class="kal-tabdl" id="kalUnduhTab" hidden title="Unduh PO (PDF)" aria-label="Unduh PO"><i class="bi bi-download"></i><span class="tx">Unduh PO</span></button>
     </div>
     <div class="kal-body">
@@ -1477,6 +1573,16 @@
         <a href="#" class="kal-btn pri" id="kalEdit"><i class="bi bi-pencil"></i>Edit PO</a>
     </div>
 </aside>
+<div id="kalDlg" hidden>
+    <div class="box" role="alertdialog" aria-modal="true" aria-labelledby="kalDlgJudul" aria-describedby="kalDlgPesan">
+        <div class="ic" id="kalDlgIcon"></div>
+        <h5 id="kalDlgJudul"></h5>
+        <p id="kalDlgPesan"></p>
+        <textarea id="kalDlgTeks" maxlength="500" hidden></textarea>
+        <div class="err-msg" id="kalDlgErr" hidden>Wajib diisi.</div>
+        <div class="btns"><button type="button" class="b" id="kalDlgTidak">Batal</button><button type="button" class="b pri" id="kalDlgYa">Ya</button></div>
+    </div>
+</div>
 <div id="kalFv" hidden role="dialog" aria-modal="true" aria-labelledby="kalFvJudul">
     <div class="top">
         <button type="button" class="back" id="kalFvBack" title="Kembali" aria-label="Kembali"><i class="bi bi-arrow-left"></i></button>
@@ -1498,11 +1604,89 @@
     var PILL = { draft: ['draft', 'bi-pencil-square', 'Draft PO'], terkirim: ['terkirim', 'bi-send-check', 'Terkirim'], disetujui: ['disetujui', 'bi-check-circle', 'Disetujui'], disetujui_mitra: ['disetujui', 'bi-check-circle', 'Disetujui'] };
     function esc(x) { return String(x == null ? '' : x).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
     function siap() { clearTimeout(timer); frame.style.visibility = 'visible'; muat.style.display = 'none'; }
+    var TAB_AKTIF = 'dok', FOKUS_PG = null;   // FOKUS_PG: pilihan manual saklar Fokus RAB untuk PO yang sedang dibuka (null = ikut bawaan)
+    // Fokus RAB (PPK BLU, PO Pengujian): bawaan menyala saat PO menjadi urusan PPK BLU (verifikasi, revisi yang diminta PPK BLU); halaman selain RAB disembunyikan, kecuali yang punya catatan
+    /* Revisi PPK BLU di PO Pengujian: tampilan slide disamakan dengan slide revisi PPK BLU OPTI */
+    function rvMode() {
+        var s = AKSI.st;
+        return LAY === 'pengujian' && !!s && (s.keadaan === 'ppk_minta' || (s.minta_dari === 'ppk' && (s.keadaan === 'perlu_revisi' || s.keadaan === 'katim')));
+    }
+    /* "Nama (pembuat PO)" kalau namanya diketahui, selain itu "pembuat PO" saja */
+    function pembuatPo(s) { return s && s.pembuat ? s.pembuat + ' (pembuat PO)' : 'pembuat PO'; }
+    function rvKet(s) {
+        // kalimat pita ditujukan ke yang melihat (sama dengan slide Revisi PPK BLU OPTI); ikon mengikuti tahap
+        if (s.keadaan === 'ppk_minta') { return { pill: 'menunggu keputusan Ketua Tim', ban: 'PPK BLU meminta revisi.', ik: 'bi-clipboard2-check' }; }
+        if (s.keadaan === 'perlu_revisi') {
+            if (s.katim_mengerjakan) { return { pill: 'dikerjakan Ketua Tim', ban: s.bisa_edit ? 'Revisi PPK BLU Anda kerjakan sendiri.' : 'Revisi dikerjakan Ketua Tim.', ik: 'bi-pencil' }; }
+            return { pill: 'dikerjakan pembuat PO', ban: s.bisa_edit ? 'Ketua Tim mendisposisikan revisi PPK BLU kepada Anda.' : 'Revisi dikerjakan ' + pembuatPo(s) + '.', ik: 'bi-pencil' };
+        }
+        return { pill: 'menunggu review Ketua Tim', ban: 'Hasil revisi menunggu review Ketua Tim.', ik: 'bi-info-circle' };
+    }
+    /* 2 kata pertama + inisial sisa nama: "essy mama soleh" -> "essy mama S." (sama dengan slide OPTI) */
+    function namaRingkas(n) {
+        var k = String(n || '').trim().split(/\s+/).filter(Boolean);
+        if (k.length <= 2) { return k.join(' '); }
+        return k.slice(0, 2).join(' ') + ' ' + k.slice(2).map(function (x) { return x.charAt(0).toUpperCase() + '.'; }).join('');
+    }
+    function tampilRv() {
+        var rv = rvMode(), s = AKSI.st, t = sheet.querySelector('.kal-tab[data-kt="dok"]'), bk = document.getElementById('kalTabBerkas');
+        sheet.classList.toggle('kal-rv', rv);
+        if (rv) {
+            var n = (s.catatan && s.catatan.daftar) ? s.catatan.daftar.length : 0;
+            t.innerHTML = 'Dokumen dan catatan' + (n ? '<span class="kal-cnt">' + n + '</span>' : '');
+            bk.hidden = false;
+        } else {
+            t.textContent = 'Dokumen PO';
+            bk.hidden = (LAY !== 'kalibrasi' && LAY !== 'uji_profesiensi' && LAY !== 'inspeksi');
+        }
+    }
+    function terapkanRv() {
+        var lama = fragDok.querySelector('.kal-rvban'); if (lama) { lama.parentNode.removeChild(lama); }
+        if (!rvMode()) { return; }
+        var scope = fragDok.querySelector('.po-doc-scope'); if (!scope) { return; }
+        var s = AKSI.st, k = rvKet(s), bn = document.createElement('div');
+        bn.className = 'kal-rvban';
+        bn.innerHTML = '<i class="bi ' + k.ik + ' kal-rvik"></i><b>Revisi PPK BLU &middot; Putaran ' + (parseInt(s.ronde, 10) || 1) + '</b><span>' + esc(k.ban) + '</span><button type="button" data-rv-detail>Detail <i class="bi bi-chevron-down"></i></button>';
+        scope.parentNode.insertBefore(bn, scope);
+    }
+    function fokusPgAktif() {
+        var s = AKSI.st;
+        if (LAY !== 'pengujian' || !s || !(s.saya_ppk || rvMode())) { return false; }
+        if (FOKUS_PG !== null) { return FOKUS_PG; }
+        return s.keadaan === 'ppk' || s.keadaan === 'ppk_minta' || (s.minta_dari === 'ppk' && (s.keadaan === 'perlu_revisi' || s.keadaan === 'katim'));
+    }
+    function terapkanFokus() {
+        var sw = document.getElementById('kalFokusSw'), tg = document.getElementById('kalFokus');
+        var punya = LAY === 'pengujian' && !!(AKSI.st && (AKSI.st.saya_ppk || rvMode()));
+        sw.hidden = !(punya && TAB_AKTIF === 'dok');
+        var on = fokusPgAktif();
+        tg.classList.toggle('on', on); tg.setAttribute('aria-checked', on ? 'true' : 'false');
+        var ban = fragDok.querySelector('.kal-fokus-ban'); if (ban) { ban.parentNode.removeChild(ban); }
+        var hal = Array.prototype.slice.call(fragDok.querySelectorAll('.pp-page'));
+        hal.forEach(function (p) { p.style.display = ''; });
+        if (!on || !hal.length || !fragDok.querySelector('.pp-sec[data-pgk="rab"]')) { return; }
+        var n = 0;
+        hal.forEach(function (p) {
+            if (p.querySelector('.pp-sec[data-pgk="rab"]') || p.querySelector('.pgc-note')) { return; }
+            p.style.display = 'none'; n++;
+        });
+        var scope = fragDok.querySelector('.po-doc-scope');
+        if (n && scope) {
+            var bn = document.createElement('div'); bn.className = 'kal-fokus-ban';
+            bn.innerHTML = '<span>Menampilkan RAB dan halaman yang punya catatan. ' + n + ' halaman lain disembunyikan.</span><button type="button" data-fokus-pg>Tampilkan semua</button>';
+            scope.parentNode.insertBefore(bn, scope);
+        }
+    }
     function pilihTab(k) {
+        TAB_AKTIF = k;
         Array.prototype.forEach.call(sheet.querySelectorAll('.kal-tab'), function (t) { t.classList.toggle('on', t.getAttribute('data-kt') === k); });
         dok.hidden = k !== 'dok'; brk.hidden = k !== 'berkas'; alr.hidden = k !== 'alur';
-        if (k === 'berkas' && !berkasMuat) { muatBerkas(); }
+        if (k === 'berkas') {
+            if (rvMode()) { brk.innerHTML = '<div id="kalBL"></div>'; muatBL('pengujian'); }   // revisi PPK BLU: tab Berkas berisi berkas PO (PO bertanda tangan dan Laporan Akhir)
+            else if (!berkasMuat) { muatBerkas(); }
+        }
         if (k === 'alur') { muatAlur(); }
+        terapkanFokus();
     }
     /* ---------- Tab Alur (Sertifikasi, Pengujian, Kalibrasi) ---------- */
     function fmtWaktu(t) {
@@ -1576,7 +1760,9 @@
             .then(function (j) {
                 if (tk !== alurTiket) { return; }
                 if (!j || !j.ok) { throw new Error((j && j.pesan) || 'Alur PO belum bisa dimuat.'); }
-                alurMuat = true; alr.innerHTML = alurHtml(j.p || {}, lay); muatBL(lay);
+                alurMuat = true;
+                if (rvMode()) { alr.innerHTML = '<button type="button" class="kal-rvback" data-rv-kembali><i class="bi bi-arrow-left"></i> Kembali ke dokumen</button>' + alurHtml(j.p || {}, lay).replace('<div id="kalBL"></div>', ''); }
+                else { alr.innerHTML = alurHtml(j.p || {}, lay); muatBL(lay); }
             })
             .catch(function (err) { if (tk === alurTiket) { alr.innerHTML = '<div class="kal-kosong" style="color:#b91c1c">' + esc(err.message || 'Alur PO belum bisa dimuat.') + '</div>'; } });
     }
@@ -1796,46 +1982,60 @@
     /* ---------- Alur persetujuan PO Pengujian (Ketua Tim -> Tim Mitra -> PPK BLU -> [Kepala Balai] -> PO Aktif): tombol aksi di bawah panel ---------- */
     var AKSI = { poid: '', st: null, sibuk: false, pilih: '', dirty: false, tiket: 0, pesan: '', pesanErr: false };
     var AKSI_TXT = {
-        setujui:            { l: 'Setujui PO', i: 'bi-check2-circle', pri: true,  tanya: 'Setujui PO ini dan teruskan ke tahap berikutnya?' },
-        minta_revisi:       { l: 'Minta Revisi', i: 'bi-arrow-counterclockwise', dgr: true, catatan: 'Catatan revisi (wajib)', tanya: 'Kembalikan PO ke Tim Kerja untuk direvisi.' },
-        validasi_mitra:     { l: 'Verifikasi PO', i: 'bi-patch-check', pri: true, tanya: 'Verifikasi PO ini sebagai Tim Mitra dan teruskan ke PPK BLU?' },
-        validasi_ppk:       { l: 'Verifikasi PO', i: 'bi-patch-check', pri: true, tanya: 'Verifikasi PO ini sebagai PPK BLU?' },
-        verifikasi_kabalai: { l: 'Verifikasi PO', i: 'bi-patch-check', pri: true, tanya: 'Verifikasi PO ini sebagai Kepala Balai? PO akan langsung Aktif.' },
-        kembalikan_ppk:     { l: 'Kembalikan ke PPK BLU', i: 'bi-reply', dgr: true, catatan: 'Alasan pengembalian (wajib)', tanya: 'Kembalikan PO ke PPK BLU.' }
+        setujui:            { l: 'Setujui', i: 'bi-check2-circle', pri: true },
+        minta_revisi:       { l: 'Minta revisi', i: 'bi-send' },
+        validasi_mitra:     { l: 'Verifikasi PO', i: 'bi-patch-check', pri: true },
+        validasi_ppk:       { l: 'Verifikasi PO', i: 'bi-patch-check', pri: true },
+        verifikasi_kabalai: { l: 'Verifikasi PO', i: 'bi-patch-check', pri: true },
+        kembalikan_ppk:     { l: 'Kembalikan ke PPK BLU', i: 'bi-reply' },
+        disposisi_pembuat:  { l: 'Disposisikan ke pembuat PO', i: 'bi-person-up', pri: true },
+        kerjakan_sendiri:   { l: 'Kerjakan sendiri', i: 'bi-pencil-square' }
     };
     function aksiGambar() {
         var box = document.getElementById('kalAksi'), s = AKSI.st;
         if (!s || LAY !== 'pengujian') { box.hidden = true; box.innerHTML = ''; return; }
         var h = '';
         var adaDaftar = !!(s.catatan && s.catatan.daftar && s.catatan.daftar.length);
-        if (s.keadaan === 'perlu_revisi' && adaDaftar) {
-            h += '<div class="rv"><b>Ketua Tim memberi ' + s.catatan.daftar.length + ' catatan per bagian.</b> Perbaiki isi PO, tandai tiap catatan yang sudah diperbaiki, lalu kirim ulang.</div>';
-        } else if (s.keadaan === 'perlu_revisi' && s.catatan && s.catatan.teks) {
+        if (s.keadaan === 'perlu_revisi' && adaDaftar && !rvMode()) {   // revisi PPK BLU: keterangannya sudah ada di pita atas dokumen (sama dengan OPTI)
+            var dariRev = s.minta_dari === 'ppk' ? 'PPK BLU' : 'Ketua Tim';
+            h += '<div class="rv"><b>' + dariRev + ' memberi ' + s.catatan.daftar.length + ' catatan per bagian.</b> Perbaiki isi PO, tandai tiap catatan yang sudah diperbaiki, lalu kirim ulang' + (s.katim_mengerjakan ? ' ke PPK BLU.' : '.') + '</div>';
+        } else if (s.keadaan === 'perlu_revisi' && s.catatan && s.catatan.teks && !rvMode()) {
             h += '<div class="rv"><b>Catatan revisi' + (s.catatan.oleh ? ' dari ' + esc(s.catatan.oleh) : '') + ':</b>\n' + esc(s.catatan.teks) + '</div>';
         } else if (s.keadaan === 'ppk' && s.catatan && s.catatan.teks) {
             h += '<div class="rv"><b>Dikembalikan Kepala Balai:</b>\n' + esc(s.catatan.teks) + '</div>';
-        }
-        h += PgCatatan.dock();
+        }   // ppk_minta: keterangan ada di pita "Revisi PPK BLU" di atas dokumen (sama dengan OPTI)
         if (AKSI.pesan) { h += '<div class="msg ' + (AKSI.pesanErr ? 'err' : 'ok') + '">' + esc(AKSI.pesan) + '</div>'; }
-        if (AKSI.pilih && AKSI_TXT[AKSI.pilih]) {
-            var a = AKSI_TXT[AKSI.pilih];
-            h += '<div class="hintline" style="flex:none">' + esc(a.tanya) + '</div>';
-            var jK = (AKSI.pilih === 'minta_revisi') ? PgCatatan.jmlKirim() : 0, jD = (AKSI.pilih === 'setujui') ? PgCatatan.jmlDraf() : 0;
-            if (jK) { h += '<div class="hintline" style="flex:none">' + jK + ' catatan per bagian ikut dikirim ke Tim Kerja.</div>'; }
-            if (jD) { h += '<div class="hintline" style="flex:none;color:#b45309">Ada ' + jD + ' catatan draf yang belum dikirim. Jika PO disetujui, draf itu dibuang.</div>'; }
-            if (a.catatan) { h += '<textarea id="kalAksiCat" maxlength="500" placeholder="' + esc(jK ? 'Catatan umum (boleh kosong, sudah ada catatan per bagian)' : a.catatan) + '"></textarea>'; }
-            h += '<div class="brs"><span></span><div class="grp"><button type="button" class="kal-btn" data-ka="batal"' + (AKSI.sibuk ? ' disabled' : '') + '>Batal</button>'
-               + '<button type="button" class="kal-btn ' + (a.dgr ? 'dgr' : 'pri') + '" data-ka="ya"' + (AKSI.sibuk ? ' disabled' : '') + '><i class="bi ' + (AKSI.sibuk ? 'bi-hourglass-split' : a.i) + '"></i>' + (AKSI.sibuk ? 'Memproses...' : 'Ya, ' + esc(a.l)) + '</button></div></div>';
-        } else if (s.boleh && s.boleh.length) {
-            h += '<div class="brs"><div class="hintline">' + esc('Giliran Anda: ' + (s.pemegang || '')) + '</div><div class="grp">';
-            h += PgCatatan.tombolUmum();
-            s.boleh.forEach(function (k) { var a = AKSI_TXT[k]; if (a) { h += '<button type="button" class="kal-btn ' + (a.pri ? 'pri' : (a.dgr ? 'dgr' : '')) + '" data-ka="' + k + '"><i class="bi ' + a.i + '"></i>' + esc(a.l) + '</button>'; } });
+        if (s.boleh && s.boleh.length) {
+            var ppkRev = s.keadaan === 'ppk' && s.catatan_izin && s.catatan_izin.tambah;   // PPK BLU: catatan per bagian (sama seperti Ketua Tim)
+            var katimRev = (s.keadaan === 'katim' && s.catatan_izin && s.catatan_izin.tambah) || ppkRev;
+            var urut = s.boleh.slice();
+            if (katimRev) { urut = ['minta_revisi', ppkRev ? 'validasi_ppk' : 'setujui'].filter(function (k) { return s.boleh.indexOf(k) > -1; }); }   // urutan sama dengan OPTI: Minta revisi, lalu Setujui / Verifikasi
+            var ppkMinta = s.keadaan === 'ppk_minta';
+            if (ppkMinta) { urut = ['disposisi_pembuat', 'kerjakan_sendiri'].filter(function (k) { return s.boleh.indexOf(k) > -1; }); }   // urutan sama dengan OPTI: disposisi, lalu Kerjakan
+            var hint = katimRev ? PgCatatan.hint() : (ppkMinta ? 'Kerjakan sendiri, atau disposisikan ke ' + pembuatPo(s) + '.' : 'Giliran Anda: ' + (s.pemegang || ''));
+            if (ppkRev) { hint = hint.replace('langsung disetujui', 'langsung diverifikasi'); }
+            h += '<div class="brs"><div class="hintline">' + esc(hint) + '</div><div class="grp">';
+            urut.forEach(function (k) {
+                var a = AKSI_TXT[k]; if (!a) { return; }
+                var lb = a.l, dis = AKSI.sibuk ? ' disabled' : '', pri = a.pri;
+                if (ppkMinta) { if (k === 'kerjakan_sendiri') { lb = 'Kerjakan'; pri = true; } else { pri = false; } }
+                if (katimRev && k === 'minta_revisi') { var n = PgCatatan.jmlKirim(); lb += n ? ' (' + n + ')' : ''; if (!n) { dis = ' disabled'; } }
+                if (katimRev && (k === 'setujui' || k === 'validasi_ppk') && PgCatatan.jmlTerbuka() > 0) { dis = ' disabled'; }
+                h += '<button type="button" class="kal-btn' + (pri ? ' pri' : '') + '" data-ka="' + k + '"' + dis + '><i class="bi ' + a.i + '"></i>' + esc(lb) + '</button>';
+            });
             h += '</div></div>';
+        } else if (s.bisa_edit && rvMode() && s.keadaan === 'perlu_revisi') {
+            // sama dengan slide Revisi PPK BLU OPTI: petunjuk, Edit PO (putih), lalu Kirim revisi (aktif setelah semua catatan ditandai)
+            var op = PgCatatan.jmlTerbuka(), tuju = s.katim_mengerjakan ? 'PPK BLU' : (namaRingkas(s.katim_nama) || 'Ketua Tim');
+            var dk = (AKSI.sibuk || op > 0) ? ' disabled' : '';
+            h += '<div class="brs"><div class="hintline">' + esc(op ? op + ' catatan belum ditandai diperbaiki.' : 'Semua catatan sudah ditandai diperbaiki.') + '</div><div class="grp">'
+               + '<a href="' + esc(s.url_edit) + '" class="kal-btn"><i class="bi bi-pencil-square"></i>Edit PO</a>'
+               + '<button type="button" class="kal-btn pri" data-ka="kirim_revisi"' + dk + '><i class="bi bi-send"></i>Kirim revisi ke ' + esc(tuju) + '</button></div></div>';
         } else if (s.bisa_edit) {
-            h += '<div class="brs"><div class="hintline">PO perlu direvisi. Perbaiki isinya lalu kirim ulang.</div><a href="' + esc(s.url_edit) + '" class="kal-btn pri"><i class="bi bi-pencil"></i>Edit PO</a></div>';
+            h += '<div class="brs"><div class="hintline">' + esc(PgCatatan.hintPembuat() || 'PO perlu direvisi. Perbaiki isinya lalu kirim ulang.') + '</div><a href="' + esc(s.url_edit) + '" class="kal-btn pri"><i class="bi bi-pencil"></i>Edit PO</a></div>';
         }
         box.innerHTML = h; box.hidden = !h;
-        PgCatatan.segarkan(); PgCatatan.sesudahGambar();
+        PgCatatan.segarkan();
     }
     function aksiPasang(s, b) {
         AKSI.st = s; AKSI.pilih = ''; AKSI.sibuk = false;
@@ -1844,7 +2044,11 @@
         var pl = document.getElementById('kalPill');
         var kls = s.keadaan === 'aktif' ? 'disetujui' : (s.keadaan === 'draft' ? 'draft' : 'terkirim');
         pl.className = 'kal-pill ' + kls; pl.innerHTML = '<i class="bi ' + (s.keadaan === 'aktif' ? 'bi-check-circle' : (s.keadaan === 'perlu_revisi' ? 'bi-arrow-counterclockwise' : 'bi-send-check')) + '"></i>' + esc(s.label || '');
+        if (rvMode()) { pl.className = 'kal-pill rv'; pl.innerHTML = '<i class="kal-pdot"></i>' + esc('Revisi PPK BLU: ' + rvKet(s).pill); }
+        tampilRv();
         aksiGambar();
+        terapkanRv();
+        terapkanFokus();
     }
     function aksiMuat(b) {
         var poid = b.getAttribute('data-po-kal'), tk = ++AKSI.tiket;
@@ -1858,7 +2062,7 @@
     function aksiKirim(aksi, catatan) {
         AKSI.sibuk = true; aksiGambar();
         var fd = new URLSearchParams(); fd.append('aksi', aksi); fd.append('catatan', catatan || '');
-        if (aksi === 'setujui' && PgCatatan.jmlDraf() > 0) { fd.append('buang_draf', '1'); }   // pengguna sudah diberi tahu di kotak konfirmasi
+        if ((aksi === 'setujui' || aksi === 'validasi_ppk') && PgCatatan.jmlDraf() > 0) { fd.append('buang_draf', '1'); }   // pengguna sudah diberi tahu di kotak konfirmasi
         fetch(BASE_PO + '/petunjuk-operasional/pengujian/' + AKSI.poid + '/alur/aksi', { method: 'POST', credentials: 'same-origin', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } })
             .then(function (r) { return r.json().then(function (j) { return j; }, function () { return { ok: false, pesan: 'Respons server tidak valid (HTTP ' + r.status + ').' }; }); })
             .then(function (j) {
@@ -1867,26 +2071,131 @@
                     if (j.state) { aksiPasang(j.state, null); }
                     AKSI.pesan = j.pesan || 'Tersimpan.'; AKSI.pesanErr = false; aksiGambar();
                     Array.prototype.forEach.call(document.querySelectorAll('[data-po-kal="' + AKSI.poid + '"]'), function (x) { if (j.status) { x.setAttribute('data-status', j.status); } });
+                    // sama seperti slide Revisi PPK BLU OPTI: "Kerjakan" langsung membuka halaman Edit PO; aksi lain menutup slide sendiri sesudah jeda ~0,5 dtk (daftar disegarkan)
+                    if (aksi === 'kerjakan_sendiri' && j.state && j.state.url_edit) {
+                        window.location.href = j.state.url_edit;
+                        return;
+                    }
+                    if (aksi !== 'kerjakan_sendiri') {
+                        var idAksi = AKSI.poid;
+                        sheet.style.pointerEvents = 'none';
+                        setTimeout(function () { sheet.style.pointerEvents = ''; if (AKSI.poid === idAksi) { tutup(); } }, 500);
+                    }
                 } else {
                     AKSI.sibuk = false; AKSI.pesan = (j && j.pesan) || 'Gagal menyimpan.'; AKSI.pesanErr = true; AKSI.pilih = ''; aksiGambar();
                 }
             })
             .catch(function () { AKSI.sibuk = false; AKSI.pesan = 'Gagal menghubungi server.'; AKSI.pesanErr = true; AKSI.pilih = ''; aksiGambar(); });
     }
+    /* ---------- Dialog konfirmasi (sama seperti Review PO OPTI) ---------- */
+    var kDlg = document.getElementById('kalDlg'), kDlgRes = null, kDlgWajib = false, kDlgFokus = null, kDlgTimer = null;
+    function kalDlg(o) {
+        return new Promise(function (resolve) {
+            if (kDlgRes) { kDlgRes({ h: 'batal', teks: '' }); }
+            clearTimeout(kDlgTimer);
+            kDlgRes = resolve; kDlgWajib = !!o.input; kDlgFokus = document.activeElement;
+            document.getElementById('kalDlgIcon').className = 'ic' + (o.warna === 'ok' ? ' ok' : '');
+            document.getElementById('kalDlgIcon').innerHTML = '<i class="bi ' + (o.ikon || 'bi-question-circle') + '"></i>';
+            document.getElementById('kalDlgJudul').textContent = o.judul; document.getElementById('kalDlgPesan').textContent = o.pesan;
+            document.getElementById('kalDlgYa').textContent = o.ya; document.getElementById('kalDlgTidak').textContent = o.tidak || 'Batal';
+            var ta = document.getElementById('kalDlgTeks'); ta.hidden = !o.input; ta.value = ''; ta.className = ''; ta.placeholder = o.input || '';
+            document.getElementById('kalDlgErr').hidden = true;
+            kDlg.hidden = false;
+            requestAnimationFrame(function () { kDlg.classList.add('show'); });
+            setTimeout(function () { (o.input ? ta : document.getElementById('kalDlgYa')).focus(); }, 30);
+        });
+    }
+    function kalDlgTutup(h) {
+        if (!kDlgRes) { return; }
+        var ta = document.getElementById('kalDlgTeks'), teks = ta.hidden ? '' : ta.value.replace(/^\s+|\s+$/g, '');
+        if (h === 'ya' && kDlgWajib && !teks) { ta.className = 'err'; document.getElementById('kalDlgErr').hidden = false; ta.focus(); return; }
+        var r = kDlgRes; kDlgRes = null;
+        kDlg.classList.remove('show');
+        kDlgTimer = setTimeout(function () { kDlg.hidden = true; }, 160);
+        if (kDlgFokus && kDlgFokus.focus) { try { kDlgFokus.focus(); } catch (e) {} }
+        r({ h: h, teks: teks });
+    }
+    document.getElementById('kalDlgYa').addEventListener('click', function () { kalDlgTutup('ya'); });
+    document.getElementById('kalDlgTidak').addEventListener('click', function () { kalDlgTutup('batal'); });
+    kDlg.addEventListener('click', function (e) { if (e.target === kDlg) { kalDlgTutup('batal'); } });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && kDlgRes) { e.stopImmediatePropagation(); kalDlgTutup('batal'); } }, true);
+    var verifLangsungSibuk = false;
+    function verifLangsung(b) {
+        if (verifLangsungSibuk) { return; }
+        var poid = b.getAttribute('data-po-kal'), isi0 = b.innerHTML;
+        verifLangsungSibuk = true;
+        function lepas() { verifLangsungSibuk = false; b.disabled = false; b.innerHTML = isi0; }
+        kalDlg({ judul: 'Verifikasi PO ini?', pesan: 'PO akan diverifikasi sebagai Tim Mitra dan diteruskan ke PPK BLU.', ya: 'Ya, verifikasi', ikon: 'bi-patch-check', warna: 'ok' }).then(function (r) {
+            if (r.h !== 'ya') { verifLangsungSibuk = false; return; }
+            b.disabled = true; b.innerHTML = '<span class="spinner-border spinner-border-sm" aria-hidden="true"></span><span class="lihat-lbl">Memverifikasi...</span>';
+            var fd = new URLSearchParams(); fd.append('aksi', 'validasi_mitra'); fd.append('catatan', '');
+            return fetch(BASE_PO + '/petunjuk-operasional/pengujian/' + encodeURIComponent(poid) + '/alur/aksi', { method: 'POST', credentials: 'same-origin', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } })
+                .then(function (rs) { return rs.json().then(function (j) { return j; }, function () { return { ok: false, pesan: 'Respons server tidak valid (HTTP ' + rs.status + ').' }; }); })
+                .then(function (j) {
+                    if (j && j.ok) {
+                        b.innerHTML = '<i class="bi bi-check2-circle"></i><span class="lihat-lbl">Terverifikasi</span>';
+                        setTimeout(function () { window.location.reload(); }, 700);   // daftar dan tab disegarkan (PO pindah ke PPK BLU)
+                    } else {
+                        lepas();
+                        return kalDlg({ judul: 'Gagal memverifikasi', pesan: (j && j.pesan) || 'Gagal memverifikasi PO.', ya: 'Tutup', ikon: 'bi-exclamation-triangle', warna: 'warn' });
+                    }
+                })
+                .catch(function () { lepas(); return kalDlg({ judul: 'Gagal memverifikasi', pesan: 'Gagal menghubungi server.', ya: 'Tutup', ikon: 'bi-exclamation-triangle', warna: 'warn' }); });
+        });
+    }
+    function aksiTanya(k) {
+        var s = AKSI.st, o = null;
+        var tujuan = s.minta_dari === 'kabalai' ? 'dikembalikan ke Kepala Balai' : (s.minta_dari === 'ppk' ? 'dikembalikan ke PPK BLU' : 'diteruskan ke Tim Mitra');
+        if (k === 'setujui') {
+            var nd = PgCatatan.jmlDraf();
+            o = nd > 0
+                ? { judul: 'Setujui PO dan buang catatan draf?', pesan: 'Ada ' + nd + ' catatan draf yang belum dikirim ke Tim Kerja. Kalau PO disetujui sekarang, catatan draf itu dibuang. PO terkunci dan langsung ' + tujuan + '.', ya: 'Buang catatan & setujui', ikon: 'bi-exclamation-triangle', warna: 'warn' }
+                : { judul: 'Setujui PO ini?', pesan: 'PO akan terkunci dan langsung ' + tujuan + '.', ya: 'Ya, setujui', ikon: 'bi-check2-circle', warna: 'ok' };
+        } else if (k === 'minta_revisi') {
+            if (s.keadaan === 'katim') {
+                var n = PgCatatan.jmlKirim(); if (!n) { return; }
+                o = { judul: 'Kirim permintaan revisi?', pesan: n + ' catatan akan dikirim ke Tim Kerja. PO berstatus perlu revisi sampai dikirim ulang.', ya: 'Kirim', ikon: 'bi-send', warna: 'warn' };
+            } else if (s.keadaan === 'ppk' && s.catatan_izin && s.catatan_izin.tambah) {
+                var np = PgCatatan.jmlKirim(); if (!np) { return; }
+                o = { judul: 'Kirim permintaan revisi?', pesan: np + ' catatan akan dikirim ke Ketua Tim. Ketua Tim yang memutuskan: disposisikan ke pembuat PO atau dikerjakan sendiri.', ya: 'Kirim', ikon: 'bi-send', warna: 'warn' };
+            } else {
+                o = { judul: 'Kirim permintaan revisi?', pesan: 'PO akan dikembalikan ke Tim Kerja untuk direvisi. Tulis catatan revisinya.', ya: 'Kirim', ikon: 'bi-send', warna: 'warn', input: 'Catatan revisi (wajib)' };
+            }
+        } else if (k === 'validasi_mitra') {
+            o = { judul: 'Verifikasi PO ini?', pesan: 'PO akan diverifikasi sebagai Tim Mitra dan diteruskan ke PPK BLU.', ya: 'Ya, verifikasi', ikon: 'bi-patch-check', warna: 'ok' };
+        } else if (k === 'validasi_ppk') {
+            var ndp = PgCatatan.jmlDraf();
+            o = ndp > 0
+                ? { judul: 'Verifikasi PO dan buang catatan draf?', pesan: 'Ada ' + ndp + ' catatan draf yang belum dikirim. Kalau PO diverifikasi sekarang, catatan draf itu dibuang.', ya: 'Buang catatan & verifikasi', ikon: 'bi-exclamation-triangle', warna: 'warn' }
+                : { judul: 'Verifikasi PO ini?', pesan: 'PO akan diverifikasi sebagai PPK BLU.', ya: 'Ya, verifikasi', ikon: 'bi-patch-check', warna: 'ok' };
+        } else if (k === 'disposisi_pembuat') {
+            o = { judul: 'Disposisikan ke ' + (s.pembuat || 'pembuat PO') + '?', pesan: 'Revisi dari PPK BLU dikirim ke ' + pembuatPo(s) + ' untuk diperbaiki. Setelah dikirim ulang, PO kembali ke Anda untuk direview, lalu ke PPK BLU.', ya: 'Disposisikan', ikon: 'bi-person-up', warna: 'ok' };
+        } else if (k === 'kerjakan_sendiri') {
+            o = { judul: 'Kerjakan revisi sendiri?', pesan: 'Anda sendiri yang memperbaiki PO sesuai catatan PPK BLU. Setelah selesai dan dikirim, PO langsung kembali ke PPK BLU.', ya: 'Kerjakan sendiri', ikon: 'bi-pencil-square', warna: 'ok' };
+        } else if (k === 'kirim_revisi') {
+            var kp = s.katim_mengerjakan;
+            o = { judul: 'Kirim revisi ke ' + (kp ? 'PPK BLU' : (s.katim_nama || 'Ketua Tim')) + '?', pesan: kp ? 'PPK BLU akan mengecek ulang PO ini.' : 'Ketua Tim akan mereview hasil revisi sebelum dikirim ke PPK BLU.', ya: 'Kirim', ikon: 'bi-send', warna: 'ok' };
+        } else if (k === 'verifikasi_kabalai') {
+            o = { judul: 'Verifikasi PO ini?', pesan: 'PO akan diverifikasi sebagai Kepala Balai dan langsung Aktif.', ya: 'Ya, verifikasi', ikon: 'bi-patch-check', warna: 'ok' };
+        } else if (k === 'kembalikan_ppk') {
+            o = { judul: 'Kembalikan ke PPK BLU?', pesan: 'PO dikembalikan ke PPK BLU. Tulis alasan pengembaliannya.', ya: 'Kembalikan', ikon: 'bi-reply', warna: 'warn', input: 'Alasan pengembalian (wajib)' };
+        }
+        if (!o) { return; }
+        kalDlg(o).then(function (r) { if (r.h === 'ya') { aksiKirim(k, r.teks); } });
+    }
+    sheet.addEventListener('click', function (e) {
+        if (e.target.closest('[data-rv-detail]')) { pilihTab('alur'); return; }
+        if (e.target.closest('[data-rv-kembali]')) { pilihTab('dok'); return; }
+        if (e.target.closest('#kalFokus')) { FOKUS_PG = !fokusPgAktif(); terapkanFokus(); return; }
+        if (e.target.closest('[data-fokus-pg]')) { FOKUS_PG = false; terapkanFokus(); }
+    });
     document.getElementById('kalAksi').addEventListener('click', function (e) {
         var t = e.target.closest('[data-ka]');
-        if (!t || AKSI.sibuk) { return; }
-        var k = t.getAttribute('data-ka');
-        if (k === 'batal') { AKSI.pilih = ''; aksiGambar(); return; }
-        if (k === 'ya') {
-            var a = AKSI_TXT[AKSI.pilih], cat = '', ta = document.getElementById('kalAksiCat');
-            if (ta) { cat = ta.value.replace(/^\s+|\s+$/g, ''); if (a.catatan && !cat && !(AKSI.pilih === 'minta_revisi' && PgCatatan.adaKirim())) { ta.style.borderColor = '#b91c1c'; ta.focus(); return; } }
-            aksiKirim(AKSI.pilih, cat); return;
-        }
-        AKSI.pilih = k; AKSI.pesan = ''; aksiGambar();
-        var ta2 = document.getElementById('kalAksiCat'); if (ta2) { ta2.focus(); }
+        if (!t || AKSI.sibuk || t.disabled) { return; }
+        AKSI.pesan = '';
+        aksiTanya(t.getAttribute('data-ka'));
     });
-    PgCatatan.init({ base: BASE_PO, esc: esc, aksi: function () { return AKSI; }, pasang: function (s) { aksiPasang(s, null); }, gambar: aksiGambar, dok: fragDok });
+    PgCatatan.init({ base: BASE_PO, esc: esc, aksi: function () { return AKSI; }, pasang: function (s) { aksiPasang(s, null); }, gambar: aksiGambar, dok: fragDok, galat: function (t) { AKSI.pesan = t; AKSI.pesanErr = true; aksiGambar(); } });
     // Zoom dokumen PO Pengujian (dokumen dimuat langsung di panel, bukan di iframe seperti layanan lain)
     var zPg = 1;
     function zoomPg(k) {
@@ -1920,14 +2229,14 @@
         urlBerkas = u.replace(/\/lihat(\?.*)?$/, '/berkas'); berkasMuat = false; brk.innerHTML = '';
         var SLUG = (LAY === 'pendampingan_teknis') ? 'pendampingan' : (LAY === 'uji_profesiensi' ? 'uji-profisiensi' : LAY);   // alamat rute PO Pendampingan memakai 'pendampingan', Uji Profisiensi 'uji-profisiensi'
         urlAlur = BASE_PO + '/petunjuk-operasional/' + SLUG + '/' + POID + '/alur' + (LAY === 'pengujian' ? '/state' : ''); alurMuat = false; alr.innerHTML = '';
-        AKSI.st = null; AKSI.pesan = ''; AKSI.pilih = ''; document.getElementById('kalAksi').hidden = true; PgCatatan.reset();
+        AKSI.st = null; AKSI.pesan = ''; AKSI.pilih = ''; document.getElementById('kalAksi').hidden = true; PgCatatan.reset(); tampilRv();
         if (LAY === 'pengujian' && st !== 'draft' && st !== '') { aksiMuat(b); }
         urlCetak = BASE_PO + '/petunjuk-operasional/' + SLUG + '/' + POID + '/cetak';
-        document.getElementById('kalTabBerkas').hidden = (LAY !== 'kalibrasi' && LAY !== 'uji_profesiensi' && LAY !== 'inspeksi');   // berkas hanya tersedia untuk Kalibrasi, Uji Profisiensi dan Inspeksi
+        document.getElementById('kalTabBerkas').hidden = (LAY !== 'kalibrasi' && LAY !== 'uji_profesiensi' && LAY !== 'inspeksi');   // berkas hanya tersedia untuk Kalibrasi, Uji Profisiensi dan Inspeksi (Pengujian: hanya pada revisi PPK BLU)
         document.getElementById('kalUnduh').hidden = document.getElementById('kalUnduh').hidden || LAY === 'sertifikasi';
         kFloat.hidden = LAY === 'sertifikasi';   // halaman lihat Sertifikasi punya bilah zoom dan tombol PDF sendiri
         kFzm.hidden = (LAY !== 'kalibrasi' && LAY !== 'pendampingan_teknis' && LAY !== 'uji_profesiensi' && LAY !== 'inspeksi' && LAY !== 'pengujian');
-        zPg = 1;
+        zPg = 1; FOKUS_PG = null;
         pilihTab('dok');
         document.getElementById('kalZl').textContent = '100%';
         clearTimeout(timer);
@@ -1937,7 +2246,7 @@
             muat.style.display = '';
             fetch(u, { credentials: 'same-origin' })
                 .then(function (r) { if (!r.ok) { throw new Error('gagal'); } return r.text(); })
-                .then(function (html) { if (POID === b.getAttribute('data-po-kal')) { fragDok.innerHTML = html; muat.style.display = 'none'; zoomPg('0'); PgCatatan.pasangDokumen(); } })
+                .then(function (html) { if (POID === b.getAttribute('data-po-kal')) { fragDok.innerHTML = html; muat.style.display = 'none'; zoomPg('0'); PgCatatan.pasangDokumen(); terapkanRv(); terapkanFokus(); } })
                 .catch(function () { fragDok.innerHTML = '<div class="text-center text-danger py-5">Gagal memuat data PO.</div>'; muat.style.display = 'none'; });
         } else {
             fragDok.hidden = true; fragDok.innerHTML = ''; frame.style.display = '';
@@ -1960,7 +2269,10 @@
     document.addEventListener('click', function (e) {
         var b = e.target.closest('[data-po-kal]');
         if (!b) { return; }
-        e.preventDefault(); buka(b);
+        e.preventDefault();
+        // Tombol Verifikasi Tim Mitra di baris (klik asli, bukan klik baris yang meneruskan ke tombol): popup konfirmasi lalu langsung memverifikasi
+        if (e.isTrusted && b.tagName === 'BUTTON' && b.getAttribute('data-aksi-langsung') === 'validasi_mitra') { verifLangsung(b); return; }
+        buka(b);
     });
     brk.addEventListener('click', function (e) {
         var fv = e.target.closest('[data-kfv]');
@@ -2261,7 +2573,7 @@ function downloadPoPDF() {
         if (q !== '') return true;
         var dv = form.elements.divisi;
         if (dv && dv.tagName === 'SELECT' && dv.value !== String(form.getAttribute('data-divisi-default') || '')) return true;
-        var sf = ['posisi', 'jenis', 'tindak'];
+        var sf = ['posisi', 'jenis', 'tindak', 'ttd'];
         for (var i = 0; i < sf.length; i++) { var el = form.elements[sf[i]]; if (el && !el.disabled && el.value !== '') return true; }
         var md = form.elements.mode ? form.elements.mode.value : 'bulan';
         if (md !== 'bulan') return true;
@@ -2286,7 +2598,57 @@ function downloadPoPDF() {
             sel.disabled = !on;
             if (!on) { sel.value = ''; }
         });
+        // Filter tanda tangan PO tampil di semua tab; nilainya ikut terbawa saat pindah tab
+        ttdUi();
     }
+
+    // Tampilan dropdown filter tanda tangan (label, centang, warna aktif) ikut nilai input tersembunyinya
+    function ttdUi() {
+        var el = form.elements.ttd, trg = document.getElementById('poTtdTrg'), menu = document.getElementById('poTtdMenu');
+        if (!el || !trg || !menu) return;
+        var v = el.value || '';
+        var lbl = v === 'ada' ? 'Sudah ditandatangani' : (v === 'belum' ? 'Belum ditandatangani' : 'Semua PO');
+        var lv = trg.querySelector('.v'); if (lv) { lv.textContent = lbl; }
+        trg.classList.toggle('aktif', v !== '');
+        Array.prototype.forEach.call(menu.querySelectorAll('.po-ttdf-it'), function (b) { b.classList.toggle('on', (b.getAttribute('data-v') || '') === v); });
+    }
+    (function () {
+        var trg = document.getElementById('poTtdTrg'), menu = document.getElementById('poTtdMenu');
+        if (!trg || !menu) return;
+        // Menu yang melewati tepi layar: rata kanan dengan tombolnya, atau digeser ke kiri secukupnya di layar sempit
+        function atur() {
+            menu.classList.remove('po-ttdf-ka'); menu.style.left = '';
+            var lebar = document.documentElement.clientWidth, r = menu.getBoundingClientRect();
+            if (r.right <= lebar - 8) return;
+            menu.classList.add('po-ttdf-ka');
+            r = menu.getBoundingClientRect();
+            if (r.left < 8) {
+                menu.classList.remove('po-ttdf-ka');
+                var r0 = menu.getBoundingClientRect();
+                menu.style.left = -Math.max(0, Math.min(r0.right - (lebar - 8), r0.left - 8)) + 'px';
+            }
+        }
+        function tutup() { menu.classList.remove('show'); trg.classList.remove('buka'); trg.setAttribute('aria-expanded', 'false'); }
+        trg.addEventListener('click', function (e) {
+            e.stopPropagation();
+            var buka = !menu.classList.contains('show');
+            menu.classList.toggle('show', buka); trg.classList.toggle('buka', buka); trg.setAttribute('aria-expanded', String(buka));
+            if (buka) { menu.classList.remove('po-ttdf-ka'); atur(); }
+        });
+        menu.addEventListener('click', function (e) {
+            e.stopPropagation();
+            var b = e.target.closest('.po-ttdf-it');
+            if (!b) return;
+            var el = form.elements.ttd;
+            if (!el) return;
+            el.value = b.getAttribute('data-v') || '';
+            ttdUi();
+            tutup();
+            el.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+        document.addEventListener('click', tutup);
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { tutup(); } });
+    })();
 
     // Tampilkan blok bulan / rentang / semua di panel Periode sesuai mode yang dipilih
     function aturPeriode() {
@@ -2342,10 +2704,13 @@ function downloadPoPDF() {
             if (a && b && !a.disabled) { a.value = b.value; }
         });
         aturFilterTab();
-        ['posisi', 'jenis', 'tindak'].forEach(function (nm) {
+        ['posisi', 'jenis', 'tindak', 'ttd'].forEach(function (nm) {
             var a = form.elements[nm], b = f2.elements[nm];
             if (a && b && !a.disabled) { a.value = b.value; }
         });
+        var mn1 = document.getElementById('poTtdMenu'), mn2 = doc.getElementById('poTtdMenu');
+        if (mn1 && mn2) { mn1.innerHTML = mn2.innerHTML; }   // angka jumlah di menu ikut hasil terbaru
+        ttdUi();
         if (sinkronQ && form.elements.q && f2.elements.q) { form.elements.q.value = f2.elements.q.value; }   // hanya saat reset, supaya ketikan user tidak tertimpa
         aturPeriode();
         var lb = document.getElementById('poPeriodeLabel'), lb2 = doc.getElementById('poPeriodeLabel');
@@ -2437,7 +2802,7 @@ function downloadPoPDF() {
         prefTimer = setTimeout(function () {
             var wrap = document.getElementById('poTabs');
             if (!wrap || document.hidden) return;
-            var hrefs = Array.prototype.map.call(document.querySelectorAll('#poTabs a.po-tab:not(.active), #poSubWrap.open a.po-tab:not(.active)'), function (a) { return a.getAttribute('href'); });
+            var hrefs = Array.prototype.map.call(document.querySelectorAll('#poTabs a.po-tab:not(.active), #poSubWrap.open a.po-tab:not(.active)'), function (a) { return denganTtd(a.getAttribute('href')); });
             (function lanjut(i) {
                 if (i >= hrefs.length) return;
                 var k = kunci(hrefs[i]), c = cache[k];
@@ -2449,7 +2814,16 @@ function downloadPoPDF() {
         }, 150);
     }
 
+    // Filter tanda tangan ikut terbawa ke setiap tab (tautan tab di server tidak memuatnya)
+    function denganTtd(url) {
+        try {
+            var u = new URL(url, window.location.href), v = form.elements.ttd ? form.elements.ttd.value : '';
+            if (v) { u.searchParams.set('ttd', v); } else { u.searchParams.delete('ttd'); }
+            return u.pathname + u.search + u.hash;
+        } catch (e) { return url; }
+    }
     function muat(url, opsi) {
+        url = denganTtd(url);
         var mine = ++reqId;
         clearTimeout(prefTimer);
         var k = kunci(url), c = cache[k];
@@ -2514,6 +2888,7 @@ function downloadPoPDF() {
             clearTimeout(timer);
             var tab = form.elements.tab ? form.elements.tab.value : 'perlu';
             if (form.elements.ajuan) { form.elements.ajuan.disabled = true; }
+            if (form.elements.ttd) { form.elements.ttd.value = ''; ttdUi(); }
             muat(form.getAttribute('action') + '?tab=' + encodeURIComponent(tab), { sinkronQ: true });
         });
     }
@@ -2553,7 +2928,7 @@ function downloadPoPDF() {
 
     // Simpan tampilan tab yang sedang terbuka, supaya kembali ke tab ini juga langsung tampil
     var aktifAwal = document.querySelector('#poTabs a.po-tab.active');
-    if (aktifAwal) { cache[kunci(aktifAwal.getAttribute('href'))] = { html: '<!doctype html>' + document.documentElement.outerHTML, t: Date.now() }; }
+    if (aktifAwal) { cache[kunci(denganTtd(aktifAwal.getAttribute('href')))] = { html: '<!doctype html>' + document.documentElement.outerHTML, t: Date.now() }; }
     aturFilterTab();
     aturPeriode();
     perbaruiReset();
@@ -2610,6 +2985,23 @@ function bukaPanelReviewPo(poId, jenis, orderId, tombol) {
     window.__poPanelId = poId;
     window.__poPanelJenis = jenis;
 }
+// Dibuka dari daftar gabungan Tim Mitra / PPK BLU lewat ?buka=ID: langsung buka panel PO itu (sekali; parameternya dibuang dari alamat supaya muat ulang tidak membukanya lagi)
+(function () {
+    var m = /[?&]buka=(\d+)/.exec(window.location.search);
+    if (!m) { return; }
+    var idBuka = m[1], coba = 0;
+    function bukaOtomatis() {
+        // PO OPTI: tombol bukaPanelReviewPo; PO Pengujian (dan layanan lain): tombol baris yang membuka slide Lihat PO (tab PO, lengkap dengan dock aksinya)
+        var tb = document.querySelector('button[onclick*="bukaPanelReviewPo(' + idBuka + ',"]') || document.querySelector('button[data-po-kal="' + idBuka + '"]');
+        if (!tb) { if (++coba < 20) { setTimeout(bukaOtomatis, 150); } return; }
+        try {
+            var u = new URL(window.location.href); u.searchParams.delete('buka');
+            window.history.replaceState(null, '', u.pathname + (u.search || '') + u.hash);
+        } catch (e) {}
+        tb.click();
+    }
+    if (document.readyState === 'complete') { setTimeout(bukaOtomatis, 100); } else { window.addEventListener('load', function () { setTimeout(bukaOtomatis, 100); }); }
+})();
 window.addEventListener('message', function (e) {
     if (e.origin !== window.location.origin) { return; }
     var d = e.data;
@@ -2899,6 +3291,62 @@ var html = '<div class="d-flex flex-column gap-3">';
             bodyEl.innerHTML = '<div class="alert alert-danger py-3 text-center mb-0"><i class="bi bi-exclamation-triangle-fill me-2"></i>' + esc(err.message) + '</div>';
         });
     });
+})();
+</script>
+
+<!-- Klik baris Daftar PO: seluruh baris bisa diklik dan membuka slide kanan yang sama dengan tombol Lihat / Review / Panel di kolom Aksi (seperti menu PKS). Tombol, tautan, dan isian di dalam baris tetap jalan sendiri. -->
+<style>
+    .po-idx-table tbody tr.po-klik { cursor: pointer; }
+    .po-idx-table tbody tr.po-klik:focus-visible { outline: 2px solid #1e293b; outline-offset: -2px; }
+    .po-idx-table tbody tr.po-sel > td { background-color: #e2e8f0 !important; }
+</style>
+<script>
+(function () {
+    // Daftar dimuat ulang lewat AJAX (ganti tab / halaman / filter) dan tabelnya diganti baru, jadi pendengar dipasang di document, bukan di tabel.
+    var TERPILIH = null, SEL = 'table.po-idx-table tbody > tr';
+    // Tombol pembuka slide di baris ini: panel PO (bukaPanelReviewPo), lalu dokumen PO (bukaPreviewPo), lalu lampiran order untuk baris yang belum punya PO.
+    function pembuka(tr) {
+        // PO Pengujian: tombol Lihat / Review di kolom Aksi (data-po-kal) membuka slide PO; tanpa ini baris Pengujian jatuh ke modal Lampiran
+        var sel = ['button[onclick*="bukaPanelReviewPo("]', 'button[data-po-kal][data-layanan="pengujian"]', 'button[onclick*="bukaPreviewPo("]', 'button.btn-modal-lampiran-po'];
+        for (var i = 0; i < sel.length; i++) {
+            var b = tr.querySelector('td:last-child ' + sel[i]);
+            if (b && !b.disabled) { return b; }
+        }
+        return null;
+    }
+    function tandai() {
+        Array.prototype.forEach.call(document.querySelectorAll(SEL), function (tr) {
+            if (!tr.classList.contains('po-klik') && pembuka(tr)) { tr.classList.add('po-klik'); tr.setAttribute('tabindex', '0'); }
+        });
+    }
+    function lepasPilihan() { if (TERPILIH) { TERPILIH.classList.remove('po-sel'); TERPILIH = null; } }
+    function buka(tr) {
+        if (document.getElementById('poPanelFr') || document.querySelector('.modal.show')) { return; }
+        var b = pembuka(tr);
+        if (!b) { return; }
+        lepasPilihan();
+        TERPILIH = tr; tr.classList.add('po-sel');
+        tr.dataset.poJenis = /bukaPanelReviewPo\(/.test(b.getAttribute('onclick') || '') ? 'panel' : (b.hasAttribute('data-po-kal') ? 'kal' : 'lain');
+        b.click();
+    }
+    document.addEventListener('click', function (e) {
+        var tr = e.target.closest ? e.target.closest(SEL) : null;
+        if (!tr || !tr.classList.contains('po-klik')) { return; }
+        if (e.target.closest('a, button, input, select, textarea, label, summary, [data-bs-toggle], .po-og-pop')) { return; }
+        if (window.getSelection && String(window.getSelection())) { return; }
+        buka(tr);
+    });
+    document.addEventListener('keydown', function (e) {
+        if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('tr.po-klik') && e.target.closest('table.po-idx-table')) { e.preventDefault(); buka(e.target); }
+    });
+    // sorotan baris hilang begitu slide (iframe panel) atau modal lampiran ditutup
+    var tunda = 0;
+    new MutationObserver(function () {
+        if (TERPILIH && (!TERPILIH.isConnected || (TERPILIH.dataset.poJenis === 'panel' && !document.getElementById('poPanelFr')) || (TERPILIH.dataset.poJenis === 'kal' && !(document.getElementById('kalSheet') && document.getElementById('kalSheet').classList.contains('open'))))) { lepasPilihan(); }
+        if (!tunda) { tunda = requestAnimationFrame(function () { tunda = 0; tandai(); }); }
+    }).observe(document.body, { childList: true, subtree: true });
+    document.addEventListener('hidden.bs.modal', lepasPilihan);
+    tandai();
 })();
 </script>
 

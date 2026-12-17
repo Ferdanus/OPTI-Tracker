@@ -288,7 +288,7 @@ function rabXlFileKartu(statusHtml, tombolHtml) {
     return '<div class="rabxl-file"><span class="xl">XLS</span><div><div class="nm">' + escHtmlRab(rabXl.nama) + '</div><div class="ds">' + (rabXl.ukuran ? rabXlUkuran(rabXl.ukuran) : '') + '</div></div><span class="sp"></span>' + statusHtml + tombolHtml + '</div>';
 }
 /* ---------- Tampilan Excel di form: pilih sheet -> tabel lebar dengan rumus hidup; catatan lewat tombol ringkas + laci ---------- */
-var RAB_XL_JS = RAB_XL_BASE + '/public/js/rab-sheet.js?v=5';
+var RAB_XL_JS = RAB_XL_BASE + '/public/js/rab-sheet.js?v=6';
 function rabXlPustaka(cb) {
     if (window.XL) { cb(); return; }
     if (rabXl.pustaka) { rabXl.pustaka.push(cb); return; }
@@ -428,6 +428,7 @@ function rabXlBuatGrid(mount) {
     rabXl.xg = new XL.Grid({
         mount: mount, wb: rabXl.wb, sheet: awal, fill: true, mini: !!(rabXlGayaOpti() && rabXl.drawer), fit: !!(rabXlGayaOpti() && rabXl.drawer), maxHeight: (rabXl.drawer ? (rabXlGayaOpti() ? 0 : Math.max(240, window.innerHeight - 360)) : 400), readonly: (rabXl.tahap === 'terapkan' && !rabXl.edit), toolbar: (rabXl.tahap !== 'terapkan' || !!(rabXl.edit && rabXl.fs)), title: rabXl.nama || 'Tabel Excel',
         tabList: rabXlDipilih,
+        tabExtra: rabXlTabExtra,
         tabBadge: function (n) {
             var s = rabXlInfoSheet(n), bad = (rabXlPeranBaris().bad[n]) || {}, ada = Object.keys(bad).length;
             var warna = ada ? '#dc2626' : (s && s.jenis === 'rab' ? '#2563eb' : (s && s.jenis === 'rekap' ? '#d97706' : '#94a3b8'));
@@ -437,7 +438,7 @@ function rabXlBuatGrid(mount) {
         onChange: rabXlCatatUbah
     });
     rabXl.xg.edited = rabXl.edited || {}; rabXl.xg.render();
-    if (rabXl.tahap === 'terapkan' && rabXl.xg.el.tabs && rabXlDipilih().length <= 1) { rabXl.xg.el.tabs.style.display = 'none'; }
+    rabXlTabsLihat();
     if (rabXlGayaOpti() && rabXl.drawer) { rabXlSusunBar(); }
 }
 
@@ -754,10 +755,90 @@ function rabXlMuatTerap() {
         })
         .catch(function (e) { rabXl.memuat = false; rabXl.gagalMuat = true; rabXl.galat = e.message || 'Berkas tidak bisa dibuka.'; rabXlGambar(); });
 }
+/* ---------- Tambah / keluarkan sheet dari tab Excel (khusus Mode edit): tombol + Sheet dan tanda x di tab ---------- */
+// Bar tab hanya muncul bila sheet yang dipakai lebih dari satu, atau saat Mode edit (supaya + Sheet bisa dipakai)
+function rabXlTabsLihat() {
+    var t = rabXl.xg && rabXl.xg.el && rabXl.xg.el.tabs; if (!t) return;
+    t.style.display = (rabXl.tahap !== 'terapkan' || rabXl.edit || rabXlDipilih().length > 1) ? '' : 'none';
+}
+function rabXlSheetCss() {
+    if (document.getElementById('rabXlSheetCss')) return;
+    var st = document.createElement('style'); st.id = 'rabXlSheetCss';
+    st.textContent = '.xl-tabs button.xl-plus{margin:0 0 0 6px;align-self:center;padding:2px 10px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:#334155;font-weight:600;font-size:12px}' +
+        '.xl-tabs button.xl-plus:hover{background:#e6e6e6}' +
+        '.xl-tabs .xl-tx{display:inline-block;margin-left:8px;padding:0 4px;border-radius:4px;color:#64748b;font-size:14px;line-height:1.1;opacity:0}' +
+        '.xl-tabs button:hover .xl-tx,.xl-tabs button.on .xl-tx{opacity:1}.xl-tabs .xl-tx:hover{background:#cbd5e1;color:#0f172a}' +
+        '#rabXlPopSheet{position:fixed;z-index:3000;width:340px;max-width:calc(100vw - 20px);background:#fff;border:1px solid #cbd5e1;border-radius:12px;box-shadow:0 12px 32px rgba(15,23,42,.22);padding:12px;color:#1e293b;font-size:13px}' +
+        '#rabXlPopSheet h4{margin:0 0 2px;font-size:14px;font-weight:700}#rabXlPopSheet p{margin:0 0 8px;color:#64748b;font-size:12px}' +
+        '#rabXlPopSheet .ps-li{display:flex;gap:9px;align-items:center;padding:7px 8px;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:6px;cursor:pointer}' +
+        '#rabXlPopSheet .ps-li:hover{background:#f8fafc}#rabXlPopSheet .ps-li input{accent-color:#1e293b;width:16px;height:16px;margin:0}' +
+        '#rabXlPopSheet .ps-li small{display:block;color:#64748b;font-size:11px}';
+    document.head.appendChild(st);
+}
+function rabXlTabExtra(box) {
+    if (!rabXl.edit || rabXl.tahap !== 'terapkan' || !rabXl.wb) { rabXlPopTutup(); return; }
+    rabXlSheetCss();
+    if (rabXlDipilih().length > 1) {
+        box.querySelectorAll('button[data-sh]').forEach(function (b) {
+            var x = document.createElement('span'); x.className = 'xl-tx'; x.setAttribute('role', 'button'); x.title = 'Keluarkan dari PO'; x.setAttribute('aria-label', 'Keluarkan sheet ' + b.dataset.sh); x.textContent = '\u00d7';
+            x.addEventListener('click', function (e) { e.stopPropagation(); rabXlPakaiSheet(b.dataset.sh, false); });
+            b.appendChild(x);
+        });
+    }
+    var p = document.createElement('button'); p.type = 'button'; p.className = 'xl-plus'; p.id = 'rabXlPlusSheet'; p.textContent = '+ Sheet'; p.title = 'Tambah atau keluarkan sheet yang dipakai di PO'; p.setAttribute('aria-haspopup', 'true');
+    p.addEventListener('click', function (e) { e.stopPropagation(); if (document.getElementById('rabXlPopSheet')) { rabXlPopTutup(); } else { rabXlPopBuka(); } });
+    box.appendChild(p);
+}
+function rabXlPopTutup() { var e = document.getElementById('rabXlPopSheet'); if (e) e.parentNode.removeChild(e); }
+function rabXlPopBuka() {
+    rabXlSheetCss(); rabXlPopTutup();
+    var pop = document.createElement('div'); pop.id = 'rabXlPopSheet'; document.body.appendChild(pop);
+    rabXlPopIsi(); rabXlPopTaruh();
+}
+function rabXlPopIsi() {
+    var pop = document.getElementById('rabXlPopSheet'); if (!pop || !rabXl.wb) return;
+    var e = escHtmlRab, h = '<h4>Sheet di file ini</h4><p>Centang sheet yang mau dipakai di PO. Perubahan tersimpan saat kamu menekan Simpan perubahan.</p>';
+    rabXl.wb.order.forEach(function (n) {
+        var on = rabXl.pilih[n] === true, si = rabXlInfoSheet(n), tg = si ? (si.jenis === 'rab' ? 'Tabel biaya' : (si.jenis === 'rekap' ? 'Rekap' : 'Dilewati')) : 'Sheet biasa';
+        h += '<label class="ps-li"><input type="checkbox" data-ps="' + e(n) + '"' + (on ? ' checked' : '') + '><span>' + e(n) + '<small>' + tg + (on ? '' : ' &middot; belum dipakai') + '</small></span></label>';
+    });
+    pop.innerHTML = h;
+    pop.querySelectorAll('input[data-ps]').forEach(function (c) {
+        c.addEventListener('change', function () { var ok = rabXlPakaiSheet(c.getAttribute('data-ps'), c.checked); if (!ok) { rabXlPopIsi(); } });
+    });
+}
+function rabXlPopTaruh() {
+    var pop = document.getElementById('rabXlPopSheet'), b = document.getElementById('rabXlPlusSheet'); if (!pop || !b) return;
+    var r = b.getBoundingClientRect(), w = pop.offsetWidth, hh = pop.offsetHeight;
+    var left = Math.max(10, Math.min(r.left, window.innerWidth - w - 10));
+    var top = r.top - hh - 6; if (top < 10) { top = Math.min(r.bottom + 6, window.innerHeight - hh - 10); }
+    pop.style.left = left + 'px'; pop.style.top = Math.max(10, top) + 'px';
+}
+// Pakai (on = true) atau keluarkan (on = false) satu sheet; hanya saat Mode edit. Nilai kembali false bila ditolak.
+function rabXlPakaiSheet(n, on) {
+    if (!rabXl.edit || !rabXl.wb || !rabXl.xg || rabXl.wb.order.indexOf(n) < 0) return false;
+    if (!on && rabXl.pilih[n] === true && rabXlDipilih().length <= 1) { rabXl.status = 'Minimal satu sheet harus dipakai.'; rabXl.statusGalat = true; rabXlStatusGambar(); return false; }
+    rabXl.pilih[n] = (on === true);
+    if (rabXl.xg.editing) { rabXl.xg.commit(); }
+    var dp = rabXlDipilih();
+    if (on) { rabXl.xg.setSheet(n); }
+    else if (dp.length && dp.indexOf(rabXl.xg.sheet) < 0) { rabXl.xg.setSheet(dp[0]); }
+    rabXl.xg.renderTabs(); rabXlTabsLihat();
+    rabXlSegar();
+    rabXlCatatUbah({});   // menandai ada perubahan: total RAB dihitung ulang, isi RAB di form berubah setelah Simpan perubahan
+    rabXlPopIsi(); rabXlPopTaruh();
+    return true;
+}
+document.addEventListener('click', function (ev) { var p = document.getElementById('rabXlPopSheet'); if (p && !p.contains(ev.target)) { rabXlPopTutup(); } });
+document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') { rabXlPopTutup(); } });
+window.addEventListener('resize', function () { rabXlPopTaruh(); });
 /* ---------- Edit tabel langsung di tab Excel (tanpa buka laci) ---------- */
 // Tombol Edit tabel membuka tabel untuk diketik. Selama mode edit tidak ada simpan otomatis: angka total tetap dihitung ulang (tanpa menyimpan),
 // isi RAB di form baru berubah setelah Simpan perubahan. Batal mengembalikan tabel ke keadaan sebelum Edit tabel.
 function rabXlEditGambar() {
+    if (!rabXl.edit) { rabXlPopTutup(); }
+    try { if (rabXl.xg && rabXl.xg.renderTabs && rabXl.tahap === 'terapkan') { rabXl.xg.renderTabs(); } } catch (e) { /* tab digambar ulang agar + Sheet muncul / hilang mengikuti Mode edit */ }
+    rabXlTabsLihat();
     var pxl = document.getElementById('rabXlPXl'); if (pxl) { pxl.classList.toggle('rabxl-editing', !!rabXl.edit); }
     var ban = document.getElementById('rabXlXBan'), box = document.getElementById('rabXlEditBox');
     if (ban) {
@@ -788,7 +869,7 @@ function rabXlRibbonSinkron() {
 }
 function rabXlEditMulai() {
     if (!rabXl.xg || !rabXl.wb || rabXl.edit) return;
-    rabXl.snap = { state: rabXl.wb.state(), edited: JSON.parse(JSON.stringify(rabXl.xg.edited || {})), berubah: rabXl.berubah };
+    rabXl.snap = { state: rabXl.wb.state(), edited: JSON.parse(JSON.stringify(rabXl.xg.edited || {})), berubah: rabXl.berubah, pilih: JSON.parse(JSON.stringify(rabXl.pilih || {})) };
     rabXl.edit = true; rabXl.xg.o.readonly = false; rabXl.status = ''; rabXl.statusGalat = false;
     rabXlEditGambar(); rabXlStatusGambar();
     rabXlRibbonSinkron();
@@ -809,6 +890,10 @@ function rabXlEditBatal() {
     if (xg.editing) { xg.cancel(); }
     clearTimeout(rabXl.timer);
     ubah = rabXl.wb.state() !== sn.state;
+    if (sn.pilih && JSON.stringify(sn.pilih) !== JSON.stringify(rabXl.pilih)) {   // sheet yang dipakai ikut dikembalikan
+        ubah = true; rabXl.pilih = sn.pilih; rabXlPopTutup();
+        var dpB = rabXlDipilih(); if (dpB.length && dpB.indexOf(xg.sheet) < 0) { xg.sheet = dpB[0]; xg.sel = { r: 1, c: 1 }; rabXl.sheetNama = dpB[0]; }
+    }
     rabXl.wb.restore(sn.state); xg.edited = sn.edited; rabXl.edited = sn.edited; xg.hist = []; xg.fut = [];
     rabXl.edit = false; xg.o.readonly = true; rabXl.berubah = sn.berubah; rabXl.snap = null; rabXl.ver++;
     try { xg.clampSel(); } catch (e) { /* posisi sel tidak penting */ }

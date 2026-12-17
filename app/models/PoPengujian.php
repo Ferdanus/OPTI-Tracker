@@ -1166,4 +1166,64 @@ class PoPengujian
         );
         return empty($r) ? null : $r[0];
     }
+
+    /**
+     * Daftar PO Kepala Balai / PPK BLU (PoRevisiPpkController::daftarItems) mengisi kolom Estimasi Biaya dari order OPTI (order_layanan).
+     * PO Pengujian tidak punya order di tabel itu (order_id NULL), jadi kolomnya jadi Rp 0. Fungsi ini HANYA melengkapi item
+     * yang bertanda 'pengujian' dan belum punya data order ('ord' kosong): item layanan lain dikembalikan apa adanya.
+     * Estimasi = Total Pengeluaran RAB (Excel / isi manual); bila RAB belum ada: jumlah biaya kerja sama order (tb_arsipsurat).
+     * Hitungannya sama dengan kolom Estimasi Biaya di Daftar PO Pengujian (PoIndexController::petakanBarisDaftar).
+     */
+    public static function lengkapiBiayaDaftar($db, array $daftar)
+    {
+        $idPg = array();
+        foreach ($daftar as $it) {
+            if (!empty($it['pengujian']) && empty($it['ord']) && !empty($it['id'])) { $idPg[(int) $it['id']] = true; }
+        }
+        if (!$idPg) { return $daftar; }
+        $est = array();
+        try {
+            $perPo = array();
+            foreach ($db->exec('SELECT * FROM po_kegiatan WHERE id IN (' . implode(',', array_map('intval', array_keys($idPg))) . ')') as $x) {
+                $nilai = 0.0;
+                try {
+                    $rab = json_decode((string) (isset($x['rab']) ? $x['rab'] : ''), true);
+                    if (is_array($rab) && !empty($rab['sumber']['total_pengeluaran'])) { $nilai = (float) $rab['sumber']['total_pengeluaran']; }   // RAB dari Excel
+                    if ($nilai <= 0 && class_exists('PoPengujianDokumen') && is_array($rab)) {
+                        $h = \PoPengujianDokumen::hitung(\PoPengujianDokumen::dariBaris($x));
+                        $nilai = isset($h['total']) ? (float) $h['total'] : 0.0;   // RAB isi manual
+                    }
+                } catch (\Throwable $e) { $nilai = 0.0; }
+                if ($nilai > 0) { $est[(int) $x['id']] = $nilai; continue; }
+                $ids = array();
+                $dO = json_decode((string) (isset($x['daftar_order']) ? $x['daftar_order'] : ''), true);
+                if (is_array($dO) && !empty($dO['items']) && is_array($dO['items'])) {
+                    foreach ($dO['items'] as $itO) { if (is_array($itO) && (int) (isset($itO['id']) ? $itO['id'] : 0) > 0) { $ids[(int) $itO['id']] = true; } }
+                }
+                if (!$ids && (int) (isset($x['id_arsip_surat']) ? $x['id_arsip_surat'] : 0) > 0) { $ids[(int) $x['id_arsip_surat']] = true; }
+                if ($ids) { $perPo[(int) $x['id']] = array_keys($ids); }
+            }
+            if ($perPo) {
+                $semua = array();
+                foreach ($perPo as $lst) { foreach ($lst as $i) { $semua[$i] = true; } }
+                $peta = array();
+                foreach ($db->exec('SELECT id_arsip, struktural_biaya_kerjasama AS biaya FROM tb_arsipsurat WHERE id_arsip IN (' . implode(',', array_map('intval', array_keys($semua))) . ')') as $bO) {
+                    $v = self::angkaBiaya($bO['biaya']);
+                    if ($v !== null && $v > 0) { $peta[(int) $bO['id_arsip']] = $v; }
+                }
+                foreach ($perPo as $pid => $lst) {
+                    $t = 0.0;
+                    foreach ($lst as $i) { if (isset($peta[$i])) { $t += $peta[$i]; } }
+                    if ($t > 0) { $est[$pid] = $t; }
+                }
+            }
+        } catch (\Throwable $e) { return $daftar; }   // gagal membaca: daftar tetap seperti semula
+        foreach ($daftar as $k => $it) {
+            if (!empty($it['pengujian']) && empty($it['ord']) && !empty($it['id']) && isset($est[(int) $it['id']])) {
+                $daftar[$k]['ord'] = array('req' => '', 'tgl' => '', 'media' => '', 'dur' => null, 'biaya' => (float) $est[(int) $it['id']],
+                                           'bayar' => 0.0, 'kesanggupan' => false, 'st_class' => '', 'st_label' => '');
+            }
+        }
+        return $daftar;
+    }
 }

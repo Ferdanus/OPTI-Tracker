@@ -14,7 +14,12 @@ namespace petunjuk_operasional;
  *
  * Keadaan (diturunkan dari kolom, tidak disimpan):
  *   draft | katim (menunggu review Ketua Tim, termasuk revisi yang dikirim ulang) | perlu_revisi (dikerjakan Tim Kerja;
- *   minta_dari = katim | ppk | kabalai) | mitra | ppk | kabalai | aktif
+ *   minta_dari = katim | ppk | kabalai) | mitra | ppk | ppk_minta | kabalai | aktif
+ *
+ * Revisi PPK BLU (sama seperti PO OPTI): PPK BLU memberi catatan per bagian (tahap 'ppk') -> ppk_status 'minta' (keadaan ppk_minta,
+ * di meja Ketua Tim) -> Ketua Tim memilih Disposisikan ke pembuat PO (ppk_status 'ketupel_kerja') atau Kerjakan sendiri
+ * (ppk_status 'katim_kerja'); keduanya memakai status_review 'perlu_revisi' + minta_dari 'ppk' supaya form edit yang ada tetap dipakai.
+ * Pembuat PO mengirim ulang -> review Ketua Tim -> kembali ke PPK BLU; Ketua Tim yang mengerjakan sendiri langsung kembali ke PPK BLU.
  *
  * Rute:
  *   GET  /petunjuk-operasional/@layanan/@id/alur/state  -> JSON keadaan, tombol yang boleh dipakai pengguna ini, stepper
@@ -62,6 +67,7 @@ class PoAlurLayananController extends \Controller {
             'ppk_dibaca_at'        => 'DATETIME NULL',
             'ppk_minta_at'         => 'DATETIME NULL',
             'ppk_alasan'           => 'TEXT NULL',
+            'ronde_ppk'            => 'INT(11) NOT NULL DEFAULT 0',
             'ppk_validasi_at'      => 'DATETIME NULL',
             'ppk_validasi_by'      => 'INT(11) NULL',
             'validasi_keuangan_at' => 'DATETIME NULL',
@@ -133,7 +139,28 @@ class PoAlurLayananController extends \Controller {
         if ($sr === 'perlu_revisi') { return 'perlu_revisi'; }
         if ($sr !== 'disetujui') { return 'katim'; }   // kosong / menunggu_review / direvisi
         if (!self::ada($po['tervalidasi_mitra_at'] ?? '')) { return 'mitra'; }
-        return ((string) ($po['ppk_status'] ?? '') === 'kabalai') ? 'kabalai' : 'ppk';
+        $ps = (string) ($po['ppk_status'] ?? '');
+        if ($ps === 'minta') { return 'ppk_minta'; }   // PPK BLU minta revisi: menunggu keputusan Ketua Tim
+        return ($ps === 'kabalai') ? 'kabalai' : 'ppk';
+    }
+
+    /** Revisi yang diminta PPK BLU sedang dikerjakan Ketua Tim sendiri (ppk_status katim_kerja) -> editornya Ketua Tim, bukan pembuat PO. */
+    public static function katimMengerjakan(array $po) {
+        return (string) ($po['minta_dari'] ?? '') === 'ppk' && (string) ($po['ppk_status'] ?? '') === 'katim_kerja';
+    }
+
+    /** Tahap catatan per bagian yang berlaku saat ini: 'ppk' (catatan PPK BLU) selama revisi PPK BLU berjalan, selain itu 'review' (catatan Ketua Tim). */
+    public static function tahapCatatan(array $po) {
+        $k = self::keadaan($po);
+        $mintaDari = (string) ($po['minta_dari'] ?? '');
+        if ($k === 'ppk' || $k === 'ppk_minta') { return 'ppk'; }
+        if ($k === 'perlu_revisi' && $mintaDari === 'ppk') { return 'ppk'; }
+        return 'review';
+    }
+
+    /** Putaran catatan untuk tahap tsb (ronde_ppk untuk catatan PPK BLU, ronde_revisi untuk catatan Ketua Tim). */
+    public static function rondeCatatan(array $po, $tahap) {
+        return $tahap === 'ppk' ? (int) ($po['ronde_ppk'] ?? 0) : (int) ($po['ronde_revisi'] ?? 0);
     }
 
     /** PO terkirim yang sedang diminta revisi: isinya boleh diedit pembuat lalu dikirim ulang. */
@@ -160,10 +187,10 @@ class PoAlurLayananController extends \Controller {
     }
 
     /** Jumlah catatan review per state: ['draf', 'terbuka', 'selesai', 'total']. */
-    public static function hitungCatatan($db, $poId) {
+    public static function hitungCatatan($db, $poId, $tahap = 'review') {
         $n = ['draf' => 0, 'terbuka' => 0, 'selesai' => 0, 'total' => 0];
         try {
-            foreach ($db->exec("SELECT state, COUNT(*) AS c FROM po_revisi_catatan WHERE po_id = ? AND tahap = 'review' GROUP BY state", [1 => (int) $poId]) as $r) {
+            foreach ($db->exec("SELECT state, COUNT(*) AS c FROM po_revisi_catatan WHERE po_id = ? AND tahap = ? GROUP BY state", [1 => (int) $poId, 2 => (string) $tahap]) as $r) {
                 $st = (string) $r['state'];
                 if (isset($n[$st])) { $n[$st] = (int) $r['c']; }
                 $n['total'] += (int) $r['c'];
@@ -175,27 +202,86 @@ class PoAlurLayananController extends \Controller {
     }
 
     /** Catatan yang belum ditandai diperbaiki pada putaran revisi sekarang (dipakai PoPengujianController sebelum revisi dikirim ulang). */
-    public static function catatanBelumSelesai($db, $poId, $ronde) {
+    public static function catatanBelumSelesai($db, $poId, $ronde, $tahap = 'review') {
         try {
-            $r = $db->exec("SELECT COUNT(*) AS c FROM po_revisi_catatan WHERE po_id = ? AND tahap = 'review' AND state = 'terbuka' AND ronde = ?", [1 => (int) $poId, 2 => (int) $ronde]);
+            $r = $db->exec("SELECT COUNT(*) AS c FROM po_revisi_catatan WHERE po_id = ? AND tahap = ? AND state = 'terbuka' AND ronde = ?", [1 => (int) $poId, 2 => (string) $tahap, 3 => (int) $ronde]);
             return (int) ($r[0]['c'] ?? 0);
         } catch (\Throwable $e) { return 0; }
     }
 
     /** Daftar catatan. $lihatDraf = true hanya untuk Ketua Tim / Superadmin. */
-    public static function daftarCatatan($db, $poId, $lihatDraf) {
+    public static function daftarCatatan($db, $poId, $lihatDraf, $tahap = 'review') {
         $hasil = [];
         try {
             $rows = $db->exec(
-                "SELECT id, bagian, teks, state, ronde, created_at, selesai_at FROM po_revisi_catatan WHERE po_id = ? AND tahap = 'review'" . ($lihatDraf ? '' : " AND state <> 'draf'") . " ORDER BY id ASC",
-                [1 => (int) $poId]
+                "SELECT id, bagian, teks, state, ronde, created_at, selesai_at FROM po_revisi_catatan WHERE po_id = ? AND tahap = ?" . ($lihatDraf ? '' : " AND state <> 'draf'") . " ORDER BY id ASC",
+                [1 => (int) $poId, 2 => (string) $tahap]
             );
             foreach ($rows as $r) {
                 $hasil[] = ['id' => (int) $r['id'], 'bagian' => (string) $r['bagian'], 'label' => self::labelBagian($r['bagian']), 'teks' => (string) $r['teks'], 'state' => (string) $r['state'],
-                            'ronde' => (int) $r['ronde'], 'waktu' => (string) $r['created_at'], 'selesai_at' => (string) $r['selesai_at'], 'oleh' => 'Ketua Tim'];
+                            'ronde' => (int) $r['ronde'], 'waktu' => (string) $r['created_at'], 'selesai_at' => (string) $r['selesai_at'], 'oleh' => $tahap === 'ppk' ? 'PPK BLU' : 'Ketua Tim'];
             }
         } catch (\Throwable $e) {
             error_log('[PO Alur] gagal membaca catatan: ' . $e->getMessage());
+        }
+        if ($hasil) {
+            $bal = self::balasanDari($db, array_column($hasil, 'id'));
+            foreach ($hasil as $i => $h) { $hasil[$i]['balasan'] = isset($bal[$h['id']]) ? $bal[$h['id']] : []; }
+        }
+        return $hasil;
+    }
+
+    /** Tabel balasan catatan (sama dengan yang dipakai PO OPTI); dibuat otomatis sekali kalau belum ada. */
+    public static function siapkanTabelBalasan($db) {
+        static $ok = null;
+        if ($ok !== null) { return $ok; }
+        try {
+            $db->exec(
+                "CREATE TABLE IF NOT EXISTS po_catatan_balasan (
+                    id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+                    catatan_id INT UNSIGNED NOT NULL,
+                    po_id INT UNSIGNED NOT NULL,
+                    sisi VARCHAR(10) NOT NULL,
+                    teks TEXT NOT NULL,
+                    dibuat_oleh INT UNSIGNED NOT NULL,
+                    created_at DATETIME NOT NULL,
+                    PRIMARY KEY (id),
+                    KEY idx_catatan (catatan_id),
+                    KEY idx_po (po_id)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+            );
+            $ok = true;
+        } catch (\Throwable $e) {
+            error_log('[PO balasan] gagal membuat tabel po_catatan_balasan: ' . $e->getMessage());
+            $ok = false;
+        }
+        return $ok;
+    }
+
+    /** Balasan per catatan: [id_catatan => [ {id, sisi, oleh, peran, teks, waktu, milik}, ... ]] urut waktu. Kosong kalau tabel belum ada. */
+    public static function balasanDari($db, array $ids) {
+        $hasil = [];
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+        if (!$ids) { return $hasil; }
+        $uid = isset($_SESSION['user_id']) ? (int) $_SESSION['user_id'] : 0;
+        $sql = "SELECT id, catatan_id, sisi, teks, dibuat_oleh, created_at FROM po_catatan_balasan WHERE catatan_id IN (" . implode(',', $ids) . ") ORDER BY id ASC";
+        try { $rows = $db->exec($sql); }
+        catch (\Throwable $e) {
+            if (!self::siapkanTabelBalasan($db)) { return $hasil; }
+            try { $rows = $db->exec($sql); } catch (\Throwable $e2) { return $hasil; }
+        }
+        if (!$rows) { return $hasil; }
+        $nama = [];
+        try {
+            $idu = array_values(array_unique(array_map('intval', array_column($rows, 'dibuat_oleh'))));
+            foreach ($db->exec("SELECT id_user, nama_user FROM tb_arsipuser WHERE id_user IN (" . implode(',', $idu) . ")") as $u) { $nama[(int) $u['id_user']] = trim((string) $u['nama_user']); }
+        } catch (\Throwable $e) {}
+        $peran = ['ppk' => 'PPK BLU', 'katim' => 'Ketua Tim', 'pembuat' => 'Tim Kerja'];
+        foreach ($rows as $r) {
+            $s = isset($peran[$r['sisi']]) ? $r['sisi'] : 'katim';
+            $u = (int) $r['dibuat_oleh'];
+            $hasil[(int) $r['catatan_id']][] = ['id' => (int) $r['id'], 'sisi' => $s, 'oleh' => (isset($nama[$u]) && $nama[$u] !== '') ? $nama[$u] : $peran[$s], 'peran' => $peran[$s],
+                                                'teks' => (string) $r['teks'], 'waktu' => (string) $r['created_at'], 'milik' => $u === $uid];
         }
         return $hasil;
     }
@@ -211,9 +297,10 @@ class PoAlurLayananController extends \Controller {
             if ($r) {
                 $hasil = ['teks' => (string) $r[0]['catatan'], 'oleh' => (string) $r[0]['nama'], 'tahap' => (string) $r[0]['tahap'], 'waktu' => (string) $r[0]['created_at']];
                 // catatan per bagian dari Ketua Tim untuk putaran ini (sudah terkirim, bukan draf)
-                $po = $db->exec('SELECT ronde_revisi FROM po_kegiatan WHERE id = ? LIMIT 1', [1 => (int) $poId]);
-                $ronde = $po ? (int) $po[0]['ronde_revisi'] : 0;
-                $hasil['daftar'] = array_values(array_filter(self::daftarCatatan($db, (int) $poId, false), function ($c) use ($ronde) { return $c['ronde'] === $ronde; }));
+                $po = $db->exec('SELECT ronde_revisi, ronde_ppk, minta_dari FROM po_kegiatan WHERE id = ? LIMIT 1', [1 => (int) $poId]);
+                $tahapC = ($po && (string) $po[0]['minta_dari'] === 'ppk') ? 'ppk' : 'review';   // revisi permintaan PPK BLU: catatan PPK BLU (putaran ronde_ppk)
+                $ronde = $po ? (int) ($tahapC === 'ppk' ? $po[0]['ronde_ppk'] : $po[0]['ronde_revisi']) : 0;
+                $hasil['daftar'] = array_values(array_filter(self::daftarCatatan($db, (int) $poId, false, $tahapC), function ($c) use ($ronde) { return $c['ronde'] === $ronde; }));
                 return $hasil;
             }
         } catch (\Throwable $e) {
@@ -255,8 +342,35 @@ class PoAlurLayananController extends \Controller {
             $db, self::idKatim($db, (string) $layanan), (int) $poId,
             $ulang ? 'Revisi PO masuk' : 'PO baru menunggu review',
             'PO ' . $nomor . ($ulang ? ' sudah direvisi dan menunggu review ulang.' : ' baru dikirim dan menunggu review Anda.'),
-            (string) $layanan
+            (string) $layanan, 'tindakan'
         );
+    }
+
+    /**
+     * Ketua Tim selesai mengerjakan sendiri revisi permintaan PPK BLU: langsung kembali ke PPK BLU (tanpa review ulang oleh dirinya sendiri).
+     * Return jumlah baris yang berubah (0 = status sudah berubah / bukan haknya).
+     */
+    public static function kirimKatimKePpk($db, array $po, $uid) {
+        $id = (int) $po['id'];
+        try {
+            $n = $db->exec(
+                "UPDATE po_kegiatan SET status_review = 'disetujui', disetujui_at = NOW(), disetujui_by = ?, minta_dari = NULL,
+                        ppk_status = NULL, ppk_status_at = NOW(), ppk_dibaca_at = NULL
+                  WHERE id = ? AND layanan = ? AND status IN ('terkirim', 'disetujui_mitra') AND status_review = 'perlu_revisi'
+                    AND minta_dari = 'ppk' AND ppk_status = 'katim_kerja' AND validasi_keuangan_at IS NULL",
+                [1 => (int) $uid, 2 => $id, 3 => (string) ($po['layanan'] ?? 'pengujian')]
+            );
+        } catch (\Throwable $e) {
+            error_log('[PO Alur] gagal mengirim revisi Ketua Tim ke PPK BLU: ' . $e->getMessage());
+            return 0;
+        }
+        if ((int) $n > 0) {
+            $layanan = (string) ($po['layanan'] ?? 'pengujian');
+            $nomor = (string) ($po['nomor_po'] ?? '');
+            self::catat($db, $id, 'katim', 'kirim_ppk', '');
+            self::kabari($db, \PoRevisiPpkController::idPpk($db), $id, 'PO menunggu verifikasi PPK BLU', 'PO ' . $nomor . ' sudah direvisi Ketua Tim dan menunggu verifikasi Anda.', $layanan, 'tindakan');
+        }
+        return (int) $n;
     }
 
     /* ================================================================
@@ -280,8 +394,9 @@ class PoAlurLayananController extends \Controller {
     }
 
     /** Lonceng + Web Push. Tautan membuka Daftar PO layanan itu. Tidak pernah melempar. */
-    public static function kabari($db, array $userIds, $poId, $judul, $pesan, $layanan) {
-        $link = '/po-kegiatan?divisi=' . rawurlencode((string) $layanan) . '&tab=berjalan&semua=1';
+    public static function kabari($db, array $userIds, $poId, $judul, $pesan, $layanan, $tab = 'berjalan') {
+        // Notifikasi tugas ($tab = 'tindakan'): "Buka Tugas" langsung ke tab Perlu Tindakan dan membuka panel PO-nya
+        $link = '/po-kegiatan?divisi=' . rawurlencode((string) $layanan) . '&tab=' . rawurlencode((string) $tab) . '&semua=1' . ($tab === 'tindakan' && (int) $poId > 0 ? '&buka=' . (int) $poId : '');
         try {
             \PoReviewController::lonceng($db, $userIds, $judul, $pesan, $link, 'info', 'bi-clipboard-check', 0, (int) $poId);
         } catch (\Throwable $e) { error_log('[PO Alur] lonceng gagal: ' . $e->getMessage()); }
@@ -393,7 +508,7 @@ class PoAlurLayananController extends \Controller {
         $peran = $this->peranSaya($layanan);
         $kol = '';
         if ($k === 'katim' && $peran['katim']) { $kol = ((string) ($po['status_review'] ?? '') === 'direvisi') ? 'revisi_dibaca_at' : 'reviewed_at'; }
-        elseif ($k === 'perlu_revisi' && $peran['pembuat']) { $kol = 'minta_dibaca_at'; }
+        elseif ($k === 'perlu_revisi' && (self::katimMengerjakan($po) ? $peran['katim'] : $peran['pembuat'])) { $kol = 'minta_dibaca_at'; }
         elseif ($k === 'mitra' && $peran['mitra']) { $kol = 'mitra_dibaca_at'; }
         elseif ($k === 'ppk' && $peran['ppk']) { $kol = 'ppk_dibaca_at'; }
         if ($kol === '') { return; }
@@ -402,6 +517,15 @@ class PoAlurLayananController extends \Controller {
         } catch (\Throwable $e) {
             error_log('[PO Alur] gagal mencatat waktu baca: ' . $e->getMessage());
         }
+    }
+
+    /** Siapa yang boleh menandai catatan "sudah diperbaiki": Tim Kerja (revisi Ketua Tim), pembuat PO atau Ketua Tim sendiri (revisi PPK BLU, sesuai keputusan). */
+    protected function bolehTandaiSelesai(array $po, $k, array $peran) {
+        if ($k !== 'perlu_revisi') { return false; }
+        $mintaDari = (string) ($po['minta_dari'] ?? '');
+        if ($mintaDari === 'kabalai') { return false; }
+        if ($mintaDari === 'ppk') { return self::katimMengerjakan($po) ? $peran['katim'] : $peran['pembuat']; }
+        return $peran['pembuat'];
     }
 
     protected function bangunState(array $po, $layanan) {
@@ -416,8 +540,16 @@ class PoAlurLayananController extends \Controller {
             $pemegang = 'Ketua Tim';
             if ($peran['katim']) { $boleh = ['setujui', 'minta_revisi']; }
         } elseif ($k === 'perlu_revisi') {
-            $pemegang = 'Tim Kerja';
-            $bisaEdit = $peran['pembuat'];
+            if (self::katimMengerjakan($po)) {
+                $pemegang = 'Ketua Tim';
+                $bisaEdit = $peran['katim'];
+            } else {
+                $pemegang = 'Tim Kerja';
+                $bisaEdit = $peran['pembuat'];
+            }
+        } elseif ($k === 'ppk_minta') {
+            $pemegang = 'Ketua Tim';
+            if ($peran['katim']) { $boleh = ['disposisi_pembuat', 'kerjakan_sendiri']; }
         } elseif ($k === 'mitra') {
             $pemegang = 'Tim Mitra';
             if ($peran['mitra']) { $boleh = ['validasi_mitra']; }
@@ -434,15 +566,16 @@ class PoAlurLayananController extends \Controller {
         $nama = ['Dikirim', 'Review Ketua Tim', 'Verifikasi Tim Mitra', 'Verifikasi PPK BLU'];
         if ($kb || $k === 'kabalai' || (string) ($po['ppk_status'] ?? '') === 'kabalai' || self::ada($po['kabalai_validasi_at'] ?? '')) { $nama[] = 'Verifikasi Kepala Balai'; }
         $nama[] = 'PO Aktif';
-        $idx = ['draft' => 0, 'katim' => 2, 'mitra' => 3, 'ppk' => 4, 'kabalai' => 5, 'aktif' => count($nama) + 1];
+        $idx = ['draft' => 0, 'katim' => 2, 'mitra' => 3, 'ppk' => 4, 'ppk_minta' => 4, 'kabalai' => 5, 'aktif' => count($nama) + 1];
         if ($k === 'perlu_revisi') { $idx['perlu_revisi'] = $mintaDari === 'ppk' ? 4 : ($mintaDari === 'kabalai' ? 5 : 2); }
         $c = $idx[$k];
         $notes = [
-            'draft' => '', 'katim' => 'Menunggu review Ketua Tim.', 'perlu_revisi' => 'PO dikembalikan untuk direvisi Tim Kerja' . ($mintaDari === 'ppk' ? ' (permintaan PPK BLU).' : ($mintaDari === 'kabalai' ? ' (permintaan Kepala Balai).' : '.')),
+            'draft' => '', 'katim' => 'Menunggu review Ketua Tim.', 'perlu_revisi' => 'PO dikembalikan untuk direvisi ' . (self::katimMengerjakan($po) ? 'Ketua Tim' : 'Tim Kerja') . ($mintaDari === 'ppk' ? ' (permintaan PPK BLU).' : ($mintaDari === 'kabalai' ? ' (permintaan Kepala Balai).' : '.')),
             'mitra' => 'Disetujui Ketua Tim, menunggu verifikasi Tim Mitra.', 'ppk' => 'Menunggu verifikasi PPK BLU.',
+            'ppk_minta' => 'PPK BLU meminta revisi. Menunggu keputusan Ketua Tim: disposisikan ke pembuat PO atau kerjakan sendiri.',
             'kabalai' => 'Diverifikasi PPK BLU, menunggu verifikasi Kepala Balai.', 'aktif' => 'PO sudah disetujui dan aktif.',
         ];
-        $label = ['draft' => 'Draft PO', 'katim' => 'Review Ketua Tim', 'perlu_revisi' => 'Perlu revisi', 'mitra' => 'Verifikasi Tim Mitra', 'ppk' => 'Verifikasi PPK BLU', 'kabalai' => 'Verifikasi Kepala Balai', 'aktif' => 'PO Aktif'];
+        $label = ['draft' => 'Draft PO', 'katim' => 'Review Ketua Tim', 'perlu_revisi' => 'Perlu revisi', 'mitra' => 'Verifikasi Tim Mitra', 'ppk' => 'Verifikasi PPK BLU', 'ppk_minta' => 'Revisi PPK BLU', 'kabalai' => 'Verifikasi Kepala Balai', 'aktif' => 'PO Aktif'];
 
         // timeline (Tab Alur)
         $log = [];
@@ -454,6 +587,7 @@ class PoAlurLayananController extends \Controller {
             'kirim' => 'PO dikirim', 'kirim_revisi' => 'Revisi dikirim ulang', 'setujui' => 'Disetujui Ketua Tim', 'minta_revisi' => 'Diminta revisi',
             'validasi_mitra' => 'Diverifikasi Tim Mitra', 'validasi_ppk' => 'Diverifikasi PPK BLU', 'verifikasi_kabalai' => 'Diverifikasi Kepala Balai',
             'kembalikan_ppk' => 'Dikembalikan Kepala Balai ke PPK BLU',
+            'disposisi_pembuat' => 'Revisi PPK BLU didisposisikan ke pembuat PO', 'kerjakan_sendiri' => 'Revisi PPK BLU dikerjakan Ketua Tim sendiri', 'kirim_ppk' => 'Revisi selesai, dikirim ke PPK BLU',
         ];
         $tahapNama = ['katim' => 'Ketua Tim', 'ppk' => 'PPK BLU', 'kabalai' => 'Kepala Balai', 'mitra' => 'Tim Mitra', 'pembuat' => 'Tim Kerja'];
         $riwayat = [];
@@ -471,11 +605,15 @@ class PoAlurLayananController extends \Controller {
         if ($k === 'perlu_revisi') {
             $ct = self::catatanRevisiTerakhir($this->db, (int) $po['id']);
             $langkah[] = ['a' => 'Diminta revisi' . ($ronde ? ' (putaran ' . $ronde . ')' : ''), 'b' => $mintaDari === 'ppk' ? 'PPK BLU' : ($mintaDari === 'kabalai' ? 'Kepala Balai' : 'Ketua Tim'), 't' => $sah($po['minta_at'] ?? ''), 'done' => true, 'rev' => true, 'cat' => $ct ? $ct['teks'] : ''];
-            $langkah[] = ['a' => 'Perbaikan dan kirim revisi', 'b' => 'Tim Kerja', 't' => '', 'done' => false];
+            $langkah[] = ['a' => 'Perbaikan dan kirim revisi', 'b' => self::katimMengerjakan($po) ? 'Ketua Tim' : 'Tim Kerja', 't' => '', 'done' => false];
         }
-        $doneKatim = in_array($k, ['mitra', 'ppk', 'kabalai', 'aktif'], true) || ($k === 'perlu_revisi' && in_array($mintaDari, ['ppk', 'kabalai'], true));
+        $doneKatim = in_array($k, ['mitra', 'ppk', 'ppk_minta', 'kabalai', 'aktif'], true) || ($k === 'perlu_revisi' && in_array($mintaDari, ['ppk', 'kabalai'], true));
         $langkah[] = ['a' => 'Review dan keputusan', 'b' => 'Ketua Tim', 't' => $sah($po['disetujui_at'] ?? ''), 'done' => $doneKatim];
         $langkah[] = ['a' => 'Verifikasi', 'b' => 'Tim Mitra', 't' => $sah($po['tervalidasi_mitra_at'] ?? ''), 'done' => self::ada($po['tervalidasi_mitra_at'] ?? '')];
+        if ($k === 'ppk_minta') {
+            $langkah[] = ['a' => 'Diminta revisi' . ((int) ($po['ronde_ppk'] ?? 0) ? ' (putaran ' . (int) $po['ronde_ppk'] . ')' : ''), 'b' => 'PPK BLU', 't' => $sah($po['ppk_minta_at'] ?? ''), 'done' => true, 'rev' => true, 'cat' => (string) ($po['ppk_alasan'] ?? '')];
+            $langkah[] = ['a' => 'Keputusan: disposisikan ke pembuat PO atau kerjakan sendiri', 'b' => 'Ketua Tim', 't' => '', 'done' => false];
+        }
         $langkah[] = ['a' => 'Verifikasi', 'b' => 'PPK BLU', 't' => $sah($po['ppk_validasi_at'] ?? ''), 'done' => self::ada($po['ppk_validasi_at'] ?? '') && in_array($k, ['kabalai', 'aktif'], true)];
         if (count($nama) === 6) {
             $langkah[] = ['a' => 'Verifikasi', 'b' => 'Kepala Balai', 't' => $sah($po['kabalai_validasi_at'] ?? ''), 'done' => $k === 'aktif' && self::ada($po['kabalai_validasi_at'] ?? '')];
@@ -484,24 +622,49 @@ class PoAlurLayananController extends \Controller {
 
         $catatan = null;
         if ($k === 'perlu_revisi') { $catatan = self::catatanRevisiTerakhir($this->db, (int) $po['id']); }
-        elseif ($k === 'mitra' || $k === 'ppk' || $k === 'kabalai' || $k === 'aktif') {
+        elseif ($k === 'ppk_minta') {
+            if ((string) ($po['ppk_alasan'] ?? '') !== '') { $catatan = ['teks' => (string) $po['ppk_alasan'], 'oleh' => 'PPK BLU', 'tahap' => 'ppk', 'waktu' => (string) ($po['ppk_minta_at'] ?? '')]; }
+        } elseif ($k === 'mitra' || $k === 'ppk' || $k === 'kabalai' || $k === 'aktif') {
             if ((string) ($po['kabalai_alasan'] ?? '') !== '' && $k === 'ppk') { $catatan = ['teks' => (string) $po['kabalai_alasan'], 'oleh' => 'Kepala Balai', 'tahap' => 'kabalai', 'waktu' => (string) $po['kabalai_alasan_at']]; }
         }
         // catatan revisi per bagian: draf hanya terlihat Ketua Tim / Superadmin
-        $daftarCat = self::daftarCatatan($this->db, (int) $po['id'], $peran['katim']);
-        $hitCat = self::hitungCatatan($this->db, (int) $po['id']);
+        $tahapCat = self::tahapCatatan($po);
+        $daftarCat = self::daftarCatatan($this->db, (int) $po['id'], $tahapCat === 'ppk' ? $peran['ppk'] : $peran['katim'], $tahapCat);
+        $hitCat = self::hitungCatatan($this->db, (int) $po['id'], $tahapCat);
         $statusRev = (string) ($po['status_review'] ?? '');
+        $ronde = self::rondeCatatan($po, $tahapCat);
         $izinCat = [
-            'tambah'  => $k === 'katim' && $peran['katim'],                                     // Ketua Tim menambah / mengubah / menghapus draf
-            'selesai' => $k === 'perlu_revisi' && $mintaDari !== 'ppk' && $mintaDari !== 'kabalai' && $peran['pembuat'],   // Tim Kerja menandai diperbaiki
+            'tambah'  => ($k === 'katim' && $peran['katim']) || ($k === 'ppk' && $peran['ppk']),   // Ketua Tim (review) / PPK BLU menambah, mengubah, menghapus draf
+            'selesai' => $this->bolehTandaiSelesai($po, $k, $peran),                          // pengerjaan revisi menandai diperbaiki
             'buka'    => $k === 'katim' && $statusRev === 'direvisi' && $peran['katim'],        // Ketua Tim membuka kembali catatan yang ditandai selesai
+            'balas'   => $this->sisiBalas($po, $layanan)[1] !== '',                             // boleh membalas catatan (sama dengan Revisi PPK BLU OPTI)
         ];
+        // nama pembuat PO (Tim Kerja yang menyusun PO): dipakai untuk menyebut tujuan disposisi revisi PPK BLU
+        $namaPembuat = '';
+        try {
+            $rn = $this->db->exec('SELECT nama_user FROM tb_arsipuser WHERE id_user = ? LIMIT 1', [1 => (int) ($po['created_by'] ?? 0)]);
+            if (!empty($rn)) { $namaPembuat = trim((string) $rn[0]['nama_user']); }
+        } catch (\Throwable $e) {}
+        // nama Ketua Tim layanan ini: tujuan tombol "Kirim revisi ke ..." di slide
+        $namaKatim = '';
+        try {
+            $idKt = self::idKatim($this->db, $layanan);
+            if ($idKt) {
+                $rk = $this->db->exec('SELECT nama_user FROM tb_arsipuser WHERE id_user = ? LIMIT 1', [1 => (int) $idKt[0]]);
+                if (!empty($rk)) { $namaKatim = trim((string) $rk[0]['nama_user']); }
+            }
+        } catch (\Throwable $e) {}
         return [
             'keadaan'   => $k,
+            'pembuat'   => $namaPembuat,
+            'katim_nama' => $namaKatim,
             'catatan_daftar' => $daftarCat,
             'catatan_hitung' => $hitCat,
             'catatan_izin'   => $izinCat,
             'ronde'     => $ronde,
+            'tahap_catatan' => $tahapCat,
+            'katim_mengerjakan' => self::katimMengerjakan($po),
+            'saya_ppk'  => !$this->isSuperadmin() && in_array($this->getUserRole(), self::ROLE_PPK, true),   // pengguna ini PPK BLU (bukan superadmin): saklar Fokus RAB di slide PO
             'label'     => $label[$k],
             'pemegang'  => $pemegang,
             'minta_dari' => $mintaDari,
@@ -532,45 +695,49 @@ class PoAlurLayananController extends \Controller {
         $id = (int) $po['id'];
         $uid = (int) $this->getUserId();
         $aksi = (string) $f3->get('POST.aksi');
-        $ronde = (int) ($po['ronde_revisi'] ?? 0);
+        $tahapC = self::tahapCatatan($po);
+        $ronde = self::rondeCatatan($po, $tahapC);
         $statusRev = (string) ($po['status_review'] ?? '');
         $mintaDari = (string) ($po['minta_dari'] ?? '');
         $katimBisa = $k === 'katim' && $peran['katim'];
+        $penulisBisa = $katimBisa || ($k === 'ppk' && $peran['ppk']);   // yang boleh menulis draf: Ketua Tim (review) atau PPK BLU (tahap verifikasi PPK)
+        $tahapTulis = $k === 'ppk' ? 'ppk' : 'review';
+        $selesaiBisa = $this->bolehTandaiSelesai($po, $k, $peran);
         $cid = (int) $f3->get('POST.id');
         $pesan = '';
         $cut = function ($t, $n) { $t = trim((string) $t); return function_exists('mb_substr') ? mb_substr($t, 0, $n, 'UTF-8') : substr($t, 0, $n); };
 
         try {
             if ($aksi === 'tambah') {
-                if (!$katimBisa) { $this->json(['ok' => false, 'pesan' => 'Catatan hanya bisa ditambah Ketua Tim saat PO menunggu review.'], 403); return; }
+                if (!$penulisBisa) { $this->json(['ok' => false, 'pesan' => 'Catatan hanya bisa ditambah Ketua Tim saat PO menunggu review, atau PPK BLU saat PO menunggu verifikasinya.'], 403); return; }
                 $bagian = strtolower(trim((string) $f3->get('POST.bagian')));
                 if ($bagian === '') { $bagian = 'umum'; }
                 if (!preg_match('/^[a-z0-9_-]{1,40}$/', $bagian)) { $this->json(['ok' => false, 'pesan' => 'Bagian tidak dikenal.'], 422); return; }
                 $teks = $cut($f3->get('POST.teks'), 500);
                 if ($teks === '') { $this->json(['ok' => false, 'pesan' => 'Isi catatan wajib diisi.'], 422); return; }
-                $h = self::hitungCatatan($this->db, $id);
+                $h = self::hitungCatatan($this->db, $id, $tahapTulis);
                 if ($h['total'] >= self::CATATAN_BATAS) { $this->json(['ok' => false, 'pesan' => 'Jumlah catatan pada PO ini sudah mencapai batas.'], 422); return; }
-                $this->db->exec("INSERT INTO po_revisi_catatan (po_id, tahap, bagian, teks, state, ronde, dibuat_oleh, created_at) VALUES (?, 'review', ?, ?, 'draf', 0, ?, NOW())", [1 => $id, 2 => $bagian, 3 => $teks, 4 => $uid]);
+                $this->db->exec("INSERT INTO po_revisi_catatan (po_id, tahap, bagian, teks, state, ronde, dibuat_oleh, created_at) VALUES (?, ?, ?, ?, 'draf', 0, ?, NOW())", [1 => $id, 2 => $tahapTulis, 3 => $bagian, 4 => $teks, 5 => $uid]);
                 $pesan = 'Catatan disimpan sebagai draf.';
             } elseif ($aksi === 'ubah' || $aksi === 'hapus') {
-                if (!$katimBisa) { $this->json(['ok' => false, 'pesan' => 'Catatan hanya bisa diubah Ketua Tim saat PO menunggu review.'], 403); return; }
+                if (!$penulisBisa) { $this->json(['ok' => false, 'pesan' => 'Catatan draf hanya bisa diubah oleh penulisnya saat PO menunggu review / verifikasi.'], 403); return; }
                 if ($aksi === 'ubah') {
                     $teks = $cut($f3->get('POST.teks'), 500);
                     if ($teks === '') { $this->json(['ok' => false, 'pesan' => 'Isi catatan wajib diisi.'], 422); return; }
-                    $n = $this->db->exec("UPDATE po_revisi_catatan SET teks = ? WHERE id = ? AND po_id = ? AND tahap = 'review' AND state = 'draf'", [1 => $teks, 2 => $cid, 3 => $id]);
+                    $n = $this->db->exec("UPDATE po_revisi_catatan SET teks = ? WHERE id = ? AND po_id = ? AND tahap = ? AND state = 'draf'", [1 => $teks, 2 => $cid, 3 => $id, 4 => $tahapTulis]);
                     $pesan = 'Catatan diubah.';
                 } else {
-                    $n = $this->db->exec("DELETE FROM po_revisi_catatan WHERE id = ? AND po_id = ? AND tahap = 'review' AND state = 'draf'", [1 => $cid, 2 => $id]);
+                    $n = $this->db->exec("DELETE FROM po_revisi_catatan WHERE id = ? AND po_id = ? AND tahap = ? AND state = 'draf'", [1 => $cid, 2 => $id, 3 => $tahapTulis]);
                     $pesan = 'Catatan dihapus.';
                 }
                 if ((int) $n === 0) { $this->json(['ok' => false, 'pesan' => 'Hanya catatan draf yang bisa diubah atau dihapus.'], 409); return; }
             } elseif ($aksi === 'selesai' || $aksi === 'batalselesai') {
-                if (!($k === 'perlu_revisi' && $peran['pembuat'] && $mintaDari !== 'ppk' && $mintaDari !== 'kabalai')) { $this->json(['ok' => false, 'pesan' => 'Catatan hanya bisa ditandai oleh Tim Kerja saat PO diminta revisi.'], 403); return; }
+                if (!$selesaiBisa) { $this->json(['ok' => false, 'pesan' => 'Catatan hanya bisa ditandai oleh yang mengerjakan revisi saat PO diminta revisi.'], 403); return; }
                 if ($aksi === 'selesai') {
-                    $n = $this->db->exec("UPDATE po_revisi_catatan SET state = 'selesai', selesai_oleh = ?, selesai_at = NOW() WHERE id = ? AND po_id = ? AND tahap = 'review' AND state = 'terbuka' AND ronde = ?", [1 => $uid, 2 => $cid, 3 => $id, 4 => $ronde]);
+                    $n = $this->db->exec("UPDATE po_revisi_catatan SET state = 'selesai', selesai_oleh = ?, selesai_at = NOW() WHERE id = ? AND po_id = ? AND tahap = ? AND state = 'terbuka' AND ronde = ?", [1 => $uid, 2 => $cid, 3 => $id, 4 => $tahapC, 5 => $ronde]);
                     $pesan = 'Ditandai sudah diperbaiki.';
                 } else {
-                    $n = $this->db->exec("UPDATE po_revisi_catatan SET state = 'terbuka', selesai_oleh = NULL, selesai_at = NULL WHERE id = ? AND po_id = ? AND tahap = 'review' AND state = 'selesai' AND ronde = ?", [1 => $cid, 2 => $id, 3 => $ronde]);
+                    $n = $this->db->exec("UPDATE po_revisi_catatan SET state = 'terbuka', selesai_oleh = NULL, selesai_at = NULL WHERE id = ? AND po_id = ? AND tahap = ? AND state = 'selesai' AND ronde = ?", [1 => $cid, 2 => $id, 3 => $tahapC, 4 => $ronde]);
                     $pesan = 'Tanda diperbaiki dibatalkan.';
                 }
                 if ((int) $n === 0) { $this->json(['ok' => false, 'pesan' => 'Catatan tidak ditemukan atau statusnya sudah berubah. Muat ulang.'], 409); return; }
@@ -611,6 +778,7 @@ class PoAlurLayananController extends \Controller {
         $catatan = function_exists('mb_substr') ? mb_substr($catatan, 0, self::CATATAN_MAKS, 'UTF-8') : substr($catatan, 0, self::CATATAN_MAKS);
 
         $st = $this->bangunState($po, $layanan);
+        if ($aksi === 'kirim_revisi') { $this->kirimRevisiDariSlide($po, $layanan, $st); return; }   // pembuat PO / Ketua Tim yang merevisi: kirim dari slide (sama dengan tombol Kirim di halaman Edit PO)
         if (!in_array($aksi, $st['boleh'], true)) {
             $this->json(['ok' => false, 'pesan' => $st['boleh'] ? 'Aksi ini tidak tersedia pada tahap PO saat ini.' : 'Anda tidak berhak memproses PO pada tahap ini, atau tahapnya sudah berubah. Muat ulang halaman.'], 403);
             return;
@@ -629,10 +797,12 @@ class PoAlurLayananController extends \Controller {
         try {
             if ($aksi === 'minta_revisi') {
                 // Ketua Tim: catatan per bagian (draf / dibuka lagi) sudah cukup; kolom catatan umum boleh kosong bila ada catatan per bagian
-                $hCat = $k === 'katim' ? self::hitungCatatan($this->db, $id) : ['draf' => 0, 'terbuka' => 0];
+                $tahapMinta = $k === 'katim' ? 'review' : ($k === 'ppk' ? 'ppk' : '');
+                $hCat = $tahapMinta !== '' ? self::hitungCatatan($this->db, $id, $tahapMinta) : ['draf' => 0, 'terbuka' => 0];
                 $adaCatBagian = ($hCat['draf'] + $hCat['terbuka']) > 0;
-                if ($catatan === '' && !$adaCatBagian) { $this->json(['ok' => false, 'pesan' => $k === 'katim' ? 'Tambahkan catatan di bagian yang perlu diperbaiki, atau isi catatan umum.' : 'Catatan revisi wajib diisi.'], 422); return; }
+                if ($catatan === '' && !$adaCatBagian) { $this->json(['ok' => false, 'pesan' => $tahapMinta !== '' ? 'Tambahkan catatan di bagian yang perlu diperbaiki, atau isi catatan umum.' : 'Catatan revisi wajib diisi.'], 422); return; }
                 $ronde = (int) ($po['ronde_revisi'] ?? 0) + 1;
+                $rondeP = (int) ($po['ronde_ppk'] ?? 0) + 1;
                 if ($k === 'katim') {
                     $tahapLog = 'katim';
                     $diubah = $this->db->exec(
@@ -642,13 +812,13 @@ class PoAlurLayananController extends \Controller {
                         [1 => $ronde, 2 => $uid, 3 => $id, 4 => $layanan]
                     );
                 } elseif ($k === 'ppk') {
+                    // PPK BLU: catatan per bagian dikirim ke Ketua Tim dulu (ppk_status 'minta'); Ketua Tim memutuskan siapa yang mengerjakan
                     $tahapLog = 'ppk';
                     $diubah = $this->db->exec(
-                        "UPDATE po_kegiatan SET status_review = 'perlu_revisi', ronde_revisi = ?, minta_at = NOW(), minta_dibaca_at = NULL, minta_dari = 'ppk',
-                                ppk_minta_at = NOW(), ppk_alasan = ?
+                        "UPDATE po_kegiatan SET ppk_status = 'minta', ronde_ppk = ?, ppk_minta_at = NOW(), ppk_status_at = NOW(), ppk_dibaca_at = NULL, ppk_alasan = ?
                           WHERE id = ? AND layanan = ? AND status = 'disetujui_mitra' AND status_review = 'disetujui' AND validasi_keuangan_at IS NULL
-                            AND (ppk_status IS NULL OR ppk_status = '')",
-                        [1 => $ronde, 2 => $catatan, 3 => $id, 4 => $layanan]
+                            AND (ppk_status IS NULL OR ppk_status = '') AND ronde_ppk = ?",
+                        [1 => $rondeP, 2 => $catatan, 3 => $id, 4 => $layanan, 5 => (int) ($po['ronde_ppk'] ?? 0)]
                     );
                 } else {   // kabalai
                     $tahapLog = 'kabalai';
@@ -659,7 +829,20 @@ class PoAlurLayananController extends \Controller {
                         [1 => $ronde, 2 => $catatan, 3 => $id, 4 => $layanan]
                     );
                 }
-                $pesanOk = 'Permintaan revisi dikirim ke Tim Kerja.';
+                $pesanOk = $k === 'ppk' ? 'Permintaan revisi dikirim ke Ketua Tim.' : 'Permintaan revisi dikirim ke Tim Kerja.';
+                if ($diubah && $k === 'ppk') {
+                    if ($catatan !== '') {
+                        $this->db->exec("INSERT INTO po_revisi_catatan (po_id, tahap, bagian, teks, state, ronde, dibuat_oleh, created_at) VALUES (?, 'ppk', 'umum', ?, 'draf', 0, ?, NOW())", [1 => $id, 2 => $catatan, 3 => $uid]);
+                    }
+                    $this->db->exec("UPDATE po_revisi_catatan SET state = 'terbuka', ronde = ? WHERE po_id = ? AND tahap = 'ppk' AND state IN ('draf', 'terbuka')", [1 => $rondeP, 2 => $id]);
+                    $kirim = array_values(array_filter(self::daftarCatatan($this->db, $id, true, 'ppk'), function ($c) use ($rondeP) { return $c['ronde'] === $rondeP && $c['state'] === 'terbuka'; }));
+                    $bag = [];
+                    foreach ($kirim as $c) { $bag[$c['label']] = true; }
+                    if (!(count($kirim) === 1 && $kirim[0]['bagian'] === 'umum' && $catatan !== '')) {
+                        $catatan = count($kirim) . ' catatan (' . implode(', ', array_slice(array_keys($bag), 0, 6)) . (count($bag) > 6 ? ', dll' : '') . ')';
+                    }
+                    try { $this->db->exec("UPDATE po_kegiatan SET ppk_alasan = ? WHERE id = ?", [1 => $catatan, 2 => $id]); } catch (\Throwable $e) {}
+                }
                 if ($diubah && $k === 'katim') {
                     // catatan umum (kolom teks) jadi satu catatan bagian "Umum"; semua draf + catatan yang dibuka lagi dikirim bersama pada putaran ini
                     if ($catatan !== '') {
@@ -674,7 +857,10 @@ class PoAlurLayananController extends \Controller {
                         $catatan = count($kirim) . ' catatan (' . implode(', ', array_slice(array_keys($bag), 0, 6)) . (count($bag) > 6 ? ', dll' : '') . ')';
                     }
                 }
-                if ($diubah) {
+                if ($diubah && $k === 'ppk') {
+                    self::catat($this->db, $id, $tahapLog, 'minta_revisi', $catatan);
+                    self::kabari($this->db, $idKatim, $id, 'Revisi dari PPK BLU: perlu keputusan', 'PO ' . $nomor . ': PPK BLU meminta revisi. Pilih: disposisikan ke pembuat PO atau kerjakan sendiri.', $layanan, 'tindakan');
+                } elseif ($diubah) {
                     self::catat($this->db, $id, $tahapLog, 'minta_revisi', $catatan);
                     self::kabari($this->db, $pembuat, $id, 'Permintaan revisi PO', 'PO ' . $nomor . ': ada catatan revisi dari ' . ($tahapLog === 'ppk' ? 'PPK BLU' : ($tahapLog === 'kabalai' ? 'Kepala Balai' : 'Ketua Tim')) . '.', $layanan);
                 }
@@ -709,9 +895,9 @@ class PoAlurLayananController extends \Controller {
                 if ($diubah) {
                     self::catat($this->db, $id, 'katim', 'setujui', '');
                     self::kabari($this->db, $pembuat, $id, 'PO disetujui Ketua Tim', 'PO ' . $nomor . ' disetujui Ketua Tim.', $layanan);
-                    if (!$sudahMitra) { self::kabari($this->db, self::idMitra($this->db), $id, 'PO menunggu verifikasi Tim Mitra', 'PO ' . $nomor . ' disetujui Ketua Tim dan menunggu verifikasi Anda.', $layanan); }
-                    elseif ($kembali === 'kabalai') { self::kabari($this->db, \PoRevisiPpkController::idKabalai($this->db), $id, 'PO menunggu verifikasi Kepala Balai', 'PO ' . $nomor . ' sudah direvisi dan menunggu verifikasi Anda.', $layanan); }
-                    else { self::kabari($this->db, \PoRevisiPpkController::idPpk($this->db), $id, 'PO menunggu verifikasi PPK BLU', 'PO ' . $nomor . ' sudah direvisi dan menunggu verifikasi Anda.', $layanan); }
+                    if (!$sudahMitra) { self::kabari($this->db, self::idMitra($this->db), $id, 'PO menunggu verifikasi Tim Mitra', 'PO ' . $nomor . ' disetujui Ketua Tim dan menunggu verifikasi Anda.', $layanan, 'tindakan'); }
+                    elseif ($kembali === 'kabalai') { self::kabari($this->db, \PoRevisiPpkController::idKabalai($this->db), $id, 'PO menunggu verifikasi Kepala Balai', 'PO ' . $nomor . ' sudah direvisi dan menunggu verifikasi Anda.', $layanan, 'tindakan'); }
+                    else { self::kabari($this->db, \PoRevisiPpkController::idPpk($this->db), $id, 'PO menunggu verifikasi PPK BLU', 'PO ' . $nomor . ' sudah direvisi dan menunggu verifikasi Anda.', $layanan, 'tindakan'); }
                 }
             } elseif ($aksi === 'validasi_mitra') {
                 $diubah = $this->db->exec(
@@ -723,10 +909,15 @@ class PoAlurLayananController extends \Controller {
                 $pesanOk = 'PO diverifikasi dan diteruskan ke PPK BLU.';
                 if ($diubah) {
                     self::catat($this->db, $id, 'mitra', 'validasi_mitra', $catatan);
-                    self::kabari($this->db, \PoRevisiPpkController::idPpk($this->db), $id, 'PO menunggu verifikasi PPK BLU', 'PO ' . $nomor . ' sudah diverifikasi Tim Mitra dan menunggu verifikasi Anda.', $layanan);
+                    self::kabari($this->db, \PoRevisiPpkController::idPpk($this->db), $id, 'PO menunggu verifikasi PPK BLU', 'PO ' . $nomor . ' sudah diverifikasi Tim Mitra dan menunggu verifikasi Anda.', $layanan, 'tindakan');
                     self::kabari($this->db, array_merge($pembuat, $idKatim), $id, 'PO diverifikasi Tim Mitra', 'PO ' . $nomor . ' diverifikasi Tim Mitra dan diteruskan ke PPK BLU.', $layanan);
                 }
             } elseif ($aksi === 'validasi_ppk') {
+                $hPpk = self::hitungCatatan($this->db, $id, 'ppk');
+                if ($hPpk['draf'] > 0 && (string) $f3->get('POST.buang_draf') !== '1') {
+                    $this->json(['ok' => false, 'perlu_konfirmasi_draf' => $hPpk['draf'], 'pesan' => 'Ada ' . $hPpk['draf'] . ' catatan draf yang belum dikirim. Jika PO diverifikasi, draf itu dibuang.'], 409);
+                    return;
+                }
                 if ($kb) {
                     $diubah = $this->db->exec(
                         "UPDATE po_kegiatan SET ppk_status = 'kabalai', ppk_status_at = NOW(), ppk_dibaca_at = NULL, ppk_validasi_at = NOW(), ppk_validasi_by = ?
@@ -744,12 +935,31 @@ class PoAlurLayananController extends \Controller {
                     );
                     $pesanOk = 'PO diverifikasi. PO sekarang Aktif.';
                 }
+                if ($diubah && $hPpk['draf'] > 0) {
+                    try { $this->db->exec("DELETE FROM po_revisi_catatan WHERE po_id = ? AND tahap = 'ppk' AND state = 'draf'", [1 => $id]); }
+                    catch (\Throwable $e) { error_log('[PO Alur] gagal membuang draf catatan PPK: ' . $e->getMessage()); }
+                }
                 if ($diubah) {
                     self::catat($this->db, $id, 'ppk', 'validasi_ppk', '');
                     if ($kb) {
-                        self::kabari($this->db, \PoRevisiPpkController::idKabalai($this->db), $id, 'PO menunggu verifikasi Kepala Balai', 'PO ' . $nomor . ' sudah diverifikasi PPK BLU dan menunggu verifikasi Anda.', $layanan);
+                        self::kabari($this->db, \PoRevisiPpkController::idKabalai($this->db), $id, 'PO menunggu verifikasi Kepala Balai', 'PO ' . $nomor . ' sudah diverifikasi PPK BLU dan menunggu verifikasi Anda.', $layanan, 'tindakan');
                     } else {
                         self::kabari($this->db, array_merge($pembuat, $idKatim), $id, 'PO Aktif', 'PO ' . $nomor . ' sudah disetujui PPK BLU dan sekarang Aktif.', $layanan);
+                    }
+                }
+            } elseif ($aksi === 'disposisi_pembuat' || $aksi === 'kerjakan_sendiri') {
+                // Ketua Tim memutuskan revisi permintaan PPK BLU: ke pembuat PO (ppk_status ketupel_kerja) atau dikerjakan sendiri (katim_kerja)
+                $ke = $aksi === 'disposisi_pembuat' ? 'ketupel_kerja' : 'katim_kerja';
+                $diubah = $this->db->exec(
+                    "UPDATE po_kegiatan SET status_review = 'perlu_revisi', ronde_revisi = ?, minta_at = NOW(), minta_dibaca_at = NULL, minta_dari = 'ppk', ppk_status = ?, ppk_status_at = NOW()
+                      WHERE id = ? AND layanan = ? AND status = 'disetujui_mitra' AND status_review = 'disetujui' AND validasi_keuangan_at IS NULL AND ppk_status = 'minta'",
+                    [1 => (int) ($po['ronde_revisi'] ?? 0) + 1, 2 => $ke, 3 => $id, 4 => $layanan]
+                );
+                $pesanOk = $aksi === 'disposisi_pembuat' ? 'Revisi didisposisikan ke pembuat PO.' : 'Revisi akan dikerjakan sendiri. Buka PO untuk mengeditnya.';
+                if ($diubah) {
+                    self::catat($this->db, $id, 'katim', $aksi, '');
+                    if ($aksi === 'disposisi_pembuat') {
+                        self::kabari($this->db, $pembuat, $id, 'Revisi PO dari PPK BLU', 'PO ' . $nomor . ': PPK BLU meminta revisi, didisposisikan Ketua Tim kepada Anda.', $layanan);
                     }
                 }
             } elseif ($aksi === 'verifikasi_kabalai') {
@@ -774,7 +984,7 @@ class PoAlurLayananController extends \Controller {
                 $pesanOk = 'PO dikembalikan ke PPK BLU.';
                 if ($diubah) {
                     self::catat($this->db, $id, 'kabalai', 'kembalikan_ppk', $catatan);
-                    self::kabari($this->db, \PoRevisiPpkController::idPpk($this->db), $id, 'PO dikembalikan Kepala Balai', 'PO ' . $nomor . ' dikembalikan Kepala Balai: ' . $catatan, $layanan);
+                    self::kabari($this->db, \PoRevisiPpkController::idPpk($this->db), $id, 'PO dikembalikan Kepala Balai', 'PO ' . $nomor . ' dikembalikan Kepala Balai: ' . $catatan, $layanan, 'tindakan');
                 }
             }
         } catch (\Throwable $e) {
@@ -790,5 +1000,147 @@ class PoAlurLayananController extends \Controller {
         $po2 = $this->db->exec('SELECT * FROM po_kegiatan WHERE id = ? LIMIT 1', [1 => $id]);
         $baru = $po2 ? $this->bangunState($po2[0], $layanan) : [];
         $this->json(['ok' => true, 'pesan' => $pesanOk, 'state' => $baru, 'status' => $po2 ? (string) $po2[0]['status'] : '']);
+    }
+
+    /**
+     * Siapa yang boleh membalas catatan pada tahap PO sekarang: [tahap catatan, sisi]. Kosong kalau PO tidak sedang dalam proses revisi
+     * atau pengguna bukan salah satu pihak (PPK BLU, Ketua Tim, Tim Kerja pembuat PO).
+     */
+    protected function sisiBalas(array $po, $layanan) {
+        $k = self::keadaan($po);
+        $md = (string) ($po['minta_dari'] ?? '');
+        $sr = (string) ($po['status_review'] ?? '');
+        $tahap = '';
+        if ($k === 'ppk_minta' || ($k === 'perlu_revisi' && $md === 'ppk') || ($k === 'katim' && $sr === 'direvisi' && $md === 'ppk')) { $tahap = 'ppk'; }
+        elseif (($k === 'perlu_revisi' && $md !== 'ppk' && $md !== 'kabalai') || ($k === 'katim' && $sr === 'direvisi' && $md !== 'ppk' && $md !== 'kabalai')) { $tahap = 'review'; }
+        if ($tahap === '') { return ['', '']; }
+        $peran = $this->peranSaya($layanan);
+        $sa = $this->isSuperadmin();
+        $sisi = '';
+        if ($tahap === 'ppk' && !$sa && $peran['ppk']) { $sisi = 'ppk'; }
+        elseif ($peran['katim']) { $sisi = 'katim'; }
+        elseif ($peran['pembuat']) { $sisi = 'pembuat'; }
+        return [$tahap, $sisi];
+    }
+
+    /** POST .../alur/catatan/@nid/balas (field: teks) -- membalas atau menjelaskan sebuah catatan revisi. Balasan tidak mengubah status catatan. */
+    public function balas($f3, $params) {
+        $this->requireAuth();
+        $layanan = '';
+        $po = $this->muatPo($f3, $params, $layanan);
+        if ($po === null) { return; }
+        $nid = (int) ($params['nid'] ?? 0);
+        $teks = trim((string) $f3->get('POST.teks'));
+        if ($teks === '') { $this->json(['ok' => false, 'pesan' => 'Balasan tidak boleh kosong.'], 422); return; }
+        if (mb_strlen($teks, 'UTF-8') > self::CATATAN_MAKS) { $this->json(['ok' => false, 'pesan' => 'Balasan terlalu panjang (maksimal ' . self::CATATAN_MAKS . ' karakter).'], 422); return; }
+        list($tahap, $sisi) = $this->sisiBalas($po, $layanan);
+        if ($sisi === '') { $this->json(['ok' => false, 'pesan' => 'Balasan hanya bisa ditulis selama PO dalam proses revisi, oleh pihak yang terlibat.'], 403); return; }
+        if (!self::siapkanTabelBalasan($this->db)) { $this->json(['ok' => false, 'pesan' => 'Tabel balasan belum bisa dibuat. Hubungi admin.'], 500); return; }
+        $id = (int) $po['id'];
+        try {
+            $rows = $this->db->exec("SELECT id, bagian, state, ronde FROM po_revisi_catatan WHERE id = ? AND po_id = ? AND tahap = ? LIMIT 1", [1 => $nid, 2 => $id, 3 => $tahap]);
+        } catch (\Throwable $e) {
+            $this->json(['ok' => false, 'pesan' => 'Gagal membaca catatan.'], 500); return;
+        }
+        if (!$rows) { $this->json(['ok' => false, 'pesan' => 'Catatan tidak ditemukan.'], 404); return; }
+        $c = $rows[0];
+        if (!in_array((string) $c['state'], ['terbuka', 'selesai'], true)) { $this->json(['ok' => false, 'pesan' => 'Catatan ini belum dikirim.'], 422); return; }
+        if ((int) $c['ronde'] !== self::rondeCatatan($po, $tahap)) { $this->json(['ok' => false, 'pesan' => 'Catatan ini bukan dari putaran revisi yang berjalan.'], 422); return; }
+        $uid = (int) $this->getUserId();
+        try {
+            $this->db->exec("INSERT INTO po_catatan_balasan (catatan_id, po_id, sisi, teks, dibuat_oleh, created_at) VALUES (?, ?, ?, ?, ?, NOW())", [1 => $nid, 2 => $id, 3 => $sisi, 4 => $teks, 5 => $uid]);
+        } catch (\Throwable $e) {
+            error_log('[PO balasan] gagal menyimpan: ' . $e->getMessage());
+            $this->json(['ok' => false, 'pesan' => 'Gagal menyimpan balasan.'], 500); return;
+        }
+        // kabari pihak lawan bicara
+        try {
+            $katim = self::idKatim($this->db, $layanan);
+            $pembuat = [(int) ($po['created_by'] ?? 0)];
+            $ppk = ($tahap === 'ppk') ? \PoRevisiPpkController::idPpk($this->db) : [];
+            $tim = self::katimMengerjakan($po) ? $katim : array_merge($pembuat, $katim);
+            $tujuan = ($sisi === 'ppk') ? $tim : array_merge($ppk, $sisi === 'katim' ? $pembuat : $katim);
+            $namaPeran = ['ppk' => 'PPK BLU', 'katim' => 'Ketua Tim', 'pembuat' => 'Tim Kerja'][$sisi];
+            self::kabari($this->db, array_values(array_unique(array_map('intval', $tujuan))), $id, 'Balasan catatan revisi',
+                'PO ' . (string) ($po['nomor_po'] ?? '') . ': ' . self::nama() . ' (' . $namaPeran . ') membalas catatan pada bagian ' . self::labelBagian($c['bagian']) . '.', $layanan, 'tindakan');
+        } catch (\Throwable $e) { error_log('[PO balasan] notifikasi gagal: ' . $e->getMessage()); }
+        $bal = self::balasanDari($this->db, [$nid]);
+        $this->json(['ok' => true, 'catatan_id' => $nid, 'balasan' => isset($bal[$nid]) ? $bal[$nid] : []]);
+    }
+
+    /** POST .../alur/catatan/@nid/balas/@bid (field: aksi = ubah | hapus, teks) -- penulis mengubah atau menghapus balasannya selama PO masih dalam proses revisi. */
+    public function balasAksi($f3, $params) {
+        $this->requireAuth();
+        $layanan = '';
+        $po = $this->muatPo($f3, $params, $layanan);
+        if ($po === null) { return; }
+        $nid = (int) ($params['nid'] ?? 0);
+        $bid = (int) ($params['bid'] ?? 0);
+        $aksi = (string) $f3->get('POST.aksi');
+        list($tahap, $sisi) = $this->sisiBalas($po, $layanan);
+        if ($sisi === '') { $this->json(['ok' => false, 'pesan' => 'Balasan hanya bisa diubah selama PO dalam proses revisi.'], 403); return; }
+        if (!in_array($aksi, ['ubah', 'hapus'], true)) { $this->json(['ok' => false, 'pesan' => 'Aksi tidak dikenal.'], 422); return; }
+        if (!self::siapkanTabelBalasan($this->db)) { $this->json(['ok' => false, 'pesan' => 'Tabel balasan belum bisa dibuat. Hubungi admin.'], 500); return; }
+        $id = (int) $po['id'];
+        $uid = (int) $this->getUserId();
+        try {
+            $bal = $this->db->exec("SELECT id, dibuat_oleh FROM po_catatan_balasan WHERE id = ? AND catatan_id = ? AND po_id = ? LIMIT 1", [1 => $bid, 2 => $nid, 3 => $id]);
+        } catch (\Throwable $e) { $this->json(['ok' => false, 'pesan' => 'Gagal membaca balasan.'], 500); return; }
+        if (!$bal) { $this->json(['ok' => false, 'pesan' => 'Balasan tidak ditemukan.'], 404); return; }
+        if ((int) $bal[0]['dibuat_oleh'] !== $uid) { $this->json(['ok' => false, 'pesan' => 'Hanya penulis balasan yang bisa mengubah atau menghapusnya.'], 403); return; }
+        try {
+            if ($aksi === 'ubah') {
+                $teks = trim((string) $f3->get('POST.teks'));
+                if ($teks === '') { $this->json(['ok' => false, 'pesan' => 'Balasan tidak boleh kosong.'], 422); return; }
+                if (mb_strlen($teks, 'UTF-8') > self::CATATAN_MAKS) { $this->json(['ok' => false, 'pesan' => 'Balasan terlalu panjang (maksimal ' . self::CATATAN_MAKS . ' karakter).'], 422); return; }
+                $this->db->exec("UPDATE po_catatan_balasan SET teks = ? WHERE id = ? AND dibuat_oleh = ?", [1 => $teks, 2 => $bid, 3 => $uid]);
+            } else {
+                $this->db->exec("DELETE FROM po_catatan_balasan WHERE id = ? AND dibuat_oleh = ?", [1 => $bid, 2 => $uid]);
+            }
+        } catch (\Throwable $e) {
+            error_log('[PO balasan] gagal mengubah: ' . $e->getMessage());
+            $this->json(['ok' => false, 'pesan' => 'Gagal menyimpan perubahan balasan.'], 500); return;
+        }
+        $semua = self::balasanDari($this->db, [$nid]);
+        $this->json(['ok' => true, 'catatan_id' => $nid, 'balasan' => isset($semua[$nid]) ? $semua[$nid] : []]);
+    }
+
+    /**
+     * POST .../alur/aksi (aksi = kirim_revisi): yang sedang merevisi PO mengirim hasil revisinya langsung dari slide.
+     * Aturannya sama dengan tombol Kirim di halaman Edit PO: semua catatan per bagian harus sudah ditandai diperbaiki;
+     * Ketua Tim yang mengerjakan sendiri revisi PPK BLU langsung kembali ke PPK BLU, selain itu masuk review Ketua Tim.
+     */
+    protected function kirimRevisiDariSlide(array $po, $layanan, array $st) {
+        if (($st['keadaan'] ?? '') !== 'perlu_revisi' || empty($st['bisa_edit'])) {
+            $this->json(['ok' => false, 'pesan' => 'Anda tidak berhak mengirim revisi ini, atau tahapnya sudah berubah. Muat ulang halaman.'], 403);
+            return;
+        }
+        $id = (int) $po['id'];
+        $mintaDari = (string) ($po['minta_dari'] ?? '');
+        if ($mintaDari !== 'kabalai') {
+            $tahan = $mintaDari === 'ppk'
+                ? self::catatanBelumSelesai($this->db, $id, (int) ($po['ronde_ppk'] ?? 0), 'ppk')
+                : self::catatanBelumSelesai($this->db, $id, (int) ($po['ronde_revisi'] ?? 0));
+            if ($tahan > 0) {
+                $this->json(['ok' => false, 'pesan' => 'Masih ' . $tahan . ' catatan yang belum ditandai sudah diperbaiki. Tandai dulu, lalu kirim lagi.'], 422);
+                return;
+            }
+        }
+        $katimSendiri = self::katimMengerjakan($po);
+        if ($katimSendiri) {
+            if (self::kirimKatimKePpk($this->db, $po, (int) $this->getUserId()) < 1) {
+                $this->json(['ok' => false, 'pesan' => 'Status PO sudah berubah. Muat ulang halaman.'], 409);
+                return;
+            }
+        } else {
+            self::masukReview($this->db, $layanan, $id, true, (string) ($po['nomor_po'] ?? ''));
+        }
+        $po2 = $this->db->exec('SELECT * FROM po_kegiatan WHERE id = ? LIMIT 1', [1 => $id]);
+        $this->json([
+            'ok' => true,
+            'pesan' => 'Revisi PO dikirim ke ' . ($katimSendiri ? 'PPK BLU' : 'Ketua Tim') . '.',
+            'state' => $po2 ? $this->bangunState($po2[0], $layanan) : [],
+            'status' => $po2 ? (string) $po2[0]['status'] : '',
+        ]);
     }
 }

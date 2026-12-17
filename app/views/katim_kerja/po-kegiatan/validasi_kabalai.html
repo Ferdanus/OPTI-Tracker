@@ -1510,7 +1510,7 @@
         function renderBanner(p) {
             var R = ROLE, pm = namaRingkas(p.pembuat), km = namaRingkas(p.katim), h;
             var m = {
-                ppk_cek: ['info', 'bi-info-circle', 'PO sudah diverifikasi PPK BLU. <b>Verifikasi</b> bila sudah sesuai, <b>Kembalikan ke PPK BLU</b> bila perlu dicek ulang, atau beri catatan lalu <b>Minta revisi</b> ke Ketua Tim.'],
+                ppk_cek: ['info', 'bi-info-circle', 'PO sudah diverifikasi PPK BLU. <b>Verifikasi</b> bila sudah sesuai, atau beri catatan lalu <b>Minta revisi</b> bila ada yang perlu diperbaiki. Revisi langsung ke Ketua Tim dan hasilnya kembali ke Anda.'],
                 kabalai_cek: ['info', 'bi-hourglass-split', 'PO sudah Anda verifikasi dan kini <b>menunggu verifikasi Kepala Balai</b>. PO menjadi Aktif setelah Kepala Balai memverifikasi.'],
                 ppk_minta: ['ppk', 'bi-clipboard2-check', R === 'katim' ? '<b>PPK BLU meminta revisi.</b> Pilih: kerjakan sendiri atau disposisikan ke ' + esc(pm) + '.' : (R === 'ppk' ? 'Revisi diminta. Menunggu keputusan Ketua Tim.' : PEM(p) + ' meminta revisi. Menunggu keputusan Ketua Tim.')],
                 katim_kerja: ['ppk', 'bi-pencil', R === 'katim' ? '<b>Revisi PPK BLU Anda kerjakan sendiri.</b> Edit PO lewat tombol Edit PO, centang tiap catatan yang selesai, lalu kirim ke PPK BLU. Anda masih bisa mendisposisikannya ke ' + esc(pm) + '.' : 'Revisi ' + PEM(p) + ' sedang dikerjakan Ketua Tim.'],
@@ -1612,10 +1612,10 @@
             var sisa = op ? op + ' catatan belum ditandai diperbaiki.' : 'Semua catatan sudah ditandai diperbaiki.';
             if (ROLE === 'ppk') {
                 if (p.state === 'ppk_cek' && !KB_AKSI) {
-                    hint = '<span class="rvw-lock"><i class="bi bi-lock-fill"></i><span>Verifikasi PO sedang nonaktif. PO ini belum bisa diverifikasi, dikembalikan, atau diminta revisi.</span></span>';
+                    hint = '<span class="rvw-lock"><i class="bi bi-lock-fill"></i><span>Verifikasi PO sedang nonaktif. PO ini belum bisa diverifikasi atau diminta revisi.</span></span>';
                 } else if (p.state === 'ppk_cek') {
-                    hint = dr ? dr + ' catatan draf siap dikirim ke Ketua Tim.' : 'Belum ada catatan. Kalau sudah sesuai, verifikasi PO. Kalau perlu dicek ulang PPK BLU, kembalikan.';
-                    btns = B('', 'kembalikan', 'bi-arrow-return-left', 'Kembalikan ke PPK BLU', dr > 0) + B('warnb', 'mintaRevisi', 'bi-pencil-square', 'Minta revisi' + (dr ? ' (' + dr + ')' : ''), !dr) + B('green', 'validasi', 'bi-patch-check', 'Verifikasi', dr > 0);
+                    hint = dr ? dr + ' catatan draf siap dikirim ke Ketua Tim.' : 'Belum ada catatan. Kalau sudah sesuai, verifikasi PO. Kalau ada yang perlu diperbaiki, tambahkan catatan lalu Minta revisi ke Ketua Tim.';
+                    btns = B('warnb', 'mintaRevisi', 'bi-pencil-square', 'Minta revisi' + (dr ? ' (' + dr + ')' : ''), !dr) + B('green', 'validasi', 'bi-patch-check', 'Verifikasi', dr > 0);
                 } else {
                     // revisi sudah dikirim / PO sudah diverifikasi: slide hanya untuk dibaca
                     hint = '<span class="rvw-lock"><i class="bi bi-lock-fill"></i><span>' + (poAwal(p) ? 'PO belum giliran Kepala Balai. Slide ini hanya untuk dilihat.' : p.state === 'kabalai_cek' ? 'PO sudah Anda verifikasi dan menunggu Kepala Balai. Slide ini hanya untuk dibaca.' : p.state === 'selesai' ? 'PO sudah diverifikasi. Slide ini hanya untuk dibaca.' : 'Catatan sudah dikirim, jadi tidak bisa menambah atau mengubah catatan. Slide ini hanya untuk dibaca.') + '</span></span>';
@@ -2186,7 +2186,16 @@
 
         /* ---------- Buka dan tutup panel ---------- */
         function terapkanDetail(j) { j.po = kbNorm1(j.po); detail = j; updateRow(j.po); renderChrome(); renderNotes(); }
+        // PO Pengujian punya alur dan panel sendiri (Ketua Tim -> Tim Mitra -> PPK BLU -> Kepala Balai): barisnya tampil di daftar gabungan ini,
+        // tetapi dibuka dan diverifikasi di Daftar PO layanan Pengujian (langsung membuka panel PO yang sama).
+        function keDaftarPengujian(p) {
+            if (!p || !p.pengujian) { return false; }
+            var tabPg = p.state === 'ppk_cek' ? 'tindakan' : ((sedangRevisi(p) || poAwal(p) || p.state === 'kabalai_cek') ? 'berjalan' : (p.order_selesai ? 'selesai' : 'disetujui'));
+            window.location.href = BASE + '/po-kegiatan?divisi=pengujian&tab=' + tabPg + '&mode=semua&buka=' + encodeURIComponent(p.id);
+            return true;
+        }
         function openSheet(id) {
+            if (keDaftarPengujian(rowOf(id))) { return; }
             flushCatatan();
             var tiket = ++openTicket;
             current = id; detail = null; shTab = 'dok'; composer = null; editNid = 0; secs = {}; berkas = null; berkasGalat = ''; dokBuka = {};
@@ -2270,14 +2279,12 @@
             var D = function (o) { return dialog(o).then(function (r) { return r.h === 'ya' ? r : null; }); };
             if (act === 'mintaRevisi') {
                 var n = cnt('draf');
-                D({ judul: 'Kirim permintaan revisi?', pesan: n + ' catatan akan dikirim ke Ketua Tim untuk diputuskan siapa yang mengerjakan. Hasil revisi kembali ke PPK BLU lebih dulu, baru sampai ke Anda.', ya: 'Kirim', ikon: 'bi-send', warna: 'warn' }).then(function (r) { if (r) { kirim('minta-revisi', {}, 'Permintaan revisi dikirim ke Ketua Tim.'); } });
+                D({ judul: 'Kirim permintaan revisi?', pesan: n + ' catatan akan dikirim ke Ketua Tim untuk diputuskan siapa yang mengerjakan.', ya: 'Kirim', ikon: 'bi-send', warna: 'warn' }).then(function (r) { if (r) { kirim('minta-revisi', {}, 'Permintaan revisi dikirim ke Ketua Tim.'); } });
             } else if (act === 'validasi') {
                 D(p.ajuan ? { judul: 'Setujui ajuan perbaikan PO?', pesan: 'PO versi baru berlaku setelah disetujui. PO bertanda tangan yang lama dilepas, dan Ketua Tim perlu mengunggah PO bertanda tangan yang baru.', ya: 'Setujui ajuan', ikon: 'bi-patch-check', warna: 'ok' } : { judul: 'Verifikasi PO ini?', pesan: 'PO menjadi Aktif dan langsung terkunci, jadi tidak ada putaran revisi lagi.', ya: 'Verifikasi PO', ikon: 'bi-patch-check', warna: 'ok' }).then(function (r) {
                     if (!r) { return; }
                     kirim('verifikasi', {}, 'PO diverifikasi. PO kini Aktif.');
                 });
-            } else if (act === 'kembalikan') {
-                D({ judul: 'Kembalikan PO ke PPK BLU?', pesan: 'PO kembali ke meja PPK BLU untuk dicek ulang. Tulis alasan pengembalian supaya PPK BLU tahu apa yang perlu diperhatikan.', ya: 'Kembalikan', ikon: 'bi-arrow-return-left', warna: 'warn', alasan: true }).then(function (r) { if (r) { kirim('kembalikan', { alasan: r.alasan }, 'PO dikembalikan ke PPK BLU.'); } });
             } else if (act === 'tolakAjuan') {
                 D({ judul: 'Tolak ajuan perbaikan?', pesan: 'Isi PO dikembalikan seperti sebelum ajuan dan PO versi lama tetap berlaku. Tulis alasan penolakan supaya pengaju tahu langkah berikutnya.', ya: 'Tolak ajuan', ikon: 'bi-x-circle', warna: 'warn', alasan: true }).then(function (r) { if (r) { kirim('/po-ajuan/' + id + '/tolak', { catatan: r.alasan }, 'Ajuan ditolak. PO kembali seperti semula.'); } });
             } else if (act === 'kerjakan') {
@@ -2365,7 +2372,7 @@
             h += '<div class="rvw-al-now"><div class="k">PO ini sedang berada di</div><div class="v">' + esc(ps.di) + '</div><div class="s">' + esc(ps.teks) + '</div></div><ol class="rvw-tl">';
             h += items.map(function (x) { return '<li class="done"><span class="ic"><i class="bi ' + x.ic + '"></i></span><div class="tx"><div class="a">' + esc(x.teks) + '</div><div class="b">' + esc(x.oleh) + ' &middot; ' + fmt(x.t) + '</div></div></li>'; }).join('');
             var nxt = {
-                ppk_cek: [['Verifikasi, kembalikan ke PPK BLU, atau minta revisi', 'Kepala Balai']],
+                ppk_cek: [['Verifikasi, atau minta revisi ke Ketua Tim', 'Kepala Balai']],
                 kabalai_cek: [],
                 ppk_minta: [['Keputusan: kerjakan sendiri atau disposisi', 'Ketua Tim'], ['Kirim revisi', 'Ketua Tim atau Ketua Pelaksana'], ['Verifikasi ulang', PEM(p)]],
                 katim_kerja: [['Edit dan kirim revisi ke ' + PEM(p), 'Ketua Tim'], ['Verifikasi ulang', PEM(p)]],

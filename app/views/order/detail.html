@@ -6537,7 +6537,7 @@
                                 .pa-jlbl { font-size:.66rem; text-transform:uppercase; letter-spacing:.07em; color:#64748b; font-weight:600; }
                                 .pa-jstk { display:flex; height:22px; border-radius:7px; overflow:hidden; border:1px solid #0f172a; margin:8px 0 10px; background:#fff; }
                                 .pa-jstk > div { height:100%; min-width:2px; transform-origin:left; animation:paJGrow .6s ease both; }
-                                .pa-s-ppk { background:#0f172a; } .pa-s-tim { background:#475569; } .pa-s-katim { background:#64748b; } .pa-s-ketupel { background:#cbd5e1; } .pa-s-mitra { background:#94a3b8; }
+                                .pa-s-ppk { background:#0f172a; } .pa-s-tim { background:#475569; } .pa-s-katim { background:#64748b; } .pa-s-ketupel { background:#cbd5e1; } .pa-s-mitra { background:#94a3b8; } .pa-s-kabalai { background:#3b4a6b; }
                                 .pa-s-wait { background:repeating-linear-gradient(45deg,#e2e8f0 0 3px,#fff 3px 6px); }
                                 .pa-jleg { display:flex; flex-wrap:wrap; gap:6px 18px; font-size:.76rem; color:#0f172a; }
                                 .pa-jleg span { display:inline-flex; gap:6px; align-items:center; }
@@ -6563,7 +6563,7 @@
                                 .pa-jsub { margin:4px 0 4px 18px; padding:0; font-size:.78rem; color:#334155; line-height:1.5; }
                                 .pa-jem { display:block; font-style:normal; color:#64748b; font-size:.72rem; margin:0 0 4px; }
                                 .pa-jav { flex:none; width:30px; height:30px; border-radius:50%; display:grid; place-items:center; font-size:.66rem; font-weight:700; border:2px solid #0f172a; background:#fff; color:#0f172a; }
-                                .pa-jav.ppk { background:#0f172a; color:#fff; }
+                                .pa-jav.ppk { background:#0f172a; color:#fff; } .pa-jav.kabalai { background:#3b4a6b; color:#fff; }
                                 .pa-jav.ketupel { background:#f1f5f9; border-style:dashed; }
                                 @media (prefers-reduced-motion:reduce) { .pa-jstk > div, .pa-jg { animation:none; } .pa-jgbd, .pa-jgr i { transition:none; } }
                                 .pa-dd .du { font-weight:700; color:#b45309; white-space:nowrap; font-size:.76rem; }
@@ -6724,8 +6724,14 @@
                                         </div>
                                     </true>
                                     <false>
-                                        <div class="alert alert-info border-0 shadow-xs small mb-0">
-                                            <i class="bi bi-hourglass-split me-1"></i> <strong>{{ @po_alur.ketupel_nama }}</strong> sedang menyusun PO untuk order ini. Form PO hanya tampil untuk PIC PO yang ditunjuk.
+                                        <div class="pa-stat">
+                                            <div class="pa-art" aria-hidden="true"><svg class="pe-sc" viewBox="0 0 240 158"><g class="pe-arc"><path class="pe-s-ink pe-sw2" d="M92 52a30 30 0 0 1 56 0" stroke-dasharray="5 6"></path><path class="pe-s-ink pe-sw2" d="M92 52l-1-9M92 52l9-2"></path></g><g class="pe-fly pe-slow"><g class="pe-wl pe-slow"><path class="pe-f-bg pe-s-ink pe-sw2" d="M96 78q-24-14-34-2 8 12 34 9z"></path></g><g class="pe-wr pe-slow"><path class="pe-f-bg pe-s-ink pe-sw2" d="M144 78q24-14 34-2-8 12-34 9z"></path></g><rect class="pe-f-bg pe-s-ink" x="96" y="62" width="48" height="36" rx="5"></rect><path class="pe-s-ink pe-sw2" d="M98 65l22 16 22-16"></path><g class="pe-eyes pe-scan"><circle class="pe-f-ink" cx="110" cy="89" r="2.5"></circle><circle class="pe-f-ink" cx="130" cy="89" r="2.5"></circle></g><path class="pe-s-ink pe-sw2" d="M115 96q5-3.5 10 0"></path><g class="pe-pen"><path class="pe-f-bg pe-s-ink pe-sw2" d="M140 106l14-22 5 3-14 22z"></path><path class="pe-f-ink" d="M140 106l-1.6 6 6-2.6z"></path></g></g><path class="pe-speed pe-s-ink pe-sw2" d="M30 76h26M22 90h32"></path></svg></div>
+                                            <div>
+                                                <span class="pa-eyebrow">Status PO</span>
+                                                <h3 class="pa-jdl">PO Sedang Disusun<span class="pa-dots"><i></i><i></i><i></i></span></h3>
+                                                <p class="pa-tx"><b>{{ @po_alur.ketupel_nama }}</b> sedang menyusun PO untuk order ini. Form PO hanya tampil untuk PIC PO yang ditunjuk.</p>
+                                                <div class="pa-metas"><span class="pa-meta"><span class="pa-pd"></span>Menunggu: {{ @po_alur.ketupel_nama }} (PIC PO)</span></div>
+                                            </div>
                                         </div>
                                     </false>
                                 </check>
@@ -7381,74 +7387,184 @@ function pksAlurHtml(w) {
                                                 </div>
                                             </check>
                                         </div>
-                                        <check if="{{ @kontrak_panel.boleh_upload }}">
-                                            <style>
-                                                .kt-ttd { margin-top:12px; padding:10px 12px; border:1px dashed #cbd5e1; border-radius:10px; background:#f8fafc; display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; }
-                                                .kt-ttd .st { flex:1 1 220px; min-width:0; font-size:.8rem; color:#475569; line-height:1.35; }
-                                                .kt-ttd .st b { color:#0f172a; display:block; font-size:.82rem; }
-                                                .kt-ttd .st a { color:#1d4ed8; text-decoration:none; word-break:break-all; }
-                                                .kt-ttd .st .er { color:#b91c1c; font-weight:600; }
-                                                .kt-ttd .st .ok { color:#15803d; font-weight:600; }
-                                                .kt-ttd .bt { display:flex; gap:6px; flex-wrap:wrap; }
-                                            </style>
-                                            <div class="kt-ttd" id="ktTtd" data-url="{{ @BASE }}/pks/o/{{ @kontrak_panel.order_id }}/ttd" data-csrf="{{ @csrf_token }}" data-link="{{ @BASE }}/pks-mitra/o/{{ @kontrak_panel.order_id }}/ttd">
-                                                <div class="st" id="ktTtdSt">
-                                                    <check if="{{ @kontrak_panel.ttd_nama }}">
-                                                        <true><b><i class="bi bi-pen-fill me-1"></i>PKS bertanda tangan sudah diunggah</b><a href="{{ @kontrak_panel.ttd_url }}" target="_blank" rel="noopener">{{ @kontrak_panel.ttd_nama }}</a> &middot; {{ @kontrak_panel.ttd_at }} &middot; {{ @kontrak_panel.ttd_oleh }}</true>
-                                                        <false><b><i class="bi bi-pen me-1"></i>PKS bertanda tangan</b>Belum diunggah. Upload PKS yang sudah ditandatangani klien (PDF, maksimal 30 MB).</false>
-                                                    </check>
-                                                </div>
-                                                <div class="bt">
-                                                    <input type="file" id="ktTtdFile" accept=".pdf,application/pdf" hidden>
-                                                    <button type="button" class="kt-btn" id="ktTtdPilih"><i class="bi bi-upload"></i><span>{{ @kontrak_panel.ttd_nama ? 'Ganti PKS bertanda tangan' : 'Upload PKS bertanda tangan' }}</span></button>
-                                                    <button type="button" class="kt-btn pri" id="ktTtdSimpan" hidden><i class="bi bi-check2"></i>Simpan</button>
-                                                    <button type="button" class="kt-btn" id="ktTtdBatal" hidden>Batal</button>
-                                                </div>
-                                            </div>
-                                            <script>
-                                            (function () {
-                                                var box = document.getElementById('ktTtd'); if (!box) { return; }
-                                                var st = document.getElementById('ktTtdSt'), inp = document.getElementById('ktTtdFile'), bP = document.getElementById('ktTtdPilih'), bS = document.getElementById('ktTtdSimpan'), bB = document.getElementById('ktTtdBatal');
-                                                var MAKS = 30 * 1048576, awal = st.innerHTML, file = null, sibuk = false;
-                                                function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-                                                function ukuran(b) { return b >= 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
-                                                function reset() { file = null; inp.value = ''; bS.hidden = true; bB.hidden = true; bP.hidden = false; bS.disabled = false; }
-                                                bP.addEventListener('click', function () { inp.click(); });
-                                                inp.addEventListener('change', function () {
-                                                    var f = inp.files && inp.files[0]; if (!f) { return; }
-                                                    var pdf = /\.pdf$/i.test(f.name) || f.type === 'application/pdf';
-                                                    if (!pdf) { st.innerHTML = '<span class="er">Berkas harus berformat PDF.</span> Yang dipilih: ' + esc(f.name); reset(); return; }
-                                                    if (f.size > MAKS) { st.innerHTML = '<span class="er">Ukuran ' + ukuran(f.size) + ' melebihi batas 30 MB.</span>'; reset(); return; }
-                                                    file = f; st.innerHTML = '<b>Siap disimpan</b>' + esc(f.name) + ' (' + ukuran(f.size) + ')' + (box.querySelector('a') ? '<br><span class="er">Dokumen yang sudah ada akan diganti.</span>' : '');
-                                                    bP.hidden = true; bS.hidden = false; bB.hidden = false;
-                                                });
-                                                bB.addEventListener('click', function () { if (sibuk) { return; } st.innerHTML = awal; reset(); });
-                                                bS.addEventListener('click', function () {
-                                                    if (!file || sibuk) { return; }
-                                                    sibuk = true; bS.disabled = true; bB.hidden = true; st.innerHTML = '<b>Menyimpan...</b>' + esc(file.name);
-                                                    var fd = new FormData(); fd.append('csrf_token', box.getAttribute('data-csrf')); fd.append('file_pks', file);
-                                                    fetch(box.getAttribute('data-url'), { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
-                                                        .then(function (res) { return res.json().catch(function () { return { ok: false, pesan: 'Respons server tidak terbaca (kode ' + res.status + ').' }; }); })
-                                                        .then(function (j) {
-                                                            sibuk = false;
-                                                            if (j && j.ok) {
-                                                                var w = new Date(); var tgl = w.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) + ', ' + w.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace('.', ':');
-                                                                st.innerHTML = '<b><i class="bi bi-pen-fill me-1"></i>PKS bertanda tangan sudah diunggah</b><a href="' + esc(j.url || box.getAttribute('data-link')) + '" target="_blank" rel="noopener">' + esc(j.file) + '</a> &middot; ' + esc(tgl) + ' &middot; <span class="ok">Tersimpan</span>';
-                                                                awal = st.innerHTML; reset(); bP.querySelector('span').textContent = 'Ganti PKS bertanda tangan';
-                                                            } else {
-                                                                st.innerHTML = '<span class="er">' + esc((j && j.pesan) || 'Gagal menyimpan dokumen.') + '</span>'; bS.disabled = false; bB.hidden = false;
-                                                            }
-                                                        })
-                                                        .catch(function () { sibuk = false; st.innerHTML = '<span class="er">Gagal terhubung ke server. Coba lagi.</span>'; bS.disabled = false; bB.hidden = false; });
-                                                });
-                                            })();
-                                            </script>
-                                        </check>
                                         <check if="{{ @kontrak_panel.boleh }}">
                                             <a class="kt-menu-link" href="{{ @BASE }}/kontrak?tab=selesai"><i class="bi bi-box-arrow-up-right"></i>Buka di menu PKS</a>
                                         </check>
                                     </div>
                                 </div>
+                                <check if="{{ @kontrak_panel.boleh_upload || (@kontrak_panel.ttd_nama && @kontrak_panel.boleh_ttd_lihat) }}">
+                                    <style>
+                                        #ktDocTtd { margin-top: 26px; padding-top: 26px; border-top: 1px solid #e2e8f0; }
+                                        #ktDocTtd .kt-th.kt-th-kosong { transform: none; box-shadow: none; border: 2px dashed #94a3b8; background: #f8fafc; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; padding: 12px; color: #334155; font-family: inherit; }
+                                        #ktDocTtd button.kt-th-kosong { cursor: pointer; }
+                                        #ktDocTtd .kt-th-kosong:hover { background: #f1f5f9; border-color: #475569; }
+                                        #ktDocTtd .kt-th-kosong i { font-size: 1.7rem; }
+                                        #ktDocTtd .kt-th-kosong b { font-size: .82rem; }
+                                        #ktDocTtd .kt-th-kosong span { font-size: .7rem; color: #64748b; line-height: 1.3; }
+                                        #ktDocTtd .kt-th.seret { border-color: #1e293b; background: #e2e8f0; }
+                                        #ktDocTtd .kt-doc-st .ck.kos { background: #fff; color: #94a3b8; border: 2px dashed #94a3b8; }
+                                        #ktDocTtd .kt-doc-no.ket { font-family: inherit; font-weight: 500; font-size: .86rem; color: #475569; }
+                                        #ktDocTtd .kt-doc-no + .kt-acts { margin-top: 14px; }
+                                        #ktDocTtd .kt-msg { margin-top: 10px; font-size: .8rem; color: #475569; }
+                                        #ktDocTtd .kt-msg .er { color: #b91c1c; font-weight: 600; }
+                                    </style>
+                                    <div class="kt-doc" id="ktDocTtd" data-url="{{ @BASE }}/pks/o/{{ @kontrak_panel.order_id }}/ttd" data-csrf="{{ @csrf_token }}" data-link="{{ @BASE }}/pks-mitra/o/{{ @kontrak_panel.order_id }}/ttd" data-nama="{{ @kontrak_panel.ttd_nama }}" data-at="{{ @kontrak_panel.ttd_at }}" data-oleh="{{ @kontrak_panel.ttd_oleh }}" data-mitra="{{ @order.nama_perusahaan }}" data-upload="{{ @kontrak_panel.boleh_upload ? 1 : 0 }}"></div>
+                                    <input type="file" id="ktTtdFile" accept=".pdf,application/pdf" hidden>
+                                    <script>
+                                    (function () {
+                                        var kartu = document.getElementById('ktDocTtd'); if (!kartu) { return; }
+                                        var inp = document.getElementById('ktTtdFile');
+                                        var MAKS = 30 * 1048576, BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+                                        var boleh = kartu.getAttribute('data-upload') === '1', mitra = kartu.getAttribute('data-mitra') || '';
+                                        var s = { nama: kartu.getAttribute('data-nama') || '', at: kartu.getAttribute('data-at') || '', oleh: kartu.getAttribute('data-oleh') || '', ver: '' };
+                                        var mode = 'diam', file = null, pesan = '', galat = false, sibuk = false, blobUrl = '', modal = null;
+                                        function esc(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+                                        function ukuran(b) { return b >= 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
+                                        function p2(n) { return (n < 10 ? '0' : '') + n; }
+                                        function sekarang() { var w = new Date(); return p2(w.getDate()) + ' ' + BLN[w.getMonth()] + ' ' + w.getFullYear() + ', ' + p2(w.getHours()) + ':' + p2(w.getMinutes()); }
+                                        function urlLihat() { return kartu.getAttribute('data-link') + (s.ver ? '?v=' + s.ver : ''); }
+                                        function mock() { return '<div class="kt-th-mock" aria-hidden="true"><div class="lg"><i></i><i></i></div><div class="t"></div><div class="n"></div><div class="l"></div><div class="l s"></div><div class="l"></div><div class="l"></div><div class="l s"></div><div class="l"></div></div>'; }
+                                        function gambar() {
+                                            var ada = !!s.nama, h = '', th, acts = '';
+                                            if ((mode === 'dipilih' || mode === 'simpan') && file && blobUrl) {
+                                                th = '<button type="button" class="kt-th" id="ktTtdTh" data-pratinjau title="Pratinjau PKS yang akan disimpan" aria-label="Pratinjau PKS yang akan disimpan">' + mock() +
+                                                    '<iframe id="ktTtdFrame" data-src="' + esc(blobUrl + '#page=1&toolbar=0&navpanes=0&scrollbar=0&view=FitH') + '" title="Miniatur halaman 1 PKS yang dipilih" tabindex="-1" aria-hidden="true"></iframe><span class="kt-th-tag">PRATINJAU</span></button>';
+                                            } else if (ada) {
+                                                th = '<a class="kt-th" id="ktTtdTh" href="' + esc(urlLihat()) + '" target="_blank" rel="noopener" title="Lihat PKS bertanda tangan" aria-label="Lihat PKS bertanda tangan">' + mock() +
+                                                    '<iframe id="ktTtdFrame" data-src="' + esc(urlLihat() + (s.ver ? '&' : '?') + 'x=1#page=1&toolbar=0&navpanes=0&scrollbar=0&view=FitH') + '" title="Miniatur halaman 1 PKS bertanda tangan" tabindex="-1" aria-hidden="true"></iframe></a>';
+                                            } else if (boleh) {
+                                                th = '<button type="button" class="kt-th kt-th-kosong" id="ktTtdDrop" aria-label="Upload PKS bertanda tangan"><i class="bi bi-cloud-arrow-up"></i><b>Upload PDF</b><span>Klik atau seret berkas ke sini</span></button>';
+                                            } else {
+                                                th = '<div class="kt-th kt-th-kosong" aria-hidden="true"><i class="bi bi-file-earmark-pdf"></i><span>Belum diunggah</span></div>';
+                                            }
+                                            h += th + '<div style="min-width:0;">';
+                                            h += '<h5 class="kt-doc-st"><span class="ck' + (ada ? '' : ' kos') + '"><i class="bi ' + (ada ? 'bi-check-lg' : 'bi-three-dots') + '"></i></span>PKS bertanda tangan</h5>';
+                                            if (mode === 'dipilih' && file) { h += '<div class="kt-doc-no">' + esc(file.name) + '</div><div class="kt-doc-no ket">' + ukuran(file.size) + '. Klik Pratinjau untuk memeriksa isinya sebelum disimpan.' + (ada ? ' Dokumen yang sudah ada akan diganti.' : '') + '</div>'; }
+                                            else if (mode === 'simpan' && file) { h += '<div class="kt-doc-no">' + esc(file.name) + '</div><div class="kt-doc-no ket">Menyimpan...</div>'; }
+                                            else if (ada) {
+                                                h += '<div class="kt-doc-no">' + esc(s.nama) + '</div>';
+                                                h += '<div class="kt-grid"><div><small>Diunggah</small><span>' + esc(s.at) + '</span></div><div><small>Oleh</small><span>' + esc(s.oleh) + '</span></div><div><small>Mitra</small><span>' + esc(mitra) + '</span></div></div>';
+                                            } else {
+                                                h += '<div class="kt-doc-no ket">' + (boleh ? 'Belum diunggah. Upload PKS yang sudah ditandatangani klien (PDF, maksimal 30 MB).' : 'Belum diunggah.') + '</div>';
+                                            }
+                                            if (mode === 'dipilih' || mode === 'simpan') {
+                                                acts = (mode === 'simpan' ? '' : '<button type="button" class="kt-btn" id="ktTtdLihatPilih"><i class="bi bi-eye"></i>Pratinjau</button>') + '<button type="button" class="kt-btn pri" id="ktTtdSimpan"' + (mode === 'simpan' ? ' disabled' : '') + '><i class="bi bi-check2"></i>Simpan</button>' + (mode === 'simpan' ? '' : '<button type="button" class="kt-btn" id="ktTtdBatal">Batal</button>');
+                                            } else if (ada) {
+                                                acts = '<a class="kt-btn pri" href="' + esc(urlLihat()) + '" target="_blank" rel="noopener"><i class="bi bi-eye"></i>Lihat</a>' +
+                                                    '<a class="kt-btn" href="' + esc(urlLihat() + (s.ver ? '&' : '?') + 'unduh=1') + '"><i class="bi bi-download"></i>Unduh</a>' +
+                                                    (boleh ? '<button type="button" class="kt-btn" id="ktTtdPilih"><i class="bi bi-arrow-repeat"></i>Ganti</button>' : '');
+                                            } else if (boleh) {
+                                                acts = '<button type="button" class="kt-btn pri" id="ktTtdPilih"><i class="bi bi-upload"></i>Upload PKS bertanda tangan</button>';
+                                            }
+                                            if (acts) { h += '<div class="kt-acts">' + acts + '</div>'; }
+                                            if (pesan) { h += '<div class="kt-msg" role="status">' + (galat ? '<span class="er">' + esc(pesan) + '</span>' : esc(pesan)) + '</div>'; }
+                                            h += '</div>';
+                                            kartu.innerHTML = h;
+                                            var fr = document.getElementById('ktTtdFrame'), th2 = document.getElementById('ktTtdTh');
+                                            if (fr && th2) { fr.addEventListener('load', function () { th2.classList.add('ok'); }); fr.src = fr.getAttribute('data-src'); }
+                                        }
+                                        function pilih() { if (sibuk) { return; } inp.click(); }
+                                        function terima(f) {
+                                            if (!f || sibuk) { return; }
+                                            var pdf = /\.pdf$/i.test(f.name) || f.type === 'application/pdf';
+                                            if (!pdf) { galat = true; pesan = 'Berkas harus berformat PDF. Yang dipilih: ' + f.name; file = null; mode = 'diam'; gambar(); return; }
+                                            if (f.size > MAKS) { galat = true; pesan = 'Ukuran ' + ukuran(f.size) + ' melebihi batas 30 MB.'; file = null; mode = 'diam'; gambar(); return; }
+                                            var kepala = f.slice(0, 5);
+                                            var lanjut = function (ok) {
+                                                if (!ok) { galat = true; pesan = 'Isi berkas bukan PDF yang valid. Pilih berkas PDF lain.'; file = null; mode = 'diam'; gambar(); return; }
+                                                buangBlob(); blobUrl = URL.createObjectURL(f);
+                                                file = f; mode = 'dipilih'; pesan = ''; galat = false; gambar(); bukaModal();
+                                            };
+                                            if (kepala.text) { kepala.text().then(function (x) { lanjut(x.indexOf('%PDF') === 0); }, function () { lanjut(true); }); } else { lanjut(true); }
+                                        }
+                                        function buangBlob() { if (blobUrl) { try { URL.revokeObjectURL(blobUrl); } catch (e) {} blobUrl = ''; } }
+                                        function tutupModal() { if (modal) { modal.remove(); modal = null; document.removeEventListener('keydown', escModal, true); } }
+                                        function escModal(e) { if (e.key === 'Escape') { e.stopPropagation(); tutupModal(); } }
+                                        function isiPratinjau(box) {
+                                            if (!box || !file) { return; }
+                                            var fl = file, url = blobUrl;
+                                            var cadangan = function () {
+                                                if (!modal || fl !== file) { return; }
+                                                box.style.padding = '0'; box.style.overflow = 'hidden';
+                                                box.innerHTML = '<iframe src="' + esc(url + '#toolbar=0&navpanes=0&view=FitH') + '" title="Pratinjau PKS bertanda tangan" style="width:100%;height:100%;border:0;background:#e2e8f0;"></iframe>';
+                                            };
+                                            if (!window.pdfjsLib || !fl.arrayBuffer) { cadangan(); return; }
+                                            box.innerHTML = '<div style="text-align:center;color:#475569;padding:24px;font-size:.86rem;">Memuat pratinjau...</div>';
+                                            fl.arrayBuffer().then(function (buf) { return window.pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise; }).then(function (pdf) {
+                                                if (!modal || fl !== file) { return; }
+                                                box.innerHTML = '';
+                                                var n = pdf.numPages, lebar = Math.min(780, (box.clientWidth || 640) - 24), dpr = Math.min(window.devicePixelRatio || 1, 2), rantai = Promise.resolve();
+                                                var gambarHal = function (i) {
+                                                    return pdf.getPage(i).then(function (pg) {
+                                                        if (!modal || fl !== file) { return; }
+                                                        var v = pg.getViewport({ scale: (lebar / pg.getViewport({ scale: 1 }).width) * dpr });
+                                                        var w = document.createElement('div'); w.style.cssText = 'margin:0 auto 14px;max-width:780px;';
+                                                        w.innerHTML = '<span style="display:block;font-size:.72rem;color:#475569;margin-bottom:3px;">Halaman ' + i + ' dari ' + n + '</span>';
+                                                        var c = document.createElement('canvas'); c.width = Math.floor(v.width); c.height = Math.floor(v.height);
+                                                        c.style.cssText = 'width:100%;height:auto;background:#fff;box-shadow:0 2px 8px rgba(15,23,42,.18);display:block;';
+                                                        w.appendChild(c); box.appendChild(w);
+                                                        return pg.render({ canvasContext: c.getContext('2d'), viewport: v }).promise;
+                                                    });
+                                                };
+                                                for (var i = 1; i <= n; i++) { (function (k) { rantai = rantai.then(function () { return gambarHal(k); }); })(i); }
+                                                return rantai;
+                                            }).catch(function () { cadangan(); });
+                                        }
+                                        function bukaModal() {
+                                            if (!file || !blobUrl) { return; }
+                                            tutupModal();
+                                            modal = document.createElement('div');
+                                            modal.setAttribute('style', 'position:fixed;inset:0;z-index:3000;background:rgba(15,23,42,.55);display:grid;place-items:center;padding:16px;overflow-y:auto;');
+                                            modal.innerHTML = '<div role="dialog" aria-modal="true" aria-label="Pratinjau file PKS" style="width:min(900px,100%);background:#fff;border-radius:16px;box-shadow:0 24px 60px rgba(15,23,42,.35);padding:22px;max-height:calc(100vh - 32px);overflow-y:auto;color:#1e293b;">' +
+                                                '<h5 style="font-size:1.05rem;font-weight:800;margin:0;">Pratinjau file</h5>' +
+                                                '<p style="margin:6px 0 0;color:#475569;font-size:.86rem;">' + esc(file.name) + ' &middot; ' + ukuran(file.size) + (mitra ? ' &middot; ' + esc(mitra) : '') + '</p>' +
+                                                '<div id="ktTtdView" style="margin-top:12px;border:1px solid #cbd5e1;border-radius:8px;background:#e2e8f0;height:calc(100vh - 230px);min-height:300px;overflow-y:auto;padding:12px;"></div>' +
+                                                '<div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:18px;">' +
+                                                '<button type="button" class="kt-btn" id="ktTtdMLain">Pilih file lain</button>' +
+                                                '<button type="button" class="kt-btn pri" id="ktTtdMSimpan"><i class="bi bi-check2"></i>Simpan PKS</button></div></div>';
+                                            document.body.appendChild(modal);
+                                            isiPratinjau(document.getElementById('ktTtdView'));
+                                            document.addEventListener('keydown', escModal, true);
+                                            modal.addEventListener('click', function (e) {
+                                                if (e.target === modal) { tutupModal(); return; }
+                                                if (e.target.closest('#ktTtdMLain')) { tutupModal(); inp.value = ''; pilih(); return; }
+                                                if (e.target.closest('#ktTtdMSimpan')) { tutupModal(); simpan(); }
+                                            });
+                                        }
+                                        function simpan() {
+                                            if (!file || sibuk) { return; }
+                                            sibuk = true; mode = 'simpan'; pesan = ''; galat = false; gambar();
+                                            var fd = new FormData(); fd.append('csrf_token', kartu.getAttribute('data-csrf')); fd.append('file_pks', file);
+                                            fetch(kartu.getAttribute('data-url'), { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+                                                .then(function (res) { return res.json().catch(function () { return { ok: false, pesan: 'Respons server tidak terbaca (kode ' + res.status + ').' }; }); })
+                                                .then(function (j) {
+                                                    sibuk = false;
+                                                    if (j && j.ok) {
+                                                        s.nama = j.file || file.name; s.at = sekarang(); s.oleh = j.oleh || s.oleh || ''; s.ver = String(Date.now());
+                                                        file = null; buangBlob(); mode = 'diam'; pesan = 'PKS bertanda tangan tersimpan.'; galat = false;
+                                                    } else { mode = 'dipilih'; galat = true; pesan = (j && j.pesan) || 'Gagal menyimpan dokumen.'; }
+                                                    inp.value = ''; gambar();
+                                                })
+                                                .catch(function () { sibuk = false; mode = 'dipilih'; galat = true; pesan = 'Gagal terhubung ke server. Coba lagi.'; gambar(); });
+                                        }
+                                        function batal() { if (sibuk) { return; } tutupModal(); buangBlob(); file = null; inp.value = ''; mode = 'diam'; pesan = ''; galat = false; gambar(); }
+                                        kartu.addEventListener('click', function (e) {
+                                            var t = e.target;
+                                            if (t.closest('#ktTtdPilih') || t.closest('#ktTtdDrop')) { if (boleh) { pilih(); } return; }
+                                            if (t.closest('#ktTtdLihatPilih') || t.closest('[data-pratinjau]')) { bukaModal(); return; }
+                                            if (t.closest('#ktTtdSimpan')) { simpan(); return; }
+                                            if (t.closest('#ktTtdBatal')) { batal(); }
+                                        });
+                                        inp.addEventListener('change', function () { terima(inp.files && inp.files[0]); });
+                                        if (boleh) {
+                                            kartu.addEventListener('dragover', function (e) { e.preventDefault(); var th = document.getElementById('ktTtdDrop') || document.getElementById('ktTtdTh'); if (th) { th.classList.add('seret'); } });
+                                            kartu.addEventListener('dragleave', function () { var th = document.getElementById('ktTtdDrop') || document.getElementById('ktTtdTh'); if (th) { th.classList.remove('seret'); } });
+                                            kartu.addEventListener('drop', function (e) { e.preventDefault(); var th = document.getElementById('ktTtdDrop') || document.getElementById('ktTtdTh'); if (th) { th.classList.remove('seret'); } terima(e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]); });
+                                        }
+                                        gambar();
+                                    })();
+                                    </script>
+                                </check>
                                 <include href="kontrak/_slide_detail.html" />
                             </true>
                             <false>
@@ -14691,4 +14807,4 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 });
-</script>
+</script>

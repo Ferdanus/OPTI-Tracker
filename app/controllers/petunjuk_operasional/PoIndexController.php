@@ -27,6 +27,16 @@ class PoIndexController extends PoSertifikasiController {
     /** Rentang bulan dari Daftar PO gabungan: null = filter satu bulan; [awal, akhir] = 'YYYY-MM-DD' (akhir eksklusif). */
     public $rentangPeriode = null;
 
+    /** Filter tanda tangan Daftar PO gabungan (hanya tab PO Aktif / PO Selesai): '' = semua, 'ada' = PO bertanda tangan sudah diunggah, 'belum' = belum. Diisi PoKegiatanController; bawaan kosong. */
+    public $filterTtd = '';
+
+    /** (Hanya untuk angka tab; baris daftar disaring di PoKegiatanController.) Potongan SQL untuk $filterTtd (alias tabel po_kegiatan = p). Kosong bila filter tidak dipakai. */
+    protected function sqlFilterTtd() {
+        if ($this->filterTtd === 'ada') { return " AND COALESCE(p.po_ttd_file, '') <> ''"; }
+        if ($this->filterTtd === 'belum') { return " AND COALESCE(p.po_ttd_file, '') = ''"; }
+        return '';
+    }
+
     /** Potongan SQL filter periode untuk satu kolom tanggal: satu bulan (bawaan) atau rentang bulan (bila $rentangPeriode terisi). */
     protected function sqlPeriode($kol, $bulan, $tahun) {
         if (is_array($this->rentangPeriode) && count($this->rentangPeriode) === 2) {
@@ -589,7 +599,7 @@ class PoIndexController extends PoSertifikasiController {
             $cond = "{$stEf} = '{$k}'";
             $semuaK = array_key_exists($k, $semuaPerTab) ? (bool) $semuaPerTab[$k] : (bool) $tampilkanSemua;
             if (!$semuaK) { $cond .= " AND " . $this->sqlPeriode($kolomTanggal, $bulan, $tahun); }
-            $selF[] = "SUM(CASE WHEN {$cond} THEN 1 ELSE 0 END) AS {$k}";
+            $selF[] = "SUM(CASE WHEN ({$cond})" . $this->sqlFilterTtd() . " THEN 1 ELSE 0 END) AS {$k}";   // angka tab ikut filter tanda tangan PO
         }
         // tab "Semua": gabungan status dengan aturan bulan tiap status (sama dengan tab penyusunnya)
         $bagianSemua = [];
@@ -600,7 +610,7 @@ class PoIndexController extends PoSertifikasiController {
             $bagianSemua[] = "({$cS})";
         }
         $condSemua = '(' . implode(' OR ', $bagianSemua) . ')';
-        $selF[] = "SUM(CASE WHEN {$condSemua} THEN 1 ELSE 0 END) AS semua";
+        $selF[] = "SUM(CASE WHEN {$condSemua}" . $this->sqlFilterTtd() . " THEN 1 ELSE 0 END) AS semua";
 
         if ($tab === 'semua') {
             $where = $whereQ . " AND {$condSemua}";

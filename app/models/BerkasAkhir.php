@@ -1,12 +1,12 @@
 <?php
 /**
  * BerkasAkhir -- daftar dokumen "hilir" sebuah order untuk tab Berkas di slide PKS, slide Laporan Akhir dan slide BAST:
- *   pks, pks_ttd, laporan_akhir, bast.
+ *   pks, pks_ttd, laporan_akhir, bast, bast_ttd.
  * Bentuk tiap baris sama dengan baris dokumenOrder() di controller PO (kunci, label, ikon, warna, sub, ket, ada, url, badge, kosong,
  * nomor, tanggal, pengirim, file_name, ...) ditambah url_unduh, supaya kartu/baris yang sudah ada bisa memakainya apa adanya.
  * Hanya MEMBACA data (tidak mengubah apa pun). Kompatibel PHP 7.2.
  *
- * $opsi: 'url_pks' (alamat PKS sesuai hak akses peran, biasanya dari Controller::urlPksKartu), 'boleh_ttd' (bool, hak buka PKS bertanda tangan).
+ * $opsi: 'url_pks' (alamat PKS sesuai hak akses peran, biasanya dari Controller::urlPksKartu), 'url_pks_unduh' (alamat unduh Word bila url_pks bukan alamat unduh), 'boleh_ttd' (bool, hak buka PKS bertanda tangan).
  */
 class BerkasAkhir
 {
@@ -71,8 +71,8 @@ class BerkasAkhir
         $tglPks = !empty($kp) ? self::tglOk(!empty($kp['selesai_at']) ? $kp['selesai_at'] : (isset($kp['updated_at']) ? $kp['updated_at'] : '')) : self::tglOk(isset($po['kontrak_dibuat_at']) ? $po['kontrak_dibuat_at'] : '');
         if ($tglPks !== '' && ($orderId > 0 || $poId > 0)) {
             $pks['ada'] = true;
-            $pks['url'] = ($urlPks !== '') ? $urlPks : ($orderId > 0 ? ($base . '/pks/o/' . $orderId . '/form?lihat=1') : ($base . '/pks/' . $poId . '/form?lihat=1'));
-            $pks['url_unduh'] = ($urlPks !== '' && substr($urlPks, -6) === '/unduh') ? $urlPks : null;
+            $pks['url'] = ($urlPks !== '') ? $urlPks : ($orderId > 0 ? ($base . '/pks/o/' . $orderId . '/form?embed=1&lihat=1') : ($base . '/pks/' . $poId . '/form?embed=1&lihat=1'));
+            $pks['url_unduh'] = ($urlPks !== '' && substr($urlPks, -6) === '/unduh') ? $urlPks : (!empty($opsi['url_pks_unduh']) ? (string) $opsi['url_pks_unduh'] : null);
             $pks['nomor'] = (string) (!empty($kp['nomor_pks']) ? $kp['nomor_pks'] : (isset($po['kontrak_nomor']) ? $po['kontrak_nomor'] : ''));
             $pks['tanggal'] = $tglPks;
             $pks['pengirim'] = (string) (isset($po['kontrak_dibuat_oleh_nama']) && $po['kontrak_dibuat_oleh_nama'] !== '' ? $po['kontrak_dibuat_oleh_nama'] : 'Humas');
@@ -85,7 +85,7 @@ class BerkasAkhir
 
         // ---- 2. PKS bertanda tangan (diunggah Tim Mitra / Humas)
         $kt = ($orderId > 0) ? self::baris($db, 'SELECT pks_ttd_file, pks_ttd_nama_file, pks_ttd_at, pks_ttd_oleh_nama FROM pks_kontrak WHERE order_id = ? ORDER BY (status = \'selesai\') DESC, id DESC LIMIT 1', array(1 => $orderId)) : array();
-        $ttd = self::baru('pks_ttd', 'PKS Bertanda Tangan Mitra', 'bi-pen-fill', 'success', 'PKS yang sudah ditandatangani klien, diunggah Tim Mitra', 'Belum Diunggah');
+        $ttd = self::baru('pks_ttd', 'PKS Bertanda Tangan', 'bi-pen-fill', 'success', 'PKS yang sudah ditandatangani klien', 'Belum Diunggah');
         if (!empty($kt['pks_ttd_file']) && $bolehTtd) {
             $ttd['ada'] = true;
             $ttd['url'] = $base . '/pks-mitra/o/' . $orderId . '/ttd';
@@ -94,9 +94,9 @@ class BerkasAkhir
             $ttd['tanggal'] = self::tglOk(isset($kt['pks_ttd_at']) ? $kt['pks_ttd_at'] : '');
             $ttd['pengirim'] = (string) (isset($kt['pks_ttd_oleh_nama']) ? $kt['pks_ttd_oleh_nama'] : '');
             $ttd['badge'] = 'Sudah di TTD';
-            $ttd['ket'] = 'PKS yang sudah ditandatangani klien telah diunggah Tim Mitra.';
+            $ttd['ket'] = 'PKS yang sudah ditandatangani klien telah diunggah.';
         } else {
-            $ttd['ket'] = 'Menunggu Tim Mitra mengunggah PKS yang sudah ditandatangani klien.';
+            $ttd['ket'] = 'Menunggu PKS yang sudah ditandatangani klien diunggah.';
         }
         $hasil[] = $ttd;
 
@@ -138,7 +138,7 @@ class BerkasAkhir
         $hasil[] = $laT;
 
         // ---- 4. BAST (Word, tersedia setelah diterbitkan)
-        $b = ($orderId > 0) ? self::baris($db, 'SELECT nomor_bast, tanggal_bast, status_bast FROM opti_bast WHERE order_id = ? ORDER BY id DESC LIMIT 1', array(1 => $orderId)) : array();
+        $b = ($orderId > 0) ? self::baris($db, 'SELECT nomor_bast, tanggal_bast, status_bast, file_dokumen_bast FROM opti_bast WHERE order_id = ? ORDER BY id DESC LIMIT 1', array(1 => $orderId)) : array();
         $st = (string) (isset($b['status_bast']) ? $b['status_bast'] : '');
         $bs = self::baru('bast', 'Berita Acara Serah Terima (BAST)', 'bi-file-earmark-check-fill', 'indigo', 'Berita acara serah terima hasil pekerjaan kepada mitra', 'Belum Diterbitkan');
         if ($st === 'selesai') {
@@ -159,6 +159,27 @@ class BerkasAkhir
             $bs['ket'] = 'BAST belum dibuat.';
         }
         $hasil[] = $bs;
+
+        // ---- 5. BAST bertanda tangan (PDF yang diunggah Humas; kolom file_dokumen_bast)
+        $bt = self::baru('bast_ttd', 'BAST Bertanda Tangan', 'bi-pen-fill', 'success', 'BAST yang sudah ditandatangani, diunggah Humas', 'Belum Diunggah');
+        $btFile = trim((string) (isset($b['file_dokumen_bast']) ? $b['file_dokumen_bast'] : ''));
+        $btRel = ltrim(str_replace('\\', '/', $btFile), '/');
+        $btPath = ($btRel !== '') ? (is_file($btFile) ? $btFile : (is_file(dirname(__DIR__, 2) . '/' . $btRel) ? dirname(__DIR__, 2) . '/' . $btRel : '')) : '';
+        if ($btPath !== '') {
+            $bt['ada'] = true;
+            $bt['url'] = $base . '/' . $btRel;
+            $bt['url_unduh'] = $bt['url'];
+            $bt['file_name'] = basename($btRel);
+            $bt['nomor'] = (isset($b['nomor_bast']) && strpos(trim((string) $b['nomor_bast']), 'DRAFT') !== 0) ? (string) $b['nomor_bast'] : '';
+            $mt = @filemtime($btPath);
+            $bt['tanggal'] = $mt ? date('Y-m-d H:i:s', (int) $mt) : '';
+            $bt['pengirim'] = 'Humas';
+            $bt['badge'] = 'Sudah di TTD';
+            $bt['ket'] = 'BAST yang sudah ditandatangani telah diunggah Humas.';
+        } else {
+            $bt['ket'] = 'Humas belum mengunggah BAST yang sudah ditandatangani.';
+        }
+        $hasil[] = $bt;
 
         return $hasil;
     }

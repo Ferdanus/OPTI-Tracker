@@ -1,7 +1,7 @@
 <!-- Dialog pilihan tanda tangan saat mengunduh / mencetak PO OPTI.
      Dua kartu: "Dengan tanda tangan" (gambar ttd penandatangan ikut tercetak) atau "Tanpa tanda tangan" (kolom dikosongkan untuk tanda tangan basah).
      Di layar sistem PO hanya menampilkan cap APPROVE; gambar ttd hanya ikut di PDF unduhan bila dipilih.
-     Pemilik ttd (Ketua Tim / PPK BLU yang approve) yang belum punya gambar boleh mengunggah di dialog: dipakai sekali saja, atau disimpan di Profil.
+     Pemilik ttd (Ketua Tim / PPK BLU / Kepala Balai yang approve) yang belum punya gambar boleh mengunggah di dialog: dipakai sekali saja, atau disimpan di Profil.
      Dipakai oleh: tombol Unduh slide PO (window.optiUnduhPo) dan tombol Unduh / Cetak modal pratinjau universal untuk /po-kegiatan/@id/cetak. -->
 <style>
 .ott-ov{position:fixed;inset:0;z-index:2100;background:rgba(15,23,42,.5);display:grid;place-items:center;padding:16px;font-family:inherit}
@@ -70,6 +70,7 @@
             var penanda = [];
             if (info.ketua.approve) { penanda.push(['Ketua Tim', info.ketua.ada, !!info.ketua.diblokir]); }
             if (info.ppk.approve) { penanda.push(['PPK BLU', info.ppk.ada, !!info.ppk.diblokir]); }
+            if (info.kabalai && info.kabalai.approve) { penanda.push(['Kepala Balai', info.kabalai.ada, !!info.kabalai.diblokir]); }
             var adaGambar = penanda.some(function (p) { return p[1]; });
             var adaBlokir = penanda.some(function (p) { return p[2]; });
             var peran = info.peran_saya || '';
@@ -92,7 +93,7 @@
                 /* Miniatur blok tanda tangan di dokumen: dengan gambar ttd (kalau ada) atau kolom kosong untuk tanda tangan basah */
                 var mini = function (dengan) {
                     return '<div class="ott-doc">' + penanda.map(function (p) {
-                        var ada = p[1] || (peran !== '' && p[0] === (peran === 'ketua' ? 'Ketua Tim' : 'PPK BLU') && !!S.file);
+                        var ada = p[1] || (peran !== '' && p[0] === (peran === 'ketua' ? 'Ketua Tim' : (peran === 'kabalai' ? 'Kepala Balai' : 'PPK BLU')) && !!S.file);
                         return '<div class="ott-col"><span>' + esc(p[0]) + ',</span><div class="ott-sg">' + (dengan ? (ada ? SIG : (p[2] ? 'tidak diizinkan' : 'belum ada ttd')) : '') + '</div><i></i></div>';
                     }).join('') + '</div>';
                 };

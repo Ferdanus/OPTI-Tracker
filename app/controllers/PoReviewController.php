@@ -395,6 +395,8 @@ class PoReviewController extends Controller {
         $nama = $this->namaPengguna($uid, 'Ketua Tim');
         self::catatPesanSistem($this->db, $po['id'], $uid, 'katim', $nama . ' meminta revisi (' . $jumlah . ' catatan).');
         $this->perbaruiBaseline((int) $po['id'], 'katim');
+        // Ketua Pelaksana (PIC) memakai pembanding yang sama: dokumen yang baru dikoreksi Ketua Tim. Perbaikannya tetap tampil merah di sisi PIC, termasuk sesudah revisi dikirim.
+        $this->perbaruiBaseline((int) $po['id'], 'pembuat');
         self::kabari($this->db, $this->penerimaPo($po), 'Permintaan revisi PO', 'PO ' . $po['nomor_po'] . ': ' . $jumlah . ' catatan revisi dari Ketua Tim.');
         $this->keluarkanJson($this->paketDetail((int) $po['id'], $sisi));
     }
@@ -427,7 +429,7 @@ class PoReviewController extends Controller {
 
         $nama = $this->namaPengguna($uid, 'Ketua Pelaksana');
         self::catatPesanSistem($this->db, $po['id'], $uid, 'pembuat', $nama . ' mengirim revisi. Menunggu review ulang.');
-        $this->perbaruiBaseline((int) $po['id'], 'pembuat');
+        // Pembanding Ketua Pelaksana sengaja TIDAK diperbarui di sini: tanda merah perbaikannya tetap tampil sampai Ketua Tim meminta revisi lagi atau menyetujui PO.
         self::kabari($this->db, self::idKatim($this->db, $po['jenis_layanan_opti']), 'Revisi PO masuk', 'PO ' . $po['nomor_po'] . ' sudah direvisi dan menunggu review ulang.');
         $this->keluarkanJson($this->paketDetail((int) $po['id'], $sisi));
     }
@@ -591,8 +593,13 @@ class PoReviewController extends Controller {
         // PO yang sudah disetujui Ketua Tim (dan tidak sedang direvisi PPK BLU) atau yang ordernya sudah selesai: tidak ada pembanding, banner & teks merah tidak tampil.
         if ($s !== null && !$this->poSelesaiDitinjau($po)) {
             try {
-                $r = $this->db->exec("SELECT isi FROM po_baseline WHERE po_id = ? AND sisi = ? LIMIT 1", [1 => (int) $po['id'], 2 => $s]);
-                if (!empty($r)) { $html = (string) $r[0]['isi']; }
+                // Ketua Pelaksana (PIC) membandingkan dengan dokumen yang dikoreksi Ketua Tim (pembanding sisi Ketua Tim), jadi perbaikannya tetap merah sesudah revisi dikirim
+                $stRev = strtolower(trim((string) ($po['status_review'] ?? '')));
+                $urut = ($s === 'pembuat' && in_array($stRev, ['perlu_revisi', 'direvisi'], true)) ? ['katim', 'pembuat'] : [$s];
+                foreach ($urut as $sisiCari) {
+                    $r = $this->db->exec("SELECT isi FROM po_baseline WHERE po_id = ? AND sisi = ? LIMIT 1", [1 => (int) $po['id'], 2 => $sisiCari]);
+                    if (!empty($r) && (string) $r[0]['isi'] !== '') { $html = (string) $r[0]['isi']; break; }
+                }
             } catch (\Throwable $e) { $html = ''; error_log('[po_baseline] gagal membaca pembanding: ' . $e->getMessage()); }
         }
         $this->keluarkanJson(['ok' => true, 'html' => $html]);
@@ -1332,11 +1339,13 @@ class PoReviewController extends Controller {
             '/^PO dikirim untuk direview\.?$/u'                                       => 'PO dikirim untuk review',
             '/^PO diverifikasi Tim Mitra.*$/u'                                        => 'PO diverifikasi Tim Mitra',
             '/^mengedit isi PO ini saat review\.?$/u'                                 => 'Isi PO diedit saat review',
-            '/^mengerjakan revisi PPK BLU sendiri\.?$/u'                              => 'Revisi PPK BLU dikerjakan sendiri',
-            '/^mendisposisikan revisi PPK BLU ke Ketua Pelaksana\.?$/u'               => 'Revisi PPK BLU didisposisikan ke Ketua Pelaksana',
+            '/^mengerjakan revisi (PPK BLU|Kepala Balai) sendiri\.?$/u'                   => 'Revisi $1 dikerjakan sendiri',
+            '/^mendisposisikan revisi (PPK BLU|Kepala Balai) ke Ketua Pelaksana\.?$/u'    => 'Revisi $1 didisposisikan ke Ketua Pelaksana',
+            '/^mengirim revisi ke Kepala Balai\.?$/u'                                => 'Revisi dikirim ke Kepala Balai',
+            '/^menyetujui revisi dan mengirim ke Kepala Balai\.?$/u'                 => 'Revisi disetujui, dikirim ke Kepala Balai',
             '/^mengirim revisi ke PPK BLU\.?$/u'                                      => 'Revisi dikirim ke PPK BLU',
             '/^menyetujui revisi dan mengirim ke PPK BLU\.?$/u'                       => 'Revisi disetujui, dikirim ke PPK BLU',
-            '/^mengirim revisi PPK BLU ke Ketua Tim\.?$/u'                            => 'Revisi PPK BLU dikirim ke Ketua Tim',
+            '/^mengirim revisi (PPK BLU|Kepala Balai) ke Ketua Tim\.?$/u'                 => 'Revisi $1 dikirim ke Ketua Tim',
             '/^memverifikasi PO\.?$/u'                                                => 'PO disetujui PPK BLU',
             '/^Perubahan PO disimpan \([^)]*\):\s*(.+?)\.?$/u'                        => 'Perubahan PO disimpan: $1',
         );
@@ -1978,4 +1987,4 @@ class PoReviewController extends Controller {
         echo json_encode($data, JSON_UNESCAPED_UNICODE);
         exit;
     }
-}
+}

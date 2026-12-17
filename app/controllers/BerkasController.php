@@ -105,6 +105,7 @@ class BerkasController extends Controller {
 
         // 7. Berita Acara Serah Terima (BAST & Laporan Akhir)
         $items[] = $this->itemBast($orderId);
+        $items[] = $this->itemBastTtd($orderId);   // BAST bertanda tangan (PDF unggahan Humas) berdiri sendiri, terpisah dari BAST
 
         $faseMap = [
             'surat_masuk'        => 'Registrasi & Permohonan Mitra',
@@ -120,7 +121,8 @@ class BerkasController extends Controller {
             'po_kegiatan'        => 'Pelaksanaan Kerja Teknis (PO Balai)',
             'po_ttd'             => 'PO Kegiatan Bertanda Tangan',
             'pks_kontrak'        => 'Kontrak / Perjanjian Kerja Sama (PKS)',
-            'bast'               => 'Serah Terima Resmi & Penutupan (BAST)'
+            'bast'               => 'Serah Terima Resmi & Penutupan (BAST)',
+            'bast_ttd'           => 'BAST Bertanda Tangan'
         ];
 
         $step = 1;
@@ -656,12 +658,7 @@ class BerkasController extends Controller {
             $tanggal = $bast['tanggal_bast'];
             $statusBast = $bast['status_bast'] ?: 'draf';
             $ada = true;
-            if (!empty($bast['file_dokumen_bast'])) {
-                $fileName = basename($bast['file_dokumen_bast']);
-                $url = $this->f3->get('BASE') . '/' . ltrim($bast['file_dokumen_bast'], '/\\');
-            } else {
-                $url = $this->f3->get('BASE') . '/order/' . $orderId . '/bast/buat?lihat=1';   // tampilan BAST (hanya dokumen)
-            }
+            $url = $this->f3->get('BASE') . '/order/' . $orderId . '/bast/buat?lihat=1';   // tampilan BAST (hanya dokumen); berkas bertanda tangan ada di item "BAST Bertanda Tangan" sendiri
         }
 
         $keterangan = $ada
@@ -682,6 +679,31 @@ class BerkasController extends Controller {
             'tipe'        => 'PDF Resmi',
             'ada'         => $ada,
             'url'         => $url
+        ];
+    }
+
+    /** BAST bertanda tangan: PDF yang diunggah Humas (kolom opti_bast.file_dokumen_bast). Selalu tampil; belum ada = "Belum Diunggah". */
+    protected function itemBastTtd($orderId) {
+        $r = $this->safeExec("SELECT nomor_bast, file_dokumen_bast FROM opti_bast WHERE order_id = ? ORDER BY id DESC LIMIT 1", [1 => $orderId]);
+        $file = !empty($r) ? trim((string) ($r[0]['file_dokumen_bast'] ?? '')) : '';
+        $rel = ltrim(str_replace('\\', '/', $file), '/');
+        $path = ($rel !== '') ? (is_file($file) ? $file : (is_file(dirname(__DIR__, 2) . '/' . $rel) ? dirname(__DIR__, 2) . '/' . $rel : '')) : '';
+        $ada = ($path !== '');
+        $nomor = (!empty($r) && !empty($r[0]['nomor_bast']) && strpos(trim((string) $r[0]['nomor_bast']), 'DRAFT') !== 0) ? (string) $r[0]['nomor_bast'] : '-';
+        $mt = $ada ? @filemtime($path) : false;
+        return [
+            'kategori'   => 'bast_ttd',
+            'label'      => 'BAST Bertanda Tangan',
+            'sub'        => 'BAST yang sudah ditandatangani, diunggah Humas',
+            'keterangan' => $ada ? 'BAST yang sudah ditandatangani telah diunggah Humas.' : 'Humas belum mengunggah BAST yang sudah ditandatangani.',
+            'ikon'       => 'bi-pen-fill',
+            'warna'      => 'slate',
+            'nomor'      => $nomor,
+            'tanggal'    => $mt ? date('Y-m-d H:i:s', (int) $mt) : null,
+            'file_name'  => $ada ? basename($rel) : null,
+            'tipe'       => 'PDF',
+            'ada'        => $ada,
+            'url'        => $ada ? $this->f3->get('BASE') . '/' . $rel : null
         ];
     }
 

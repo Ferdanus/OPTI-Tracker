@@ -68,7 +68,10 @@ class PoDaftarPengujian extends PoDaftarLayanan {
         $kPpk = "({$stEf} = 'disetujui_mitra' AND {$sr} = 'disetujui' AND COALESCE(p.ppk_status, '') = '')";
         $kKabalai = "({$stEf} = 'disetujui_mitra' AND {$sr} = 'disetujui' AND p.ppk_status = 'kabalai')";
         $kBerjalan = "{$stEf} IN ('terkirim', 'disetujui_mitra')";
-        $tindakan = ['katim' => $kKatim, 'mitra' => $kMitra, 'ppk' => $kPpk, 'kabalai' => $kKabalai];
+        // revisi permintaan PPK BLU: PPK minta -> Ketua Tim memutuskan (ppk_status 'minta'); bila dikerjakan Ketua Tim sendiri (katim_kerja) PO juga di mejanya
+        $kPpkMinta = "({$stEf} = 'disetujui_mitra' AND {$sr} = 'disetujui' AND p.ppk_status = 'minta')";
+        $kKatimKerja = "({$stEf} IN ('terkirim', 'disetujui_mitra') AND {$sr} = 'perlu_revisi' AND p.minta_dari = 'ppk' AND p.ppk_status = 'katim_kerja')";
+        $tindakan = ['katim' => '(' . $kKatim . ' OR ' . $kPpkMinta . ' OR ' . $kKatimKerja . ')', 'mitra' => $kMitra, 'ppk' => $kPpk, 'kabalai' => $kKabalai];
         $cond = [
             'draft'     => "{$stEf} = 'draft'",
             'tindakan'  => '1 = 0',
@@ -133,7 +136,7 @@ class PoDaftarPengujian extends PoDaftarLayanan {
         foreach ($tabs as $t) {
             $c = $cond[$t];
             if (!$semuaUntuk($t)) { $c .= " AND " . $this->sqlPeriode($kolomTanggal[$t], $bulan, $tahun); }
-            $selF[] = "SUM(CASE WHEN {$c} THEN 1 ELSE 0 END) AS {$t}";
+            $selF[] = "SUM(CASE WHEN ({$c})" . $this->sqlFilterTtd() . " THEN 1 ELSE 0 END) AS {$t}";   // angka tab ikut filter tanda tangan PO
         }
         $where = $whereQ . " AND ({$cond[$tab]})";
         if (!$semuaUntuk($tab)) { $where .= " AND " . $this->sqlPeriode($kolomTanggal[$tab], $bulan, $tahun); }
@@ -189,7 +192,7 @@ class PoDaftarPengujian extends PoDaftarLayanan {
             $b['po_dikirim_at'] = ($st !== 'draft' && $adaWaktu($kirim)) ? (string) $kirim : '';
             $b['hanya_lihat'] = ($peran === 'lain');
 
-            $pos = ['po_revisi' => false, 'posisi_teks' => '', 'posisi_pemegang' => '', 'posisi_kelas' => '', 'panel_jenis' => '', 'panel_label' => '',
+            $pos = ['po_revisi' => false, 'posisi_teks' => '', 'posisi_pemegang' => '', 'posisi_kelas' => '', 'panel_jenis' => '', 'panel_label' => '', 'aksi_langsung' => '',
                     'belum_dibaca' => false, 'baca_teks' => '', 'baca_status' => '', 'aksi_mode' => 'modal'];
             $pemegang = '';   // peran pemegang tahap ini
             $b2 = null;       // [kolom jejak baca, penerima, kolom waktu masuk]
@@ -199,8 +202,13 @@ class PoDaftarPengujian extends PoDaftarLayanan {
                 $pemegang = 'katim'; $b2 = $dir ? ['revisi_dibaca_at', 'Ketua Tim', ''] : ['reviewed_at', 'Ketua Tim', ''];
             } elseif ($k === 'perlu_revisi') {
                 $md = (string) ($r['minta_dari'] ?? '');
-                $pos = array_merge($pos, ['po_revisi' => true, 'posisi_teks' => 'Perlu revisi PO', 'posisi_pemegang' => 'Tim Kerja' . ($md === 'ppk' ? ' (revisi PPK BLU)' : ($md === 'kabalai' ? ' (revisi Kepala Balai)' : '')), 'posisi_kelas' => 'rose', 'panel_label' => 'Buka']);
-                $pemegang = 'tim'; $b2 = ['minta_dibaca_at', 'Tim Kerja', ''];
+                $sendiri = \petunjuk_operasional\PoAlurLayananController::katimMengerjakan($po);   // revisi PPK BLU dikerjakan Ketua Tim sendiri
+                $namaPegang = $sendiri ? 'Ketua Tim' : 'Tim Kerja';
+                $pos = array_merge($pos, ['po_revisi' => true, 'posisi_teks' => 'Perlu revisi PO', 'posisi_pemegang' => $namaPegang . ($md === 'ppk' ? ' (revisi PPK BLU)' : ($md === 'kabalai' ? ' (revisi Kepala Balai)' : '')), 'posisi_kelas' => 'rose', 'panel_label' => 'Buka']);
+                $pemegang = $sendiri ? 'katim' : 'tim'; $b2 = ['minta_dibaca_at', $namaPegang, ''];
+            } elseif ($k === 'ppk_minta') {
+                $pos = array_merge($pos, ['posisi_teks' => 'Revisi PPK BLU: keputusan Ketua Tim', 'posisi_pemegang' => 'Ketua Tim', 'posisi_kelas' => 'rose', 'panel_label' => 'Review']);
+                $pemegang = 'katim';
             } elseif ($k === 'mitra') {
                 $pos = array_merge($pos, ['posisi_teks' => 'Verifikasi Tim Mitra', 'posisi_pemegang' => 'Tim Mitra', 'posisi_kelas' => 'blue', 'panel_label' => 'Verifikasi']);
                 $pemegang = 'mitra'; $b2 = ['mitra_dibaca_at', 'Tim Mitra', 'disetujui_at'];
@@ -213,9 +221,15 @@ class PoDaftarPengujian extends PoDaftarLayanan {
             } elseif ($k === 'aktif') {
                 $pos = array_merge($pos, ['posisi_teks' => 'PO Aktif', 'posisi_pemegang' => 'Pengerjaan lab dimulai', 'posisi_kelas' => 'emerald']);
             }
+            // Kolom Status PO: semua tahap revisi PPK BLU (minta revisi, dikerjakan, hasil revisi menunggu review) tampil "Revisi PPK BLU", sama dengan Daftar PO OPTI
+            $revPpk = ($k === 'ppk_minta')
+                || ($k === 'perlu_revisi' && (string) ($r['minta_dari'] ?? '') === 'ppk')
+                || ($k === 'katim' && (string) ($r['status_review'] ?? '') === 'direvisi' && (string) ($r['minta_dari'] ?? '') === 'ppk');
+            if ($revPpk) { $pos['status_po'] = 'Revisi PPK BLU'; $pos['status_po_kelas'] = 'rose'; }
             $bisa = $pemegang !== '' && ($peran === 'superadmin' || $peran === $pemegang);
             if ($bisa) { $pos['panel_jenis'] = 'pg'; }
             else { $pos['panel_label'] = ''; }
+            if ($bisa && $k === 'mitra') { $pos['aksi_langsung'] = 'validasi_mitra'; }   // tombol Verifikasi Tim Mitra di baris: popup konfirmasi lalu langsung memverifikasi (tanpa membuka slide)
             if ($b2 !== null && $k !== 'aktif') {
                 $tb = trim((string) ($r[$b2[0]] ?? ''));
                 if ($tb !== '' && !$adaWaktu($tb)) { $tb = ''; }
@@ -226,6 +240,10 @@ class PoDaftarPengujian extends PoDaftarLayanan {
             }
             $pos['aksi_mode'] = ($pos['panel_jenis'] !== '') ? 'review' : 'modal';
             if ($peran === 'lain') { $pos['panel_jenis'] = ''; $pos['belum_dibaca'] = false; $pos['aksi_mode'] = 'modal'; $pos['panel_label'] = ''; }
+            // Kolom Aksi disamakan dengan Daftar PO OPTI: yang harus merevisi = tombol "Edit PO" (langsung ke halaman edit) + ikon mata (slide);
+            // baris yang sedang menunggu tindakan (Review / Verifikasi) hanya satu tombol. PDF dan klip tidak lagi di baris (Unduh PO ada di slide).
+            $pos['aksi_ringkas'] = ($pos['aksi_mode'] === 'review');
+            $pos['edit_langsung'] = ($pos['aksi_mode'] === 'review' && $k === 'perlu_revisi');
             $hasil['rows'][] = array_merge($b, $pos);
         }
         return $hasil;

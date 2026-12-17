@@ -253,6 +253,7 @@ $f3->route('POST /po-kegiatan/@id/validasi', 'PoValidasiMitraController->validas
 
 // Daftar PO untuk Humas (verifikasi PO + Map Kendali) -- sementara Superadmin, role Humas menyusul
 $f3->route('GET /po-humas', 'PoHumasController->index');
+$f3->route('GET /po-humas/arsip', 'PoHumasController->arsip');   // Arsip PO Humas (hanya lihat: PO + PO bertanda tangan)
 $f3->route('POST /po-humas/@id/verifikasi', 'PoHumasController->verifikasi');
 $f3->route('GET /po-humas/@id/berkas', 'PoHumasController->berkas');
 $f3->route('GET /po-berkas-akhir/@id', 'OrderController->berkasAkhirJson');   // PKS, PKS ttd, Laporan Akhir, BAST untuk tab Berkas slide PO / PKS (semua peran)
@@ -617,6 +618,8 @@ $f3->route('GET /petunjuk-operasional/@layanan/@id/alur', 'petunjuk_operasional\
 $f3->route('GET /petunjuk-operasional/@layanan/@id/alur/state', 'petunjuk_operasional\PoAlurLayananController->state');
 $f3->route('POST /petunjuk-operasional/@layanan/@id/alur/aksi', 'petunjuk_operasional\PoAlurLayananController->aksi');
 $f3->route('POST /petunjuk-operasional/@layanan/@id/alur/catatan', 'petunjuk_operasional\PoAlurLayananController->catatan');
+$f3->route('POST /petunjuk-operasional/@layanan/@id/alur/catatan/@nid/balas', 'petunjuk_operasional\PoAlurLayananController->balas');   // balasan atas catatan revisi per bagian (sama dengan Revisi PPK BLU OPTI)
+$f3->route('POST /petunjuk-operasional/@layanan/@id/alur/catatan/@nid/balas/@bid', 'petunjuk_operasional\PoAlurLayananController->balasAksi');   // ubah / hapus balasan milik sendiri
 $f3->route('GET /petunjuk-operasional/@layanan/@id/berkas-info', 'petunjuk_operasional\PoBerkasController->info');   // tab Alur di slide Lihat PO: status PO bertanda tangan + Laporan Akhir (sertifikasi, pengujian, kalibrasi)
 $f3->route('POST /petunjuk-operasional/@layanan/@id/berkas-unggah/@jenis', 'petunjuk_operasional\PoBerkasController->unggah');   // jenis = ttd | laporan
 $f3->route('GET /petunjuk-operasional/@layanan/@id/berkas-file/@jenis', 'petunjuk_operasional\PoBerkasController->lihat');

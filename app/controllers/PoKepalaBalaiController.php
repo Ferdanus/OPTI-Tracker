@@ -9,8 +9,9 @@
  * Urutan: ... Tim Mitra -> PPK BLU -> Kepala Balai (controller ini) -> PO Aktif.
  * Kepala Balai memilih:
  *   - Verifikasi          -> PO Aktif (validasi_keuangan_at diisi; validasi_keuangan_by tetap PPK BLU yang memverifikasi supaya TTD PPK pada dokumen benar)
- *   - Kembalikan ke PPK   -> PO kembali ke meja PPK BLU (alasan wajib; tampil sebagai banner di halaman PPK BLU)
- *   - Minta revisi        -> catatan per bagian ke Ketua Tim (sama seperti PPK BLU, minta_dari = 'kabalai'); hasil revisi kembali ke PPK BLU lebih dulu
+ *   - Minta revisi        -> catatan per bagian langsung ke Ketua Tim (sama seperti PPK BLU, minta_dari = 'kabalai'); hasil revisi kembali langsung ke Kepala Balai.
+ *                            PPK BLU hanya diberi tahu; kalau revisi mengubah RAB, ada keterangan di daftar PO PPK BLU.
+ *   (Kembalikan ke PPK BLU sudah tidak dipakai: perbaikan selalu lewat Minta revisi ke Ketua Tim.)
  *
  * Controller ini mewarisi PoRevisiPpkController supaya daftar, rincian, catatan, balasan, berkas, dan PO TTD memakai kode yang sama dengan halaman PPK BLU.
  * Halaman: GET /po-kabalai (view validasi_kabalai.html). Ajuan perbaikan PO tidak melewati tahap ini.
@@ -22,6 +23,12 @@ class PoKepalaBalaiController extends PoRevisiPpkController {
     /** Kepala Balai (dan Superadmin). Dipakai juga oleh aksesPpk() / aksesPpkLihat() milik kelas induk. */
     protected function izinPpk() {
         return $this->isSuperadmin() || $this->getUserRole() === 'kepala_balai';
+    }
+
+    /** Daftar PO Kepala Balai: sama dengan kelas induk; khusus PO Pengujian kolom Estimasi Biaya dilengkapi (PO Pengujian tidak punya order OPTI). Item layanan lain tidak diubah. */
+    protected function daftarItems($mode, $uid, $poId) {
+        $daftar = parent::daftarItems($mode, $uid, $poId);
+        return \PoPengujian::lengkapiBiayaDaftar($this->db, $daftar);
     }
 
     /** Di halaman ini meja yang bertindak adalah Kepala Balai: 'ppk_cek' milik kelas induk dibaca sebagai 'kabalai_cek'. */
@@ -183,6 +190,8 @@ class PoKepalaBalaiController extends PoRevisiPpkController {
         }
         // Bekukan gambar TTD PPK BLU untuk PO ini (dulu dibekukan saat PPK BLU memverifikasi; sekarang saat PO resmi Aktif)
         try { if (class_exists('PoTtdSnapshot')) { \PoTtdSnapshot::bekukan($this->db, (int) $po['id'], 'ppk'); } } catch (\Throwable $eSnap) { error_log('[PoTtdSnapshot] ' . $eSnap->getMessage()); }
+        // Bekukan gambar TTD Kepala Balai yang memverifikasi (tampil di bagian "Mengetahui" dokumen PO)
+        try { if (class_exists('PoTtdSnapshot')) { \PoTtdSnapshot::bekukan($this->db, (int) $po['id'], 'kabalai'); } } catch (\Throwable $eSnap) { error_log('[PoTtdSnapshot] ' . $eSnap->getMessage()); }
 
         $this->pesan($po, $uid, 'katim', 'Kepala Balai', 'memverifikasi PO.' . ($catatan !== '' ? ' Catatan: ' . $catatan : ''));
         $tujuan = self::idKatim($this->db, $po['jenis_layanan_opti']);
@@ -192,40 +201,10 @@ class PoKepalaBalaiController extends PoRevisiPpkController {
         $this->keluarkanJson($this->paketDetail((int) $po['id'], 'ppk'));
     }
 
-    /** POST /po-kabalai/@id/kembalikan -- Kepala Balai mengembalikan PO ke PPK BLU. Field: alasan (wajib). */
+    /** POST /po-kabalai/@id/kembalikan -- tidak dipakai lagi: perbaikan dari Kepala Balai langsung ke Ketua Tim lewat Minta revisi. */
     public function kembalikan($f3, $params) {
-        $po = $this->aksesPpk((int) $params['id']);
-        $this->wajibBerlaku();
-        $this->tolakBilaOrderSelesai($po);
-        $uid = (int) $this->getUserId();
-        $this->wajibState($po, ['ppk_cek'], 'PO hanya bisa dikembalikan saat berada di Kepala Balai.');
-        $alasan = trim((string) $f3->get('POST.alasan'));
-        if ($alasan === '') { $this->keluarkanJson(['ok' => false, 'pesan' => 'Alasan pengembalian wajib diisi.'], 422); }
-        if (mb_strlen($alasan, 'UTF-8') > self::ALASAN_MAKS) {
-            $this->keluarkanJson(['ok' => false, 'pesan' => 'Alasan terlalu panjang (maksimal ' . self::ALASAN_MAKS . ' karakter).'], 422);
-        }
-        $n = $this->hitungCatatan((int) $po['id'], 'ppk', null, 'ppk');
-        if ($n['draf'] > 0) {
-            $this->keluarkanJson(['ok' => false, 'pesan' => 'Ada ' . $n['draf'] . ' catatan draf yang belum dikirim. Kirim lewat Minta revisi atau hapus dulu.'], 422);
-        }
-        if (!self::siapkanKolomKabalai($this->db)) {
-            $this->keluarkanJson(['ok' => false, 'pesan' => 'Kolom tahap Kepala Balai belum bisa dibuat di database. Hubungi admin.'], 500);
-        }
-        try {
-            $diubah = $this->db->exec(
-                "UPDATE po_kegiatan SET ppk_status = NULL, ppk_status_at = NOW(), ppk_dibaca_at = NULL, kabalai_alasan = ?, kabalai_alasan_at = NOW()
-                  WHERE id = ? AND status_review = 'disetujui' AND ppk_status = 'kabalai' AND validasi_keuangan_at IS NULL",
-                [1 => $alasan, 2 => (int) $po['id']]
-            );
-        } catch (\Exception $e) {
-            $this->keluarkanJson(['ok' => false, 'pesan' => 'Gagal mengembalikan PO ke PPK BLU.'], 500);
-        }
-        if ((int) $diubah === 0) {
-            $this->keluarkanJson(['ok' => false, 'pesan' => 'Status PO sudah berubah. Muat ulang halaman.'], 409);
-        }
-        $this->pesan($po, $uid, 'katim', 'Kepala Balai', 'mengembalikan PO ke PPK BLU. Alasan: ' . $alasan);
-        $this->kabariKe(self::idPpk($this->db), 'PO dikembalikan Kepala Balai', 'PO ' . $po['nomor_po'] . ' dikembalikan Kepala Balai ke PPK BLU. Alasan: ' . $alasan, '/po-ppk?buka=' . (int) $po['id']);
-        $this->keluarkanJson($this->paketDetail((int) $po['id'], 'ppk'));
+        $this->aksesPpk((int) $params['id']);
+        $this->keluarkanJson(['ok' => false, 'pesan' => 'Pengembalian ke PPK BLU sudah tidak dipakai. Gunakan Minta revisi supaya catatan langsung ke Ketua Tim.'], 410);
     }
 
     /** POST /po-kabalai/@id/minta-revisi -- kirim semua draf catatan ke Ketua Tim (PO berpindah ke Ketua Tim, ditandai minta_dari = 'kabalai'). */

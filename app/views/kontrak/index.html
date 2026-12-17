@@ -244,6 +244,14 @@
     .dpk-btn:active { transform: scale(.97); }
     .dpk-btn.pri { background: var(--dpk-primary); border-color: var(--dpk-primary); color: #fff; }
     .dpk-btn.pri:hover { background: var(--dpk-primary-hover); color: #fff; }
+    /* Klik baris = buka slide PKS */
+    .dpk-table tbody tr[data-row], .dpk-pcard[data-row] { cursor: pointer; }
+    .dpk-table tbody tr[data-row]:focus-visible, .dpk-pcard[data-row]:focus-visible { outline: 2px solid var(--dpk-primary); outline-offset: -2px; }
+    .dpk-table tbody tr.dpk-sel > td { --bs-table-bg-state: #e2e8f0; }
+    .dpk-sl-kosong { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 6px; text-align: center; padding: 24px; background: #f1f5f9; color: #64748b; }
+    .dpk-sl-kosong i { font-size: 2rem; color: #94a3b8; }
+    .dpk-sl-kosong b { color: #0f172a; font-size: 1rem; }
+    .dpk-sl-kosong span { max-width: 380px; font-size: .85rem; }
     .dpk-btn[disabled] { opacity: .65; cursor: progress; }
     .dpk-acts { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
     .dpk-table .dpk-acts { flex-wrap: nowrap; justify-content: center; gap: 4px; }
@@ -647,6 +655,7 @@
                 <div class="dpk-sl-pane" id="dpkPanePks">
                     <iframe id="dpkSlFrame" title="Tampilan PKS"></iframe>
                     <div class="dpk-sl-load off" id="dpkSlLoad"><span class="dpk-spin"></span>Memuat dokumen PKS...</div>
+                    <div class="dpk-sl-kosong" id="dpkSlKosong" hidden><i class="bi bi-file-earmark-plus"></i><b>PKS belum dibuat</b><span>Berkas order (surat masuk, penawaran, bukti pembayaran) ada di tab Berkas. Mulai dengan tombol Buat PKS di bawah.</span></div>
                     <div class="dpk-zm" id="dpkZm" role="group" aria-label="Zoom pratinjau">
                         <button type="button" data-zm="out" title="Perkecil" aria-label="Perkecil"><i class="bi bi-zoom-out"></i></button>
                         <button type="button" class="zl" id="dpkZmL" data-zm="reset" title="Klik untuk kembali ke 100%">100%</button>
@@ -660,7 +669,10 @@
             <div class="dpk-dock" id="dpkDock">
               <div class="hintline" id="dpkDockHint"></div>
               <div class="acts">
+                <a class="dpk-btn pri" id="dpkSlBuat" href="#" hidden><i class="bi bi-file-earmark-plus"></i><span>Buat PKS</span></a>
                 <a class="dpk-btn" id="dpkSlLanjut" href="#"><i class="bi bi-pencil-square"></i><span>Edit PKS</span></a>
+                <button type="button" class="dpk-btn" id="dpkSlTtd" data-ttd="" hidden><i class="bi bi-cloud-upload"></i><span>Unggah PKS bertanda tangan</span></button>
+                <a class="dpk-btn" id="dpkSlDetail" href="#" hidden><i class="bi bi-box-arrow-up-right"></i><span>Detail order</span></a>
             <div class="dpk-sl-foot">
                 <div class="dpk-dl" id="dpkDl">
                     <button type="button" class="dpk-btn pri" id="dpkDlBtn" aria-haspopup="true" aria-expanded="false"><i class="bi bi-download"></i><span id="dpkDlLbl">Unduh</span><i class="bi bi-chevron-down dpk-chev"></i><span class="dpk-prog"></span></button>
@@ -933,7 +945,7 @@
             }
             if (p.status === 'selesai') {   // selesai: tombol depan Lihat PKS (ikon mata, buka slide), ikon pensil = Edit PKS (ke form), lalu detail order
                 var ikonEdit = '<a class="btn btn-sm btn-outline-secondary py-1 px-2" href="' + form + '" title="Edit PKS" aria-label="Edit PKS"><i class="bi bi-pencil-square"></i></a>';
-                var ikonUnggah = '<button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2" data-ttd="' + p.id + '" title="' + (p.url_pks_ttd ? 'Ganti dokumen ditandatangani' : 'Unggah dokumen ditandatangani') + '" aria-label="Unggah dokumen ditandatangani"><i class="bi bi-cloud-upload"></i></button>';
+                var ikonUnggah = '<button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2" data-ttd="' + p.id + '" title="' + (p.url_pks_ttd ? 'Ganti PKS bertanda tangan' : 'Unggah PKS bertanda tangan') + '" aria-label="Unggah PKS bertanda tangan"><i class="bi bi-cloud-upload"></i></button>';
                 return '<div class="dpk-acts">' + utama('bi-eye', 'Lihat PKS', 'Lihat PKS', 'data-lihat="' + p.id + '"') + ikonUnggah + ikonEdit + detail + '</div>';
             }
             // PKS baru (belum ada draf): langsung ke form Buat PKS. Ikon mata = slide PO, ikon panah = detail order.
@@ -1053,7 +1065,7 @@
             if (!p) { return; }
             catatBaca(p);
             if (!p.po_id) {   // PKS dibuat sebelum PO terbit: yang dilihat adalah order (surat penawaran, berkas deal) di halaman Detail Order
-                window.open(p.url_detail || (BASE + '/order/' + p.order_id), '_blank', 'noopener');
+                window.location.href = p.url_detail || (BASE + '/order/' + p.order_id);
                 return;
             }
             if (document.getElementById('poPanelFr')) { return; }
@@ -1154,7 +1166,7 @@
             var punyaStatus = (tab !== 'tindakan' && tab !== 'baru' && tab !== 'draft');   // tab Perlu Tindakan: tanpa kolom Status Alur; Keterangan fokus ke PKS
             var tabel = '<div class="dpk-desk dpk-tw"><table class="table table-hover align-middle mb-0 dpk-table"><thead class="bg-light"><tr><th class="dpk-c" style="width:44px;min-width:44px;">No</th><th style="width:155px;min-width:155px;">No. &amp; Tgl Order</th><th style="width:190px;min-width:190px;">No. PKS</th><th style="min-width:260px;">Judul Kegiatan &amp; Klien</th><th class="dpk-c" style="width:110px;min-width:110px;">Divisi OPTI</th><th style="width:150px;min-width:150px;text-align:right;">Estimasi Biaya</th><th style="width:215px;min-width:215px;">Pembayaran</th><th style="width:120px;min-width:120px;">Sampel datang</th>' + (alur ? (punyaStatus ? '<th class="dpk-c" style="width:150px;">Status Alur</th>' : '') + '<th style="min-width:190px;">Keterangan</th>' : '') + '<th class="dpk-c" style="width:220px;">Aksi</th></tr></thead><tbody>' +
                 pg.map(function (p, i) {
-                    return '<tr class="' + (belumDibuka(p) ? 'dpk-unread po-unread' : '') + '"><td class="dpk-c dpk-sub">' + (mulai + i + 1) + '</td>' +
+                    return '<tr tabindex="0" data-row="' + p.id + '" class="' + (belumDibuka(p) ? 'dpk-unread po-unread' : '') + (slId !== null && String(slId) === String(p.id) ? ' dpk-sel' : '') + '"><td class="dpk-c dpk-sub">' + (mulai + i + 1) + '</td>' +
                         '<td>' + orderCell(p) + '</td>' +
                         '<td>' + poCell(p) + (((tab === 'tindakan' || tab === 'baru') && p.status === 'baru') ? bacaHtml(p) : waktuPksHtml(p)) + '</td>' +
                         '<td>' + judulCell(p) + '</td>' +
@@ -1164,7 +1176,7 @@
                         (alur ? (punyaStatus ? '<td class="dpk-c dpk-stat">' + pillOrderHtml(p) + '</td>' : '') + '<td class="dpk-ket">' + (tab === 'tindakan' ? ketTindakanHtml(p) : ketOrderHtml(p)) + '</td>' : '') + '<td class="dpk-c">' + aksiHtml(p) + '</td></tr>';
                 }).join('') + '</tbody></table></div>';
             var kartu = '<div class="dpk-mob">' + pg.map(function (p) {
-                return '<div class="dpk-pcard">' + (p.order ? '<div class="dpk-sub" style="margin-bottom:2px;">' + esc(p.order) + (p.tanggal_order ? ' &middot; ' + esc(p.tanggal_order) : '') + '</div>' : '') + nomorKontrakHtml(p) + '<span class="dpk-tag">' + esc(namaLayanan(p)) + '</span>' +
+                return '<div class="dpk-pcard" tabindex="0" data-row="' + p.id + '">' + (p.order ? '<div class="dpk-sub" style="margin-bottom:2px;">' + esc(p.order) + (p.tanggal_order ? ' &middot; ' + esc(p.tanggal_order) : '') + '</div>' : '') + nomorKontrakHtml(p) + '<span class="dpk-tag">' + esc(namaLayanan(p)) + '</span>' +
                     '<div class="dpk-mitra" style="margin-top:4px;">' + esc(p.mitra) + '</div>' +
                     '<div class="dpk-judul" style="min-width:0;max-width:none;margin:2px 0 6px;">' + esc(p.judul) + '</div>' +
                     '<div class="dpk-sub" style="margin-bottom:8px;">Rp ' + rp(p.biaya) + '</div>' +
@@ -1462,6 +1474,32 @@
             $('dpkBerkasList').innerHTML = h;
             $('dpkNBerkas').textContent = n;
         }
+        /* Tab Berkas tanpa berkas PO (PO belum terbit / berkas PO tidak bisa dimuat): hanya PKS, PKS bertanda tangan, Laporan Akhir dan BAST */
+        function renderBerkasTanpaPo(j, catatan) {
+            var h = '<div class="kd-dk" style="border-left-color:#1e293b;margin-bottom:10px;"><i class="bi bi-info-circle"></i> ' + esc(catatan) + '</div>', n = 0;
+            (j.dokumen || []).forEach(function (dk) {
+                var ada = !!(dk.ada && dk.url);
+                if (ada) { n++; }
+                h += dokKartu({ kunci: dk.kunci, ikon: dk.ikon || 'bi-file-earmark', warna: dk.warna, label: dk.label, sub: dk.sub, ada: dk.ada, badge: dk.badge, kosong: dk.kosong, url: dk.url, subFv: dk.nomor || dk.file_name || '', ket: dk.ket, meta: dokMeta(dk) });
+            });
+            var tm = j.termin || [];
+            if (j.dokumen) {
+                tm.forEach(function (x) { if (x.url) { n++; } });
+                h += dokKartu({ kunci: 'bukti', ikon: 'bi-receipt', warna: 'success', label: 'Bukti Pembayaran / Transfer', sub: 'Bukti transfer pembayaran PNBP per termin', ada: tm.length > 0,
+                    badge: tm.length + ' Bukti Terlampir', kosong: 'Belum Ada Bukti', bukaAwal: true, extra: pillBayar(j), aksi: '',
+                    isi: tm.length ? tm.map(dokTermin).join('') : '<div class="kd-tkosong">Belum ada bukti pembayaran yang diunggah untuk order ini.</div>' });
+            }
+            (j.dokumen_akhir || []).forEach(function (dk) {
+                if (dk.kunci === 'po_ttd') { return; }
+                var ada = !!(dk.ada && dk.url);
+                if (ada) { n++; }
+                h += dokKartu({ kunci: dk.kunci, ikon: dk.ikon || 'bi-file-earmark', warna: dk.warna, label: dk.label, sub: dk.sub, ada: dk.ada, badge: dk.badge, kosong: dk.kosong, url: dk.url, subFv: dk.nomor || dk.file_name || '', ket: dk.ket, meta: dokMeta(dk),
+                    aksi: ada ? ('<button type="button" class="kd-btn pri" data-bk-lihat="' + esc(dk.url) + '" data-judul="' + esc(dk.label) + '" data-sub="' + esc(dk.nomor || dk.file_name || '') + '"><i class="bi bi-eye"></i>Lihat Pratinjau</button>' +
+                        '<a class="kd-btn" href="' + esc(dk.url_unduh || dk.url) + '" download><i class="bi bi-download"></i>Unduh</a>') : '' });
+            });
+            $('dpkBerkasList').innerHTML = h;
+            $('dpkNBerkas').textContent = n;
+        }
         function gambarBerkas(p) {
             var no = ++berkasSeq;
             berkasP = p;
@@ -1471,21 +1509,40 @@
                 $('dpkBerkasList').innerHTML = '<div class="dpk-bk-info"><i class="bi bi-folder2-open" style="font-size:26px"></i>Berkas order untuk PO Sertifikasi dilihat di modul Sertifikasi.</div>';
                 return;
             }
+            /* PKS dibuat per order, bisa sebelum PO ada: berkas PKS, PKS bertanda tangan, Laporan Akhir dan BAST tetap diambil lewat id order */
+            var ambilAkhir = function () {
+                return fetch(BASE + '/po-berkas-akhir/' + (p.po_id ? p.po_id : 0) + '?po_ttd=1&order=' + encodeURIComponent(p.id), { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+                    .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+                    .then(function (x) { return (x.ok && x.j && x.j.ok !== false) ? x.j : null; })
+                    .catch(function () { return null; });
+            };
+            var tampilAkhirSaja = function (cat) {
+                ambilAkhir().then(function (j) {
+                    if (no !== berkasSeq) { return; }
+                    if (!j) { $('dpkBerkasList').innerHTML = '<div class="dpk-bk-err"><i class="bi bi-exclamation-triangle" style="font-size:24px"></i>Berkas belum bisa dimuat.</div>'; return; }
+                    renderBerkasTanpaPo(j, cat);
+                });
+            };
             if (!p.po_id) {
-                $('dpkBerkasList').innerHTML = '<div class="dpk-bk-info"><i class="bi bi-folder2-open" style="font-size:26px"></i>PO untuk order ini belum diterbitkan. Berkas order (surat penawaran, bukti persetujuan) dibuka dari halaman Detail Order.</div>';
+                $('dpkBerkasList').innerHTML = '<div class="dpk-bk-load"><span class="dpk-spin"></span>Memuat berkas...</div>';
+                tampilAkhirSaja('PO untuk order ini belum diterbitkan, jadi berkas PO belum ada.');
                 return;
             }
-            $('dpkBerkasList').innerHTML = '<div class="dpk-bk-load"><span class="dpk-spin"></span>Memuat berkas PO...</div>';
-            fetch(BASE + '/po-humas/' + p.po_id + '/berkas', { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
-                .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
-                .then(function (x) {
+            $('dpkBerkasList').innerHTML = '<div class="dpk-bk-load"><span class="dpk-spin"></span>Memuat berkas...</div>';
+            var ambilPo = function (u) {
+                return fetch(u, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+                    .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+                    .then(function (x) { if (!x.ok || !x.j || x.j.ok === false) { throw new Error((x.j && x.j.pesan) || 'Berkas PO belum bisa dimuat.'); } return x.j; });
+            };
+            ambilPo(BASE + '/po-humas/' + p.po_id + '/berkas')
+                .catch(function () { return ambilPo(BASE + '/po-kegiatan/' + p.po_id + '/berkas'); })
+                .then(function (j) {
                     if (no !== berkasSeq) { return; }
-                    if (!x.ok || !x.j || x.j.ok === false) { throw new Error((x.j && x.j.pesan) || 'Berkas PO belum bisa dimuat.'); }
-                    renderBerkas(x.j);
+                    renderBerkas(j);
                 })
-                .catch(function (e) {
+                .catch(function () {
                     if (no !== berkasSeq) { return; }
-                    $('dpkBerkasList').innerHTML = '<div class="dpk-bk-err"><i class="bi bi-exclamation-triangle" style="font-size:24px"></i>' + esc(e && e.message ? e.message : 'Berkas PO belum bisa dimuat.') + '</div>';
+                    tampilAkhirSaja('Berkas PO belum bisa dimuat untuk akun ini.');
                 });
         }
         function bukaFv(url, judul, sub) {
@@ -1509,30 +1566,47 @@
             if (!p) { return; }
             clearTimeout(slTimer);
             slId = p.id;
-            var draf = (p.status === 'draft');
-            $('dpkSlK').textContent = draf ? 'Penyusunan PKS' : 'PKS selesai';
-            $('dpkSlNo').textContent = p.nomor_pks || (draf ? 'Penyusunan PKS' : '');
-            $('dpkSlSub').textContent = p.mitra + (!draf && p.selesai_at ? ' · Selesai ' + tglPendek(p.selesai_at) : '');
-            $('dpkSlLanjut').href = BASE + '/pks/o/' + p.id + '/form';   // Edit PKS (draf maupun selesai): tombol di dock bawah slide
-            $('dpkSlLanjut').classList.toggle('pri', draf);            // draf: Edit PKS jadi tombol utama; selesai: Unduh yang utama
-            $('dpkDockHint').textContent = draf ? 'PKS masih disusun. Lanjutkan pengisian lewat Edit PKS.' : 'Ada yang perlu diperbaiki? Gunakan Edit PKS.';
-            $('dpkSlLanjut').hidden = LIHAT;   // hanya lihat: tanpa tombol Edit PKS
+            var baru = (p.status === 'baru'), draf = (p.status === 'draft'), selesai = !baru && !draf;
+            var form = BASE + '/pks/o/' + p.id + '/form';
+            $('dpkSlK').textContent = baru ? 'PKS belum dibuat' : (draf ? 'Penyusunan PKS' : 'PKS selesai');
+            $('dpkSlNo').textContent = p.nomor_pks || (baru ? 'Belum ada nomor' : (draf ? 'Penyusunan PKS' : ''));
+            $('dpkSlSub').textContent = p.mitra + (baru && p.order ? ' · ' + p.order : '') + (selesai && p.selesai_at ? ' · Selesai ' + tglPendek(p.selesai_at) : '');
+            /* Tombol di dock mengikuti tombol Aksi baris: belum dibuat = Buat PKS (+ Detail order); penyusunan = Edit PKS (+ Unduh); selesai = Unduh, Unggah PKS bertanda tangan, Edit PKS */
+            var ft = $('dpkSl').querySelector('.dpk-sl-foot');
+            $('dpkSlBuat').href = form; $('dpkSlBuat').hidden = LIHAT || !baru; $('dpkSlBuat').style.order = '1';
+            $('dpkSlDetail').href = p.url_detail || (BASE + '/order/' + p.order_id); $('dpkSlDetail').hidden = LIHAT || !baru; $('dpkSlDetail').style.order = '2';
+            $('dpkSlLanjut').href = form; $('dpkSlLanjut').classList.toggle('pri', draf);
+            $('dpkSlLanjut').hidden = LIHAT || baru; $('dpkSlLanjut').style.order = draf ? '1' : '3';
+            $('dpkSlTtd').setAttribute('data-ttd', p.id);
+            $('dpkSlTtd').querySelector('span').textContent = p.url_pks_ttd ? 'Ganti PKS bertanda tangan' : 'Unggah PKS bertanda tangan';
+            $('dpkSlTtd').hidden = LIHAT || !selesai; $('dpkSlTtd').style.order = '2';
+            if (ft) { ft.style.display = baru ? 'none' : ''; ft.style.order = draf ? '2' : '1'; }
+            $('dpkDlBtn').classList.toggle('pri', selesai);
+            $('dpkDockHint').textContent = baru ? 'PKS untuk order ini belum dibuat.' : (draf ? 'PKS masih disusun. Lanjutkan pengisian lewat Edit PKS.' : 'Ada yang perlu diperbaiki? Gunakan Edit PKS.');
             if (LIHAT) { $('dpkDockHint').textContent = 'Anda hanya bisa melihat dan mengunduh PKS ini.'; }
-            var ft = $('dpkSl').querySelector('.dpk-sl-foot'); if (ft) { ft.style.display = ''; }   // PKS yang masih disusun juga bisa diunduh (Word / PDF / Cetak)
             $('dpkSlAlur').innerHTML = pksAlurHtml(pksAlurData(p));   // alur waktu: didisposisi > dibuka > dibuat
+            if (baru) { catatBaca(p); }   // membuka slide sama dengan membuka PO: tanggal baca Humas tercatat
             gambarBerkas(p);
             tutupMenu();
-            $('dpkSlLoad').classList.remove('off');
-            $('dpkSlFrame').src = BASE + '/pks/o/' + p.id + '/form?embed=1&lihat=1';
+            $('dpkSlKosong').hidden = !baru;
+            $('dpkZm').style.display = baru ? 'none' : '';
+            if (baru) { $('dpkSlLoad').classList.add('off'); $('dpkSlFrame').src = 'about:blank'; }
+            else { $('dpkSlLoad').classList.remove('off'); $('dpkSlFrame').src = BASE + '/pks/o/' + p.id + '/form?embed=1&lihat=1'; }
             $('dpkSl').classList.add('on'); $('dpkSl').setAttribute('aria-hidden', 'false');
             $('dpkScrim').classList.add('on');
             document.body.style.overflow = 'hidden';
-            setSlTab('pks');
+            setSlTab(baru ? 'berkas' : 'pks');
+            tandaiBaris();
             setTimeout(function () { geserInd($('dpkSlTabs'), $('dpkSlInd')); $('dpkSlTutup').focus(); }, 80);
+        }
+        /* Baris yang slide-nya sedang terbuka diberi warna abu */
+        function tandaiBaris() {
+            Array.prototype.forEach.call(document.querySelectorAll('#dpkList tr[data-row]'), function (r) { r.classList.toggle('dpk-sel', slId !== null && r.getAttribute('data-row') === String(slId)); });
         }
         function tutupSlide() {
             if (slId === null) { return; }
             slId = null;
+            tandaiBaris();
             tutupFv();
             tutupMenu();
             $('dpkSl').classList.remove('on'); $('dpkSl').setAttribute('aria-hidden', 'true');
@@ -1753,12 +1827,16 @@
         }
 
         $('dpkRoot').addEventListener('keydown', function (e) {
+            if ((e.key === 'Enter' || e.key === ' ') && e.target.getAttribute && e.target.hasAttribute('data-row')) { e.preventDefault(); bukaSlide(e.target.getAttribute('data-row')); return; }
             if (e.key === 'Enter' && e.target.classList && e.target.classList.contains('dpk-jump-input')) { e.preventDefault(); lompatHalaman(e.target.closest('.dpk-jump')); }
         });
         $('dpkRoot').addEventListener('click', function (e) {
             var el;
             if (!e.target.closest('#dpkPerWrap')) { bukaPer(false); }
             if (e.target.closest('#dpkPerBtn')) { bukaPer($('dpkPerPanel').hidden); return; }
+            /* klik di mana saja pada baris = buka slide PKS (tombol, tautan, dan teks yang sedang diseleksi tidak ikut) */
+            var bar = e.target.closest('[data-row]');
+            if (bar && !e.target.closest('a, button, input, select, textarea, label, summary') && !(window.getSelection && String(window.getSelection()))) { bukaSlide(bar.getAttribute('data-row')); return; }
             if (e.target.closest('#dpkPilTtd')) { S.belum = !S.belum; S.hal = 1; render(); return; }
             if ((el = e.target.closest('[data-pm]'))) { S.mode = el.getAttribute('data-pm'); S.hal = 1; render(); return; }
             if ((el = e.target.closest('[data-ttd]'))) { pilihTtd(el.getAttribute('data-ttd')); return; }

@@ -1086,6 +1086,7 @@ var XL = (function () {
     list.forEach(function (n) { var badge = self.o.tabBadge ? self.o.tabBadge(n) : ''; h += '<button type="button" data-sh="' + esc(n) + '" class="' + (n === self.sheet ? 'on' : '') + '">' + esc(n) + (badge || '') + '</button>'; });
     this.el.tabs.innerHTML = h;
     this.el.tabs.querySelectorAll('button').forEach(function (b) { b.onclick = function () { self.setSheet(b.dataset.sh); }; });
+    if (this.o.tabExtra) this.o.tabExtra(this.el.tabs, this);   // tambahan di bar tab (mis. tombol + Sheet di form PO)
   };
   G.highlightRow = function (sheet, r) { if (sheet !== this.sheet) this.setSheet(sheet); this.select(r, 2); };
 

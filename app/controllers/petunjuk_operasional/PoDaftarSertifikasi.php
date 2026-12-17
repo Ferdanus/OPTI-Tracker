@@ -157,7 +157,7 @@ class PoDaftarSertifikasi extends PoDaftarLayanan {
         foreach ($tabs as $t) {
             $c = $cond[$t];
             if (!$semuaUntuk($t)) { $c .= " AND " . $this->sqlPeriode($kolomTanggal[$t], $bulan, $tahun); }
-            $selF[] = "SUM(CASE WHEN {$c} THEN 1 ELSE 0 END) AS {$t}";
+            $selF[] = "SUM(CASE WHEN ({$c})" . $this->sqlFilterTtd() . " THEN 1 ELSE 0 END) AS {$t}";   // angka tab ikut filter tanda tangan PO
         }
         $where = $whereQ . " AND ({$cond[$tab]}){$tambahan}";
         $params = $paramsQ;
