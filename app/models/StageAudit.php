@@ -329,7 +329,7 @@ class StageAudit {
                 // Tahap 2: Formulir Permintaan Pelayanan Jasa
                 $isTahap2Submitted = !in_array($order['status'] ?? '', ['permintaan_masuk', 'draft_disimpan', 'draft']);
                 if ($isTahap2Submitted) {
-                    $divisi = ($order['jenis_layanan_opti'] ?? '') === 'lingkungan' ? 'Ka. Tim Lingkungan' : 'Ka. Tim Selulosa';
+                    $divisi = ($order['jenis_layanan_opti'] ?? '') === 'lingkungan' ? 'Ketua Tim Lingkungan' : 'Ketua Tim Selulosa';
                     if (empty($result[2]['waktu_kirim'])) {
                         $tglKirim2 = !empty($extra['penawaran']['created_at']) ? $extra['penawaran']['created_at'] : $order['created_at'];
                         $pengirim2 = !empty($extra['penawaran']['pembuat_nama']) ? $extra['penawaran']['pembuat_nama'] : ($order['nama_pengklaim'] ?: 'Tim Mitra');

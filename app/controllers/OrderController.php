@@ -1587,8 +1587,8 @@ class OrderController extends Controller {
         $f3->set('spm_prasyarat', [
             'pembayaran_ok'      => (bool)$bayarTuntas,
             'pembayaran_label'   => $bayarTuntas
-                ? ($bayarStatus === 'lunas' ? 'Lunas Terverifikasi' : 'SKB / Termin Terverifikasi')
-                : 'Belum Terverifikasi',
+                ? ($bayarStatus === 'lunas' ? 'Lunas' : 'Kesanggupan Bayar (SKB)')
+                : 'Belum Dibayar',
             'pembayaran_tanggal' => $bayarTuntas ? $fmtTglIndo($tglBayarRaw) : '',
             'sampel_ok'          => $isSampelTercatat,
             'sampel_label'       => $isSampelTercatat
@@ -1599,7 +1599,7 @@ class OrderController extends Controller {
             'pks_wajib'          => $isPksWajibSpm,
             'pks_label'          => $isPksAda
                 ? ($pksNomorInfo !== '' ? ('PKS ' . $pksNomorInfo) : 'PKS Tersedia')
-                : ($isPksWajibSpm ? 'Belum Selesai' : 'Menyusul (Wajib sblm BAST)'),
+                : ($isPksWajibSpm ? 'Belum Selesai' : 'Belum Selesai (Bisa Menyusul)'),
             'pks_tanggal'        => $isPksAda ? $fmtTglIndo($tglPksRaw) : '',
             'all_ok'             => ((bool)$bayarTuntas && $isSampelTercatat && (!$isPksWajibSpm || $isPksAda)),
         ]);
@@ -2410,10 +2410,11 @@ class OrderController extends Controller {
             $ketupelIdLog = (int)($order['ketua_pelaksana_id'] ?? 0);
             foreach ($rawLogs as $act) {
                 $roleLowLog = strtolower(trim((string)($act['user_role'] ?? '')));
-                if ($roleLowLog === 'superadmin') {
+                $isViewActionLog = (strpos((string)($act['aksi'] ?? ''), 'melihat') !== false || ($act['aksi'] ?? '') === 'baca_tahap');
+                if ($roleLowLog === 'superadmin' && $isViewActionLog) {
                     continue;
                 }
-                if (strpos($act['aksi'], 'melihat') !== false || $act['aksi'] === 'baca_tahap') {
+                if ($isViewActionLog) {
                     $uKey = $act['user_id'] . '_' . ($act['user_nama'] ?? '') . '_' . $act['aksi'];
                     if (isset($seenViewUsers[$uKey])) {
                         continue; // Lewatkan duplikat pembacaan per user per tahap
@@ -2607,7 +2608,7 @@ class OrderController extends Controller {
             $roleLabel = 'Administrator';
         } elseif ($userRole === 'ketua_tim') {
             $layanan = $this->getUserLayanan();
-            $roleLabel = ($layanan === 'lingkungan') ? 'Ka. Tim Lingkungan' : 'Ka. Tim Selulosa';
+            $roleLabel = ($layanan === 'lingkungan') ? 'Ketua Tim Lingkungan' : 'Ketua Tim Selulosa';
         } elseif ($userRole === 'tim_mitra' || $userRole === 'tim_mitra_industri' || $userRole === 'admin_order') {
             $roleLabel = 'Tim Mitra';
         } elseif ($userRole === 'tim_kerja') {
@@ -5917,7 +5918,7 @@ class OrderController extends Controller {
                     $order->media_permohonan = $permintaanMelalui;
                     $order->save();
 
-                    $this->logActivity($id, 'form_pelayanan', 'disposisi_layanan', 'Disposisi layanan ke Ka. Tim OPTI ' . ucfirst($jenisLayanan));
+                    $this->logActivity($id, 'form_pelayanan', 'disposisi_layanan', 'Disposisi layanan ke Ketua Tim OPTI ' . ucfirst($jenisLayanan));
 
                     // Notifikasi ke Ketua Tim Layanan OPTI & Tim Mitra (Standar SOP: Kaji Kelayakan & PIC oleh Ketua Tim)
                     if (in_array($jenisLayanan, ['selulosa', 'lingkungan'])) {
@@ -5950,7 +5951,7 @@ class OrderController extends Controller {
                         $_SESSION['nama_lengkap'] ?? ($_SESSION['nama_user'] ?? 'Tim Mitra'),
                         'Tim Mitra',
                         null,
-                        'Diteruskan ke Ka. Tim ' . ucfirst($jenisLayanan)
+                        'Diteruskan ke Ketua Tim ' . ucfirst($jenisLayanan)
                     );
 
                     $this->setFlashSuccess("Formulir Pelayanan Jasa berhasil dikirim ke <strong>Ketua Tim OPTI " . ucfirst($jenisLayanan) . "</strong> untuk Kaji Ulang Kelayakan Teknis &amp; Penunjukan PIC (Tahap 3).");
@@ -8772,7 +8773,7 @@ class OrderController extends Controller {
         $currentUserId = (int)$this->getUserId();
         $currentUserNama = $_SESSION['nama_lengkap'] ?? ($_SESSION['nama_user'] ?? 'Petugas');
         if ($currentUserId > 0) {
-            $divisiKetua = (($data['jenis_layanan_opti'] ?? '') === 'lingkungan') ? 'Ka. Tim Lingkungan' : 'Ka. Tim Selulosa';
+            $divisiKetua = (($data['jenis_layanan_opti'] ?? '') === 'lingkungan') ? 'Ketua Tim Lingkungan' : 'Ketua Tim Selulosa';
             StageAudit::recordDibaca($this->db, $id, 2, $currentUserId, $currentUserNama, $divisiKetua);
         }
 
