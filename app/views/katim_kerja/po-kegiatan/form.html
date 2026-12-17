@@ -10323,6 +10323,10 @@ setTimeout(function () {
             bk3.className = 'btn btn-primary px-4 py-2 rounded-pill shadow-sm fw-bold d-inline-flex align-items-center gap-2';
             bk3.innerHTML = '<i class="bi bi-send-fill"></i> <span id="rvKirimTx3">Kirim revisi</span>';
             bk2.insertAdjacentElement('afterend', bk3);
+            // class d-inline-flex (Bootstrap, !important) mengalahkan atribut hidden, jadi tombol yang seharusnya tersembunyi (tujuan alternatif) tetap tampil. Paksa hidden menang.
+            var stSembunyi = document.createElement('style');
+            stSembunyi.textContent = '#rvKirimBtn2[hidden], #rvKirimBtn3[hidden] { display: none !important; }';
+            document.head.appendChild(stSembunyi);
         }
     
         var bar = document.getElementById('rvBar'), list = document.getElementById('rvList'), data = [];

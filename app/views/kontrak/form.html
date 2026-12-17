@@ -250,6 +250,11 @@
     .dpk-pos button { position: relative; z-index: 2; border: 0; background: none; padding: 7px 16px; font: 600 .82rem inherit; font-family: inherit; color: var(--dpk-muted); cursor: pointer; transition: color .3s; white-space: nowrap; }
     .dpk-pos button.on { color: #fff; }
     .dpk-pos-note { margin-top: 10px; font-size: .78rem; color: var(--dpk-muted); }
+    /* Kartu Posisi BBSPJIS bisa dibuka/tutup (bawaan tertutup); label ringkas hanya tampil saat tertutup */
+    .dpk-root .pp-card > summary .dpk-ringkas { margin-left: auto; font-size: .74rem; border: 1px solid #cbd5e1; border-radius: 999px; padding: 2px 10px; color: #334155; background: #f8fafc; white-space: nowrap; }
+    .dpk-root .pp-card[open] > summary .dpk-ringkas { display: none; }
+    .dpk-root .pp-card > summary .dpk-ringkas + .dpk-chev { margin-left: .5rem; }
+    .dpk-root .pp-card[open] > summary .dpk-ringkas + .dpk-chev { margin-left: auto; }
     .dpk-pos-note b { color: var(--dpk-text); }
     @keyframes dpkRolFl { 0% { background: #cbd5e1; } 100% { background: transparent; } }
     .dpk-pos-flash .dpk-rol { animation: dpkRolFl 1.3s; border-radius: 2px; }
@@ -1085,13 +1090,15 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
                 ? 'BBSPJIS sebagai <b>Pihak Pertama</b>, klien sebagai <b>Pihak Kedua</b>. Isian klien dan BBSPJIS tidak hilang, hanya sebutannya yang bertukar.'
                 : 'BBSPJIS sebagai <b>Pihak Kedua</b>, klien sebagai <b>Pihak Pertama</b> (bawaan).';
         }
+        /* Kartu ini bawaannya tertutup; label ringkas di judul menunjukkan pilihan yang sedang aktif */
+        function posisiRingkas() { return 'BBSPJIS: ' + (vals.posisi === 'pertama' ? 'Pihak Pertama' : 'Pihak Kedua'); }
         function posisiHtml() {
             var k = vals.posisi === 'pertama';
-            return '<section class="pp-card" id="dpkPosCard"><h3><span class="pp-num"><i class="bi bi-arrow-left-right"></i></span><span class="pp-ttl"><span class="pp-tt">Posisi BBSPJIS</span><span class="pp-dsc">Siapa yang disebut Pihak Pertama dan Pihak Kedua</span></span></h3>' +
+            return '<details class="pp-card" id="dpkPosCard"><summary><span class="pp-num"><i class="bi bi-arrow-left-right"></i></span><span class="pp-ttl"><span class="pp-tt">Posisi BBSPJIS</span><span class="pp-dsc">Siapa yang disebut Pihak Pertama dan Pihak Kedua</span></span><span class="dpk-ringkas" id="dpkPosRingkas">' + posisiRingkas() + '</span><i class="bi bi-chevron-down dpk-chev"></i></summary>' +
                 '<div class="pp-body"><div class="dpk-pos' + (k ? '' : ' p2') + '" id="dpkPos" role="radiogroup" aria-label="BBSPJIS bertindak sebagai"><span class="g"></span>' +
                 '<button type="button" role="radio" data-pos="pertama" aria-checked="' + k + '" class="' + (k ? 'on' : '') + '">Pihak Pertama</button>' +
                 '<button type="button" role="radio" data-pos="kedua" aria-checked="' + !k + '" class="' + (k ? '' : 'on') + '">Pihak Kedua</button></div>' +
-                '<div class="dpk-pos-note" id="dpkPosNote">' + posisiCatatan() + '</div></div></section>';
+                '<div class="dpk-pos-note" id="dpkPosNote">' + posisiCatatan() + '</div></div></details>';
         }
         /* Bagian Nomor dan tanggal: urutan isian mengikuti dua baris NOMOR di dokumen. Bawaan: nomor versi klien dulu, lalu nomor PKS BBSPJIS.
            Kalau BBSPJIS = Pihak Pertama, nomor PKS BBSPJIS naik ke atas dan nomor versi klien ada di bawahnya. */
@@ -1114,6 +1121,7 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
                 [].forEach.call(seg.querySelectorAll('button'), function (b) { var on = b.getAttribute('data-pos') === p; b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); });
             }
             var cat = $('dpkPosNote'); if (cat) { cat.innerHTML = posisiCatatan(); }
+            var rk = $('dpkPosRingkas'); if (rk) { rk.textContent = posisiRingkas(); }
             var t1 = document.querySelector('[data-sec="pihak1"] .pp-tt'); if (t1) { t1.textContent = rolKlien() + ' (klien)'; }
             var t2 = document.querySelector('[data-sec="notif"] .pp-dsc'); if (t2) { t2.textContent = 'Pemberitahuan ' + rolKlien(); }
             var lb = document.querySelector('[data-ff="kedUpNama"] label'); if (lb && lb.firstChild && lb.firstChild.nodeType === 3) { lb.firstChild.nodeValue = 'UP ' + rolKita(); }
@@ -2472,6 +2480,33 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
         $('dpkSub').textContent = 'Nomor Order: ' + poAktif.nomor + ' • ' + poAktif.mitra;
         renderForm(); renderDoc(); updProgress();
         $('dpkForm').addEventListener('click', function (e) { var b = e.target.closest ? e.target.closest('#dpkPos [data-pos]') : null; if (b) { setPosisi(b.getAttribute('data-pos')); } });
+        /* Kartu Posisi BBSPJIS: buka/tutup dengan efek meluncur (tanpa efek bila pengguna memilih mengurangi animasi) */
+        (function () {
+            var d = $('dpkPosCard'); if (!d) { return; }
+            var sm = d.querySelector('summary'), bd = d.querySelector('.pp-body'), sibuk = false;
+            if (!sm || !bd) { return; }
+            function bersih() { bd.style.height = ''; bd.style.paddingTop = ''; bd.style.paddingBottom = ''; bd.style.transition = ''; bd.style.overflow = ''; sibuk = false; }
+            sm.addEventListener('click', function (e) {
+                e.preventDefault();
+                if (sibuk) { return; }
+                if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) { d.open = !d.open; return; }
+                sibuk = true;
+                bd.style.overflow = 'hidden';
+                if (d.open) {
+                    bd.style.height = bd.offsetHeight + 'px'; void bd.offsetHeight;
+                    bd.style.transition = 'height .3s ease, padding .3s ease';
+                    bd.style.height = '0px'; bd.style.paddingTop = '0px'; bd.style.paddingBottom = '0px';
+                    setTimeout(function () { d.open = false; bersih(); }, 300);
+                } else {
+                    d.open = true;
+                    var tinggi = bd.scrollHeight;
+                    bd.style.height = '0px'; bd.style.paddingTop = '0px'; bd.style.paddingBottom = '0px'; void bd.offsetHeight;
+                    bd.style.transition = 'height .3s ease, padding .3s ease';
+                    bd.style.height = tinggi + 'px'; bd.style.paddingTop = ''; bd.style.paddingBottom = '';
+                    setTimeout(bersih, 300);
+                }
+            });
+        })();
         setMode(modeAwal); terapkanZoom();
 
         /* Pengalih tampilan jadi tombol bulat melayang (sama dengan form PO). Pengalih bawaan tetap ada tapi disembunyikan; tombol ini menekan tombol bawaan, jadi semua perilaku lama (simpan pilihan mode, ukur ulang zoom) tetap jalan. */

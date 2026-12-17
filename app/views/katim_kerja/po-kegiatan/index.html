@@ -3299,6 +3299,40 @@ var html = '<div class="d-flex flex-column gap-3">';
     .po-idx-table tbody tr.po-klik { cursor: pointer; }
     .po-idx-table tbody tr.po-klik:focus-visible { outline: 2px solid #1e293b; outline-offset: -2px; }
     .po-idx-table tbody tr.po-sel > td { background-color: #e2e8f0 !important; }
+    /* Slide kanan "Berkas Order" untuk baris yang belum punya PO (tampilan disamakan dengan slide PO lain) */
+    #lampOv { position: fixed; inset: 0; background: rgba(15, 23, 42, .45); z-index: 1051; opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s .3s; }
+    #lampOv.open { opacity: 1; visibility: visible; transition: opacity .3s; }
+    #lampSheet { position: fixed; top: 0; right: 0; bottom: 0; width: calc(100vw - var(--sidebar-expanded-width, 264px)); background: #f1f5f9; z-index: 1052; box-shadow: -12px 0 40px rgba(15, 23, 42, .18); color: #0f172a; display: flex; flex-direction: column; transform: translateX(100%); visibility: hidden; transition: transform .42s cubic-bezier(.22, .9, .25, 1), width .24s ease, visibility 0s .42s; }
+    #lampSheet.open { transform: none; visibility: visible; transition: transform .42s cubic-bezier(.22, .9, .25, 1), width .24s ease, visibility 0s; }
+    body.sidebar-collapsed #lampSheet { width: calc(100vw - var(--sidebar-mini-width, 74px)); }
+    @media (max-width: 991.98px) { #lampSheet, body.sidebar-collapsed #lampSheet { width: 100vw; } }
+    #lampSheet.wide, body.sidebar-collapsed #lampSheet.wide { width: 100vw; }
+    @media (max-width: 1300px) { #lampWide { display: none; } }
+    #lampSheet *, #lampSheet *::before, #lampSheet *::after { box-sizing: border-box; }
+    #lampSheet button { font-family: inherit; cursor: pointer; }
+    #lampSheet .lamp-h { background: #fff; border-bottom: 1px solid #e2e8f0; padding: 14px 18px; display: flex; gap: 12px; align-items: center; }
+    #lampSheet .lamp-h .grow { flex: 1; min-width: 0; }
+    #lampSheet .lamp-t1 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    #lampSheet h2 { font-family: 'Courier New', monospace; font-size: 1rem; font-weight: 800; margin: 0; }
+    #lampSheet .lamp-pill { font-size: .72rem; font-weight: 700; padding: 3px 10px; border-radius: 20px; border: 1px solid #cbd5e1; background: #f1f5f9; color: #1e293b; white-space: nowrap; }
+    #lampSheet .lamp-sub { font-size: .75rem; color: #64748b; margin-top: 3px; }
+    #lampSheet .lamp-sub b { color: #0f172a; }
+    #lampSheet .lamp-tools { display: flex; gap: 8px; flex-shrink: 0; }
+    #lampSheet .lamp-ibtn { border: 1px solid #e2e8f0; background: #fff; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; color: #64748b; font-size: 16px; }
+    #lampSheet .lamp-ibtn:hover { color: #334155; border-color: #334155; }
+    #lampSheet .lamp-tabs { background: #fff; border-bottom: 1px solid #e2e8f0; padding: 0 18px; display: flex; }
+    #lampSheet .lamp-tab { border: 0; background: none; padding: 11px 14px; font-size: .85rem; font-weight: 600; color: #0f172a; border-bottom: 2px solid #334155; cursor: default; }
+    #lampSheet .lamp-n { display: inline-block; min-width: 20px; padding: 0 6px; margin-left: 4px; border-radius: 999px; background: #f1f5f9; border: 1px solid #e2e8f0; font-size: .72rem; text-align: center; color: #475569; }
+    #lampSheet .lamp-body { flex: 1; overflow: auto; padding: 18px; }
+    #lampSheet .lamp-dock { background: #fff; border-top: 1px solid #e2e8f0; padding: 12px 18px calc(12px + env(safe-area-inset-bottom, 0px)); display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+    #lampSheet .lamp-hint { font-size: .8rem; color: #64748b; flex: 1 1 200px; }
+    #lampSheet .lamp-hint b { color: #0f172a; }
+    #lampSheet .lamp-acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    #lampSheet .lamp-btn { border: 1.5px solid #334155; background: #334155; color: #fff; border-radius: 9px; padding: 8px 16px; font-size: .85rem; font-weight: 700; display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; text-decoration: none; }
+    #lampSheet .lamp-btn:hover { background: #1e293b; color: #fff; }
+    #lampSheet .lamp-btn.b2 { background: #fff; color: #334155; }
+    #lampSheet .lamp-btn.b2:hover { background: #f1f5f9; color: #1e293b; }
+    @media (prefers-reduced-motion: reduce) { #lampSheet, #lampSheet.open, #lampOv { transition: none; } }
 </style>
 <script>
 (function () {
@@ -3319,13 +3353,75 @@ var html = '<div class="d-flex flex-column gap-3">';
             if (!tr.classList.contains('po-klik') && pembuka(tr)) { tr.classList.add('po-klik'); tr.setAttribute('tabindex', '0'); }
         });
     }
+    // ===== Slide kanan "Berkas Order" (baris yang belum punya PO) =====
+    var SL = null, OV = null;
+    function slideTerbuka() { return !!(SL && SL.classList.contains('open')); }
+    function teks(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+    function tutupSlide() {
+        if (!SL) { return; }
+        SL.classList.remove('open', 'wide'); OV.classList.remove('open'); SL.setAttribute('aria-hidden', 'true');
+        lepasPilihan();
+    }
+    function siapkanSlide() {
+        if (SL) { return; }
+        OV = document.createElement('div'); OV.id = 'lampOv';
+        SL = document.createElement('aside'); SL.id = 'lampSheet'; SL.setAttribute('aria-hidden', 'true'); SL.setAttribute('role', 'dialog'); SL.setAttribute('aria-label', 'Berkas Order');
+        SL.innerHTML = '<div class="lamp-h"><div class="grow"><div class="lamp-t1"><h2 id="lampNo">-</h2><span class="lamp-pill">Belum ada PO</span></div><div class="lamp-sub" id="lampSub"></div></div>' +
+            '<div class="lamp-tools"><button type="button" class="lamp-ibtn" id="lampWide" title="Lebarkan panel" aria-label="Lebarkan panel"><i class="bi bi-arrows-angle-expand"></i></button>' +
+            '<button type="button" class="lamp-ibtn" id="lampX" title="Tutup" aria-label="Tutup"><i class="bi bi-x-lg"></i></button></div></div>' +
+            '<div class="lamp-tabs"><button type="button" class="lamp-tab">Berkas Order <span class="lamp-n" id="lampN">0</span></button></div>' +
+            '<div class="lamp-body" id="lampBody"></div>' +
+            '<div class="lamp-dock"><div class="lamp-hint"><b>Order ini belum punya PO.</b> <span id="lampHint"></span></div><div class="lamp-acts" id="lampActs"></div></div>';
+        document.body.appendChild(OV); document.body.appendChild(SL);
+        OV.addEventListener('click', tutupSlide);
+        SL.querySelector('#lampX').addEventListener('click', tutupSlide);
+        SL.querySelector('#lampWide').addEventListener('click', function () { SL.classList.toggle('wide'); });
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && slideTerbuka() && !document.querySelector('.modal.show')) { tutupSlide(); } });
+    }
+    function bukaSlideBerkas(tr, btn) {
+        siapkanSlide();
+        var d = {
+            jenis: btn.getAttribute('data-jenis'), orderId: btn.getAttribute('data-order-id'),
+            layanan: btn.getAttribute('data-layanan'), nomorOrder: btn.getAttribute('data-nomor-order') || '-',
+            nomorPo: btn.getAttribute('data-nomor-po') || '', judul: btn.getAttribute('data-judul') || '',
+            urlPo: btn.getAttribute('data-url-po') || ''
+        };
+        var klien = tr.querySelector('span.text-dark.fw-bold'), tgl = tr.querySelector('.bi-calendar3'), dv = /Selulosa|Lingkungan/.exec(tr.textContent || '');
+        var sub = [];
+        if (klien) { sub.push('<b>' + teks(klien.textContent.replace(/\s+/g, ' ').trim()) + '</b>'); }
+        if (tgl && tgl.parentNode) { sub.push(teks(tgl.parentNode.textContent.trim())); }
+        if (dv) { sub.push('Divisi ' + dv[0]); }
+        SL.querySelector('#lampNo').textContent = d.nomorOrder;
+        SL.querySelector('#lampSub').innerHTML = sub.join(' &bull; ') + (d.judul ? '<div style="margin-top:2px">' + teks(d.judul) + '</div>' : '');
+        SL.querySelector('#lampN').textContent = '0';
+        // Dock: tombol yang sama dengan kolom Aksi di baris (mis. Buat PO), ditambah Tutup
+        var acts = SL.querySelector('#lampActs'), adaAksi = false;
+        acts.innerHTML = '<button type="button" class="lamp-btn b2" id="lampTutup">Tutup</button>';
+        Array.prototype.forEach.call(tr.querySelectorAll('td:last-child a.btn[href]'), function (a) {
+            var lb = a.querySelector('.lihat-lbl'), ic = a.querySelector('i.bi');
+            var l = document.createElement('a'); l.className = 'lamp-btn'; l.href = a.getAttribute('href');
+            l.innerHTML = (ic ? '<i class="' + teks(ic.className) + '"></i>' : '') + teks(lb ? lb.textContent : (a.getAttribute('aria-label') || a.textContent.trim()));
+            acts.appendChild(l); adaAksi = true;
+        });
+        acts.querySelector('#lampTutup').addEventListener('click', tutupSlide);
+        SL.querySelector('#lampHint').textContent = adaAksi ? 'Klik Buat PO untuk menyusun Petunjuk Operasional.' : '';
+        var body = SL.querySelector('#lampBody');
+        SL.classList.add('open'); OV.classList.add('open'); SL.setAttribute('aria-hidden', 'false');
+        var mulai = Date.now(), kunci = d.orderId;
+        SL.dataset.order = kunci;
+        if (typeof window.poBerkasMuat === 'function') {
+            window.poBerkasMuat(body, d).then(function (n) { if (SL.dataset.order === kunci) { SL.querySelector('#lampN').textContent = String(n || 0); } });
+        } else { body.innerHTML = '<div class="alert alert-warning mb-0">Daftar berkas tidak dapat dimuat. Muat ulang halaman.</div>'; }
+    }
     function lepasPilihan() { if (TERPILIH) { TERPILIH.classList.remove('po-sel'); TERPILIH = null; } }
     function buka(tr) {
-        if (document.getElementById('poPanelFr') || document.querySelector('.modal.show')) { return; }
+        if (document.getElementById('poPanelFr') || document.querySelector('.modal.show') || slideTerbuka()) { return; }
         var b = pembuka(tr);
         if (!b) { return; }
         lepasPilihan();
         TERPILIH = tr; tr.classList.add('po-sel');
+        // Order belum punya PO: slide kanan "Berkas Order" (bukan modal Lampiran di tengah layar)
+        if (b.matches('button.btn-modal-lampiran-po')) { tr.dataset.poJenis = 'lamp'; bukaSlideBerkas(tr, b); return; }
         tr.dataset.poJenis = /bukaPanelReviewPo\(/.test(b.getAttribute('onclick') || '') ? 'panel' : (b.hasAttribute('data-po-kal') ? 'kal' : 'lain');
         b.click();
     }

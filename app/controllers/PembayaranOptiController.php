@@ -981,6 +981,74 @@ $this->setFlashSuccess($pesanSukses);
         }
     }
 
+    /**
+     * [BARU] Order dengan Surat Kesanggupan Bayar (SKB): dicatat otomatis saat order didisposisikan ke Keuangan,
+     * sehingga langsung masuk tab "Sedang Berjalan" (bukan "Perlu Tindakan") dan Keuangan tidak perlu klik Catat Bayar.
+     * Hasilnya sama seperti Keuangan mencatat SKB dengan "Disposisi langsung" (diteruskan ke Ketua Tim, Humas dan klien diberi tahu).
+     * Return true bila dicatat otomatis; false bila tidak ada file SKB / order sudah punya transaksi pembayaran / gagal,
+     * dan pemanggil memakai alur biasa (masuk Perlu Tindakan).
+     */
+    public function catatKesanggupanOtomatis(int $orderId): bool {
+        if ($orderId <= 0) return false;
+        try {
+            $this->ensureSchema();
+
+            // SKB dibaca dari surat penawaran yang sama dengan yang ditampilkan di daftar Pembayaran
+            $skb = $this->safeQuery(
+                "SELECT sp.surat_kesanggupan_bayar FROM tb_surat_penawaran sp
+                 WHERE sp.id = (
+                     SELECT id FROM tb_surat_penawaran
+                     WHERE order_id = ?
+                     ORDER BY (status_respon_klien = 'deal') DESC, (surat_kesanggupan_bayar IS NOT NULL AND surat_kesanggupan_bayar != '') DESC, id DESC
+                     LIMIT 1
+                 )",
+                [1 => $orderId]
+            );
+            if (empty($skb) || trim((string)($skb[0]['surat_kesanggupan_bayar'] ?? '')) === '') return false;
+
+            // Sudah ada transaksi (mis. dicatat Keuangan lebih dulu): jangan dobel
+            $ada = $this->safeQuery("SELECT COUNT(*) AS c FROM opti_pembayaran WHERE order_id = ?", [1 => $orderId]);
+            if (!empty($ada) && (int)($ada[0]['c'] ?? 0) > 0) return false;
+
+            $pembayaran = new OptiPembayaran($this->db);
+            $pembayaran->order_id             = $orderId;
+            $pembayaran->po_id                = null;
+            $pembayaran->termin_ke            = 0;
+            $pembayaran->tanggal_bayar        = date('Y-m-d');
+            $pembayaran->jumlah               = 0;
+            $pembayaran->metode_pembayaran    = null;
+            $pembayaran->nomor_transaksi_ntpn = null;
+            $pembayaran->keterangan           = 'Dicatat otomatis saat disposisi ke Keuangan (Surat Kesanggupan Bayar sudah terlampir).';
+            $pembayaran->bukti_bayar          = null;
+            $pembayaran->status_verifikasi    = 'terverifikasi';
+            $pembayaran->is_kesanggupan_bayar = 1;
+            $pembayaran->verifikator_id       = null;
+            $pembayaran->created_at           = date('Y-m-d H:i:s');
+            $pembayaran->save();
+        } catch (\Throwable $e) {
+            return false;
+        }
+
+        // Baris SKB sudah tersimpan: order pasti masuk Sedang Berjalan, langkah di bawah bersifat pelengkap
+        try {
+            $this->db->exec("UPDATE order_layanan SET status_keuangan = IF(status_keuangan = 'lunas', 'lunas', 'terbayar_sebagian') WHERE id = ?", [1 => $orderId]);
+            $this->logActivity($orderId, 'pembayaran', 'catat_kesanggupan_otomatis', "Surat Kesanggupan Bayar dicatat otomatis saat disposisi ke Keuangan (langsung Sedang Berjalan)");
+            $this->disposisiKatimOtomatis($orderId);
+        } catch (\Throwable $e) {}
+
+        try {
+            \NotificationService::kabariHumasPembayaran($this->db, $orderId, 0, 0.0, null, true, $this->getUserId(), 'Sistem');
+        } catch (\Throwable $e) {}
+
+        try {
+            if (class_exists('WhatsAppService')) {
+                \WhatsAppService::sendPembayaranToClient($this->db, (int)$orderId, 0.0, 'kesanggupan', 0, date('Y-m-d'));
+            }
+        } catch (\Throwable $e) {}
+
+        return true;
+    }
+
     /** Disposisi ke Ketua Tim otomatis, hanya kalau belum pernah didisposisikan sebelumnya. */
     protected function disposisiKatimOtomatis(int $orderId, bool $sendNotif = true): void {
         $rowD = $this->safeQuery('SELECT disposisi_katim_at FROM order_layanan WHERE id = ? LIMIT 1', [$orderId]);
