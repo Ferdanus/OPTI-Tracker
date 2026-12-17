@@ -200,6 +200,14 @@ class LaporanAkhirController extends Controller
         try { \OptiBast::siapkanDraf($this->db, $id, (int) $this->getUserId(), $oleh); } catch (\Throwable $e) {}
         $this->logActivity($id, 'laporan_akhir', 'selesai_laporan_akhir', 'Order diselesaikan (Laporan Akhir) dengan laporan akhir terlampir');
         $pks = !empty($po['kontrak_dibuat_at']);
+        if (!$pks) {
+            try {
+                $cekPksLa = $this->db->exec("SELECT id FROM pks_kontrak WHERE order_id = ? AND status = 'selesai' LIMIT 1", array(1 => $id));
+                if (!empty($cekPksLa)) {
+                    $pks = true;
+                }
+            } catch (\Throwable $ePksLa) {}
+        }
         try {
             $ordLbl = \NotificationService::formatOrderLabel($order, $id);
             $layananLa = strtolower(trim((string) ($order['jenis_layanan_opti'] ?? 'semua')));

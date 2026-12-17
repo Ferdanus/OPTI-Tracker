@@ -1,4 +1,7 @@
 <style>
+tr.order-row-clickable {
+    cursor: pointer;
+}
 /* Filter Tabs Wrapper & Pill Buttons (Sesuai Daftar Order Layanan) */
 .filter-tabs-wrapper {
     background: #ffffff;
@@ -335,7 +338,7 @@
                             </thead>
                             <tbody>
                                 <repeat group="{{ @list_proposal }}" value="{{ @row }}" counter="{{ @ctr }}">
-                                    <tr class="{{ !empty(@row.is_user_task) ? 'row-user-task' : '' }} {{ !empty(@row.is_terlambat_sla) ? 'row-order-terlambat' : '' }}">
+                                    <tr class="order-row-clickable {{ !empty(@row.is_user_task) ? 'row-user-task' : '' }} {{ !empty(@row.is_terlambat_sla) ? 'row-order-terlambat' : '' }}" data-detail-url="{{ @BASE }}/order/{{ @row.id }}#cardParameterBiaya">
                                         <!-- No Urut -->
                                         <td class="text-center text-muted small">
                                             {{ @ctr }}
@@ -608,5 +611,21 @@ document.addEventListener('DOMContentLoaded', function() {
             });
         }
     }
+
+    // Klik di area mana saja pada baris proposal untuk langsung membuka halaman Detail Order (Tahap 4)
+    document.addEventListener('click', function(e) {
+        var row = e.target && e.target.closest ? e.target.closest('tr.order-row-clickable[data-detail-url]') : null;
+        if (!row) return;
+        if (e.target.closest('a, button, input, select, textarea, label, [data-bs-toggle], .dropdown-menu')) return;
+        var sel = window.getSelection ? window.getSelection().toString().trim() : '';
+        if (sel.length > 0) return;
+        var url = row.getAttribute('data-detail-url');
+        if (!url) return;
+        if (e.ctrlKey || e.metaKey) {
+            window.open(url, '_blank');
+        } else {
+            window.location.href = url;
+        }
+    });
 });
 </script>

@@ -1100,6 +1100,110 @@ class WhatsAppService {
         $sendRes['recipient_name'] = $namaCp;
         return $sendRes;
     }
+
+    /**
+     * Kirim konfirmasi penerimaan & verifikasi pembayaran ke WhatsApp pelanggan.
+     * Layout pesan seragam dengan sendSuratPenawaranToClient() (format resmi BBSPJIS).
+     */
+    public static function sendPembayaranToClient(\DB\SQL $db, int $orderId, float $jumlahBayar, string $statusBayar = 'lunas', int $terminKe = 1, ?string $tanggalBayar = null): array {
+        if ($orderId <= 0) {
+            return ['success' => false, 'skipped' => true, 'reason' => 'ID order tidak valid.'];
+        }
+
+        $rows = $db->exec(
+            "SELECT o.id, o.nomor_order, o.nomor_permintaan, o.jenis_layanan_opti, o.pic_klien, o.telepon_pic_klien,
+                    c.nmcustomer, c.pt_cv, c.contactperson_opti, c.contactperson, c.nama_pribadi,
+                    c.nohpcontactperson_opti, c.nohpcontactperson, c.notelpcustomer
+             FROM silopti2026.order_layanan o
+             LEFT JOIN sil2020.tb_customer c ON o.id_customer = c.id_customer
+             WHERE o.id = ?
+             LIMIT 1",
+            [1 => $orderId]
+        );
+        if (empty($rows)) {
+            return ['success' => false, 'skipped' => true, 'reason' => 'Data order tidak ditemukan.'];
+        }
+
+        $row = $rows[0];
+        $f3 = class_exists('\Base') ? \Base::instance() : null;
+        $redirectRaw = trim((string)($f3 ? $f3->get('wa_test_redirect_phone') : ''));
+
+        $namaCp = trim((string)($row['pic_klien'] ?? ''));
+        if ($namaCp === '' || $namaCp === '-') { $namaCp = trim((string)($row['contactperson_opti'] ?? '')); }
+        if ($namaCp === '' || $namaCp === '-') { $namaCp = trim((string)($row['contactperson'] ?? '')); }
+        if ($namaCp === '' || $namaCp === '-') { $namaCp = trim((string)($row['nama_pribadi'] ?? '')); }
+        if ($namaCp === '' || $namaCp === '-') { $namaCp = 'Pimpinan'; }
+
+        $nm = trim((string)($row['nmcustomer'] ?? ''));
+        $ptCv = trim((string)($row['pt_cv'] ?? ''));
+        $namaCustomer = ($ptCv !== '' && $nm !== '' && stripos($nm, $ptCv) !== 0) ? ($ptCv . ' ' . $nm) : ($nm !== '' ? $nm : '-');
+
+        $layananKey = strtolower(trim((string)($row['jenis_layanan_opti'] ?? '')));
+        $jenisLayanan = $layananKey === 'lingkungan' ? 'OPTI Lingkungan' : ($layananKey === 'selulosa' ? 'OPTI Selulosa' : 'Layanan OPTI');
+
+        $noHpCandidates = [
+            $row['telepon_pic_klien'] ?? '',
+            $row['nohpcontactperson_opti'] ?? '',
+            $row['nohpcontactperson'] ?? '',
+            $row['notelpcustomer'] ?? '',
+        ];
+        $originalPhone = '';
+        foreach ($noHpCandidates as $cand) {
+            $norm = self::normalizePhone((string)$cand);
+            if ($norm !== '') {
+                $originalPhone = $norm;
+                break;
+            }
+        }
+        if ($originalPhone === '' && $redirectRaw === '') {
+            return ['success' => false, 'skipped' => true, 'reason' => 'Nomor HP/WhatsApp PIC Klien belum tersedia.'];
+        }
+
+        $targetPhone = $originalPhone !== '' ? $originalPhone : $redirectRaw;
+        $nomorOrder  = trim((string)($row['nomor_order'] ?? ''));
+        if ($nomorOrder === '') {
+            $nomorOrder = trim((string)($row['nomor_permintaan'] ?? ''));
+        }
+        if ($nomorOrder === '') {
+            $nomorOrder = 'ORD-' . $orderId;
+        }
+        $jumlahFmt   = number_format($jumlahBayar, 0, ',', '.');
+        $tglFmt      = ($tanggalBayar && strtotime($tanggalBayar)) ? date('d/m/Y', strtotime($tanggalBayar)) : date('d/m/Y');
+        $statusNorm  = strtolower(trim($statusBayar));
+        $isSkb       = ($statusNorm === 'kesanggupan' || $statusNorm === 'skb');
+        $isLunas     = ($statusNorm === 'lunas');
+
+        if ($isSkb) {
+            $kalimatUtama = "Kami informasikan bahwa Surat Kesanggupan Bayar untuk layanan BBSPJIS pada Order #{$nomorOrder} pada tanggal {$tglFmt} telah kami terima dan verifikasi secara otomatis melalui sistem.";
+            $lanjutanTeks = 'Pelaksanaan layanan akan segera kami proses sesuai jadwal yang telah disepakati. Informasi pelunasan dapat disampaikan melalui Email atau WhatsApp Layanan.';
+        } else {
+            $statusTeks   = $isLunas ? 'Pembayaran Lunas' : ('Pembayaran Termin #' . max(1, $terminKe));
+            $kalimatUtama = "Kami informasikan bahwa bukti pembayaran layanan BBSPJIS untuk Order #{$nomorOrder} sebesar Rp {$jumlahFmt} ({$statusTeks}) pada tanggal {$tglFmt} telah kami terima dan verifikasi secara otomatis melalui sistem.";
+            $lanjutanTeks = $isLunas
+                ? 'Pelaksanaan layanan akan segera kami proses sesuai jadwal yang telah disepakati.'
+                : 'Terima kasih atas pembayaran termin yang telah dilakukan. Informasi pelunasan dapat disampaikan melalui Email atau WhatsApp Layanan.';
+        }
+
+        $message = "Yth. Bapak/Ibu {$namaCp},\n" .
+            "Perusahaan : {$namaCustomer}\n" .
+            "Jenis Layanan : {$jenisLayanan}\n\n" .
+            "Dengan hormat,\n" .
+            "{$kalimatUtama}\n\n" .
+            "{$lanjutanTeks}\n\n" .
+            "Atas perhatian dan kerja samanya kami ucapkan terima kasih.\n" .
+            "-----------------------------\n\n" .
+            "Hormat kami,\n" .
+            "Balai Besar Standardisasi dan Pelayanan Jasa Industri Selulosa\n" .
+            "Email: bbs@kemenperin.go.id\n" .
+            "WhatsApp Layanan: +6281386866808\n\n" .
+            "(Pesan ini dikirim otomatis dari sistem. Nomor pengirim tidak dapat menerima balasan.)";
+
+        $sendRes = self::SentWANotif($targetPhone, $message);
+        $sendRes['original_phone'] = $originalPhone;
+        $sendRes['redirected'] = ($redirectRaw !== '');
+        $sendRes['recipient_name'] = $namaCp;
+        return $sendRes;
+    }
 }
 
 if (!function_exists('SentWANotif')) {

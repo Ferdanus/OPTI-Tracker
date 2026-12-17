@@ -9,6 +9,7 @@ if (!class_exists('SiloptiSuratPenawaranPdf')) {
         public $lampiranPath = '';
         public $lampiranMerged = true;
         public $useKop = true;
+        public $kataPenyambung = '';
 
         public function Header() {
             // Halaman 1 memakai kop surat di body (tanpa nomor halaman).
@@ -26,7 +27,13 @@ if (!class_exists('SiloptiSuratPenawaranPdf')) {
         }
 
         public function Footer() {
-            // Footer kosong sesuai spesifikasi teknis
+            // Kata penyambung di pojok kanan bawah halaman 1 (Tata Naskah Dinas) jika diisi
+            if (!$this->isAttachmentPage && $this->PageNo() === 1 && trim((string)$this->kataPenyambung) !== '') {
+                $this->SetXY(30.0, 263.0);
+                $this->SetFont('Arial', '', 11);
+                $this->SetTextColor(0, 0, 0);
+                $this->Cell(160.0, 4.46, trim((string)$this->kataPenyambung), 0, 0, 'R');
+            }
         }
 
         /**
@@ -1408,14 +1415,47 @@ $daftarPegawai = $arsipUser->find(
                 } catch (\Throwable $eDup) {}
 
                 if ($dupMsg !== '') {
-                    if (strtolower((string)($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '')) === 'xmlhttprequest') {
-                        header('Content-Type: application/json; charset=utf-8');
-                        echo json_encode(['success' => false, 'message' => $dupMsg]);
-                        exit;
-                    }
-                    $this->setFlashError($dupMsg);
-                    $f3->reroute("/order/{$orderId}#pane-stage-5");
-                    return;
+                    // Nomor surat dikelola otomatis oleh sistem (read-only), jadi jika bentrok otomatis majukan ke nomor berikutnya yang benar-benar unik
+                    try {
+                        $spAutoNum = new \SuratPenawaran($this->db);
+                        $tglAcuanNum = (string)($post['tanggal_surat'] ?? date('Y-m-d'));
+                        $tsNum = (!empty($tglAcuanNum) && strtotime($tglAcuanNum)) ? strtotime($tglAcuanNum) : time();
+                        $romawiNum = \SuratPenawaran::bulanKeRomawi((int)date('n', $tsNum));
+                        $tahunNum  = (int)date('Y', $tsNum);
+                        $urutMulai = 0;
+                        if (preg_match('/^B\/(\d+)\/BBSPJIS\/MS\/([IVX]+)\/(\d{4})$/i', $ns, $mNs)) {
+                            $urutMulai = (int)$mNs[1];
+                            $romawiNum = strtoupper($mNs[2]);
+                            $tahunNum  = (int)$mNs[3];
+                        }
+                        $latestNoMs = $spAutoNum->getLatestNoMs($tahunNum);
+                        $kandidatUrut = max($urutMulai, ($latestNoMs !== null ? $latestNoMs : 0)) + 1;
+
+                        // Cari nomor urut berikutnya yang belum dipakai di tb_surat_penawaran maupun sil2020.tb_surat_keluar
+                        for ($step = 0; $step < 50; $step++) {
+                            $kandidatNs = 'B/' . ($kandidatUrut + $step) . '/BBSPJIS/MS/' . $romawiNum . '/' . $tahunNum;
+                            $cekSp = $this->db->exec(
+                                "SELECT id FROM tb_surat_penawaran WHERE nomor_surat = ? AND order_id != ? LIMIT 1",
+                                [1 => $kandidatNs, 2 => $orderId]
+                            );
+                            if (!empty($cekSp)) {
+                                continue;
+                            }
+                            $cekSk = [];
+                            try {
+                                $cekSk = $this->db->exec(
+                                    "SELECT id_order_klaim FROM sil2020.tb_surat_keluar
+                                     WHERE no_surat = ? AND id_order_klaim IS NOT NULL AND id_order_klaim > 0 AND id_order_klaim != ?
+                                     LIMIT 1",
+                                    [1 => $kandidatNs, 2 => $orderId]
+                                );
+                            } catch (\Throwable $eSkLoop) {}
+                            if (empty($cekSk)) {
+                                $ns = $kandidatNs;
+                                break;
+                            }
+                        }
+                    } catch (\Throwable $eAutoNum) {}
                 }
             }
             $post['nomor_surat'] = $ns;
@@ -1434,11 +1474,16 @@ $daftarPegawai = $arsipUser->find(
                     unset($_SESSION['pending_lampiran_sp_' . $orderId]);
                 }
                 $post['tabel_rincian_json'] = '';
-            } elseif ($opsiLampiran === 'rincian_biaya' || $opsiLampiran === 'tanpa') {
+            } elseif ($opsiLampiran === 'rincian_biaya') {
                 $post['file_lampiran_user'] = null;
+                unset($_SESSION['pending_lampiran_sp_' . $orderId]);
+            } elseif ($opsiLampiran === 'tanpa') {
+                $post['file_lampiran_user'] = null;
+                $post['tabel_rincian_json'] = '';
                 unset($_SESSION['pending_lampiran_sp_' . $orderId]);
             } else {
                 // Opsi 'upload' atau fallback
+                $post['tabel_rincian_json'] = '';
                 if (!empty($_FILES['file_lampiran_user']) && $_FILES['file_lampiran_user']['error'] === UPLOAD_ERR_OK) {
                     $allowedExt = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'jpg', 'jpeg', 'png'];
                     $origName = $_FILES['file_lampiran_user']['name'] ?? '';
@@ -1494,6 +1539,15 @@ $daftarPegawai = $arsipUser->find(
 
             $spModel = new SuratPenawaran($this->db);
             $hasil = $spModel->buatDariOrder($orderId, $userId, $post);
+
+            // Jika nomor surat dimajukan secara atomik oleh validateAndClaimNomorMs(), regenerasi berkas PDF agar nomor surat fisik 100% sinkron dengan DB
+            if (!empty($hasil['nomor_surat']) && trim((string)$hasil['nomor_surat']) !== trim((string)($post['nomor_surat'] ?? ''))) {
+                try {
+                    $spDataForPdf['nomor_surat'] = $hasil['nomor_surat'];
+                    $pdfObjFinal = $this->generatePdfObject($order, $spDataForPdf);
+                    $pdfObjFinal->Output('F', $destPath);
+                } catch (\Throwable $eRegenPdf) {}
+            }
 
             $isDraft = !empty($post['is_draft_save']) || ($post['status_respon_klien'] === 'draft');
 
@@ -1865,7 +1919,8 @@ $daftarPegawai = $arsipUser->find(
                         'icon'            => 'bi-file-earmark-text-fill',
                         'link_url'        => '/pks?tab=tindakan',
                         'created_by'      => $userId,
-                        'created_by_name' => $userNama
+                        'created_by_name' => $userNama,
+                        'skip_wa'         => true
                     ]);
                 }
             } catch (\Throwable $eNotifHumasDisp) {}
@@ -2089,17 +2144,18 @@ $daftarPegawai = $arsipUser->find(
         $overrideFields = [
             'hal', 'alamat', 'perusahaan', 'nama', 'nomor_surat', 'tanggal_surat',
             'lampiran_teks', 'ruang_lingkup', 'jadwal_pelaksanaan', 'catatan_sampel',
-            'jabatan_pejabat', 'pejabat_nama', 'permintaan_melalui', 'tabel_rincian_json'
+            'jabatan_pejabat', 'pejabat_nama', 'permintaan_melalui', 'tabel_rincian_json', 'kata_penyambung'
         ];
         foreach ($overrideFields as $fld) {
+            $allowEmpty = ($fld === 'ruang_lingkup' || $fld === 'kata_penyambung');
             if (array_key_exists($fld, $queryParams)) {
                 $val = $queryParams[$fld];
-                if ($fld === 'ruang_lingkup' || trim((string)$val) !== '') {
+                if ($allowEmpty || trim((string)$val) !== '') {
                     $sp[$fld] = trim((string)$val);
                 }
             } else {
                 $val = $f3->get("POST.{$fld}") ?? $f3->get("GET.{$fld}");
-                if ($val !== null && ($fld === 'ruang_lingkup' || trim((string)$val) !== '')) {
+                if ($val !== null && ($allowEmpty || trim((string)$val) !== '')) {
                     $sp[$fld] = trim((string)$val);
                 }
             }
@@ -2356,6 +2412,7 @@ $daftarPegawai = $arsipUser->find(
         $pejabatNama    = trim((string)($f3->get('POST.pejabat_nama') ?? $f3->get('GET.pejabat_nama') ?? ($sp['pejabat_nama'] ?? 'Dodiet Prasetyo')));
 
         $rawNaskah = trim((string)($f3->get('POST.ruang_lingkup') ?? $f3->get('GET.ruang_lingkup') ?? ($sp['ruang_lingkup'] ?? '')));
+        $kataPenyambung = trim((string)($f3->get('POST.kata_penyambung') ?? $f3->get('GET.kata_penyambung') ?? ($sp['kata_penyambung'] ?? '')));
 
         // Resolusi Berkas Lampiran jika ada
         $lampiranPdfPages = [];
@@ -2380,9 +2437,21 @@ $daftarPegawai = $arsipUser->find(
 
                 if (!empty($pdfToRender) && is_file($pdfToRender)) {
                     // Render tiap halaman PDF menjadi gambar beresolusi tinggi agar muncul nyata di Word (Hal 3+)
-                    $pythonExe = 'C:\\Users\\jrinz\\AppData\\Local\\Programs\\Python\\Python311\\python.exe';
+                    $pythonExe = '';
+                    $pyCandidates = ['python', 'python3', 'py'];
+                    foreach ($pyCandidates as $pyBin) {
+                        $whichCmd = (strtoupper(substr(PHP_OS, 0, 3)) === 'WIN') ? ('where ' . $pyBin . ' 2>NUL') : ('which ' . $pyBin . ' 2>/dev/null');
+                        $foundPy = trim((string)@shell_exec($whichCmd));
+                        if ($foundPy !== '') {
+                            $firstLine = trim(strtok($foundPy, "\r\n"));
+                            if ($firstLine !== '' && is_file($firstLine)) {
+                                $pythonExe = $firstLine;
+                                break;
+                            }
+                        }
+                    }
                     $scriptPath = __DIR__ . '/../helpers/render_pdf_pages.py';
-                    if (is_file($pythonExe) && is_file($scriptPath)) {
+                    if ($pythonExe !== '' && is_file($scriptPath)) {
                         $cmd = escapeshellarg($pythonExe) . ' ' . escapeshellarg($scriptPath) . ' ' . escapeshellarg($pdfToRender);
                         $jsonOutput = @shell_exec($cmd);
                         if ($jsonOutput) {
@@ -2609,6 +2678,7 @@ $daftarPegawai = $arsipUser->find(
             'catatan_sampel'     => $f3->get('POST.catatan_sampel') ?? $f3->get('GET.catatan_sampel') ?? ($existingSp['catatan_sampel'] ?? null),
             'jabatan_pejabat'    => $f3->get('POST.jabatan_pejabat') ?? $f3->get('GET.jabatan_pejabat') ?? ($existingSp['jabatan_pejabat'] ?? 'Kepala'),
             'pejabat_nama'       => $f3->get('POST.pejabat_nama') ?? $f3->get('GET.pejabat_nama') ?? ($existingSp['pejabat_nama'] ?? 'Dodiet Prasetyo'),
+            'kata_penyambung'    => trim((string)($f3->get('POST.kata_penyambung') ?? $f3->get('GET.kata_penyambung') ?? ($existingSp['kata_penyambung'] ?? ''))),
             'pembuat_nama'       => $_SESSION['user']['nama'] ?? ($_SESSION['nama_lengkap'] ?? ($existingSp['pembuat_nama'] ?? 'Tim Mitra BBSPJIS')),
             'file_lampiran_user' => $existingSp['file_lampiran_user'] ?? ($_SESSION['pending_lampiran_sp_' . $orderId] ?? '')
         ];
@@ -3170,6 +3240,7 @@ $daftarPegawai = $arsipUser->find(
     private function buildPdfSelulosa(array $order, array $sp, bool $useKop = true): SiloptiSuratPenawaranPdf
     {
         $pdf = new SiloptiSuratPenawaranPdf('P', 'mm', 'A4');
+        $pdf->kataPenyambung = trim((string)($sp['kata_penyambung'] ?? ''));
         $pdf->useKop = $useKop;
         $pdf->jenisLayanan = 'selulosa';
         $pdf->AliasNbPages();
@@ -3476,6 +3547,7 @@ $daftarPegawai = $arsipUser->find(
     {
         $orderModel = new OrderLayanan($this->db);
         $pdf = new SiloptiSuratPenawaranPdf('P', 'mm', 'A4');
+        $pdf->kataPenyambung = trim((string)($sp['kata_penyambung'] ?? ''));
         $pdf->useKop = $useKop;
         $pdf->jenisLayanan = 'lingkungan';
         $pdf->AliasNbPages();
@@ -4797,6 +4869,14 @@ $daftarPegawai = $arsipUser->find(
         }
 
         $spId = (int)$sp['id'];
+        if (strtolower(trim((string)($sp['status'] ?? ''))) === 'draft') {
+            header('Content-Type: application/json');
+            echo json_encode([
+                'success' => false,
+                'message' => 'Surat Penawaran masih berstatus Draf. Terbitkan Surat Penawaran terlebih dahulu sebelum mengklaim arsip surat bertanda tangan.'
+            ]);
+            exit;
+        }
         if ($orderId > 0 && $this->isPenawaranLocked($orderId, $sp, true)) {
             header('Content-Type: application/json');
             echo json_encode([
@@ -4895,6 +4975,14 @@ $daftarPegawai = $arsipUser->find(
         }
 
         $spId = (int)$sp['id'];
+        if (strtolower(trim((string)($sp['status'] ?? ''))) === 'draft') {
+            header('Content-Type: application/json');
+            echo json_encode([
+                'success' => false,
+                'message' => 'Surat Penawaran masih berstatus Draf. Terbitkan Surat Penawaran terlebih dahulu sebelum mengklaim arsip surat bertanda tangan.'
+            ]);
+            exit;
+        }
         if ($orderId > 0 && $this->isPenawaranLocked($orderId, $sp, true)) {
             header('Content-Type: application/json');
             echo json_encode([

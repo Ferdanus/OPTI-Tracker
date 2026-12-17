@@ -975,6 +975,22 @@
             .topbar-user-btn .fw-bold { max-width: 130px; }
         }
 
+        /* Auto Compact Scale khusus saat zoom browser 125%+ (lebar efektif <= 1200px) agar mode 100% tetap normal */
+        @media (max-width: 1200px) and (min-width: 992px) {
+            html {
+                font-size: 13.75px;
+            }
+            :root {
+                --sidebar-expanded-width: 210px;
+            }
+            .main-container {
+                padding: 0.85rem 1rem 2rem;
+            }
+            .table > :not(caption) > * > * {
+                padding: 0.45rem 0.55rem;
+            }
+        }
+
         @media (max-width: 767.98px) {
             .topbar {
                 padding: 0.5rem 0.75rem;
@@ -1382,10 +1398,15 @@
         }
 
         .form-select {
-            -webkit-appearance: none;
-            -moz-appearance: none;
-            appearance: none;
+            -webkit-appearance: none !important;
+            -moz-appearance: none !important;
+            appearance: none !important;
             padding-right: 2.25rem;
+        }
+        .ts-wrapper.form-select,
+        .ts-wrapper.form-select-sm {
+            background-image: none !important;
+            padding-right: 0 !important;
         }
 
         .form-select.form-select-sm {
@@ -3313,9 +3334,9 @@
     <!-- ========================================== -->
     <!-- FLOATING MESSAGE BUBBLE WIDGET (BOTTOM-RIGHT) -->
     <!-- ========================================== -->
-    <div id="floatingNotificationWidget" style="position: fixed; bottom: 24px; right: 24px; z-index: 1060; max-width: 390px; width: calc(100vw - 48px); pointer-events: none;">
+    <div id="floatingNotificationWidget" style="position: fixed; bottom: 16px; right: 16px; z-index: 1050; max-width: 340px; width: calc(100vw - 32px); pointer-events: none;">
         <check if="{{ @unread_notif_count > 0 && isset(@list_notifikasi_user[0]) && !@list_notifikasi_user[0]['is_read'] }}">
-            <div id="activeFloatingBubble" class="floating-bubble-card" style="pointer-events: auto;">
+            <div id="activeFloatingBubble" class="floating-bubble-card" style="pointer-events: auto; transition: opacity 0.35s ease, transform 0.35s ease;">
                 
                 <!-- TOP HEADER BADGE & CLOSE -->
                 <div class="floating-bubble-header">
@@ -3353,6 +3374,25 @@
                 </div>
 
             </div>
+            <script>
+            (function() {
+                var bubble = document.getElementById('activeFloatingBubble');
+                if (!bubble) return;
+                var hideTimer = null;
+                function scheduleHide() {
+                    clearTimeout(hideTimer);
+                    hideTimer = setTimeout(function() {
+                        bubble.style.opacity = '0';
+                        bubble.style.transform = 'translateY(14px)';
+                        bubble.style.pointerEvents = 'none';
+                        setTimeout(function() { if (bubble) bubble.style.display = 'none'; }, 360);
+                    }, 6000);
+                }
+                bubble.addEventListener('mouseenter', function() { clearTimeout(hideTimer); });
+                bubble.addEventListener('mouseleave', scheduleHide);
+                scheduleHide();
+            })();
+            </script>
         </check>
     </div>
 

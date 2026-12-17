@@ -27,6 +27,7 @@ class SuratPenawaran extends \DB\SQL\Mapper
                 'catatan_sampel'     => 'TEXT NULL',
                 'jabatan_pejabat'    => 'VARCHAR(100) NULL DEFAULT "Kepala"',
                 'pejabat_nama'       => 'VARCHAR(150) NULL DEFAULT "Dodiet Prasetyo"',
+                'kata_penyambung'    => 'VARCHAR(255) NULL',
                 'hal'                => 'VARCHAR(150) NULL DEFAULT "Biaya OPTI"',
                 'lampiran_teks'      => 'VARCHAR(100) NULL DEFAULT "1 (satu) lembar"',
                 'dibuat_oleh'            => 'INT NULL',
@@ -239,6 +240,7 @@ class SuratPenawaran extends \DB\SQL\Mapper
         $catatanSampel     = isset($data['catatan_sampel']) ? trim($data['catatan_sampel']) : null;
         $jabatanPejabat    = !empty($data['jabatan_pejabat']) ? trim($data['jabatan_pejabat']) : 'Kepala';
         $pejabatNama       = !empty($data['pejabat_nama']) ? trim($data['pejabat_nama']) : (!empty($data['pembuat_nama']) && $data['pembuat_nama'] !== 'Tim Mitra BBSPJIS' ? trim($data['pembuat_nama']) : 'Dodiet Prasetyo');
+        $kataPenyambung    = isset($data['kata_penyambung']) ? trim((string)$data['kata_penyambung']) : '';
         $defaultHalMdl     = $isLingkungan ? 'Biaya Pengujian Lingkungan' : 'Biaya OPTI';
         $hal               = (!empty($data['hal']) && trim($data['hal']) !== '') ? trim($data['hal']) : $defaultHalMdl;
         if (!empty($order['judul_kegiatan']) && ($hal === trim($order['judul_kegiatan']) || stripos($hal, 'Penawaran Layanan Jasa OPTI') !== false)) {
@@ -353,7 +355,7 @@ class SuratPenawaran extends \DB\SQL\Mapper
                     permintaan_melalui = ?, penjelasan = ?, file_lampiran = ?, file_lampiran_user = ?,
                     ruang_lingkup = ?, jadwal_pelaksanaan = ?, catatan_sampel = ?, 
                     jabatan_pejabat = ?, pejabat_nama = ?, hal = ?, lampiran_teks = ?, tabel_rincian_json = ?,
-                    status = ?, status_respon_klien = ?, catatan_nego = ?, updated_at = NOW()
+                    status = ?, status_respon_klien = ?, catatan_nego = ?, kata_penyambung = ?, updated_at = NOW()
                  WHERE id = ?",
                 array(
                     1 => $nomorSuratFinal,
@@ -379,7 +381,8 @@ class SuratPenawaran extends \DB\SQL\Mapper
                     21 => $isDraftSave ? 'draft' : 'aktif',
                     22 => $statusRespon,
                     23 => $catatanNego,
-                    24 => $targetId
+                    24 => $kataPenyambung !== '' ? $kataPenyambung : null,
+                    25 => $targetId
                 )
             );
             $penawaranId = $targetId;
@@ -401,8 +404,8 @@ class SuratPenawaran extends \DB\SQL\Mapper
             }
             $this->db->exec(
                 "INSERT INTO tb_surat_penawaran 
-                (customer_id, order_id, nomor_surat, perihal, nominal_penawaran, tanggal_surat, jenis_layanan, nama, perusahaan, alamat, permintaan_melalui, penjelasan, file_lampiran, file_lampiran_user, ruang_lingkup, jadwal_pelaksanaan, catatan_sampel, jabatan_pejabat, pejabat_nama, hal, lampiran_teks, tabel_rincian_json, status, status_respon_klien, catatan_nego, dibuat_oleh, created_at) 
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())",
+                (customer_id, order_id, nomor_surat, perihal, nominal_penawaran, tanggal_surat, jenis_layanan, nama, perusahaan, alamat, permintaan_melalui, penjelasan, file_lampiran, file_lampiran_user, ruang_lingkup, jadwal_pelaksanaan, catatan_sampel, jabatan_pejabat, pejabat_nama, hal, lampiran_teks, tabel_rincian_json, status, status_respon_klien, catatan_nego, kata_penyambung, dibuat_oleh, created_at) 
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())",
                 array(
                     1 => $order['id_customer'],
                     2 => $orderId,
@@ -429,7 +432,8 @@ class SuratPenawaran extends \DB\SQL\Mapper
                     23 => $isDraftSave ? 'draft' : 'aktif',
                     24 => $statusRespon,
                     25 => $catatanNego,
-                    26 => $userId
+                    26 => $kataPenyambung !== '' ? $kataPenyambung : null,
+                    27 => $userId
                 )
             );
             $penawaranId = (int)$this->db->exec("SELECT LAST_INSERT_ID() AS id")[0]['id'];
@@ -478,20 +482,23 @@ class SuratPenawaran extends \DB\SQL\Mapper
         $orderParams[$paramIdx] = $orderId;
         $this->db->exec($updateOrderSql, $orderParams);
 
-        // Sinkronisasi ke tb_surat_keluar
-        $idSuratMasuk = (int)($order['id_surat_masuk'] ?? 0);
-        $this->syncKeSuratKeluar([
-            'order_id'           => $orderId,
-            'nomor_surat'        => $nomorSurat,
-            'tanggal_surat'      => $tanggalSurat,
-            'perihal'            => $perihal,
-            'customer_id'        => $order['id_customer'] ?? 0,
-            'id_arsip'           => $idSuratMasuk,
-            'file_lampiran'      => $fileLampiran,
-            'nominal_penawaran'  => $nominal
-        ]);
-
         $isDraftSave = !empty($data['is_draft_save']) || (strtolower(trim((string)($data['action_status'] ?? ''))) === 'draft');
+
+        // Sinkronisasi ke tb_surat_keluar hanya saat surat resmi diterbitkan (bukan saat simpan draf)
+        if (!$isDraftSave) {
+            $idSuratMasuk = (int)($order['id_surat_masuk'] ?? 0);
+            $this->syncKeSuratKeluar([
+                'order_id'           => $orderId,
+                'nomor_surat'        => $nomorSurat,
+                'tanggal_surat'      => $tanggalSurat,
+                'perihal'            => $perihal,
+                'customer_id'        => $order['id_customer'] ?? 0,
+                'id_arsip'           => $idSuratMasuk,
+                'file_lampiran'      => $fileLampiran,
+                'nominal_penawaran'  => $nominal
+            ]);
+        }
+
         if (!$isDraftSave && $statusRespon === 'deal' && class_exists('PksKontrakController')) {
             try {
                 \PksKontrakController::kabariHumasDeal($this->db, $orderId);
@@ -993,8 +1000,7 @@ class SuratPenawaran extends \DB\SQL\Mapper
                  WHERE id_surat_keluar = ?",
                 [1 => $idSuratKeluar]
             );
-        }
-        if (!empty($sp['order_id'])) {
+        } elseif (!empty($sp['order_id'])) {
             $this->db->exec(
                 "UPDATE sil2020.tb_surat_keluar SET 
                     dipilih_opti = 'N', 

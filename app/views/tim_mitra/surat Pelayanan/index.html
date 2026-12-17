@@ -260,7 +260,7 @@
     <div class="col-6 col-md-4 col-lg">
         <div class="metric-card">
             <div>
-                <span class="text-muted text-uppercase fw-bold" style="font-size: 0.7rem; letter-spacing: 0.05em;">Penawaran Aktif</span>
+                <span class="text-muted text-uppercase fw-bold" style="font-size: 0.7rem; letter-spacing: 0.05em;">Draft</span>
                 <h3 class="fw-bold text-dark mb-0 mt-1">{{ @total_aktif ?: 0 }}</h3>
             </div>
             <div class="metric-icon-box" style="background-color: #f1f5f9; color: var(--color-primary); border: 1px solid #cbd5e1;">
@@ -306,12 +306,12 @@
 <!-- Pencarian & Filter -->
 <div class="card border-0 shadow-sm mb-4">
     <div class="card-body p-3">
-        <form action="{{ @BASE }}/surat-penawaran" method="GET" class="row g-2 align-items-center">
+        <form action="{{ @BASE }}/surat-penawaran" method="GET" class="row g-2 align-items-center" id="formFilterPenawaran">
             <!-- Filter Bulan -->
-            <div class="col-6 col-md-3 col-lg-2">
-                <div class="input-group">
+            <div class="col-6 col-sm-auto" style="min-width: 158px;">
+                <div class="input-group input-group-sm">
                     <span class="input-group-text bg-light text-muted"><i class="bi bi-calendar3"></i></span>
-                    <select name="bulan" class="form-select fw-semibold" onchange="this.form.submit()" title="Filter Berdasarkan Bulan">
+                    <select name="bulan" class="form-select form-select-sm fw-semibold" onchange="this.form.submit()" title="Filter Berdasarkan Bulan">
                         <option value="all" {{ @filter_bulan == 'all' || empty(@filter_bulan) ? 'selected' : '' }}>Semua Bulan</option>
                         <repeat group="{{ @daftar_bulan }}" key="{{ @bln_kode }}" value="{{ @bln_nama }}">
                             <option value="{{ @bln_kode }}" {{ @filter_bulan == @bln_kode ? 'selected' : '' }}>{{ @bln_nama }}</option>
@@ -320,10 +320,10 @@
                 </div>
             </div>
             <!-- Filter Tahun -->
-            <div class="col-6 col-md-3 col-lg-2">
-                <div class="input-group">
+            <div class="col-6 col-sm-auto" style="min-width: 146px;">
+                <div class="input-group input-group-sm">
                     <span class="input-group-text bg-light text-muted"><i class="bi bi-calendar-event"></i></span>
-                    <select name="tahun" class="form-select fw-semibold" onchange="this.form.submit()" title="Filter Berdasarkan Tahun">
+                    <select name="tahun" class="form-select form-select-sm fw-semibold" onchange="this.form.submit()" title="Filter Berdasarkan Tahun">
                         <repeat group="{{ @daftar_tahun }}" value="{{ @thn }}">
                             <option value="{{ @thn }}" {{ @filter_tahun == @thn ? 'selected' : '' }}>Tahun {{ @thn }}</option>
                         </repeat>
@@ -331,28 +331,25 @@
                     </select>
                 </div>
             </div>
-            <!-- Input Pencarian -->
-            <div class="col-12 col-md-6 col-lg-4">
-                <div class="input-group">
-                    <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-muted"></i></span>
-                    <input type="text" name="q" class="form-control border-start-0" placeholder="Cari nomor surat / perihal / nama instansi customer..." value="{{ @search }}">
+            <!-- Filter Layanan -->
+            <div class="col-12 col-sm-auto" style="min-width: 178px;">
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-light text-muted"><i class="bi bi-layers"></i></span>
+                    <select name="jenis_layanan" class="form-select form-select-sm fw-semibold" onchange="this.form.submit()" title="Filter Berdasarkan Layanan">
+                        <option value="">Semua Layanan</option>
+                        <option value="opti_selulosa" {{ @filter_layanan == 'opti_selulosa' ? 'selected' : '' }}>OPTI Selulosa</option>
+                        <option value="opti_lingkungan" {{ @filter_layanan == 'opti_lingkungan' ? 'selected' : '' }}>OPTI Lingkungan</option>
+                    </select>
                 </div>
             </div>
-            <!-- Filter Layanan -->
-            <div class="col-6 col-md-3 col-lg-2">
-                <select name="jenis_layanan" class="form-select" onchange="this.form.submit()">
-                    <option value="">Semua Layanan</option>
-                    <option value="opti_selulosa" {{ @filter_layanan == 'opti_selulosa' ? 'selected' : '' }}>OPTI Selulosa</option>
-                    <option value="opti_lingkungan" {{ @filter_layanan == 'opti_lingkungan' ? 'selected' : '' }}>OPTI Lingkungan</option>
-                </select>
-            </div>
-            <!-- Tombol Filter & Reset -->
-            <div class="col-6 col-md-3 col-lg-2 d-flex gap-2">
-                <button type="submit" class="btn btn-primary flex-grow-1 d-inline-flex align-items-center justify-content-center gap-1">
-                    <i class="bi bi-funnel"></i> Filter
-                </button>
+            <!-- Input Pencarian -->
+            <div class="col-12 col-sm flex-grow-1 d-flex align-items-center gap-2">
+                <div class="input-group input-group-sm flex-grow-1">
+                    <span class="input-group-text bg-light border-end-0 text-muted"><i class="bi bi-search"></i></span>
+                    <input type="text" name="q" id="spSearchInput" class="form-control border-start-0" placeholder="Cari nomor surat, perihal, atau nama instansi customer..." value="{{ @search }}" autocomplete="off" oninput="clearTimeout(window._spSearchT); window._spSearchT = setTimeout(function(){ document.getElementById('formFilterPenawaran').submit(); }, 450);">
+                </div>
                 <check if="{{ @search || @filter_layanan || (@filter_tahun && @filter_tahun != date('Y')) || (@filter_bulan && @filter_bulan != 'all') }}">
-                    <a href="{{ @BASE }}/surat-penawaran" class="btn btn-outline-secondary d-inline-flex align-items-center justify-content-center px-2.5" title="Reset filter">
+                    <a href="{{ @BASE }}/surat-penawaran" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center justify-content-center px-2.5 flex-shrink-0" title="Reset filter">
                         <i class="bi bi-arrow-counterclockwise"></i>
                     </a>
                 </check>
@@ -368,7 +365,7 @@
             <li class="nav-item" role="presentation">
                 <button class="nav-link filter-tab-pill {{ @active_tab == 'aktif' ? 'active' : '' }}" id="tab-aktif" data-bs-toggle="tab" data-bs-target="#content-aktif" type="button" role="tab" aria-controls="content-aktif" aria-selected="{{ @active_tab == 'aktif' ? 'true' : 'false' }}">
                     <i class="bi bi-file-earmark-check-fill"></i>
-                    <span>Penawaran Aktif</span>
+                    <span>Draft</span>
                     <span class="count-chip">{{ count(@daftar_aktif) }}</span>
                 </button>
             </li>
@@ -559,7 +556,7 @@
                                     <tr>
                                         <td colspan="6" class="text-center text-muted py-5">
                                             <i class="bi bi-inbox fs-2 d-block mb-2 text-muted opacity-50"></i>
-                                            Tidak ada data surat penawaran aktif.
+                                            Tidak ada data draft surat penawaran.
                                         </td>
                                     </tr>
                                 </false>

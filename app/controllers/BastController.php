@@ -555,6 +555,20 @@ class BastController extends Controller {
             if (!in_array($ext, array('pdf', 'doc', 'docx', 'png', 'jpg', 'jpeg'), true) || (int) $_FILES['file_bast']['size'] > 10 * 1024 * 1024) {
                 $this->json(array('ok' => false, 'pesan' => 'Berkas BAST harus PDF, DOC, DOCX, JPG, atau PNG dan maksimal 10 MB.'), 422);
             }
+            if (function_exists('finfo_open')) {
+                $fiBast = @finfo_open(FILEINFO_MIME_TYPE);
+                $mimeBast = $fiBast ? (string)@finfo_file($fiBast, $_FILES['file_bast']['tmp_name']) : '';
+                if ($fiBast) { @finfo_close($fiBast); }
+                $allowedMimeBast = array(
+                    'application/pdf', 'application/x-pdf',
+                    'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                    'application/zip', 'application/octet-stream',
+                    'image/png', 'image/jpeg', 'image/pjpeg'
+                );
+                if ($mimeBast !== '' && !in_array($mimeBast, $allowedMimeBast, true)) {
+                    $this->json(array('ok' => false, 'pesan' => 'Tipe konten berkas BAST tidak valid (' . $mimeBast . '). Gunakan berkas PDF, Word, JPG, atau PNG yang sah.'), 422);
+                }
+            }
             $dir = 'uploads/bast/';
             if (!is_dir($dir)) { @mkdir($dir, 0777, true); }
             $target = $dir . 'bast_ord_' . $orderId . '_' . time() . '.' . $ext;
@@ -619,8 +633,7 @@ class BastController extends Controller {
                 }
             }
             if ($pertamaKali) {
-                $this->kabari($order, 'BAST Resmi Diterbitkan', "Dokumen BAST No. {$nomorBast} untuk Order #{$order['nomor_order']} {$order['nama_perusahaan']} telah diterbitkan.", 'bi-file-earmark-check-fill');
-                $this->kabari($order, 'Order Selesai & Ditutup (Closing)', "Order #{$order['nomor_order']} {$order['nama_perusahaan']} berhasil ditutup dan diarsipkan secara resmi. Seluruh siklus layanan tuntas.", 'bi-check-all');
+                $this->kabari($order, 'Order Selesai & Ditutup (Closing)', "Dokumen BAST No. {$nomorBast} untuk Order #{$order['nomor_order']} {$order['nama_perusahaan']} telah resmi diterbitkan dan order berhasil ditutup serta diarsipkan. Seluruh siklus layanan tuntas.", 'bi-check-all');
                 // Konfirmasi juga ke Ketua Pelaksana PO
                 $ketupelId = (int) ($order['ketua_pelaksana_id'] ?? 0);
                 if ($ketupelId > 0 && $ketupelId !== (int) $this->getUserId()) {
@@ -999,8 +1012,8 @@ class BastController extends Controller {
             $order = $orderModel->getDetail($orderId);
             $statusOrder = strtolower(trim((string)($order['status'] ?? '')));
             $statusBast  = strtolower(trim((string)($bast['status_bast'] ?? '')));
-            if (($statusOrder === 'selesai' || $statusBast === 'selesai') && !$this->canEditSubmittedData(true, $orderId)) {
-                throw new \Exception('Order / BAST sudah selesai dan dikunci. Hubungi Superadmin untuk membuka izin edit.');
+            if ($statusOrder === 'selesai' && !$this->canEditSubmittedData(true, $orderId)) {
+                throw new \Exception('Order sudah berstatus selesai dan dikunci. Hubungi Superadmin untuk membuka izin edit.');
             }
 
             if (!$this->poTtdSudahDiunggah($orderId) && !$this->canEditSubmittedData(true, $orderId)) {
@@ -1112,7 +1125,16 @@ class BastController extends Controller {
                 return false;
             }
         }
-        return !empty($r[0]['kontrak_dibuat_at']) && $this->laporanAkhirSelesai($orderId);
+        $pksAdaBast = !empty($r[0]['kontrak_dibuat_at']);
+        if (!$pksAdaBast) {
+            try {
+                $cekPksBast = $this->db->exec("SELECT id FROM pks_kontrak WHERE order_id = ? AND status = 'selesai' LIMIT 1", array(1 => (int) $orderId));
+                if (!empty($cekPksBast)) {
+                    $pksAdaBast = true;
+                }
+            } catch (\Throwable $ePksBast) {}
+        }
+        return $pksAdaBast && $this->laporanAkhirSelesai($orderId);
     }
 
     /**

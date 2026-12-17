@@ -367,7 +367,7 @@
         return '<div class="lsp">' +
             '<div class="lsp-st"><div class="lsp-rail">' + dot1 + '<div class="lsp-line' + (S.ada ? ' ok' : '') + '"></div></div><div class="lsp-cont">' +
                 '<div class="lsp-ttl"><b>Laporan Akhir belum TTD</b><span class="badge bg-danger-subtle text-danger border border-danger-subtle fw-semibold">Wajib</span></div>' +
-                '<p class="lsp-sub">Penanda akhir order. ' + (S.selesai ? 'Order sudah diselesaikan.' : 'Setelah file ini diunggah, order diselesaikan.') + '</p>' + isi1 + '</div></div>' +
+                '<p class="lsp-sub">' + (S.selesai ? 'Dokumen Laporan Akhir telah diselesaikan.' : 'Unggah dokumen Laporan Akhir (PDF) untuk menyelesaikan Tahap 10.') + '</p>' + isi1 + '</div></div>' +
             '<div class="lsp-st"><div class="lsp-rail">' + dot2 + '</div><div class="lsp-cont">' +
                 '<div class="lsp-ttl"><b>Laporan Akhir sudah TTD</b><span class="badge bg-light text-secondary border fw-semibold">Menyusul</span></div>' +
                 '<p class="lsp-sub">Unggah setelah laporan ditandatangani. Tidak menahan order, boleh sebelum maupun sesudah order selesai.</p>' + ttdIsi() + '</div></div>' +
@@ -377,7 +377,7 @@
         var h = '', st = '';
         if (!S.akses) {
             st = '<span class="badge bg-light text-secondary border"><i class="bi bi-lock-fill me-1"></i> Terkunci (Menunggu PO Aktif)</span>';
-            h = '<div class="la-body"><div class="la-kunci"><i class="bi bi-lock-fill text-secondary opacity-50 me-1"></i>Laporan Akhir terbuka setelah <strong>PO disetujui PPK BLU</strong> pada <strong>Tahap 8</strong> (PO Aktif). PO bertanda tangan bersifat opsional.</div></div>';
+            h = '<div class="la-body"><div class="la-kunci"><i class="bi bi-lock-fill text-secondary opacity-50 me-1"></i>Laporan Akhir terbuka setelah <strong>PO disetujui PPK BLU</strong> pada <strong>Tahap 9</strong> (PO Aktif). PO bertanda tangan bersifat opsional.</div></div>';
         } else if (S.selesai) {
             st = '<span class="badge bg-success text-white"><i class="bi bi-check2-circle me-1"></i> Selesai</span>';
             var mock = '<div class="kt-th-mock" aria-hidden="true"><div class="lg"><i></i><i></i></div><div class="t"></div><div class="n"></div><div class="l"></div><div class="l"></div><div class="l s"></div>' +
@@ -394,7 +394,7 @@
                 acts += '<button type="button" class="kt-btn" data-a="pilih"><i class="bi bi-upload"></i>Unggah laporan</button>';
             }
             h = '<div class="la-body">' + langkahDua('<div class="kt-doc lad-doc">' + thumb +
-                '<div style="min-width:0;"><h5 class="kt-doc-st"><span class="ck"><i class="bi bi-check-lg"></i></span>Order selesai</h5>' +
+                '<div style="min-width:0;"><h5 class="kt-doc-st"><span class="ck"><i class="bi bi-check-lg"></i></span>Laporan Akhir selesai</h5>' +
                 '<p class="lad-sub">' + (S.ada ? 'Laporan akhir tersimpan.' : 'Diselesaikan tanpa laporan akhir (order lama, sebelum laporan akhir diwajibkan).') + '</p>' +
                 '<div class="kt-grid">' +
                     '<div><small>Diselesaikan oleh</small><span>' + (S.selesai_oleh ? esc(S.selesai_oleh) : '-') + '</span></div>' +

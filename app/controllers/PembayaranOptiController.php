@@ -499,6 +499,35 @@ if ($isKesanggupan) {
             $this->db->exec("UPDATE order_layanan SET status_keuangan = IF(status_keuangan = 'lunas', 'lunas', 'terbayar_sebagian') WHERE id = ?", [$orderId]);
             $this->disposisiKatimOtomatis($orderId);
 
+            // Kabari Humas (Bu Yani) via Notifikasi & WA bahwa SKB sudah diverifikasi dan siap dibuatkan PKS
+            try {
+                if (class_exists('NotificationService')) {
+                    $ordSkb = $orderModel->getDetail($orderId);
+                    $ordLblSkb = !empty($ordSkb['nomor_order']) ? ('#' . $ordSkb['nomor_order']) : ('#' . ($ordSkb['nomor_permintaan'] ?? $orderId));
+                    $ptSkb = !empty($ordSkb['nama_perusahaan']) ? $ordSkb['nama_perusahaan'] : '-';
+                    $actorSkb = $_SESSION['nama_lengkap'] ?? ($_SESSION['nama_user'] ?? 'Tim Keuangan');
+                    \NotificationService::send($this->db, [
+                        'order_id'        => $orderId,
+                        'target_role'     => 'humas',
+                        'target_layanan'  => 'semua',
+                        'judul'           => 'Surat Kesanggupan Bayar Diverifikasi — PKS Siap Dibuat',
+                        'pesan'           => "Surat Kesanggupan Bayar untuk order {$ordLblSkb} ({$ptSkb}) telah diverifikasi oleh {$actorSkb}. Dokumen Kontrak PKS siap disusun.",
+                        'tipe'            => 'primary',
+                        'icon'            => 'bi-file-earmark-check-fill',
+                        'link_url'        => "/order/{$orderId}#pane-stage-10",
+                        'created_by'      => $this->getUserId() ?? null,
+                        'created_by_name' => $actorSkb
+                    ]);
+                }
+            } catch (\Throwable $eSkbHumas) {}
+
+            // Kirim konfirmasi penerimaan Surat Kesanggupan Bayar ke WhatsApp pelanggan
+            try {
+                if (class_exists('WhatsAppService')) {
+                    \WhatsAppService::sendPembayaranToClient($this->db, (int)$orderId, 0.0, 'kesanggupan', 0, date('Y-m-d'));
+                }
+            } catch (\Throwable $eSkbWaClient) {}
+
             // Order dicatat sebagai Kesanggupan Bayar & diteruskan ke Ketua Tim (tanpa spam notif ke Tim Mitra).
             $this->setFlashSuccess('Order dicatat sebagai Kesanggupan Bayar & diteruskan ke Ketua Tim. Order masuk ke tab "Sedang Berjalan".');
         } else {
@@ -659,6 +688,11 @@ if ($sisaSebelumBayar !== null && $jumlah > $sisaSebelumBayar) {
                     'created_by'      => $this->getUserId() ?? null,
                     'created_by_name' => $actorPaySimp
                 ]);
+
+                // Kirim konfirmasi penerimaan pembayaran ke WhatsApp pelanggan
+                if (class_exists('WhatsAppService')) {
+                    \WhatsAppService::sendPembayaranToClient($this->db, (int)$orderId, (float)$jumlah, (string)$statusBaru, (int)$terminKe, $tglPayAcuan);
+                }
             } catch (\Exception $eNotif) {}
 
 if ($bolehLanjutKatim) {

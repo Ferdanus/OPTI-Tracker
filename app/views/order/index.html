@@ -4,6 +4,21 @@ tr.order-belum-baca > td { background-color: #e5e7eb !important; }
 tr.order-belum-baca:hover > td { background-color: #dde1e6 !important; }
 tr.order-belum-baca > td:first-child { box-shadow: inset 4px 0 0 #475569; }
 tr.order-belum-baca .fw-semibold.text-dark.mb-1 { font-weight: 800 !important; }
+
+/* Baris order bisa diklik langsung untuk membuka detail */
+tr.order-row-clickable {
+    cursor: pointer;
+}
+@media (max-width: 1440px) {
+    .table-order-sticky-aksi th,
+    .table-order-sticky-aksi td {
+        padding-left: 0.55rem !important;
+        padding-right: 0.55rem !important;
+    }
+    .table-order-sticky-aksi td {
+        font-size: 0.84rem;
+    }
+}
 .filter-tabs-wrapper {
     background: #ffffff;
     border-bottom: 1px solid #e2e8f0;
@@ -368,7 +383,7 @@ tr.row-user-task:hover > td {
                 <input type="hidden" name="tab" value="{{ @filter_tab }}">
                 
                 <!-- Filter Bulan -->
-                <div class="col-6 col-sm-auto col-md-3 col-lg-2">
+                <div class="col-6 col-sm-auto" style="min-width: 158px;">
                     <div class="input-group input-group-sm">
                         <span class="input-group-text bg-light text-muted"><i class="bi bi-calendar3"></i></span>
                         <select name="bulan" class="form-select form-select-sm fw-semibold" onchange="this.form.submit()" title="Filter Berdasarkan Bulan">
@@ -381,7 +396,7 @@ tr.row-user-task:hover > td {
                 </div>
 
                 <!-- Filter Tahun -->
-                <div class="col-6 col-sm-auto col-md-3 col-lg-2">
+                <div class="col-6 col-sm-auto" style="min-width: 146px;">
                     <div class="input-group input-group-sm">
                         <span class="input-group-text bg-light text-muted"><i class="bi bi-calendar-event"></i></span>
                         <select name="tahun" class="form-select form-select-sm fw-semibold" onchange="this.form.submit()" title="Filter Berdasarkan Tahun">
@@ -487,7 +502,7 @@ tr.row-user-task:hover > td {
                     <check if="{{ @filter_tab == 'ditolak' }}">
                         <true>
                             <!-- TABEL ORDER DITOLAK -->
-                            <table class="table table-hover align-middle mb-0">
+                            <table class="table table-hover align-middle mb-0 table-order-sticky-aksi">
                                 <thead class="bg-light">
                                     <tr>
                                         <th class="text-center" style="width: 45px;">No</th>
@@ -501,7 +516,7 @@ tr.row-user-task:hover > td {
                                 </thead>
                                 <tbody>
                                     <repeat group="{{ @daftar_order }}" value="{{ @ord }}" counter="{{ @ctr }}">
-                                        <tr class="{{ @ord.is_user_task ? 'row-user-task' : '' }}">
+                                        <tr class="order-row-clickable {{ @ord.is_user_task ? 'row-user-task' : '' }}" data-detail-url="{{ @BASE }}/order/{{ @ord.id }}">
                                             <td class="text-center text-muted small">
                                                 {{ @ctr }}
                                             </td>
@@ -655,11 +670,11 @@ tr.row-user-task:hover > td {
                         </true>
                         <false>
                             <!-- TABEL ORDER BERJALAN & AKTIF -->
-                            <table class="table table-hover align-middle mb-0">
+                            <table class="table table-hover align-middle mb-0 table-order-sticky-aksi">
                                 <thead class="bg-light">
                                     <tr>
                                         <th class="text-center" style="width: 36px;">No</th>
-                                        <th class="text-nowrap" style="min-width: 158px;">No. &amp; Tgl Order</th>
+                                        <th class="text-nowrap" style="width: 136px; min-width: 132px;">No. &amp; Tgl Order</th>
                                         <th style="min-width: 210px;">
                                             <check if="{{ @filter_tab == 'berlangsung' || @filter_tab == 'selesai' }}">
                                                 <true>Judul Kegiatan &amp; Klien</true>
@@ -670,12 +685,12 @@ tr.row-user-task:hover > td {
                                         <th class="text-end text-nowrap" style="min-width: 130px;">Estimasi Biaya</th>
                                         <th class="text-center text-nowrap" style="min-width: 122px;">Status Alur</th>
                                         <th style="min-width: 185px; max-width: 245px;">Keterangan</th>
-                                        <th class="text-center text-nowrap" style="width: 1%;">Aksi</th>
+                                        <th class="text-center text-nowrap" style="width: 1%; min-width: 148px;">Aksi</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     <repeat group="{{ @daftar_order }}" value="{{ @ord }}" counter="{{ @ctr }}">
-                                        <tr class="{{ @ord.giliran_anda && @ord.po_baca_status != 'sudah' ? 'order-belum-baca' : '' }} {{ @ord.is_user_task ? 'row-user-task' : '' }} {{ !empty(@ord.is_terlambat_sla) ? 'row-order-terlambat' : '' }}">
+                                        <tr class="order-row-clickable {{ @ord.giliran_anda && @ord.po_baca_status != 'sudah' ? 'order-belum-baca' : '' }} {{ @ord.is_user_task ? 'row-user-task' : '' }} {{ !empty(@ord.is_terlambat_sla) ? 'row-order-terlambat' : '' }}" data-detail-url="{{ @BASE }}/order/{{ @ord.id }}">
                                             <td class="text-center text-muted small">
                                                 {{ @ctr }}
                                             </td>
@@ -704,7 +719,7 @@ tr.row-user-task:hover > td {
                                                 <div class="mt-1">
                                                     <check if="{{ @ord.durasi_ditentukan }}">
                                                         <true>
-                                                            <span class="badge d-inline-flex align-items-center justify-content-center {{ @ord.durasi_badge_class ?: 'bg-light text-secondary border' }}" style="gap: 0.3rem; padding: 0.28rem 0.55rem; min-width: 118px; font-size: 0.7rem; font-weight: 600; border-radius: 6px;" title="{{ @ord.durasi_tooltip }}">
+                                                            <span class="badge d-inline-flex align-items-center justify-content-center {{ @ord.durasi_badge_class ?: 'bg-light text-secondary border' }}" style="gap: 0.28rem; padding: 0.22rem 0.5rem; font-size: 0.7rem; font-weight: 600; border-radius: 6px;" title="{{ @ord.durasi_tooltip }}">
                                                                 <i class="bi {{ @ord.durasi_icon_class ?: 'bi-hourglass-split' }}"></i>
                                                                 <span>{{ @ord.durasi_short_label ?: @ord.durasi_tampil }}</span>
                                                             </span>
@@ -856,12 +871,6 @@ tr.row-user-task:hover > td {
                                                                  <i class="bi bi-eye"></i> <span>Detail</span>
                                                              </a>
                                                          </false>
-                                                     </check>
-
-                                                     <check if="{{ @ord.status == 'disetujui' || @ord.po_id }}">
-                                                         <a href="{{ @BASE }}/po/{{ @ord.po_id ?: @ord.id }}" class="btn btn-sm btn-outline-dark py-1 px-2 d-inline-flex align-items-center gap-1" title="Buka Dokumen PO Terbit">
-                                                             <i class="bi bi-speedometer2"></i>
-                                                         </a>
                                                      </check>
 
                                                     <button type="button"
@@ -2069,6 +2078,22 @@ document.addEventListener('DOMContentLoaded', function () {
         document.getElementById('mcAlamat').textContent = opt.alamat || '-';
         card.classList.remove('d-none');
     }
+
+    // Klik di area mana saja pada baris order untuk langsung membuka halaman Detail
+    document.addEventListener('click', function(e) {
+        var row = e.target && e.target.closest ? e.target.closest('tr.order-row-clickable[data-detail-url]') : null;
+        if (!row) return;
+        if (e.target.closest('a, button, input, select, textarea, label, [data-bs-toggle], .dropdown-menu')) return;
+        var sel = window.getSelection ? window.getSelection().toString().trim() : '';
+        if (sel.length > 0) return;
+        var url = row.getAttribute('data-detail-url');
+        if (!url) return;
+        if (e.ctrlKey || e.metaKey) {
+            window.open(url, '_blank');
+        } else {
+            window.location.href = url;
+        }
+    });
 });
 </script>
 

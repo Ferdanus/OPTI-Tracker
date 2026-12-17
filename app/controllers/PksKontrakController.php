@@ -546,7 +546,7 @@ class PksKontrakController extends Controller {
             // Jika kontrak sebelumnya sudah selesai lalu dikembalikan menjadi draft, reset penanda kontrak di po_kegiatan (semua PO order ini)
             try {
                 $this->db->exec(
-                    "UPDATE po_kegiatan SET kontrak_dibuat_at = NULL, kontrak_dibuat_oleh = NULL, kontrak_dibuat_oleh_nama = NULL, kontrak_nomor = NULL WHERE order_id = ?",
+                    "UPDATE po_kegiatan SET kontrak_dibuat_at = NULL, kontrak_dibuat_oleh_id = NULL, kontrak_dibuat_oleh_nama = NULL, kontrak_nomor = NULL WHERE order_id = ?",
                     [1 => $poId]
                 );
             } catch (\Throwable $eResetK) {}

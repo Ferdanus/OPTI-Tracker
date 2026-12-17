@@ -1190,10 +1190,10 @@
         white-space: nowrap;
     }
     .editor-tool-btn:hover {
-        background: #f8f9fa !important;
-        border-color: #0d6efd !important;
-        color: #0d6efd !important;
-        box-shadow: 0 2px 4px rgba(13,110,253,0.12);
+        background: #f1f5f9 !important;
+        border-color: #1e293b !important;
+        color: #1e293b !important;
+        box-shadow: 0 2px 4px rgba(30, 41, 59, 0.12);
     }
     .editor-tool-btn:active {
         background: #e9ecef !important;
@@ -1210,9 +1210,9 @@
         color: #212529;
     }
     .editor-tool-btn:hover .editor-tool-badge {
-        background: #e7f1ff;
-        border-color: #bad5ff;
-        color: #0d6efd;
+        background: #e2e8f0;
+        border-color: #cbd5e1;
+        color: #1e293b;
     }
     .editor-tool-reset:hover {
         border-color: #6c757d !important;
@@ -1642,7 +1642,7 @@
                     </span>
                     <div class="flex-grow-1">
                         <div class="section-header-text d-flex align-items-center gap-2">
-                            <span>Catatan &amp; Kesiapan Kaji Kelayakan Teknis (4 Pilar)</span>
+                            <span>Tinjauan Permintaan / Kontrak</span>
                         </div>
                         </div>
                     <div>
@@ -1658,7 +1658,7 @@
                         </check>
                         <check if="{{ !@has_kendala_kelayakan && !@has_catatan_kelayakan && @tinjauan }}">
                             <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1" style="font-size: 0.72rem;">
-                                <i class="bi bi-check2-circle me-1"></i> 4 Pilar Siap
+                                <i class="bi bi-check2-circle me-1"></i> Semua Siap
                             </span>
                         </check>
                         <check if="{{ !@tinjauan }}">
@@ -1677,7 +1677,7 @@
                                 <div class="text-dark">
                                     <div class="fw-bold mb-1">Pengingat untuk Tim Mitra:</div>
                                     <div class="text-secondary" style="line-height: 1.45;">
-                                        Terdapat catatan khusus atau kondisi teknis pada evaluasi 4 pilar di bawah. Harap diperhatikan sebagai pertimbangan penentuan estimasi waktu pelaksanaan (durasi hari), harga, atau komunikasi kesepakatan dengan customer.
+                                        Terdapat catatan khusus pada tinjauan di bawah. Harap perhatikan sebelum menentukan durasi, harga, dan penawaran ke pelanggan.
                                     </div>
                                 </div>
                             </div>
@@ -1882,7 +1882,7 @@
                         <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 text-muted small" style="font-size: 0.76rem;">
                             <div>
                                 <i class="bi bi-info-circle text-primary me-1"></i>
-                                Belum ada rekaman evaluasi 4 pilar kelayakan teknis untuk order ini. Catatan kendala dapat diisi melalui <strong>Form Pelayanan</strong> atau <strong>Kaji Kelayakan Teknis</strong>.
+                                Belum ada rekaman tinjauan permintaan / kontrak untuk order ini. Catatan kendala dapat diisi melalui <strong>Form Pelayanan</strong> atau <strong>Kaji Kelayakan Teknis</strong>.
                             </div>
                             <div class="d-none align-items-center gap-2">
                                 <a href="{{ @BASE }}/order/{{ @order.id }}/form-pelayanan" class="btn btn-outline-secondary btn-sm py-1 px-2" style="font-size: 0.72rem;">
@@ -2085,7 +2085,7 @@
                                         <span>Sub-Poin</span>
                                     </button>
                                     <button type="button" class="editor-tool-btn text-nowrap" onclick="insertNumberingPattern('sub_alpha')" title="Sisipkan / Format Sub-Poin Huruf (a), b), c))">
-                                        <i class="bi bi-fonts text-info"></i>
+                                        <i class="bi bi-fonts text-dark"></i>
                                         <span class="editor-tool-badge">a)</span>
                                         <span>Huruf</span>
                                     </button>
@@ -2104,6 +2104,14 @@
                                     <i class="bi bi-info-circle me-1 text-primary"></i> Klik tombol <strong>1.</strong> atau <strong>1)</strong> untuk menyisipkan nomor, atau tekan <strong>Enter</strong> di dalam kotak untuk melanjutkan nomor otomatis.
                                 </small>
                             </div>
+                        </div>
+
+                        <!-- Kata Penyambung Halaman 1 (Opsional) -->
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold text-dark mb-1" for="input_kata_penyambung">
+                                Kata Penyambung Halaman 1 <span class="text-muted fw-normal">(Opsional)</span>
+                            </label>
+                            <input type="text" name="kata_penyambung" id="input_kata_penyambung" class="form-control form-control-sm" value="{{ @sp_existing.kata_penyambung }}" placeholder="Contoh: Untuk informasi lebih lanjut ....." {{ !@can_edit ? 'readonly' : '' }}>
                         </div>
 
                         <!-- Pejabat Penandatangan BBSPJIS (Selection Terpadu Master mst_penandatangan_lhu sil2020) -->
@@ -2140,7 +2148,6 @@
                                 <input type="hidden" name="pejabat_nama" id="input_pejabat_nama" value="{{ @sp_existing.pejabat_nama ?: (@sp_existing.pembuat_nama ?: @default_pejabat_nama) }}">
                                 <input type="hidden" name="pembuat_nama" id="input_pembuat_nama" value="{{ @sp_existing.pejabat_nama ?: (@sp_existing.pembuat_nama ?: @default_pejabat_nama) }}">
                             </div>
-
                         </div>
                     </div>
                 </div>
@@ -2255,8 +2262,8 @@
 
                     <!-- Panel Konten Opsi 2: Rincian Biaya -->
                     <div id="panelLampiran_rincian_biaya" class="{{ @sumber_lampiran_default == 'rincian_biaya' ? '' : 'd-none' }}">
-                        <div class="bg-white border rounded-3 overflow-hidden shadow-2xs" style="border-color: #e2e8f0 !important;">
-                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 border-bottom" style="background: #f8fafc; border-color: #e2e8f0 !important; padding: 0.65rem 0.9rem;">
+                        <div class="bg-white border rounded-3 shadow-2xs" style="border-color: #e2e8f0 !important; overflow: visible;">
+                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 border-bottom rounded-top-3" style="background: #f8fafc; border-color: #e2e8f0 !important; padding: 0.65rem 0.9rem;">
                                 <div class="d-flex align-items-center gap-2">
                                     <i class="bi bi-table text-secondary" style="font-size: 0.88rem;"></i>
                                     <span class="fw-semibold text-dark" style="font-size: 0.82rem;">Tabel Rincian Biaya</span>
@@ -2409,13 +2416,13 @@
                             <i class="bi bi-exclamation-circle-fill flex-shrink-0" style="font-size: 0.85rem;"></i>
                             <span>Nomor surat belum diisi (ganti <strong>...</strong> dengan nomor agenda resmi)</span>
                         </div>
-                        <check if="{{ @is_locked_deal || (@sp_existing && @sp_existing.status_respon_klien == 'deal') || (@order.status_penawaran == 'deal') }}">
+                        <check if="{{ @is_locked_deal || (@sp_existing && @sp_existing.status != 'draft' && @sp_existing.status_respon_klien == 'deal') || (@order.status_penawaran == 'deal') }}">
                             <input type="hidden" name="action_status" id="inputActionStatus" value="deal">
                             <button type="button" id="btnSimpanPerubahanDokumen" class="btn-submit-theme" onclick="confirmKirimPenawaran();" {{ (empty(@sumber_lampiran_default) || empty(@is_nomor_surat_lengkap)) ? 'disabled style="opacity: 0.45; cursor: not-allowed;" title="Lengkapi nomor surat penawaran dan tentukan opsi lampiran"' : '' }}>
                                 <i class="bi bi-check2-circle"></i> Simpan Perubahan
                             </button>
                         </check>
-                        <check if="{{ !@is_locked_deal && (!@sp_existing || @sp_existing.status_respon_klien != 'deal') && (@order.status_penawaran != 'deal') }}">
+                        <check if="{{ !@is_locked_deal && (!@sp_existing || @sp_existing.status == 'draft' || @sp_existing.status_respon_klien != 'deal') && (@order.status_penawaran != 'deal') }}">
                             <input type="hidden" name="action_status" id="inputActionStatus" value="nego">
                             <button type="button" class="btn-draft-theme" onclick="simpanDraftPenawaranAjax(this)">
                                 <i class="bi bi-bookmark-fill"></i> <span>Simpan Draf</span>
@@ -2702,7 +2709,7 @@ function terbilangRupiah(angka) {
         }
         return hasil;
     }
-    return (sebut(angka) + ' Rupiah').trim();
+    return (sebut(angka) + ' Rupiah').replace(/\s+/g, ' ').trim();
 }
 
 function formatTanggalIndo(dateStr) {
@@ -2931,20 +2938,43 @@ function insertNumberingPattern(type) {
         var textAfter = val.substring(end);
         var currentLineStart = textBefore.lastIndexOf('\n') + 1;
         var currentLine = textBefore.substring(currentLineStart);
+        var isEmptyPrefixOnly = /^\s*(\d+[\.\)]|[a-zA-Z]\))\s*$/.test(currentLine);
+        var effectiveBefore = isEmptyPrefixOnly ? textBefore.substring(0, currentLineStart) : textBefore;
+        var effectiveLine = isEmptyPrefixOnly ? '' : currentLine;
+
+        var renumberAfter = function(afterStr, kind, insertedVal) {
+            if (!afterStr) return afterStr;
+            var arr = afterStr.split(/\r?\n/);
+            var cur = insertedVal;
+            for (var i = 0; i < arr.length; i++) {
+                var ln = arr[i];
+                if (kind === 'main') {
+                    var mm = ln.match(/^(\s*)(\d+)(\.\s.*)$/);
+                    if (mm) { cur++; arr[i] = mm[1] + cur + mm[3]; }
+                } else if (kind === 'sub') {
+                    if (/^\s*\d+\.\s/.test(ln)) break;
+                    var ms = ln.match(/^(\s*)(\d+)(\).*)$/);
+                    if (ms) { cur++; arr[i] = ms[1] + cur + ms[3]; }
+                } else if (kind === 'sub_alpha') {
+                    if (/^\s*\d+[\.\)]/.test(ln)) break;
+                    var ma = ln.match(/^(\s*)([a-zA-Z])(\).*)$/);
+                    if (ma && cur < 122) { cur++; arr[i] = ma[1] + String.fromCharCode(cur) + ma[3]; }
+                }
+            }
+            return arr.join('\n');
+        };
 
         var insertPrefix = '';
         if (type === 'main') {
-            var mainMatches = val.match(/^(\d+)\.\s/gm);
+            var mainMatches = effectiveBefore.match(/^(\d+)\.\s/gm);
             var nextNum = 1;
             if (mainMatches && mainMatches.length > 0) {
-                mainMatches.forEach(function(m) {
-                    var n = parseInt(m, 10);
-                    if (n >= nextNum) nextNum = n + 1;
-                });
+                nextNum = parseInt(mainMatches[mainMatches.length - 1], 10) + 1;
             }
-            insertPrefix = (currentLine.trim() === '' ? '' : '\n') + nextNum + '. ';
+            insertPrefix = (effectiveLine.trim() === '' ? '' : '\n') + nextNum + '. ';
+            textAfter = renumberAfter(textAfter, 'main', nextNum);
         } else if (type === 'sub') {
-            var linesBeforeSub = textBefore.split(/\r?\n/);
+            var linesBeforeSub = effectiveBefore.split(/\r?\n/);
             var nextSub = 1;
             for (var si = linesBeforeSub.length - 1; si >= 0; si--) {
                 var sl = linesBeforeSub[si].trim();
@@ -2959,9 +2989,10 @@ function insertNumberingPattern(type) {
                     break;
                 }
             }
-            insertPrefix = (currentLine.trim() === '' ? '' : '\n') + '   ' + nextSub + ') ';
+            insertPrefix = (effectiveLine.trim() === '' ? '' : '\n') + '   ' + nextSub + ') ';
+            textAfter = renumberAfter(textAfter, 'sub', nextSub);
         } else if (type === 'sub_alpha') {
-            var linesBeforeAlpha = textBefore.split(/\r?\n/);
+            var linesBeforeAlpha = effectiveBefore.split(/\r?\n/);
             var nextChar = 'a';
             for (var ai = linesBeforeAlpha.length - 1; ai >= 0; ai--) {
                 var al = linesBeforeAlpha[ai].trim();
@@ -2981,11 +3012,12 @@ function insertNumberingPattern(type) {
                     break;
                 }
             }
-            insertPrefix = (currentLine.trim() === '' ? '' : '\n') + '   ' + nextChar + ') ';
+            insertPrefix = (effectiveLine.trim() === '' ? '' : '\n') + '   ' + nextChar + ') ';
+            textAfter = renumberAfter(textAfter, 'sub_alpha', nextChar.charCodeAt(0));
         }
 
-        ta.value = textBefore + insertPrefix + textAfter;
-        var newPos = start + insertPrefix.length;
+        ta.value = effectiveBefore + insertPrefix + textAfter;
+        var newPos = effectiveBefore.length + insertPrefix.length;
         ta.selectionStart = newPos;
         ta.selectionEnd = newPos;
     }
@@ -3624,6 +3656,7 @@ document.addEventListener('DOMContentLoaded', function() {
         'select_penandatangan_master',
         'input_jabatan_pejabat',
         'input_pejabat_nama',
+        'input_kata_penyambung',
         'input_pembuat_nama'
     ];
 
@@ -3873,10 +3906,10 @@ function confirmKirimPenawaran() {
 
     var inpSumber = document.getElementById('opsiLampiranSumber');
     var valSumber = inpSumber ? (inpSumber.value || '').trim() : '';
-    if (!valSumber || ['proposal', 'upload', 'tanpa'].indexOf(valSumber) === -1 || !isLampiranTersedia()) {
-        var pesanLamp = 'Silakan pilih salah satu opsi Dokumen Lampiran Penawaran (Proposal Teknis, Upload File Baru, atau Tanpa Lampiran).';
+    if (!valSumber || ['proposal', 'upload', 'tanpa', 'rincian_biaya'].indexOf(valSumber) === -1 || !isLampiranTersedia()) {
+        var pesanLamp = 'Silakan pilih salah satu opsi Dokumen Lampiran Penawaran (Proposal Teknis atau Tabel Rincian Biaya).';
         if (valSumber === 'proposal' && !isLampiranTersedia()) {
-            pesanLamp = 'Berkas Proposal Teknis di Tahap 4 belum tersedia. Silakan pilih opsi "Upload File Baru" atau "Tanpa Lampiran" terlebih dahulu.';
+            pesanLamp = 'Berkas Proposal Teknis di Tahap 4 belum tersedia. Silakan pilih opsi "Tabel Rincian Biaya" terlebih dahulu.';
         } else if (valSumber === 'upload' && !isLampiranTersedia()) {
             pesanLamp = 'Anda memilih opsi "Upload File Baru", tetapi belum ada berkas lampiran yang diunggah.';
         }
@@ -4095,7 +4128,7 @@ function isNomorSuratValid() {
 function isLampiranTersedia() {
     var inp = document.getElementById('opsiLampiranSumber');
     var val = inp ? (inp.value || '').trim() : '';
-    if (val === 'tanpa') return true;
+    if (val === 'tanpa' || val === 'rincian_biaya') return true;
     if (val === 'proposal') return {{ @proposal_file_exists ? 'true' : 'false' }};
     if (val === 'upload') {
         var cardCustom = document.getElementById('cardCustomLampiranUploaded');
@@ -4112,7 +4145,7 @@ function isLampiranTersedia() {
 function updateSubmitButtonState() {
     var inp = document.getElementById('opsiLampiranSumber');
     var val = inp ? (inp.value || '').trim() : '';
-    var isOpsiDipilih = ['proposal', 'upload', 'tanpa'].indexOf(val) !== -1;
+    var isOpsiDipilih = ['proposal', 'upload', 'tanpa', 'rincian_biaya'].indexOf(val) !== -1;
     var isLampiranValid = isOpsiDipilih && isLampiranTersedia();
     var isNomorValid = isNomorSuratValid();
     var isValid = isLampiranValid && isNomorValid;
@@ -4762,7 +4795,7 @@ function unduhSpWord() {
         'nomor_surat', 'tanggal_surat', 'perusahaan', 'nama', 'alamat',
         'hal', 'lampiran_teks', 'nominal_penawaran', 'durasi_hari', 'durasi_satuan',
         'ruang_lingkup', 'jadwal_pelaksanaan', 'catatan_sampel',
-        'jabatan_pejabat', 'pejabat_nama', 'spm_layanan', 'permintaan_melalui'
+        'jabatan_pejabat', 'pejabat_nama', 'spm_layanan', 'permintaan_melalui', 'kata_penyambung'
     ];
     var spFormWord = document.getElementById('formPenawaranOrder') || document;
     fieldNames.forEach(function(fieldName) {
@@ -4845,7 +4878,7 @@ function buildLiveSpPdfUrl(withKop) {
         'nomor_surat', 'tanggal_surat', 'perusahaan', 'nama', 'alamat',
         'hal', 'lampiran_teks', 'nominal_penawaran', 'durasi_hari', 'durasi_satuan',
         'ruang_lingkup', 'jadwal_pelaksanaan', 'catatan_sampel',
-        'jabatan_pejabat', 'pejabat_nama', 'spm_layanan', 'permintaan_melalui',
+        'jabatan_pejabat', 'pejabat_nama', 'spm_layanan', 'permintaan_melalui', 'kata_penyambung',
         'opsi_lampiran_sumber', 'tabel_rincian_json'
     ];
     var spForm = document.getElementById('formPenawaranOrder') || document;
@@ -4853,7 +4886,7 @@ function buildLiveSpPdfUrl(withKop) {
         var el = spForm.querySelector('[name="' + fieldName + '"]');
         if (el && el.value !== undefined) {
             var trimmed = el.value.trim();
-            if (trimmed !== '' || fieldName === 'ruang_lingkup') {
+            if (trimmed !== '' || fieldName === 'ruang_lingkup' || fieldName === 'kata_penyambung') {
                 params.append(fieldName, trimmed);
             }
         }
