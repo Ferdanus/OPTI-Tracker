@@ -480,4 +480,50 @@ class NotificationService
         }
         return date('d M Y, H:i', $time);
     }
+
+    /**
+     * Pembayaran dicatat: Humas (dan Admin PKS) SELALU diberi tahu, termin berapa pun, termasuk lunas dan Surat Kesanggupan Bayar.
+     * Terpisah dari notifikasi Ketua Tim (yang hanya terkirim saat lunas / Termin + SKB). Pelengkap: tidak pernah menggagalkan penyimpanan pembayaran.
+     * $lunas: true = order lunas, false = belum lunas, null = tidak diketahui (teks netral).
+     */
+    public static function kabariHumasPembayaran(\DB\SQL $db, int $orderId, int $terminKe, float $jumlah, $lunas = null, bool $kesanggupan = false, $userId = null, string $actor = 'Bagian Keuangan'): void
+    {
+        try {
+            if ($orderId <= 0) { return; }
+            $r = $db->exec("SELECT o.nomor_order, o.nomor_permintaan, TRIM(CONCAT(COALESCE(c.pt_cv, ''), ' ', COALESCE(c.nmcustomer, ''))) AS nama_perusahaan FROM order_layanan o LEFT JOIN tb_customer c ON o.id_customer = c.id_customer WHERE o.id = ?", [1 => $orderId]);
+            $o = !empty($r) ? $r[0] : [];
+            $label = self::formatOrderLabel($o, $orderId);
+            $pt = !empty($o['nama_perusahaan']) ? trim((string)$o['nama_perusahaan']) : 'Klien';
+            $nominal = 'Rp ' . number_format($jumlah, 0, ',', '.');
+            if ($kesanggupan) {
+                $judul = 'Kesanggupan Bayar Dicatat';
+                $pesan = "Order {$label} ({$pt}) dicatat dengan Surat Kesanggupan Bayar.";
+                $tipe = 'info';
+            } elseif ($lunas === true) {
+                $judul = 'Pembayaran Lunas';
+                $pesan = $terminKe > 0
+                    ? "Order {$label} ({$pt}) sudah lunas. Pembayaran terakhir: Termin {$terminKe} {$nominal}."
+                    : "Order {$label} ({$pt}) sudah lunas.";
+                $tipe = 'success';
+            } else {
+                $judul = 'Pembayaran Termin ' . $terminKe . ' Dicatat';
+                $pesan = "Order {$label} ({$pt}): Termin {$terminKe} {$nominal} sudah dicatat Keuangan" . ($lunas === false ? ', belum lunas.' : '.');
+                $tipe = 'info';
+            }
+            self::send($db, [
+                'order_id'        => $orderId,
+                'target_role'     => 'humas',
+                'target_layanan'  => 'semua',
+                'judul'           => $judul,
+                'pesan'           => $pesan,
+                'tipe'            => $tipe,
+                'icon'            => 'bi-cash-coin',
+                'link_url'        => "/order/{$orderId}",
+                'created_by'      => !empty($userId) ? (int)$userId : null,
+                'created_by_name' => $actor
+            ]);
+        } catch (\Throwable $e) {
+            error_log('[notif_humas_bayar] ' . $e->getMessage());
+        }
+    }
 }

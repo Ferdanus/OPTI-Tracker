@@ -7,7 +7,7 @@
  * Jadi saat approve, gambar TTD dibekukan untuk PO itu (satu baris per PO per peran) dan dokumen selalu memakai salinan ini.
  * Nama, NIP, dan jabatan penandatangan sudah dibekukan per PO di po_kegiatan.ttd_json (lihat PoTtd), jadi tidak perlu diulang di sini.
  *
- * Tabel po_ttd_snapshot (dibuat otomatis): po_id, peran ('ketua' = Ketua Tim, 'ppk' = PPK BLU), user_id (akun yang approve),
+ * Tabel po_ttd_snapshot (dibuat otomatis): po_id, peran ('ketua' = Ketua Tim, 'ppk' = PPK BLU, 'kabalai' = Kepala Balai), user_id (akun yang approve),
  * stempel (waktu approve, dari disetujui_at / validasi_keuangan_at), sumber ('approve' = dibekukan saat tombol Approve; 'lazy' = PO yang di-approve
  * sebelum fitur ini ada, dibekukan saat pertama kali dokumennya dibuka), ttd_uri (data URI PNG; kosong bila akun belum punya TTD saat itu).
  *
@@ -22,6 +22,7 @@ class PoTtdSnapshot
     protected static $kolom = array(
         'ketua' => array('by' => 'disetujui_by', 'at' => 'disetujui_at'),
         'ppk'   => array('by' => 'validasi_keuangan_by', 'at' => 'validasi_keuangan_at'),
+        'kabalai' => array('by' => 'kabalai_validasi_by', 'at' => 'kabalai_validasi_at'),
     );
 
     public static function siapkan($db)

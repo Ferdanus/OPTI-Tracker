@@ -39,6 +39,8 @@ class RabExcelLayanan {
             'koreksi'  => [],
             'masalah'  => [],
             'sheets'   => [],
+            'tampilan' => in_array(($in['tampilan'] ?? ''), ['kolom', 'kalimat', 'ringkas'], true) ? $in['tampilan'] : 'kolom',   // cara rincian tampil di dokumen
+            'rp'       => !isset($in['rp']) || !empty($in['rp']),                                                                      // tulis "Rp" di kolom jumlah
         ];
         foreach (array_slice(is_array($in['sheets'] ?? null) ? $in['sheets'] : [], 0, 20) as $sn) {
             if (is_string($sn) && trim($sn) !== '') { $hasil['sheets'][] = $potong($sn, 80); }
@@ -70,6 +72,8 @@ class RabExcelLayanan {
         $tok = (isset($p['rab_excel_token']) && !is_array($p['rab_excel_token'])) ? trim((string) $p['rab_excel_token']) : '';
         if ($tok === '') { return null; }
         $in = ['tipe' => 'excel', 'token' => $tok, 'nama' => (isset($p['rab_excel_nama']) && !is_array($p['rab_excel_nama'])) ? (string) $p['rab_excel_nama'] : 'RAB.xlsx'];
+        $in['tampilan'] = (isset($p['rab_excel_tampilan']) && !is_array($p['rab_excel_tampilan'])) ? (string) $p['rab_excel_tampilan'] : 'kolom';
+        $in['rp'] = !isset($p['rab_excel_rp']) || (string) $p['rab_excel_rp'] !== '0';
         $info = (isset($p['rab_excel_info']) && !is_array($p['rab_excel_info'])) ? json_decode((string) $p['rab_excel_info'], true) : null;
         if (is_array($info)) {
             foreach (['waktu', 'sheets', 'total_pengeluaran', 'total_penerimaan', 'kategori', 'koreksi', 'masalah'] as $k) {
@@ -84,6 +88,7 @@ class RabExcelLayanan {
         if (!is_array($sumber) || ($sumber['tipe'] ?? '') !== 'excel') { return ''; }
         $path = self::jalur($sumber['token'] ?? '');
         if ($path === '' || !is_file($path)) { return ''; }
-        return (string) \RabExcel::htmlDokumen($path, is_array($sumber['sheets'] ?? null) ? $sumber['sheets'] : [], (string) ($sumber['nama'] ?? ''));
+        return (string) \RabExcel::htmlDokumen($path, is_array($sumber['sheets'] ?? null) ? $sumber['sheets'] : [], (string) ($sumber['nama'] ?? ''),
+            ['tampilan' => (string) ($sumber['tampilan'] ?? 'kolom'), 'rp' => !isset($sumber['rp']) || !empty($sumber['rp'])]);
     }
 }

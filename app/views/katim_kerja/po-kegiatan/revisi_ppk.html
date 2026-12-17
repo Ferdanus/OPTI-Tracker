@@ -172,6 +172,21 @@
     .rvw-nextnote { margin-top: 9px; font-size: .72rem; color: var(--rvw-muted); }
     
     .rvw-shtabs { display: flex; gap: 4px; background: #fff; padding: 6px 12px 0; border-bottom: 1px solid var(--rvw-border); }
+    /* Saklar "Fokus RAB": dokumen hanya menampilkan RAB, bagian yang punya catatan, dan bagian yang berubah. Menyala otomatis untuk urusan PPK BLU (revisi / ajuan). */
+    .rvw-shtabs .rvw-fokus-sw { margin-left: auto; align-self: center; flex: none; display: inline-flex; align-items: center; gap: 8px; font-size: .8rem; font-weight: 600; color: #475569; white-space: nowrap; padding-bottom: 4px; }
+    /* Unduh PO di sebelah kiri saklar Fokus RAB (sama dengan slide revisi PPK BLU PO Pengujian) */
+    .rvw-shtabs .rvw-shdl { margin-left: auto; align-self: center; flex: none; display: inline-flex; align-items: center; gap: 7px; border: 1px solid #cbd5e1; background: #fff; color: #0f172a; border-radius: 8px; padding: 5px 12px; font-size: .8rem; font-weight: 700; cursor: pointer; white-space: nowrap; margin-bottom: 4px; }
+    .rvw-shtabs .rvw-shdl:hover { background: #f1f5f9; border-color: #94a3b8; }
+    .rvw-shtabs .rvw-shdl + .rvw-fokus-sw { margin-left: 10px; }
+    @media (max-width: 575.98px) { .rvw-shtabs .rvw-shdl .tx { display: none; } }
+    .rvw-tg { width: 36px; height: 20px; border-radius: 99px; background: #cbd5e1; border: 0; position: relative; cursor: pointer; transition: background .15s; padding: 0; flex: none; }
+    .rvw-tg::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left .15s; }
+    .rvw-tg.on { background: #1e293b; }
+    .rvw-tg.on::after { left: 18px; }
+    .rvw-tg:focus-visible { outline: 2px solid #0f172a; outline-offset: 2px; }
+    .rvw-fokus-ban { display: flex; align-items: center; gap: 10px; border: 1px solid #cbd5e1; background: #f8fafc; border-radius: 10px; padding: 8px 12px; font-size: .8rem; color: #334155; margin: 0 0 12px; }
+    .rvw-fokus-ban button { margin-left: auto; border: 0; background: none; font-weight: 800; color: #0f172a; cursor: pointer; text-decoration: underline; font-size: .8rem; white-space: nowrap; }
+    @media (max-width: 575.98px) { .rvw-shtabs .rvw-fokus-sw .tx { display: none; } }
     .rvw-shtab { border: 0; background: transparent; padding: 9px 12px; font-weight: 700; font-size: .82rem; color: var(--rvw-muted); border-bottom: 2px solid transparent; display: flex; align-items: center; gap: 7px; font-family: var(--rvw-display); }
     .rvw-shtab.on { color: var(--rvw-primary); border-bottom-color: var(--rvw-primary); }
     .rvw-shbody { flex: 1; overflow: auto; padding: 16px 18px; display: flex; flex-direction: column; }
@@ -665,6 +680,9 @@
         function PEM(p) { return p && p.minta_dari === 'kabalai' ? 'Kepala Balai' : 'PPK BLU'; }
         // Tujuan hasil revisi: revisi permintaan Kepala Balai langsung kembali ke Kepala Balai (selama tahapnya berlaku), selain itu ke PPK BLU
         var KB_BERLAKU = {{ @kabalai_berlaku ? '1' : '0' }} === 1;
+        // Revisi permintaan Kepala Balai: Ketua Tim boleh kirim langsung ke Kepala Balai atau lewat PPK BLU dulu (kalau ada urusannya dengan PPK BLU)
+        function DUA(p) { return !!p && p.minta_dari === 'kabalai' && KB_BERLAKU; }
+        function TUJT(p) { return DUA(p) ? 'Kepala Balai (langsung) atau PPK BLU dulu' : TUJ(p); }
         function TUJ(p) { return (p && p.minta_dari === 'kabalai' && KB_BERLAKU) ? 'Kepala Balai' : 'PPK BLU'; }
         var PREFIX = BASE + '{{ @prefix_api }}';   // /po-revisi-ppk (Ketua Tim, Ketua Pelaksana) atau /po-ppk (PPK BLU)
         var DATA = {{ @daftar_po_json | raw }};
@@ -716,6 +734,12 @@
         var TUTUP_SETELAH = { 'kirim-ppk': 1, 'kirim-katim': 1, 'setujui-kirim': 1, 'minta-lagi': 1, 'minta-revisi': 1, 'validasi': 1 };   // aksi Ketua Tim / Ketua Pelaksana yang memindahkan PO: di detail order slide menutup sendiri
         var BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Ags', 'Sep', 'Okt', 'Nov', 'Des'];
 
+        var FOKUS_MANUAL = null, LAST_HTML = '', FOKUS_SEMBUNYI = 0;   // saklar Fokus RAB: bawaan menyala untuk revisi / ajuan PPK BLU (bukan permintaan Kepala Balai). FOKUS_MANUAL = pilihan pengguna untuk PO yang sedang dibuka.
+        function fokusAktif() {
+            if (FOKUS_MANUAL !== null) { return FOKUS_MANUAL; }
+            var p = curPo();
+            return !!p && ['ppk_cek', 'ppk_minta', 'katim_kerja', 'ketupel_kerja', 'katim_review'].indexOf(p.state) > -1 && p.minta_dari !== 'kabalai';
+        }
         var tab = '', q = '', current = null, detail = null, shTab = 'dok', composer = null, editNid = 0, editTeks = '', openTicket = 0, secs = {};
 
         function $(id) { return document.getElementById(id); }
@@ -729,6 +753,15 @@
             return k.slice(0, 2).join(' ') + ' ' + k.slice(2).map(function (x) { return x.charAt(0).toUpperCase() + '.'; }).join('');
         }
         function PO_URL(id) { return BASE + '/po-kegiatan/' + id; }
+        /* PDF dibuat di server (GET /po-kegiatan/@id/unduh), sama dengan tombol Unduh di slide PO lain. */
+        function unduhPoRev() {
+            if (!current) { return; }
+            if (window.optiUnduhPo) { window.optiUnduhPo(current); return; }   /* dialog pilihan tanda tangan; tanpa partial ini jatuh ke unduhan biasa di bawah */
+            var a = document.createElement('a');
+            a.href = PO_URL(current) + '/unduh'; a.download = '';
+            document.body.appendChild(a); a.click();
+            setTimeout(function () { if (a.parentNode) { a.parentNode.removeChild(a); } }, 500);
+        }
 
         /* ---------- Status PO saat ini (turunan dari state) ---------- */
         function posisi(p) {
@@ -1133,27 +1166,28 @@
             $('rvwShTabs').innerHTML =
                 '<button type="button" class="rvw-shtab' + (shTab === 'dok' ? ' on' : '') + '" data-shtab="dok">Dokumen dan catatan' + (nn ? ' <span class="rvw-cnt">' + nn + '</span>' : '') + '</button>' +
                 '<button type="button" class="rvw-shtab' + (shTab === 'berkas' ? ' on' : '') + '" data-shtab="berkas">Berkas</button>' +
-                ((SOLO || ROLE === 'pembuat') ? '' : '<button type="button" class="rvw-shtab' + (shTab === 'alur' ? ' on' : '') + '" data-shtab="alur">Alur</button>');
+                ((SOLO || ROLE === 'pembuat') ? '' : '<button type="button" class="rvw-shtab' + (shTab === 'alur' ? ' on' : '') + '" data-shtab="alur">Alur</button>') +
+                (shTab === 'dok' ? '<button type="button" class="rvw-shdl" data-unduh-po title="Unduh PO (PDF)" aria-label="Unduh PO"><i class="bi bi-download"></i><span class="tx">Unduh PO</span></button><span class="rvw-fokus-sw"><span class="tx">Fokus RAB</span><button type="button" class="rvw-tg' + (fokusAktif() ? ' on' : '') + '" data-fokus-rab role="switch" aria-checked="' + (fokusAktif() ? 'true' : 'false') + '" aria-label="Fokus RAB" title="Fokus RAB: tampilkan RAB saja"></button></span>' : '');
         }
         function renderBanner(p) {
             var R = ROLE, pm = namaRingkas(p.pembuat), km = namaRingkas(p.katim), h, kt = p.siklus === 'katim', pk = p.putaran_katim;
             var m = {
                 ppk_cek: ['info', 'bi-info-circle', R === 'ppk' ? 'Beri catatan pada bagian yang perlu diperbaiki lalu <b>Minta revisi</b>. Kalau PO dan RAB sudah sesuai, tekan <b>Verifikasi</b>.' : 'PO sedang dicek PPK BLU.'],
                 ppk_minta: ['ppk', 'bi-clipboard2-check', R === 'katim' ? '<b>' + PEM(p) + ' meminta revisi.</b> Pilih: kerjakan sendiri atau disposisikan ke ' + esc(pm) + '.' : (R === 'ppk' ? 'Revisi diminta. Menunggu keputusan Ketua Tim.' : PEM(p) + ' meminta revisi. Menunggu keputusan Ketua Tim.')],
-                katim_kerja: ['ppk', 'bi-pencil', R === 'katim' ? '<b>Revisi ' + PEM(p) + ' Anda kerjakan sendiri.</b> Edit PO lewat tombol Edit PO, centang tiap catatan yang selesai, lalu kirim ke ' + TUJ(p) + '. Anda masih bisa mendisposisikannya ke ' + esc(pm) + '.' : 'Revisi ' + PEM(p) + ' sedang dikerjakan Ketua Tim.'],
+                katim_kerja: ['ppk', 'bi-pencil', R === 'katim' ? '<b>Revisi ' + PEM(p) + ' Anda kerjakan sendiri.</b> Edit PO lewat tombol Edit PO, centang tiap catatan yang selesai, lalu kirim ke ' + TUJT(p) + '. Anda masih bisa mendisposisikannya ke ' + esc(pm) + '.' : 'Revisi ' + PEM(p) + ' sedang dikerjakan Ketua Tim.'],
                 ketupel_kerja: kt
                     ? ['kt', 'bi-arrow-return-left', R === 'pembuat' ? '<b>' + esc(km) + ' meminta perbaikan lagi (perbaikan ke-' + pk + ').</b> Ini catatan dari Ketua Tim, bukan dari PPK BLU. Edit PO lewat tombol Edit PO, centang tiap catatan yang selesai, lalu kirim ke Ketua Tim.' : 'Catatan perbaikan Ketua Tim sedang dikerjakan ' + esc(pm) + '.']
                     : ['ppk', 'bi-pencil', R === 'pembuat' ? '<b>' + esc(km) + ' mendisposisikan revisi ' + PEM(p) + ' kepada Anda.</b> Edit PO lewat tombol Edit PO, centang tiap catatan yang selesai, lalu kirim ke Ketua Tim.' : 'Revisi ' + PEM(p) + ' sedang dikerjakan ' + esc(pm) + '.'],
                 katim_review: kt
                     ? ['kt', 'bi-info-circle', R === 'katim' ? '<b>' + esc(pm) + ' sudah mengirim hasil perbaikan ke-' + pk + '.</b> Cek hasilnya. Setujui dan kirim ke ' + TUJ(p) + ', atau tambahkan catatan pada bagian yang masih kurang lalu kembalikan.' : 'Menunggu review Ketua Tim atas perbaikan ke-' + pk + '.']
-                    : ['ppk', 'bi-info-circle', R === 'katim' ? '<b>' + esc(pm) + ' sudah mengirim revisi ' + PEM(p) + '.</b> Cek hasilnya. Setujui dan kirim ke ' + TUJ(p) + ', atau tambahkan catatan pada bagian yang masih kurang lalu kembalikan ke ' + esc(pm) + '.' : 'Menunggu review Ketua Tim atas revisi ' + PEM(p) + '.'],
+                    : ['ppk', 'bi-info-circle', R === 'katim' ? '<b>' + esc(pm) + ' sudah mengirim revisi ' + PEM(p) + '.</b> Cek hasilnya. Setujui dan kirim ke ' + TUJT(p) + ', atau tambahkan catatan pada bagian yang masih kurang lalu kembalikan ke ' + esc(pm) + '.' : 'Menunggu review Ketua Tim atas revisi ' + PEM(p) + '.'],
                 selesai: ['ok', 'bi-check-circle', 'PO sudah diverifikasi PPK BLU pada ' + fmt(p.ppk_valid_at) + '. PO terkunci.']
             };
             h = m[p.state];
             // PIC Cadangan: Ketua Tim (Selulosa / Lingkungan) yang menjadi PIC order tidak punya Ketua Pelaksana lain, jadi revisi bisa dikerjakan sendiri atau dipegang PIC Cadangan
             if (R === 'katim' && p.pic_sendiri && !p.ajuan) {
                 if (p.state === 'ppk_minta') { h = ['ppk', 'bi-clipboard2-check', '<b>' + PEM(p) + ' meminta revisi.</b> Kerjakan, atau tunjuk PIC Cadangan dari staf Tim Kerja.']; }
-                else if (p.state === 'katim_kerja') { h = ['ppk', 'bi-pencil', '<b>Revisi ' + PEM(p) + ' Anda kerjakan sendiri.</b> Edit PO lewat tombol Edit PO, centang tiap catatan yang selesai, lalu kirim ke ' + TUJ(p) + '. Anda masih bisa menunjuk PIC Cadangan.']; }
+                else if (p.state === 'katim_kerja') { h = ['ppk', 'bi-pencil', '<b>Revisi ' + PEM(p) + ' Anda kerjakan sendiri.</b> Edit PO lewat tombol Edit PO, centang tiap catatan yang selesai, lalu kirim ke ' + TUJT(p) + '. Anda masih bisa menunjuk PIC Cadangan.']; }
             }
             if (p.cadangan_id && p.state === 'ketupel_kerja' && !p.ajuan) {
                 h = (R === 'pembuat')
@@ -1232,11 +1266,11 @@
                 } else { hint = posisi(p).teks + '.'; }
             } else if (ROLE === 'katim') {
                 if (p.state === 'ppk_minta') { hint = p.pic_sendiri ? 'Kerjakan sendiri, atau tunjuk PIC Cadangan.' : 'Pilih siapa yang mengerjakan revisi PPK BLU.'; btns = (p.pic_sendiri ? B('', 'tunjukPic', 'bi-person-up', 'Tunjuk PIC Cadangan') : B('', 'disposisi', 'bi-person-up', 'Disposisi ke ' + esc(namaRingkas(p.pembuat)))) + B('pri', 'kerjakan', 'bi-pencil', 'Kerjakan'); }
-                else if (p.state === 'katim_kerja') { hint = sisa; btns = (p.pic_sendiri ? B('', 'tunjukPic', 'bi-person-up', 'Tunjuk PIC Cadangan') : B('', 'disposisi', 'bi-person-up', 'Disposisikan ke ' + esc(namaRingkas(p.pembuat)))) + B('', 'edit', 'bi-pencil-square', 'Edit PO') + B('green', 'kirimPpk', 'bi-send', 'Kirim ke ' + TUJ(p), op > 0); }
+                else if (p.state === 'katim_kerja') { hint = sisa; btns = (p.pic_sendiri ? B('', 'tunjukPic', 'bi-person-up', 'Tunjuk PIC Cadangan') : B('', 'disposisi', 'bi-person-up', 'Disposisikan ke ' + esc(namaRingkas(p.pembuat)))) + B('', 'edit', 'bi-pencil-square', 'Edit PO') + (DUA(p) ? B('', 'kirimPpk', 'bi-send', 'Kirim ke PPK BLU', op > 0) + B('green', 'kirimKb', 'bi-send', 'Kirim ke Kepala Balai', op > 0) : B('green', 'kirimPpk', 'bi-send', 'Kirim ke ' + TUJ(p), op > 0)); }
                 else if (p.state === 'ketupel_kerja' && p.cadangan_id) { hint = 'Revisi sedang dipegang PIC Cadangan: ' + esc(namaRingkas(p.pembuat)) + '.'; btns = B('', 'kembalikanPic', 'bi-arrow-counterclockwise', 'Kembalikan ke PIC'); }
                 else if (p.state === 'katim_review') {
                     hint = dr ? dr + ' catatan perbaikan siap dikembalikan.' : '';
-                    btns = B('', 'edit', 'bi-pencil-square', 'Edit PO') + B('warnb', 'mintaLagi', 'bi-arrow-counterclockwise', 'Kembalikan ke ' + esc(namaRingkas(p.pembuat)) + (dr ? ' (' + dr + ')' : ''), !dr) + B('green', 'setujuKirim', 'bi-send-check', 'Setujui dan kirim ke ' + TUJ(p), dr > 0);
+                    btns = B('', 'edit', 'bi-pencil-square', 'Edit PO') + B('warnb', 'mintaLagi', 'bi-arrow-counterclockwise', 'Kembalikan ke ' + esc(namaRingkas(p.pembuat)) + (dr ? ' (' + dr + ')' : ''), !dr) + (DUA(p) ? B('', 'setujuKirim', 'bi-send-check', 'Setujui, kirim ke PPK BLU', dr > 0) + B('green', 'setujuKirimKb', 'bi-send-check', 'Setujui, kirim ke Kepala Balai', dr > 0) : B('green', 'setujuKirim', 'bi-send-check', 'Setujui dan kirim ke ' + TUJ(p), dr > 0));
                 }
                 else { hint = posisi(p).teks + '.'; }
             } else {
@@ -1434,7 +1468,17 @@
             e.classList.remove('rvw-flash'); void e.offsetWidth; e.classList.add('rvw-flash');
             tulisNavUbah();
         }
+        // Bagian yang tetap tampil walau Fokus RAB menyala: yang punya catatan dan yang berubah menurut server
+        function fokusKunciWajib() {
+            var h = {}, p = curPo();
+            if (detail && p) {
+                (p.state === 'selesai' ? [] : aktif(p)).forEach(function (n) { h[n.bagian] = true; });
+                (detail.perubahan || []).forEach(function (x) { h[x.bagian] = true; });
+            }
+            return h;
+        }
         function bangunDokumen(html) {
+            LAST_HTML = html;
             var host = $('rvwDocHost');
             host.innerHTML = html;
             secs = {};
@@ -1460,6 +1504,21 @@
                 else if (cur) { cur.body.appendChild(el); }
             });
             try { terapkanTandaUbah(sheet); } catch (eTu) { daftarUbah = []; }   // sebelum dokumen dipecah per halaman
+            // Fokus RAB: sembunyikan bagian selain RAB, kecuali yang punya catatan atau berubah. Dilakukan sebelum dipecah per halaman supaya nomor halaman ikut menyesuaikan.
+            FOKUS_SEMBUNYI = 0;
+            if (fokusAktif() && secs.rab) {
+                var wajib = fokusKunciWajib();
+                Object.keys(secs).forEach(function (k) {
+                    var el = secs[k].body.parentNode;
+                    if (k === 'rab' || wajib[k] || el.classList.contains('rvw-has')) { return; }
+                    el.style.display = 'none'; FOKUS_SEMBUNYI++;
+                });
+                if (FOKUS_SEMBUNYI) {
+                    var bn = document.createElement('div'); bn.className = 'rvw-fokus-ban';
+                    bn.innerHTML = '<span>Menampilkan RAB, bagian yang punya catatan, dan bagian yang berubah. ' + FOKUS_SEMBUNYI + ' bagian lain disembunyikan.</span><button type="button" data-fokus-rab>Tampilkan semua</button>';
+                    sheet.parentNode.insertBefore(bn, sheet);
+                }
+            }
             // Halaman terpisah seperti PDF (kolom catatan tidak dihitung, jadi nomor halaman sama dengan PDF)
             if (window.PoPaginasi) { window.PoPaginasi.pasang(sheet, { sembunyikan: '.rvw-notes' }); }
             try { bangunNavUbah(); } catch (eNv) { /* tombol lompat hanya pelengkap */ }
@@ -1496,6 +1555,11 @@
         }
         function renderNotes() {
             var p = curPo(); if (!p || !detail) { return; }
+            // Fokus RAB: detail baru tiba sesudah dokumen dibangun dan ada catatan / perubahan di bagian yang tersembunyi: bangun ulang supaya bagian itu tampil
+            if (fokusAktif() && LAST_HTML && FOKUS_SEMBUNYI) {
+                var wj = fokusKunciWajib();
+                if (Object.keys(secs).some(function (k) { return secs[k].body.parentNode.style.display === 'none' && wj[k]; })) { bangunDokumen(LAST_HTML); }
+            }
             var add = bolehCatat(p), addUmum = add && ROLE === 'ppk', semua = aktif(p);
             var diubah = {};
             detail.perubahan.forEach(function (x) { diubah[x.bagian] = true; });
@@ -1727,7 +1791,7 @@
         });
         function openSheet(id) {
             var tiket = ++openTicket; daftarUbah = []; idxUbah = -1;
-            current = id; detail = null; shTab = 'dok'; composer = null; editNid = 0; secs = {}; berkas = null; berkasGalat = ''; dokBuka = {};
+            current = id; detail = null; FOKUS_MANUAL = null; shTab = 'dok'; composer = null; editNid = 0; secs = {}; berkas = null; berkasGalat = ''; dokBuka = {};
             var p = rowOf(id); if (!p) { return; }
             var bt = (BOOT && BOOT.id === id) ? BOOT : null; BOOT = null;
             $('rvwDocHost').innerHTML = bt ? '' : '<div class="rvw-loading">Memuat dokumen PO...</div>';
@@ -1799,6 +1863,13 @@
                 if (j && j.ditarik) { try { (SOLO ? window.top : window).location.reload(); } catch (e) { window.location.reload(); } return; }   // ajuan ditarik: PO keluar dari daftar revisi, muat ulang halaman
                 berubah = true;
                 if (asal) { try { sessionStorage.removeItem('poKembali' + id); } catch (e) {} window.location.replace(asal); return; }
+                // dikirim ke Kepala Balai: PO sudah keluar dari daftar Ketua Tim, jadi tidak ada detail baru untuk ditampilkan
+                if (j && j.keluar) {
+                    toast(sukses);
+                    if (SOLO) { setTimeout(function () { openTicket++; current = null; geserKeluarLalu(''); }, 500); return; }
+                    setTimeout(function () { window.location.reload(); }, 600);
+                    return;
+                }
                 // detail order dimuat ulang dengan status terbaru: 'edit' (Kerjakan sendiri) langsung menampilkan form revisi di Tahap 8, 'balik' (Disposisi) hanya status yang berubah
                 if (SOLO && sesudah === 'edit') { openTicket++; current = null; geserKeluarLalu('form'); return; }
                 if (SOLO && sesudah === 'balik') {   // jeda ~0,5 dtk supaya status baru dan notifikasi sempat terbaca, baru slide bergeser keluar
@@ -1833,7 +1904,7 @@
             } else if (act === 'tarikAjuan') {
                 D({ judul: 'Tarik ajuan perbaikan?', pesan: 'Isi PO dikembalikan seperti sebelum ajuan. Perubahan yang sudah disimpan untuk ajuan ini dibuang.', ya: 'Tarik ajuan', ikon: 'bi-arrow-counterclockwise', warna: 'warn' }).then(function (r) { if (r) { kirim('/po-ajuan/' + id + '/tarik', {}, 'Ajuan ditarik. PO kembali seperti semula.'); } });
             } else if (act === 'kerjakan') {
-                D({ judul: 'Kerjakan revisi sendiri?', pesan: 'Anda mengedit PO sesuai catatan PPK BLU, lalu mengirimnya langsung ke PPK BLU. Anda masih bisa ' + (p.pic_sendiri ? 'menunjuk PIC Cadangan' : 'mendisposisikannya ke ' + pm) + ' sebelum dikirim.', ya: 'Ya, kerjakan', ikon: 'bi-pencil', warna: 'warn' }).then(function (r) { if (r) { kirim('kerjakan', {}, 'Anda mengerjakan revisi ini.', 'edit'); } });
+                D({ judul: 'Kerjakan revisi sendiri?', pesan: 'Anda mengedit PO sesuai catatan revisi, lalu mengirimkannya ke tujuan yang Anda pilih. Anda masih bisa ' + (p.pic_sendiri ? 'menunjuk PIC Cadangan' : 'mendisposisikannya ke ' + pm) + ' sebelum dikirim.', ya: 'Ya, kerjakan', ikon: 'bi-pencil', warna: 'warn' }).then(function (r) { if (r) { kirim('kerjakan', {}, 'Anda mengerjakan revisi ini.', 'edit'); } });
             } else if (act === 'tunjukPic') {
                 var opsi = (detail && detail.cadangan_opsi) ? detail.cadangan_opsi : [];
                 if (!opsi.length) { toast('Belum ada staf Tim Kerja yang dapat ditunjuk.', true); return; }
@@ -1841,16 +1912,22 @@
             } else if (act === 'kembalikanPic') {
                 D({ judul: 'Kembalikan ke PIC?', pesan: 'Penugasan PIC Cadangan dilepas dan revisi kembali dikerjakan Ketua Tim. Perubahan yang sudah disimpan tetap ada, dan Anda dapat menunjuk PIC Cadangan lagi kapan saja.', ya: 'Ya, kembalikan', ikon: 'bi-arrow-counterclockwise', warna: 'warn' }).then(function (r) { if (r) { kirim('kembalikan-pic', {}, 'Revisi dikembalikan ke PIC.'); } });
             } else if (act === 'disposisi') {
-                D({ judul: 'Disposisikan ke ' + pm + '?', pesan: pm + ' akan mengedit PO sesuai catatan PPK BLU, lalu mengirimnya kembali ke Anda untuk direview.', ya: 'Ya, disposisikan', ikon: 'bi-person-up', warna: 'warn' }).then(function (r) { if (r) { kirim('disposisi', {}, 'Revisi didisposisikan ke ' + pm + '.', 'balik'); } });
+                D({ judul: 'Disposisikan ke ' + pm + '?', pesan: pm + ' akan mengedit PO sesuai catatan revisi, lalu mengirimnya kembali ke Anda untuk direview.', ya: 'Ya, disposisikan', ikon: 'bi-person-up', warna: 'warn' }).then(function (r) { if (r) { kirim('disposisi', {}, 'Revisi didisposisikan ke ' + pm + '.', 'balik'); } });
             } else if (act === 'kirimPpk') {
-                D({ judul: 'Kirim revisi ke ' + TUJ(p) + '?', pesan: TUJ(p) + ' akan mengecek ulang PO ini.', ya: 'Kirim', ikon: 'bi-send', warna: 'ok' }).then(function (r) { if (r) { kirim('kirim-ppk', {}, 'Revisi dikirim ke ' + TUJ(p) + '.'); } });
+                var kePpk = DUA(p);
+                D({ judul: 'Kirim revisi ke ' + (kePpk ? 'PPK BLU' : TUJ(p)) + '?', pesan: kePpk ? 'PPK BLU akan mengecek PO ini dulu, lalu meneruskannya ke Kepala Balai.' : TUJ(p) + ' akan mengecek ulang PO ini.', ya: 'Kirim', ikon: 'bi-send', warna: 'ok' }).then(function (r) { if (r) { kirim('kirim-ppk', { tujuan: 'ppk' }, 'Revisi dikirim ke ' + (kePpk ? 'PPK BLU' : TUJ(p)) + '.'); } });
+            } else if (act === 'kirimKb') {
+                D({ judul: 'Kirim revisi ke Kepala Balai?', pesan: 'Kepala Balai akan mengecek ulang PO ini. PPK BLU hanya diberi tahu bagian yang berubah.', ya: 'Kirim', ikon: 'bi-send', warna: 'ok' }).then(function (r) { if (r) { kirim('kirim-ppk', { tujuan: 'kabalai' }, 'Revisi dikirim ke Kepala Balai.'); } });
             } else if (act === 'kirimKatim') {
                 D({ judul: 'Kirim revisi ke ' + km + '?', pesan: km + ' akan mereview hasil revisi sebelum dikirim ke ' + TUJ(p) + '.', ya: 'Kirim', ikon: 'bi-send', warna: 'ok' }).then(function (r) { if (r) { kirim('kirim-katim', {}, 'Revisi dikirim ke ' + km + '.'); } });
             } else if (act === 'setujuKirim') {
-                D({ judul: 'Setujui dan kirim ke ' + TUJ(p) + '?', pesan: 'Revisi dinyatakan sesuai dan diteruskan ke ' + TUJ(p) + '.', ya: 'Ya, kirim', ikon: 'bi-send-check', warna: 'ok' }).then(function (r) { if (r) { kirim('setujui-kirim', {}, 'Revisi dikirim ke ' + TUJ(p) + '.'); } });
+                var kePpk2 = DUA(p);
+                D({ judul: 'Setujui dan kirim ke ' + (kePpk2 ? 'PPK BLU' : TUJ(p)) + '?', pesan: kePpk2 ? 'Revisi dinyatakan sesuai dan diteruskan ke PPK BLU, lalu dari PPK BLU ke Kepala Balai.' : 'Revisi dinyatakan sesuai dan diteruskan ke ' + TUJ(p) + '.', ya: 'Ya, kirim', ikon: 'bi-send-check', warna: 'ok' }).then(function (r) { if (r) { kirim('setujui-kirim', { tujuan: 'ppk' }, 'Revisi dikirim ke ' + (kePpk2 ? 'PPK BLU' : TUJ(p)) + '.'); } });
+            } else if (act === 'setujuKirimKb') {
+                D({ judul: 'Setujui dan kirim ke Kepala Balai?', pesan: 'Revisi dinyatakan sesuai dan langsung diteruskan ke Kepala Balai. PPK BLU hanya diberi tahu bagian yang berubah.', ya: 'Ya, kirim', ikon: 'bi-send-check', warna: 'ok' }).then(function (r) { if (r) { kirim('setujui-kirim', { tujuan: 'kabalai' }, 'Revisi dikirim ke Kepala Balai.'); } });
             } else if (act === 'mintaLagi') {
                 var nd = cnt('draf');
-                D({ judul: 'Kembalikan ke ' + pm + '?', pesan: nd + ' catatan perbaikan dari Ketua Tim akan dikirim ke ' + pm + '. Catatan PPK BLU tidak dibuka ulang.', ya: 'Kembalikan', ikon: 'bi-arrow-counterclockwise', warna: 'warn' }).then(function (r) { if (r) { kirim('minta-lagi', {}, 'Dikembalikan ke ' + pm + '.'); } });
+                D({ judul: 'Kembalikan ke ' + pm + '?', pesan: nd + ' catatan perbaikan dari Ketua Tim akan dikirim ke ' + pm + '. Catatan revisi sebelumnya tidak dibuka ulang.', ya: 'Kembalikan', ikon: 'bi-arrow-counterclockwise', warna: 'warn' }).then(function (r) { if (r) { kirim('minta-lagi', {}, 'Dikembalikan ke ' + pm + '.'); } });
             }
         }
         function saveNote() {
@@ -1926,9 +2003,9 @@
             var nxt = {
                 ppk_cek: [['Verifikasi atau minta revisi', 'PPK BLU']],
                 ppk_minta: [['Keputusan: kerjakan sendiri atau disposisi', 'Ketua Tim'], ['Kirim revisi', 'Ketua Tim atau Ketua Pelaksana'], ['Verifikasi ulang', TUJ(p)]],
-                katim_kerja: [['Edit dan kirim revisi ke ' + TUJ(p), 'Ketua Tim'], ['Verifikasi ulang', TUJ(p)]],
+                katim_kerja: [['Edit dan kirim revisi ke ' + TUJT(p), 'Ketua Tim'], ['Verifikasi ulang', TUJ(p)]],
                 ketupel_kerja: [[p.siklus === 'katim' ? 'Edit dan kirim perbaikan' : 'Edit dan kirim revisi', p.cadangan_id ? 'PIC Cadangan' : 'Ketua Pelaksana'], ['Review dan kirim ke PPK BLU', 'Ketua Tim'], ['Verifikasi ulang', 'PPK BLU']],
-                katim_review: [['Review dan kirim ke ' + TUJ(p), 'Ketua Tim'], ['Verifikasi ulang', TUJ(p)]],
+                katim_review: [['Review dan kirim ke ' + TUJT(p), 'Ketua Tim'], ['Verifikasi ulang', TUJ(p)]],
                 selesai: []
             }[p.state];
             h += nxt.map(function (x, i) { return '<li class="' + (i === 0 ? 'now' : 'todo') + '"><span class="ic"><i class="bi ' + (i === 0 ? 'bi-record-circle' : 'bi-circle') + '"></i></span><div class="tx"><div class="a">' + esc(x[0]) + '</div><div class="b">' + esc(x[1]) + (i === 0 ? ' &middot; sedang di sini' : ' &middot; menunggu') + '</div></div></li>'; }).join('');
@@ -1967,9 +2044,16 @@
             if ((el = t.closest('[data-tab-baru]'))) { window.open(el.getAttribute('data-tab-baru'), '_blank', 'noopener'); return; }
             if ((el = t.closest('[data-dok-toggle]'))) { var kd = el.closest('[data-dok]'), bk = kd.classList.toggle('open'); dokBuka[kd.getAttribute('data-dok')] = bk; el.setAttribute('aria-expanded', bk ? 'true' : 'false'); return; }
             if ((el = t.closest('[data-dok-semua]'))) { var sb = el.getAttribute('data-dok-semua') === '1'; Array.prototype.forEach.call(document.querySelectorAll('[data-dok]'), function (kd) { kd.classList.toggle('open', sb); dokBuka[kd.getAttribute('data-dok')] = sb; var tg = kd.querySelector('[data-dok-toggle]'); if (tg) { tg.setAttribute('aria-expanded', sb ? 'true' : 'false'); } }); return; }
+            if (t.closest('[data-unduh-po]')) { unduhPoRev(); return; }
             if (t.closest('[data-mk-lihat]')) { bukaMapFv(); return; }
             if (t.closest('[data-mk-cetak]')) { var pm = curPo(); if (pm) { cetakMap(pm); } return; }
             if ((el = t.closest('[data-fv]'))) { bukaFv(el.getAttribute('data-fv'), el.getAttribute('data-judul')); return; }
+            if ((el = t.closest('[data-fokus-rab]'))) {
+                FOKUS_MANUAL = !fokusAktif();
+                renderShTabs();
+                if (LAST_HTML) { bangunDokumen(LAST_HTML); renderNotes(); }
+                return;
+            }
             if ((el = t.closest('[data-shtab]'))) {
                 var k = el.getAttribute('data-shtab'); if (k === shTab) { return; }
                 shTab = k; composer = null;

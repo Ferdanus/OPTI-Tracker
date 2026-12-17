@@ -57,6 +57,9 @@ class MasterTimPelaksanaController extends Controller {
             $l = strtolower(trim((string) $this->getUserLayanan()));
         } elseif ($role === 'tim_kerja') {
             $l = strtolower(trim((string) $this->getDivisiTimKerja()));
+        } elseif ($role === 'tim_kerja_pengujian') {
+            // PIC PO Pengujian (role layanan): terkunci ke layanan Pengujian
+            $l = 'pengujian';
         } else {
             return null;
         }
@@ -68,6 +71,8 @@ class MasterTimPelaksanaController extends Controller {
         $role = $this->getUserRole();
         if ($role === 'ketua_tim') { return $this->layananTerkunci() !== null; }
         if ($role === 'tim_kerja') { return self::TIM_KERJA_KELOLA && $this->layananTerkunci() !== null; }
+        // PIC PO Pengujian (yang membuat PO) boleh menambah/mengelola anggota tim layanan Pengujian saja (terkunci lewat layananTerkunci())
+        if ($role === 'tim_kerja_pengujian') { return $this->layananTerkunci() === 'pengujian'; }
         return false;
     }
 
@@ -181,6 +186,9 @@ class MasterTimPelaksanaController extends Controller {
                 if (empty($s)) { $this->db->exec("ALTER TABLE $t ADD COLUMN sumber VARCHAR(12) NOT NULL DEFAULT 'manual'"); }
                 $n = $this->db->exec("SHOW COLUMNS FROM $t LIKE 'nonaktif_oleh'");
                 if (empty($n)) { $this->db->exec("ALTER TABLE $t ADD COLUMN nonaktif_oleh VARCHAR(12) NULL DEFAULT NULL"); }
+                // anggota di luar daftar pegawai (mis. tim driver): nama diketik sendiri, id_user diisi negatif (-id baris) supaya unik dan tidak bentrok dengan pegawai
+                $m = $this->db->exec("SHOW COLUMNS FROM $t LIKE 'nama_manual'");
+                if (empty($m)) { $this->db->exec("ALTER TABLE $t ADD COLUMN nama_manual VARCHAR(120) NULL DEFAULT NULL"); }
             }
             $baru = $this->db->exec("SHOW INDEX FROM $t WHERE Key_name = '" . $k[1] . "'");
             if (empty($baru)) {
@@ -202,8 +210,9 @@ class MasterTimPelaksanaController extends Controller {
         $lock = $this->layananTerkunci();
         // 'off' = pegawainya tidak aktif di Data Pengguna (tb_arsipuser.status bukan 1). Barisnya tetap tampil (abu-abu), tidak bisa diubah.
         // [PENTING] status itu tinyint: jangan dibandingkan dengan teks ('aktif'), karena MySQL membaca teks itu sebagai 0 sehingga status 0 ikut lolos.
-        $sql = "SELECT id, id_user, layanan, id_jabatan, aktif, sumber,
-                       (CASE WHEN EXISTS (SELECT 1 FROM tb_arsipuser u WHERE u.id_user = po_tim_pelaksana.id_user AND u.status = 1) THEN 0 ELSE 1 END) AS off
+        $sql = "SELECT id, id_user, layanan, id_jabatan, aktif, sumber, nama_manual,
+                       (CASE WHEN nama_manual IS NOT NULL THEN 0
+                             WHEN EXISTS (SELECT 1 FROM tb_arsipuser u WHERE u.id_user = po_tim_pelaksana.id_user AND u.status = 1) THEN 0 ELSE 1 END) AS off
                   FROM po_tim_pelaksana
                  WHERE deleted_at IS NULL";
         $par = [];
@@ -213,7 +222,7 @@ class MasterTimPelaksanaController extends Controller {
         foreach ($this->db->exec($sql, $par) as $r) {
             $out[] = ['id' => (int) $r['id'], 'peg' => (int) $r['id_user'], 'lay' => $r['layanan'],
                       'jab' => (int) $r['id_jabatan'], 'aktif' => (int) $r['aktif'], 'sumber' => (string) $r['sumber'],
-                      'off' => (int) $r['off']];
+                      'off' => (int) $r['off'], 'nm' => (string) $r['nama_manual'], 'manual' => ($r['nama_manual'] !== null && $r['nama_manual'] !== '') ? 1 : 0];
         }
         return $out;
     }
@@ -268,7 +277,7 @@ class MasterTimPelaksanaController extends Controller {
         $no = 0;
         foreach ($this->dataTim() as $t) {
             $no++;
-            $nama = isset($peg[$t['peg']]) ? $peg[$t['peg']] : '(pegawai dihapus)';
+            $nama = $t['manual'] ? $t['nm'] : (isset($peg[$t['peg']]) ? $peg[$t['peg']] : '(pegawai dihapus)');
             $out[] = [
                 'id'        => $t['id'],
                 'no'        => $no,
@@ -280,6 +289,7 @@ class MasterTimPelaksanaController extends Controller {
                 // pegawai nonaktif di Data Pengguna dianggap nonaktif di tampilan (masuk tab Nonaktif), tapi tidak bisa diubah / dihapus
                 'aktif'     => $t['off'] ? 0 : (int) $t['aktif'],
                 'off'       => (int) $t['off'],
+                'manual'    => (int) $t['manual'],
                 'sumber'    => $t['sumber'],
                 'judul_ck'  => $t['off'] ? 'Pegawai nonaktif di Data Pengguna' : ($t['aktif'] ? 'Nonaktifkan dulu untuk memilih' : ''),
                 'judul_hps' => $t['off'] ? 'Pegawai nonaktif di Data Pengguna' : ($t['aktif'] ? 'Nonaktifkan dulu untuk menghapus' : 'Hapus'),
@@ -422,6 +432,16 @@ class MasterTimPelaksanaController extends Controller {
         } catch (\Exception $e) {
             return [];
         }
+        // anggota di luar daftar pegawai (kolom nama_manual baru ada setelah halaman master dibuka sekali); gagal -> abaikan saja
+        try {
+            $kolM = $db->exec("SHOW COLUMNS FROM po_tim_pelaksana LIKE 'nama_manual'");
+            if (!empty($kolM)) {
+                $man = $db->exec("SELECT nama_manual AS nama FROM po_tim_pelaksana
+                                   WHERE layanan = ? AND aktif = 1 AND deleted_at IS NULL AND nama_manual IS NOT NULL AND nama_manual <> ''", [1 => $d]);
+                foreach ($man as $m) { $rows[] = ['nama' => (string) $m['nama']]; }
+                usort($rows, function ($a, $b) { return strcasecmp((string) $a['nama'], (string) $b['nama']); });
+            }
+        } catch (\Exception $e) { /* tetap pakai daftar pegawai */ }
         $out = [];
         foreach ($rows as $r) {
             $out[] = ['nama' => (string) $r['nama'], 'jabatan' => '', 'tugas_tanggung_jawab' => ''];
@@ -506,20 +526,40 @@ class MasterTimPelaksanaController extends Controller {
         if (!is_array($items) || !count($items)) { $this->keluarkanJson(['ok' => false, 'pesan' => 'Isi minimal satu anggota.'], 422); }
 
         $sudahPeg = [];
+        $manual = [];   // anggota di luar daftar pegawai: nama diketik sendiri
+        $namaPegawai = [];
+        foreach ($this->db->exec("SELECT nama_user FROM tb_arsipuser WHERE status = 1") as $x) { $namaPegawai[$this->kecil(trim(preg_replace('/\s+/', ' ', (string) $x['nama_user'])))] = 1; }
         foreach ($items as $it) {
+            if (isset($it['nama']) && (!isset($it['peg']) || (int) $it['peg'] <= 0)) {
+                $nm = trim(preg_replace('/\s+/', ' ', (string) $it['nama']));
+                if ($nm === '') { $this->keluarkanJson(['ok' => false, 'pesan' => 'Ada baris di luar daftar yang namanya belum diisi.'], 422); }
+                if (mb_strlen($nm) > 100) { $this->keluarkanJson(['ok' => false, 'pesan' => 'Nama maksimal 100 karakter: "' . $nm . '".'], 422); }
+                $kn = $this->kecil($nm);
+                if (isset($namaPegawai[$kn])) { $this->keluarkanJson(['ok' => false, 'pesan' => '"' . $nm . '" sudah ada di daftar pegawai. Pilih dari daftar pegawai, jangan diketik manual.'], 422); }
+                if (isset($manual[$kn])) { $this->keluarkanJson(['ok' => false, 'pesan' => 'Nama "' . $nm . '" diisi dua kali.'], 422); }
+                $manual[$kn] = $nm;
+                continue;
+            }
             $peg = (int) (isset($it['peg']) ? $it['peg'] : 0);
             if ($peg <= 0) { $this->keluarkanJson(['ok' => false, 'pesan' => 'Ada baris yang belum lengkap.'], 422); }
             if (isset($sudahPeg[$peg])) { $this->keluarkanJson(['ok' => false, 'pesan' => 'Ada pegawai yang dipilih dua kali.'], 422); }
             $sudahPeg[$peg] = 0;
         }
+        if (count($manual)) {
+            foreach ($this->db->exec("SELECT nama_manual FROM po_tim_pelaksana WHERE layanan = ? AND deleted_at IS NULL AND nama_manual IS NOT NULL", [1 => $lay]) as $x) {
+                if (isset($manual[$this->kecil((string) $x['nama_manual'])])) { $this->keluarkanJson(['ok' => false, 'pesan' => 'Nama "' . $x['nama_manual'] . '" sudah terdaftar di layanan ini.'], 422); }
+            }
+        }
 
         $ids = array_keys($sudahPeg);
-        $in = implode(',', array_fill(0, count($ids), '?'));
-        $par = []; foreach ($ids as $i => $v) { $par[$i + 1] = $v; }
-        $ada = $this->db->exec("SELECT id_user FROM tb_arsipuser WHERE id_user IN ($in) AND status = 1", $par);
-        if (count($ada) !== count($ids)) { $this->keluarkanJson(['ok' => false, 'pesan' => 'Ada pegawai yang tidak ditemukan atau tidak aktif.'], 422); }
-        $dobel = $this->db->exec("SELECT id_user FROM po_tim_pelaksana WHERE layanan = ? AND deleted_at IS NULL AND id_user IN ($in)", array_merge([1 => $lay], array_combine(range(2, count($ids) + 1), $ids)));
-        if (count($dobel)) { $this->keluarkanJson(['ok' => false, 'pesan' => 'Ada pegawai yang sudah terdaftar di layanan ini.'], 422); }
+        if (count($ids)) {
+            $in = implode(',', array_fill(0, count($ids), '?'));
+            $par = []; foreach ($ids as $i => $v) { $par[$i + 1] = $v; }
+            $ada = $this->db->exec("SELECT id_user FROM tb_arsipuser WHERE id_user IN ($in) AND status = 1", $par);
+            if (count($ada) !== count($ids)) { $this->keluarkanJson(['ok' => false, 'pesan' => 'Ada pegawai yang tidak ditemukan atau tidak aktif.'], 422); }
+            $dobel = $this->db->exec("SELECT id_user FROM po_tim_pelaksana WHERE layanan = ? AND deleted_at IS NULL AND id_user IN ($in)", array_merge([1 => $lay], array_combine(range(2, count($ids) + 1), $ids)));
+            if (count($dobel)) { $this->keluarkanJson(['ok' => false, 'pesan' => 'Ada pegawai yang sudah terdaftar di layanan ini.'], 422); }
+        }
 
         $uid = (int) $this->getUserId();
         try {
@@ -528,12 +568,19 @@ class MasterTimPelaksanaController extends Controller {
                 $this->db->exec("INSERT INTO po_tim_pelaksana (id_user, layanan, id_jabatan, aktif, created_by) VALUES (?, ?, 0, 1, ?)",
                     [1 => $peg, 2 => $lay, 3 => $uid]);
             }
+            foreach ($manual as $nm) {
+                $this->db->exec("INSERT INTO po_tim_pelaksana (id_user, layanan, id_jabatan, aktif, created_by, nama_manual) VALUES (0, ?, 0, 1, ?, ?)",
+                    [1 => $lay, 2 => $uid, 3 => $nm]);
+                $baru = $this->db->exec("SELECT LAST_INSERT_ID() AS i");
+                $nid = (int) ($baru[0]['i'] ?? 0);
+                if ($nid > 0) { $this->db->exec("UPDATE po_tim_pelaksana SET id_user = ? WHERE id = ?", [1 => -$nid, 2 => $nid]); }
+            }
             $this->db->commit();
         } catch (\Exception $e) {
             try { $this->db->rollback(); } catch (\Exception $e2) {}
             $this->keluarkanJson(['ok' => false, 'pesan' => 'Gagal menyimpan: ' . $e->getMessage()], 500);
         }
-        $this->keluarkanState(count($sudahPeg) . ' anggota ditambahkan ke ' . self::$LAYANAN[$lay] . '.');
+        $this->keluarkanState((count($sudahPeg) + count($manual)) . ' anggota ditambahkan ke ' . self::$LAYANAN[$lay] . '.');
     }
 
     /** POST /master-tim-pelaksana/ubah -- tidak dipakai lagi (anggota tim hanya pegawai + layanan, tidak ada yang diubah). */

@@ -1,7 +1,7 @@
 <!--
     app/views/humas/bast.html
     Halaman Arsip BAST di menu Humas: satu daftar semua BAST yang sudah dikirim Ketua Tim, dipotong per bulan (bisa diubah lewat filter Periode).
-    Nomor BAST = nomor PKS (otomatis, tidak ada langkah memberi nomor). Humas membuka BAST lewat tombol "Lihat BAST": memilih pejabat yang mengetahui, lalu Selesai.
+    Nomor BAST berbeda dari nomor PKS: diisi manual oleh Humas di form BAST. Humas membuka BAST lewat tombol "Lihat BAST": mengisi nomor BAST, memilih pejabat yang mengetahui, lalu Selesai.
     Fragment (dirender di dalam layout lewat BastController::halamanHumas()). Class berawalan "dbh-", id berawalan "dbh".
 -->
 <style>
@@ -24,6 +24,8 @@
     .dbh-baca.sudah { color: #047857; }
     .dbh-sub { font-size: .75rem; color: var(--dbh-muted); margin-top: 2px; }
     .dbh-t tbody tr.dbh-unread td { background: #f8fafc; }
+    .dbh-t tbody tr[data-row] { cursor: pointer; }   /* klik di mana saja pada baris = buka slide BAST (sama dengan halaman PKS) */
+    .dbh-t tbody tr[data-row]:focus-visible { outline: 2px solid var(--dbh-primary); outline-offset: -2px; }
     .dbh-t tr.dbh-unread > td:last-child .dbh-b.pri { position: relative; }
     .dbh-t tr.dbh-unread > td:last-child .dbh-b.pri::after { content: ''; position: absolute; top: -5px; right: -5px; width: 11px; height: 11px; border-radius: 50%; background: #2563eb; box-shadow: 0 0 0 2px #f8fafc; pointer-events: none; }
     .dbh-tip { display: inline-block; position: relative; }
@@ -86,7 +88,8 @@
     .dbh-t td { vertical-align: middle; }
     .dbh-t td:nth-child(2) { white-space: nowrap; }
     .dbh-t td:nth-child(3) .fw-bold { white-space: nowrap; }
-    .dbh-t td:nth-child(4), .dbh-t th:nth-child(4) { min-width: 260px; }
+    .dbh-t td:nth-child(4) { white-space: nowrap; }
+    .dbh-t td:nth-child(5), .dbh-t th:nth-child(5) { min-width: 260px; }
     .dbh-t th:last-child, .dbh-t td:last-child { min-width: 190px; text-align: center; }
     .dbh-t .dbh-act { justify-content: center; gap: 4px; }
     .dbh-t .dbh-act .dbh-b:not(.ic) { min-width: 104px; justify-content: center; padding-left: .6rem; padding-right: .6rem; }
@@ -182,6 +185,26 @@
     .dbh-tunggu b { color: #0f172a; font-weight: 700; }
     @media (prefers-reduced-motion: reduce) { .dbh-fpil, .dbh-fpil .lb, .dbh-fpil .dt::after, .dbh-fpil .ic, .dbh-fnfo { animation: none !important; transition: none !important; } }
     .dbh-ft { padding: 10px 14px; font-size: .78rem; color: var(--dbh-muted); border-top: 1px solid var(--dbh-border); }
+    /* Tab Perlu Tindakan Anda sebagai menu pilihan (sama dengan Daftar PO) */
+    .po-kunci { font-size: .62rem; opacity: .6; margin-left: .3rem; }
+    .po-dd { position: relative; display: inline-flex; }
+    .po-dd-sub { font-weight: 500; opacity: .85; }
+    .po-dd-caret { font-size: .68rem; transition: transform .18s ease; }
+    .po-dd.open .po-dd-caret { transform: rotate(180deg); }
+    .po-dd-menu { display: none; position: fixed; z-index: 1060; min-width: 250px; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 14px 32px rgba(15,23,42,.16); padding: 6px; }
+    .po-dd.open .po-dd-menu { display: block; }
+    .po-dd-menu::before { content: ''; position: absolute; left: 0; right: 0; top: -8px; height: 8px; }
+    .po-dd.open .po-dd-menu { animation: poDdTurun .16s ease-out; transform-origin: top left; }
+    @keyframes poDdTurun { from { opacity: 0; transform: translateY(-6px) scale(.98); } to { opacity: 1; transform: none; } }
+    @media (prefers-reduced-motion: reduce) { .po-dd.open .po-dd-menu { animation: none; } }
+    .po-dd-item { display: flex; align-items: center; gap: .5rem; padding: .5rem .75rem; border-radius: 8px; font-size: .82rem; font-weight: 600; color: #0f172a; text-decoration: none; white-space: nowrap; border: 0; background: transparent; width: 100%; text-align: left; font-family: inherit; }
+    .po-dd-item:hover { background: #f8fafc; color: #0f172a; }
+    .po-dd-item > i.bi:first-child { width: 1.15em; text-align: center; flex: 0 0 auto; font-size: .95em; opacity: .75; }
+    .po-dd-item.active > i.bi:first-child { opacity: 1; }
+    .po-dd-sep { height: 1px; background: #e2e8f0; margin: 4px 6px; }
+    .po-dd-item.active { background: #eef2f6; font-weight: 700; }
+    .po-dd-item .count-chip { margin-left: auto; display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 9999px; font-size: .72rem; font-weight: 700; background-color: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; }
+    .po-dd-item.active .count-chip { background-color: var(--color-primary, #334155); border-color: var(--color-primary, #334155); color: #fff; }
 </style>
  
 <div class="dbh-root" id="dbhRoot">
@@ -228,13 +251,69 @@
 
 <include href="kontrak/_slide_chrome.html" />
 <include href="order/_slide_bast.html" />
+<script>
+(function () {
+    /* Menu "Perlu Tindakan Anda" (sama dengan Daftar PO): di perangkat dengan kursor, menu turun sendiri saat kursor diarahkan ke tab; klik tab = "Semua".
+       Di layar sentuh klik tab membuka / menutup menu. Memilih salah satu pilihan memindahkan filter (ditangani di halaman BAST). */
+    var bisaHover = !!(window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches);
+    var tmTutup = null, tahan = false;
+    function tutup() {
+        clearTimeout(tmTutup);
+        Array.prototype.forEach.call(document.querySelectorAll('.po-dd.open'), function (d) {
+            d.classList.remove('open');
+            var b = d.querySelector('.po-dd-btn'); if (b) { b.setAttribute('aria-expanded', 'false'); }
+        });
+    }
+    function buka(d) {
+        var b = d.querySelector('.po-dd-btn'), m = d.querySelector('.po-dd-menu');
+        if (!b || !m) { return; }
+        var r = b.getBoundingClientRect();
+        m.style.top = (r.bottom + 4) + 'px'; m.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 258)) + 'px';
+        d.classList.add('open'); b.setAttribute('aria-expanded', 'true');
+        m.style.left = Math.max(8, Math.min(r.left, window.innerWidth - Math.max(m.offsetWidth, 250) - 8)) + 'px';
+    }
+    document.addEventListener('mouseover', function (e) {
+        if (!bisaHover || tahan) { return; }
+        var d = e.target.closest ? e.target.closest('.po-dd') : null;
+        if (!d) { return; }
+        clearTimeout(tmTutup);
+        if (!d.classList.contains('open')) { tutup(); buka(d); }
+    });
+    document.addEventListener('mouseout', function (e) {
+        if (!bisaHover) { return; }
+        var d = e.target.closest ? e.target.closest('.po-dd.open') : null;
+        if (d && !(e.relatedTarget && d.contains(e.relatedTarget))) { clearTimeout(tmTutup); tmTutup = setTimeout(tutup, 180); }
+    });
+    document.addEventListener('mousemove', function (e) {
+        if (tahan && !(e.target.closest && e.target.closest('.po-dd'))) { tahan = false; }
+    });
+    document.addEventListener('click', function (e) {
+        var b = e.target.closest ? e.target.closest('.po-dd-btn') : null;
+        if (b) {
+            if (bisaHover) { tutup(); tahan = true; return; }
+            e.stopPropagation();
+            var d = b.closest('.po-dd'), terbuka = d.classList.contains('open');
+            tutup();
+            if (!terbuka) { buka(d); }
+            return;
+        }
+        if (e.target.closest && e.target.closest('.po-dd-item')) { tahan = true; setTimeout(tutup, 0); return; }
+        if (!(e.target.closest && e.target.closest('.po-dd-menu'))) { tutup(); }
+    }, true);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { tutup(); } });
+    window.addEventListener('resize', tutup);
+    window.addEventListener('scroll', tutup, true);
+})();
+</script>
 
 <script>
 (function () {
     var DATA = {{ @bast_humas_json | raw }};
     var tab = {{ @bast_humas_tab | raw }};
-    if (tab !== 'selesai') { tab = 'berjalan'; }   // dua tab: Sedang Berjalan dan Selesai
+    tab = 'perlu';   // tiga tab: Semua, Perlu Tindakan Anda (menu), Selesai. Dibuka di Perlu Tindakan Anda kalau ada, kalau tidak ada dibuka di Semua (ditentukan setelah data dimuat)
+    var sub = 'semua';   // pilihan di menu Perlu Tindakan Anda: semua | nomor (menunggu nomor BAST) | ttd (belum ditandatangani)
     ['perlu', 'draft', 'selesai'].forEach(function (k) { DATA[k] = DATA[k] || []; DATA[k].forEach(function (r) { r.st = k; }); });
+    if (!(DATA.perlu.concat(DATA.draft, DATA.selesai)).some(function (r) { return !r.nomor_bast || !r.file_ttd; })) { tab = 'semua'; }
     var BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
     var BLN_PENUH = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
     var NOW = new Date(), BLN0 = NOW.getMonth() + 1, THN0 = NOW.getFullYear();
@@ -257,9 +336,12 @@
     function tglBast(r) { return String(r.tanggal_bast || r.dikirim_at || r.selesai_at || ''); }
     /* BAST Selesai = BAST sudah selesai (Humas) + berkas bertanda tangan sudah di-upload + pembayaran lunas. Kurang satu = tetap di Sedang Berjalan. */
     function lengkapBast(r) { return r.st === 'selesai' && !!r.file_ttd && !!r.eb_lunas; }
-    function grupBast(r) { return lengkapBast(r) ? 'selesai' : 'berjalan'; }
+    /* Perlu Tindakan Anda = nomor BAST belum diisi Humas, atau berkas bertanda tangan belum diunggah. Selesai = berkas bertanda tangan sudah diunggah. Semua = semua BAST. */
+    function perluHumas(r) { return !r.nomor_bast || !r.file_ttd; }
+    function masukTab(r, k) { return k === 'semua' || (k === 'selesai' ? !!r.file_ttd : perluHumas(r)); }
+    function subOk(r, k) { return k === 'semua' || (k === 'nomor' ? !r.nomor_bast : (!!r.nomor_bast && !r.file_ttd)); }
     function lolosPeriode(r, tabIni) {
-        if (grupBast(r) !== 'selesai') { return true; }   // Periode hanya untuk BAST Selesai, supaya yang masih berjalan tidak hilang tiap bulan
+        if (perluHumas(r)) { return true; }   // Periode hanya untuk BAST yang sudah ditandatangani, supaya yang masih perlu tindakan tidak hilang tiap bulan
         if (S.mode === 'semua') { return true; }
         if (belumDibuka(r) && periodeDefault()) { return true; }
         var t = tglBast(r), i = idxBulan(+t.slice(0, 4), +t.slice(5, 7));
@@ -276,16 +358,29 @@
         return true;
     }
     function semuaBaris() { return (DATA.perlu || []).concat(DATA.draft || [], DATA.selesai || []); }
-    // Tab Semua: order TERBARU di atas (menurut nomor urut order), sama seperti Daftar Order
-    function daftarTab(k) { var rs = semuaBaris().filter(function (r) { return grupBast(r) === k && lolos(r, r.st); }); rs = rs.slice().sort(function (a, b) { return ((b.order_id || 0) - (a.order_id || 0)) || ((b.id || 0) - (a.id || 0)); }); return rs; }
+    /* urutan: nomor BAST paling akhir di atas (tahun lalu angka urut); yang belum bernomor paling atas karena itu yang terbaru */
+    function kunciNomor(r) {
+        var n = String(r.nomor_bast || ''), thn = 0, urut = 0, m, re = /(\d+)/g, angka = [];
+        while ((m = re.exec(n))) { angka.push(m[1]); }
+        angka.forEach(function (a) { if (!thn && a.length === 4 && +a >= 1990 && +a <= 2100) { thn = +a; } });
+        for (var i = 0; i < angka.length; i++) { if (+angka[i] !== thn || angka.length === 1) { urut = parseInt(angka[i], 10); break; } }
+        if (!thn) { thn = +tglBast(r).slice(0, 4) || 0; }
+        return { thn: thn, urut: urut };
+    }
+    function urutNomor(a, b) {
+        if (!a.nomor_bast !== !b.nomor_bast) { return a.nomor_bast ? 1 : -1; }
+        if (!a.nomor_bast) { return ((b.order_id || 0) - (a.order_id || 0)) || ((b.id || 0) - (a.id || 0)); }
+        var x = kunciNomor(a), y = kunciNomor(b);
+        return (y.thn - x.thn) || (y.urut - x.urut) || ((b.id || 0) - (a.id || 0));
+    }
+    function daftarTab(k) { return semuaBaris().filter(function (r) { return masukTab(r, k) && (k !== 'perlu' || subOk(r, sub)) && lolos(r, r.st); }).sort(urutNomor); }
     function periodeDefault() { return S.mode === 'bulan' && S.bln === BLN0 && S.thn === THN0; }
     function filterAktif() { return !!(S.q || S.lay || S.belum || !periodeDefault()); }
     /* BAST yang sudah selesai tapi berkas bertanda tangannya belum di-upload */
     function belumTtd(r) { return r.st === 'selesai' && !r.file_ttd; }
     function tungguHtml(r) {
-        if (r.st !== 'selesai' || lengkapBast(r)) { return ''; }
-        var m = []; if (!r.file_ttd) { m.push('tanda tangan'); } if (!r.eb_lunas) { m.push('pelunasan'); }
-        return m.length ? '<div class="dbh-tunggu">Menunggu: <b>' + m.join(', ') + '</b></div>' : '';
+        if (r.st !== 'selesai' || r.file_ttd) { return ''; }
+        return '<div class="dbh-tunggu">Menunggu: <b>tanda tangan</b></div>';
     }
     function labelPeriode() {
         if (S.mode === 'semua') { return 'Semua data'; }
@@ -331,19 +426,20 @@
             '<div class="text-dark d-flex align-items-start gap-1.5 mb-1" style="font-size: 0.95rem;"><i class="bi bi-building text-secondary flex-shrink-0 mt-0.5" style="font-size: 0.95rem;"></i><span class="text-dark fw-bold" style="line-height: 1.35;">' + esc(r.perusahaan || '-') + '</span></div>' +
             '<div class="fw-normal text-secondary mb-1" style="font-size: 0.8rem; line-height: 1.4;" title="' + esc(r.judul) + '">' + esc(r.judul || '-') + '</div>';
     }
-    /* kolom No. PKS (= No. BAST): nomor + alur waktu BAST, bentuk sama dengan kolom No. PKS di halaman PKS */
+    /* kolom No. BAST: nomor BAST (diisi Humas) + nomor PKS sebagai rujukan + alur waktu BAST */
     function nomorCell(r) {
         function dj(s) { var m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(s || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) : null; }
         function lm(a, z) { var mn = Math.max(0, Math.round((z - a) / 60000)), h = Math.floor(mn / 60), hr = Math.floor(h / 24); return hr >= 1 ? hr + ' hari' + (h % 24 ? ' ' + (h % 24) + ' jam' : '') : (h >= 1 ? h + ' jam' + (mn % 60 ? ' ' + (mn % 60) + ' mnt' : '') : mn + ' menit'); }
         function tt(d) { return d.getDate() + ' ' + BLN[d.getMonth()] + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
         function sub(t, tebal) { return '<div class="' + (tebal ? 'text-dark fw-semibold' : 'text-muted') + '" style="font-size:.69rem;line-height:1.25;white-space:nowrap;">' + t + '</div>'; }
-        var no = r.nomor_bast || r.pks_nomor;
-        var h = no ? '<div class="font-monospace fw-bold text-nowrap" style="font-size: 0.78rem; color: #1e293b;" title="Nomor BAST sama dengan nomor PKS">' + esc(no) + '</div>' : '<div class="text-muted fst-italic" style="font-size: 0.72rem;">Belum ada nomor</div>';
-        var a = dj(r.dikirim_at), buka = dj(r.dibuka_at), z = r.st === 'selesai' ? dj(r.selesai_at) : null;
+        var no = r.nomor_bast;
+        var h = no ? '<div class="font-monospace fw-bold text-nowrap" style="font-size: 0.78rem; color: #1e293b;" title="Nomor BAST">' + esc(no) + '</div>' : '<div class="text-warning-emphasis fw-bold" style="font-size: 0.72rem;"><i class="bi bi-exclamation-circle me-1"></i>Belum diberi nomor</div>';
+        /* BAST dianggap selesai dikerjakan saat berkas bertanda tangan diunggah; sebelum itu waktunya masih berjalan */
+        var a = dj(r.dikirim_at), buka = dj(r.dibuka_at), z = r.file_ttd ? (dj(r.ttd_at) || dj(r.selesai_at)) : null;
         if (!a) { return h + '<div style="margin-top:3px;">' + sub('Disusun Ketua Tim') + '</div>'; }
         return h + '<div style="margin-top:3px;">' + sub('Dikirim ' + tt(a)) +
             (buka ? sub('Dibuka Humas ' + tt(buka)) : ((r.st === 'perlu' || r.st === 'selesai') ? '<div class="text-warning-emphasis fw-bold" style="font-size:.69rem;line-height:1.25;">Belum dibuka Humas</div>' : '')) +
-            (z ? sub('Selesai ' + tt(z)) : '') +
+            (z ? sub('Ditandatangani ' + tt(z)) : '') +
             sub(z ? 'Pengerjaan ' + lm(a, z) : 'Berjalan ' + lm(a, new Date()), true) + '</div>';
     }
     function biayaCell(r) {
@@ -357,10 +453,10 @@
                            : '<div class="dbh-baca belum"><i class="bi bi-envelope me-1"></i>Belum dibuka Humas</div>';
     }
     function statusAlur(r) {
-        /* sama dengan halaman PKS: pil Status Alur disalin dari Daftar Order (tahap order saat ini); tanpa data order kembali ke pil BAST */
-        if (r.ket_stage_label) { return '<div class="d-flex flex-column align-items-center justify-content-center"><span class="' + esc(r.ket_stage_class) + '" style="white-space: nowrap;">' + esc(r.ket_stage_label) + '</span></div>'; }
-        if (r.st === 'perlu') { return '<span class="dbh-chip alur"><i class="bi bi-hourglass-split"></i> Menunggu Humas</span>'; }
+        /* Status Alur mengikuti keadaan BAST: belum bernomor -> Menunggu nomor BAST; sudah bernomor tapi belum ditandatangani -> Belum ditandatangani; keduanya beres -> BAST Selesai */
         if (r.st === 'draft') { return '<span class="dbh-chip"><i class="bi bi-pencil-square"></i> Disusun Ketua Tim</span>'; }
+        if (!r.nomor_bast) { return '<span class="dbh-chip baru"><i class="bi bi-hash"></i> Menunggu nomor BAST</span>'; }
+        if (!r.file_ttd) { return '<span class="dbh-chip alur"><i class="bi bi-pen"></i> Belum ditandatangani</span>'; }
         return '<span class="dbh-chip alur ok"><i class="bi bi-check2-circle"></i> BAST Selesai</span>';
     }
     /* Keterangan: bentuk dan isinya sama dengan kolom Keterangan di Daftar Order (Pelaksana, status tebal, catatan + penanda baca) */
@@ -402,20 +498,28 @@
     }
     function cariBast(id) { var a = DATA.perlu.concat(DATA.draft, DATA.selesai); for (var i = 0; i < a.length; i++) { if (String(a[i].id) === String(id)) { return a[i]; } } return null; }
     /* konfigurasi tampilan slide: badge, info, alur, dan dock tombol aksi (kontrak/_slide_chrome.html) */
+    /* tombol unggah dokumen ditandatangani di dock slide: hanya muncul kalau nomor BAST sudah diisi (dan Humas boleh mengunggah) */
+    function dockUnggah(r, dock) {
+        if (r.boleh_unggah && r.nomor_bast) {
+            dock.label2 = r.file_ttd ? 'Ganti dokumen ditandatangani' : 'Unggah dokumen ditandatangani'; dock.icon2 = 'bi-cloud-upload';
+            dock.klik2 = function () { pilihTtd(r.id); };
+        }
+        return dock;
+    }
     function chromeBast(r) {
         var meta = 'Divisi <b>' + esc(namaDivisi(r)) + '</b>' + (r.katim ? ' &middot; Ketua Tim <b>' + esc(r.katim) + '</b>' : '') +
             (r.dikirim_at ? ' &middot; Dikirim ' + esc(tgl(r.dikirim_at, true)) : '') + (r.dibuka_at ? ' &middot; Dibuka Humas ' + esc(tgl(r.dibuka_at, true)) : '');
         var steps = ['Laporan Akhir selesai', 'BAST disusun Ketua Tim', 'Dikirim ke Humas', 'BAST selesai'];
         if (r.st === 'perlu') {
-            return { pill: 'Menunggu Humas', draft: true, unduhLabel: 'Unduh BAST', meta: meta, steps: steps, c: 3, note: 'BAST sudah dikirim Ketua Tim. Nomor BAST otomatis sama dengan nomor PKS. Humas memilih pejabat yang mengetahui, lalu BAST selesai.',
-                dock: { hint: '<i class="bi bi-hourglass-split"></i> BAST sudah dikirim Ketua Tim. Nomor BAST <b>' + esc(r.nomor_bast || r.pks_nomor || '-') + '</b> (sama dengan nomor PKS). <b>Pilih pejabat yang mengetahui</b> untuk menyelesaikannya.', label: 'Selesaikan BAST', icon: 'bi-pencil-square', href: r.url_isi } };
+            return { pill: 'Menunggu Humas', draft: true, unduhLabel: 'Unduh BAST', meta: meta, steps: steps, c: 3, note: 'BAST sudah dikirim Ketua Tim. Humas mengisi nomor BAST (berbeda dari nomor PKS) dan memilih pejabat yang mengetahui, lalu BAST selesai.',
+                dock: dockUnggah(r, { hint: '<i class="bi bi-hourglass-split"></i> BAST sudah dikirim Ketua Tim. Nomor BAST <b>' + esc(r.nomor_bast || '-') + '</b>' + (r.nomor_bast ? '' : ' (belum diisi)') + '. <b>Isi nomor BAST dan pilih pejabat yang mengetahui</b> untuk menyelesaikannya.', label: 'Selesaikan BAST', icon: 'bi-pencil-square', href: r.url_isi }) };
         }
         if (r.st === 'draft') {
             return { pill: 'Disusun Ketua Tim', draft: true, unduhLabel: 'Unduh BAST', meta: meta, steps: steps, c: 2, note: 'BAST masih disusun Ketua Tim. Humas menyelesaikannya setelah BAST dikirim.',
                 dock: { hint: '<i class="bi bi-pencil-square"></i> Belum dikirim Ketua Tim' + (r.katim ? ' (' + esc(r.katim) + ')' : '') + '.' } };
         }
         return { pill: 'BAST Selesai', pillOk: true, unduhLabel: 'Unduh BAST', meta: meta, steps: steps, c: 5, note: 'Semua langkah selesai.',
-            dock: { hint: '<i class="bi bi-patch-check"></i> Nomor BAST <b>' + esc(r.nomor_bast) + '</b>' + (r.tanggal_bast ? ' &middot; ' + esc(tgl(r.tanggal_bast)) : '') + '. Tersimpan di arsip Humas.', label: 'Edit BAST', icon: 'bi-pencil-square', href: r.boleh_edit ? r.url_isi : '' } };
+            dock: dockUnggah(r, { hint: '<i class="bi bi-patch-check"></i> ' + (r.nomor_bast ? 'Nomor BAST <b>' + esc(r.nomor_bast) + '</b>' : '<b>Nomor BAST belum diisi</b>') + (r.tanggal_bast ? ' &middot; ' + esc(tgl(r.tanggal_bast)) : '') + '. Tersimpan di arsip Humas.' + (r.nomor_bast && !r.file_ttd ? ' Dokumen bertanda tangan belum diunggah.' : ''), label: r.nomor_bast ? 'Edit BAST' : 'Isi Nomor BAST', icon: 'bi-pencil-square', href: r.boleh_edit ? r.url_isi : '' }) };
     }
     var slideSibuk = false;
     function bukaSlide(id) {
@@ -438,46 +542,41 @@
     function baris(r, i) {
         var alur = true;
         var ord = orderCell(r);
-        return '<tr' + (belumDibuka(r) ? ' class="dbh-unread"' : '') + '><td class="dbh-c dbh-sub">' + (i + 1) + '</td><td>' + ord + '</td><td>' + nomorCell(r) + '</td><td>' + judulCell(r) + '</td>' +
+        return '<tr tabindex="0" data-row="' + r.id + '"' + (belumDibuka(r) ? ' class="dbh-unread"' : '') + '><td class="dbh-c dbh-sub">' + (i + 1) + '</td><td>' + ord + '</td><td>' + nomorCell(r) + '</td><td>' + (r.pks_nomor ? '<span class="font-monospace fw-semibold text-nowrap" style="font-size:.78rem;color:#334155;">' + esc(r.pks_nomor) + '</span>' : '<span class="text-muted">-</span>') + '</td><td>' + judulCell(r) + '</td>' +
             '<td class="dbh-c"><span class="badge rounded-pill bg-light text-dark border px-2 py-1 fw-semibold text-nowrap" style="font-size:.75rem;">' + esc(namaDivisi(r)) + '</span></td>' +
             '<td style="white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;">' + biayaCell(r) + '</td>' +
             (alur ? '<td class="dbh-c">' + statusAlur(r) + '</td>' : '') + '<td>' + keterangan(r) + '</td>' +
             '<td><div class="dbh-act">' + aksiHtml(r) + '</div></td></tr>';
     }
-    var TAB_LABEL = { semua: 'Semua', berjalan: 'Sedang Berjalan', perlu: 'Perlu Tindakan', draft: 'Draft', selesai: 'Selesai' };
+    var TAB_LABEL = { semua: 'Semua', berjalan: 'Sedang Berjalan', perlu: 'Perlu Tindakan Anda', draft: 'Draft', selesai: 'Selesai' };
     var TAB_IKON = { semua: 'bi-list-ul', berjalan: 'bi-hourglass-split', perlu: 'bi-exclamation-circle', draft: 'bi-pencil-square', selesai: 'bi-check2-circle' };
     function gambar() {
-        var rowsAll = daftarTab(tab), semua = semuaBaris().filter(function (r) { return grupBast(r) === tab; });
-        /* pil "Belum ditandatangani": hanya di tab Selesai dan Semua; tekan = hanya yang belum TTD, pilnya jadi "Semua"; hilang sendiri kalau tidak ada yang belum TTD */
-        var pilBisa = (tab === 'berjalan'), nBelum = rowsAll.filter(belumTtd).length;
-        if (S.belum && nBelum === 0) { S.belum = false; }
-        var rows = (S.belum && pilBisa) ? rowsAll.filter(belumTtd) : rowsAll;
-        var pil = $('dbhPilTtd'), hilang = !pilBisa || (nBelum === 0 && !S.belum), kunci = (S.belum ? '1' : '0') + ':' + (S.belum ? rowsAll.length : nBelum);
-        if (pil.getAttribute('data-k') !== kunci) {
-            pil.innerHTML = S.belum
-                ? '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.6-3.7M13 2.5V5h-2.5"/></svg><span class="lb">Semua</span><span class="n">' + rowsAll.length + '</span>'
-                : '<span class="dt"></span><span class="lb">Belum ditandatangani</span><span class="n">' + nBelum + '</span>';
-            pil.setAttribute('data-k', kunci);
-        }
-        pil.hidden = false; pil.className = 'dbh-fpil ' + (S.belum ? 'semua' : 'belum') + (hilang ? ' gone' : '');
-        pil.setAttribute('aria-pressed', S.belum ? 'true' : 'false'); pil.tabIndex = hilang ? -1 : 0; pil.setAttribute('aria-hidden', hilang ? 'true' : 'false');
-        var inf = $('dbhInfoTtd');
-        if (S.belum && pilBisa) { inf.hidden = false; inf.innerHTML = 'Menampilkan <b>' + rows.length + '</b> BAST yang belum ditandatangani. Tekan <b>Semua</b> untuk menampilkan semuanya lagi.'; } else { inf.hidden = true; }
+        var rows = daftarTab(tab), semua = semuaBaris().filter(function (r) { return masukTab(r, tab); });
+        $('dbhPilTtd').hidden = true;   /* pil lama "Belum ditandatangani" diganti menu di tab Perlu Tindakan Anda */
+        $('dbhInfoTtd').hidden = true;
         var nBaru = rows.filter(belumDibuka).length;
-        var cnt = { berjalan: 0, selesai: 0 };
-        semuaBaris().forEach(function (r) { if (lolos(r, r.st)) { cnt[grupBast(r)]++; } });
-        var TAB_URUT = ['berjalan', 'selesai'];
-        $('dbhTabs').innerHTML = TAB_URUT.map(function (k) { return '<button type="button" class="po-tab filter-tab-pill' + (tab === k ? ' active' : '') + '" data-tab="' + k + '"><i class="bi ' + TAB_IKON[k] + '"></i>' + TAB_LABEL[k] + ' <span class="count-chip">' + cnt[k] + '</span></button>'; }).join('');
+        var cnt = { perlu: 0, selesai: 0, semua: 0 }, cs = { semua: 0, nomor: 0, ttd: 0 };
+        semuaBaris().forEach(function (r) {
+            if (!lolos(r, r.st)) { return; }
+            cnt.semua++; if (r.file_ttd) { cnt.selesai++; }
+            if (perluHumas(r)) { cnt.perlu++; cs.semua++; if (!r.nomor_bast) { cs.nomor++; } else { cs.ttd++; } }
+        });
+        var SUB_LABEL = { semua: 'Semua', nomor: 'Menunggu Nomor BAST', ttd: 'Belum Ditandatangani' }, SUB_IKON = { semua: 'bi-list-ul', nomor: 'bi-hash', ttd: 'bi-pen' };
+        var aktifP = tab === 'perlu';
+        function itemDd(k) { return '<button type="button" role="menuitem" class="po-tab po-dd-item' + (aktifP && sub === k ? ' active' : '') + '" data-sub="' + k + '"><i class="bi ' + SUB_IKON[k] + '"></i>' + SUB_LABEL[k] + ' <span class="count-chip">' + cs[k] + '</span></button>'; }
+        function pilTab(k) { return '<button type="button" class="po-tab filter-tab-pill' + (tab === k ? ' active' : '') + '" data-tab="' + k + '"><i class="bi ' + TAB_IKON[k] + '"></i>' + TAB_LABEL[k] + ' <span class="count-chip">' + cnt[k] + '</span></button>'; }
+        $('dbhTabs').innerHTML = pilTab('semua') + '<div class="po-dd"><button type="button" aria-haspopup="menu" aria-expanded="false" class="po-tab filter-tab-pill po-dd-btn' + (aktifP ? ' active' : '') + '" data-tab="perlu"><i class="bi bi-exclamation-circle"></i>Perlu Tindakan Anda <i class="bi bi-lock-fill po-kunci" title="Tugas Anda: selalu tampil semua, tidak ikut filter periode"></i> <span class="count-chip chip-danger">' + cnt.perlu + '</span>' + (aktifP ? ' <span class="po-dd-sub">&middot; ' + SUB_LABEL[sub] + '</span>' : '') + '<i class="bi bi-chevron-down po-dd-caret"></i></button>' +
+            '<div class="po-dd-menu" role="menu" aria-label="Jenis tindakan">' + itemDd('semua') + '<div class="po-dd-sep" role="separator"></div>' + itemDd('nomor') + itemDd('ttd') + '</div></div>' + pilTab('selesai');
         $('dbhJml').innerHTML = '';   /* judul sama dengan halaman PKS: tanpa chip jumlah (jumlah ada di baris "Menampilkan", yang belum dibuka ditandai titik di barisnya dan badge sidebar) */
         var alur = true;
-        var kepala = '<tr><th class="dbh-c" style="width:44px;">No</th><th style="width:155px;">No. &amp; Tgl Order</th><th style="width:170px;" title="Nomor BAST sama dengan nomor PKS">No. PKS</th><th style="min-width:260px;">Judul Kegiatan &amp; Klien</th><th class="dbh-c" style="width:110px;">Divisi OPTI</th><th style="width:150px;text-align:right;">Estimasi Biaya</th>' +
+        var kepala = '<tr><th class="dbh-c" style="width:44px;">No</th><th style="width:155px;">No. &amp; Tgl Order</th><th style="width:170px;" title="Nomor BAST (diisi Humas)">No. BAST</th><th style="width:160px;" title="Nomor PKS (dasar perjanjian)">No. PKS</th><th style="min-width:260px;">Judul Kegiatan &amp; Klien</th><th class="dbh-c" style="width:110px;">Divisi OPTI</th><th style="width:150px;text-align:right;">Estimasi Biaya</th>' +
             (alur ? '<th class="dbh-c" style="width:170px;">Status Alur</th>' : '') + '<th style="min-width:190px;">Keterangan</th><th class="dbh-c" style="width:220px;">Aksi</th></tr>';
         $('dbhTabel').innerHTML = '<thead class="bg-light">' + kepala + '</thead><tbody>' + rows.map(baris).join('') + '</tbody>';
         $('dbhTabel').hidden = !rows.length;
         var k = $('dbhKosong');
         k.hidden = !!rows.length;
         if (!rows.length) {
-            var pesan = { berjalan: 'Tidak ada BAST yang sedang berjalan.', semua: 'Belum ada BAST.', perlu: 'Belum ada BAST yang menunggu Humas. BAST muncul di sini setelah Ketua Tim mengirimnya.', draft: 'Tidak ada BAST yang sedang disusun Ketua Tim.', selesai: 'Belum ada BAST yang selesai.' }[tab];
+            var pesan = { semua: 'Belum ada BAST.', perlu: sub === 'nomor' ? 'Tidak ada BAST yang menunggu nomor BAST.' : (sub === 'ttd' ? 'Tidak ada BAST yang belum ditandatangani.' : 'Tidak ada BAST yang menunggu tindakan Humas.'), draft: 'Tidak ada BAST yang sedang disusun Ketua Tim.', selesai: 'Belum ada BAST yang selesai.' }[tab];
             k.innerHTML = '<i class="bi ' + (tab === 'selesai' ? 'bi-archive' : 'bi-inbox') + '"></i>' + (semua.length ? (periodeDefault() && !S.q && !S.lay ? 'Belum ada BAST bulan ini. Ubah filter Periode untuk melihat bulan lain.' : 'Tidak ada BAST yang cocok dengan filter ini.') : pesan);
         }
         $('dbhReset').hidden = !filterAktif();
@@ -487,14 +586,17 @@
         $('dbhRentangErr').hidden = !rentangSalah();
     }
     function reset() {
-        S.belum = false; S.q = ''; S.lay = ''; S.mode = 'bulan'; S.bln = BLN0; S.thn = THN0; S.db = BLN0; S.dt = THN0; S.sb = BLN0; S.st = THN0;
+        S.belum = false; sub = 'semua'; S.q = ''; S.lay = ''; S.mode = 'bulan'; S.bln = BLN0; S.thn = THN0; S.db = BLN0; S.dt = THN0; S.sb = BLN0; S.st = THN0;
         $('dbhCari').value = ''; $('dbhLay').value = '';
         sinkron(); bukaPer(false); gambar();
     }
     $('dbhTabs').addEventListener('click', function (e) {
+        var it = e.target.closest('[data-sub]');
+        if (it) { tab = 'perlu'; sub = it.getAttribute('data-sub'); gambar(); return; }
         var b = e.target.closest('[data-tab]');
         if (!b) { return; }
         tab = b.getAttribute('data-tab');
+        if (tab === 'perlu') { sub = 'semua'; }
         try { history.replaceState(null, '', '?tab=' + tab); } catch (x) {}
         gambar();
     });
@@ -505,11 +607,14 @@
         if (e.target.closest('#dbhPilTtd')) { S.belum = !S.belum; gambar(); return; }
         if ((el = e.target.closest('[data-pm]'))) { S.mode = el.getAttribute('data-pm'); gambar(); return; }
         if (e.target.closest('#dbhReset')) { reset(); }
-        if ((el = e.target.closest('[data-lihat]'))) { bukaSlide(el.getAttribute('data-lihat')); }
+        if ((el = e.target.closest('[data-lihat]'))) { bukaSlide(el.getAttribute('data-lihat')); return; }
+        var bar = e.target.closest('tr[data-row]');   /* klik di mana saja pada baris membuka slide, kecuali pada tombol / tautan / teks yang sedang diblok */
+        if (bar && !e.target.closest('a, button, input, select, textarea, label, summary') && !(window.getSelection && String(window.getSelection()))) { bukaSlide(bar.getAttribute('data-row')); return; }
         if ((el = e.target.closest('[data-ttd]'))) { pilihTtd(el.getAttribute('data-ttd')); }
     });
     document.addEventListener('click', function (e) { if (!e.target.closest('#dbhPerWrap')) { bukaPer(false); } });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('dbhPerPanel').hidden) { bukaPer(false); } });
+    $('dbhTabel').addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target.hasAttribute && e.target.hasAttribute('data-row')) { e.preventDefault(); bukaSlide(e.target.getAttribute('data-row')); } });
     $('dbhCari').addEventListener('input', function () { S.q = this.value.trim().toLowerCase(); gambar(); });
     $('dbhLay').addEventListener('change', function () { S.lay = this.value; gambar(); });
     [['dbhBln', 'bln'], ['dbhThn', 'thn'], ['dbhDB', 'db'], ['dbhDT', 'dt'], ['dbhSB', 'sb'], ['dbhST', 'st']].forEach(function (x) {
@@ -561,7 +666,7 @@
             fetch(BASE + '/order/' + r.order_id + '/bast/ttd', { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
                 .then(function (res) { return res.json().catch(function () { return { ok: false, pesan: 'Respons server tidak terbaca (kode ' + res.status + ').' }; }); })
                 .then(function (j) {
-                    if (j && j.ok) { r.file_ttd = j.file; r.file_ttd_url = j.url; tutupTtd(); gambar(); toastTtd('Tersimpan sebagai ' + j.file); }
+                    if (j && j.ok) { r.file_ttd = j.file; r.file_ttd_url = j.url; tutupTtd(); if (window.BastSlide && window.BastSlide.tutup) { window.BastSlide.tutup(); } gambar();   /* slide ikut menutup setelah dokumen tersimpan */ toastTtd('Tersimpan sebagai ' + j.file); }
                     else { sv.disabled = false; sv.textContent = 'Simpan'; sp.innerHTML = '<span style="color:#b91c1c;font-weight:600;">' + esc((j && j.pesan) || 'Gagal menyimpan dokumen.') + '</span>'; }
                 })
                 .catch(function () { sv.disabled = false; sv.textContent = 'Simpan'; sp.innerHTML = '<span style="color:#b91c1c;font-weight:600;">Gagal terhubung ke server. Coba lagi.</span>'; });

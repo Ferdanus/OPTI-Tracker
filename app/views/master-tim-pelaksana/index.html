@@ -83,6 +83,8 @@ table.mtp-tbl{width:100%;border-collapse:collapse}
 .mtp-modal{background:#fff;border-radius:16px;max-width:440px;width:100%;padding:24px;box-shadow:0 20px 50px rgba(15,23,42,.3)}
 .mtp-modal h3{font-size:1.1rem;font-weight:800;margin:0 0 14px}
 .mtp-modal p{color:var(--mut);margin:0 0 6px}
+.mtp-luar{padding:10px 12px;margin-top:6px;border:1.5px dashed var(--pri);border-radius:10px;color:var(--pri);font-weight:700;font-size:.86rem;cursor:pointer;word-break:break-word}
+.mtp-luar:hover,.mtp-luar.act{background:#f1f5f9}
 .mtp-pickbtn{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;cursor:pointer}
 .mtp-pickbtn .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mtp-pickbtn .ph{color:var(--mut)}
@@ -193,7 +195,7 @@ table.mtp-tbl{width:100%;border-collapse:collapse}
         <tr class="{{ @t.aktif ? '' : 'nonaktif' }}{{ @t.off ? ' peg-off' : '' }}" data-id="{{ @t.id }}" data-cari="{{ @t.cari }}" data-lay="{{ @t.lay }}" data-aktif="{{ @t.aktif }}" data-off="{{ @t.off }}">
           <td class="mtp-ckc keep mtp-w"><input type="checkbox" class="mtp-ck" data-ck="{{ @t.id }}"{{ @t.kunci_hps ? ' disabled' : '' }} title="{{ @t.judul_ck }}"></td>
           <td class="mtp-no">{{ @t.no }}</td>
-          <td class="mtp-name">{{ @t.pegawai }}<check if="{{ @t.off }}"><span class="mtp-off">Pegawai nonaktif</span></check></td>
+          <td class="mtp-name">{{ @t.pegawai }}<check if="{{ @t.off }}"><span class="mtp-off">Pegawai nonaktif</span></check><check if="{{ @t.manual }}"><span class="mtp-off">Di luar daftar</span></check></td>
           <td><span class="mtp-lay">{{ @t.layanan }}</span></td>
           <td class="keep"><label class="mtp-sw"><input type="checkbox" data-akt="{{ @t.id }}"{{ @t.aktif ? ' checked' : '' }}{{ @t.off ? ' disabled title="Pegawai nonaktif di Data Pengguna"' : '' }}><i></i></label></td>
           <td class="r keep mtp-w"><button type="button" class="mtp-ibtn dng" data-hapus="{{ @t.id }}" title="{{ @t.judul_hps }}"{{ @t.kunci_hps ? ' disabled' : '' }}><i class="bi bi-trash"></i></button></td>
@@ -210,7 +212,7 @@ table.mtp-tbl{width:100%;border-collapse:collapse}
 <div id="viewCreate" hidden>
   <div class="mtp-back">
     <button type="button" class="mtp-btn" id="cBack"><i class="bi bi-arrow-left"></i> Kembali</button>
-    <div><h2 class="mtp-title" style="font-size:1.4rem">Tambah Anggota Tim Pelaksana</h2><p class="mtp-sub">Bisa menambah lebih dari satu orang sekaligus: lewat baris (pilih sambil cari nama) atau lewat tombol Pilih dari daftar pegawai.</p></div>
+    <div><h2 class="mtp-title" style="font-size:1.4rem">Tambah Anggota Tim Pelaksana</h2><p class="mtp-sub">Bisa menambah lebih dari satu orang sekaligus: lewat baris (pilih sambil cari nama) atau lewat tombol Pilih dari daftar pegawai. Orang yang tidak ada di daftar pegawai (mis. tim driver) ditambahkan lewat tombol Tambah di luar daftar.</p></div>
   </div>
   <div class="mtp-card mtp-pad" style="margin-bottom:16px">
     <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-end">
@@ -225,6 +227,7 @@ table.mtp-tbl{width:100%;border-collapse:collapse}
     <div class="mtp-addbar">
       <button type="button" class="mtp-btn" id="cAddRow"><i class="bi bi-plus-lg"></i> Tambah baris</button>
       <button type="button" class="mtp-btn" id="cPilihDaftar"><i class="bi bi-person-check"></i> Pilih dari daftar pegawai</button>
+      <button type="button" class="mtp-btn" id="cAddLuar"><i class="bi bi-person-plus"></i> Tambah di luar daftar</button>
     </div>
     <div class="mtp-actions">
       <button type="button" class="mtp-btn" id="cBatal">Batal</button>
@@ -295,6 +298,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('dlg').h
 var pegBy=function(id){return PEGAWAI.filter(function(p){return p.id==id})[0]||{n:'(pegawai dihapus)'}};
 var layNama=function(k){var l=LAYANAN.filter(function(x){return x[0]==k})[0];return l?l[1]:k};
 var timBy=function(id){return TIM.filter(function(x){return x.id==id})[0]};
+var namaTim=function(t){return t.manual?t.nm:pegBy(t.peg).n};   /* anggota di luar daftar pegawai pakai nama yang diketik */
 function layOpts(pilih,semua){return (semua?'<option value="">Semua layanan</option>':'')+LAYANAN.map(function(l){return '<option value="'+l[0]+'"'+(l[0]==pilih?' selected':'')+'>'+esc(l[1])+'</option>'}).join('')}
 
 /* paginasi ala DataTables (10 / 25 / 50 per halaman) atas baris yang sudah dirender server */
@@ -365,7 +369,7 @@ function hapusIds(ids,teks){konfirmasi('Hapus anggota?',teks,'Ya, hapus').then(f
 $('tbTim').addEventListener('click',function(e){
   var h=e.target.closest('[data-hapus]');if(!h||h.disabled)return;
   var t=timBy(h.dataset.hapus);
-  hapusIds([t.id],pegBy(t.peg).n+' akan dihapus dari tim pelaksana '+layNama(t.lay)+'. PO yang sudah dibuat tidak berubah.')});
+  hapusIds([t.id],namaTim(t)+' akan dihapus dari tim pelaksana '+layNama(t.lay)+'. PO yang sudah dibuat tidak berubah.')});
 /* ===== pilih beberapa lalu hapus (hanya anggota nonaktif) ===== */
 var SEL={},CK_CAND=[];   /* SEL = id yang dicentang; CK_CAND = id nonaktif yang cocok dengan filter/tab sekarang (semua halaman) */
 function ckRender(){
@@ -391,7 +395,7 @@ function bkHitung(n){
   (function f(ts){if(t0===null)t0=ts;var p=Math.min(1,(ts-t0)/dur);el.textContent=Math.round(n*(1-Math.pow(1-p,3)));if(p<1)requestAnimationFrame(f)})(performance.now());
 }
 function bkBuka(ids){
-  var nama=ids.map(function(id){var t=timBy(id);return t?pegBy(t.peg).n:''}).filter(Boolean),o=$('bk');
+  var nama=ids.map(function(id){var t=timBy(id);return t?namaTim(t):''}).filter(Boolean),o=$('bk');
   BK.ids=ids;BK.sibuk=false;
   $('bkJml').textContent=ids.length+' anggota nonaktif';
   $('bkRingkas').textContent=(nama[0]||'')+(ids.length>1?' dan '+(ids.length-1)+' lainnya':'');
@@ -432,16 +436,21 @@ function pegDipakaiDiForm(kecuali){return FORM.filter(function(x,k){return k!==k
 function renderForm(){
   ddTutup();
   $('cRows').innerHTML=FORM.map(function(r,i){
+    var hapus='<td class="r"><button type="button" class="mtp-ibtn dng" data-crm="'+i+'"'+(FORM.length==1?' disabled':'')+' title="Hapus baris"><i class="bi bi-x-lg"></i></button></td></tr>';
+    if(r.luar){
+      return '<tr><td class="mtp-no">'+(i+1)+'</td><td><div style="display:flex;gap:8px;align-items:center"><input type="text" class="mtp-in" data-cn="'+i+'" maxlength="100" placeholder="Ketik nama (di luar daftar pegawai)" value="'+esc(r.nama||'')+'" autocomplete="off"><span class="mtp-off" style="margin:0;white-space:nowrap">Di luar daftar</span></div></td>'+hapus;
+    }
     var nama=r.peg?pegBy(r.peg).n:'';
-    return '<tr><td class="mtp-no">'+(i+1)+'</td><td><button type="button" class="mtp-sel mtp-pickbtn" data-cp="'+i+'"><span class="t'+(nama?'':' ph')+'">'+(nama?esc(nama):'-- pilih pegawai --')+'</span><i class="bi bi-chevron-down"></i></button></td>'+
-      '<td class="r"><button type="button" class="mtp-ibtn dng" data-crm="'+i+'"'+(FORM.length==1?' disabled':'')+' title="Hapus baris"><i class="bi bi-x-lg"></i></button></td></tr>'}).join('');
-  var n=FORM.filter(function(r){return r.peg}).length;
+    return '<tr><td class="mtp-no">'+(i+1)+'</td><td><button type="button" class="mtp-sel mtp-pickbtn" data-cp="'+i+'"><span class="t'+(nama?'':' ph')+'">'+(nama?esc(nama):'-- pilih pegawai --')+'</span><i class="bi bi-chevron-down"></i></button></td>'+hapus}).join('');
+  var n=FORM.filter(function(r){return r.luar?(r.nama||'').trim():r.peg}).length;
   $('cSimpanTxt').textContent=n>1?'Simpan '+n+' anggota':'Simpan';
 }
 
 /* ----- dropdown pegawai yang bisa dicari (cara 1: per baris) ----- */
 var DD={i:-1,act:0};
 function ddTutup(){DD.i=-1;var d=$('dd');if(d)d.hidden=true}
+function pegNamaPersis(q){q=(q||'').trim().toLowerCase();return !!q&&PEGAWAI.some(function(p){return p.s&&p.n.trim().toLowerCase()===q})}
+function luarHtml(q){q=(q||'').trim();return (q&&!pegNamaPersis(q))?'<div class="mtp-luar" data-luar="1">+ Tambahkan &quot;'+esc(q)+'&quot; sebagai di luar daftar</div>':''}
 function ddIsi(){
   var q=$('ddQ').value.trim().toLowerCase(),dipakai=pegSudah(layTujuan()),lain=pegDipakaiDiForm(DD.i),cur=FORM[DD.i]?+FORM[DD.i].peg:0,h='',n=0;
   PEGAWAI.forEach(function(p){
@@ -451,12 +460,13 @@ function ddIsi(){
     var ket=dipakai.indexOf(p.id)>-1?'sudah di layanan ini':(lain.indexOf(p.id)>-1?'sudah dipilih di baris lain':'');
     h+='<div class="mtp-opt'+(off?' off':'')+(p.id===cur?' on':'')+'" data-pid="'+p.id+'"'+(off?' data-off="1"':'')+'><span>'+esc(p.n)+'</span>'+(ket?'<small>'+ket+'</small>':'')+'</div>';n++;
   });
-  $('ddL').innerHTML=h||'<div class="mtp-empty" style="padding:18px">Pegawai tidak ditemukan.</div>';
+  $('ddL').innerHTML=(h||'<div class="mtp-empty" style="padding:18px">Pegawai tidak ditemukan.</div>')+luarHtml($('ddQ').value);
   DD.act=0;ddAktif(0);
 }
 function ddOpsi(){return Array.prototype.slice.call($('ddL').querySelectorAll('.mtp-opt:not(.off)'))}
 function ddAktif(d){var o=ddOpsi();if(!o.length)return;DD.act=Math.max(0,Math.min(o.length-1,DD.act+d));o.forEach(function(x,k){x.classList.toggle('act',k===DD.act)});o[DD.act].scrollIntoView({block:'nearest'})}
 function ddPilih(pid){if(DD.i<0)return;FORM[DD.i].peg=+pid;renderForm()}
+function ddLuar(){if(DD.i<0)return;var nm=$('ddQ').value.trim();if(!nm)return;FORM[DD.i]={luar:true,nama:nm};renderForm()}
 function ddBuka(i,btn){
   var d=$('dd'),r=btn.getBoundingClientRect();
   DD.i=i;$('ddQ').value='';ddIsi();
@@ -465,12 +475,12 @@ function ddBuka(i,btn){
   d.style.top=(bawah<tinggi+12&&r.top>bawah?Math.max(8,r.top-tinggi-4):r.bottom+4)+'px';
   $('ddQ').focus();
 }
-$('ddL').addEventListener('click',function(e){var o=e.target.closest('.mtp-opt');if(!o||o.dataset.off)return;ddPilih(o.dataset.pid)});
+$('ddL').addEventListener('click',function(e){if(e.target.closest('[data-luar]')){ddLuar();return}var o=e.target.closest('.mtp-opt');if(!o||o.dataset.off)return;ddPilih(o.dataset.pid)});
 $('ddQ').addEventListener('input',ddIsi);
 $('ddQ').addEventListener('keydown',function(e){
   if(e.key==='ArrowDown'){e.preventDefault();ddAktif(1)}
   else if(e.key==='ArrowUp'){e.preventDefault();ddAktif(-1)}
-  else if(e.key==='Enter'){e.preventDefault();var o=ddOpsi()[DD.act];if(o)ddPilih(o.dataset.pid)}
+  else if(e.key==='Enter'){e.preventDefault();var o=ddOpsi()[DD.act];if(o)ddPilih(o.dataset.pid);else if($('ddL').querySelector('[data-luar]'))ddLuar()}
 });
 document.addEventListener('mousedown',function(e){if(DD.i>=0&&!e.target.closest('#dd')&&!e.target.closest('[data-cp]'))ddTutup()});
 window.addEventListener('scroll',ddTutup);window.addEventListener('resize',ddTutup);
@@ -485,10 +495,10 @@ function pmRender(){
     var off=dipakai.indexOf(p.id)>-1;
     h+='<label class="mtp-opt'+(off?' off':'')+'"><span><input type="checkbox" class="mtp-ck" data-pm="'+p.id+'"'+(PM.indexOf(p.id)>-1?' checked':'')+(off?' disabled':'')+'> &nbsp;'+esc(p.n)+'</span>'+(off?'<small>sudah di layanan ini</small>':'')+'</label>';
   });
-  $('pmL').innerHTML=h||'<div class="mtp-empty" style="padding:24px">Pegawai tidak ditemukan.</div>';
+  $('pmL').innerHTML=(h||'<div class="mtp-empty" style="padding:24px">Pegawai tidak ditemukan.</div>')+luarHtml($('pmQ').value);
   pmHitung();
 }
-function pmHitung(){$('pmN').textContent=PM.length+' pegawai dipilih';$('pmOk').disabled=!PM.length}
+function pmHitung(){var lr=FORM.filter(function(r){return r.luar&&(r.nama||'').trim()}).length;$('pmN').textContent=PM.length+' pegawai dipilih'+(lr?', '+lr+' di luar daftar':'');$('pmOk').disabled=!PM.length&&!lr}
 function pmBuka(){
   if(!layTujuan()){toast('Pilih layanan dulu.',1);return}
   PM=FORM.filter(function(r){return r.peg}).map(function(r){return +r.peg});
@@ -498,6 +508,9 @@ function pmTutup(){$('pm').hidden=true}
 function pmIdsTampil(){return Array.prototype.slice.call($('pmL').querySelectorAll('[data-pm]:not(:disabled)')).map(function(c){return +c.dataset.pm})}
 $('cPilihDaftar').addEventListener('click',pmBuka);
 $('pmQ').addEventListener('input',pmRender);
+$('pmL').addEventListener('click',function(e){var l=e.target.closest('[data-luar]');if(!l)return;var nm=$('pmQ').value.trim();if(!nm)return;
+  if(FORM.some(function(r){return r.luar&&(r.nama||'').trim().toLowerCase()===nm.toLowerCase()})){toast('"'+nm+'" sudah ditambahkan.',1);return}
+  FORM.push({luar:true,nama:nm});$('pmQ').value='';pmRender();toast('"'+nm+'" ditambahkan sebagai di luar daftar.')});
 $('pmL').addEventListener('change',function(e){var c=e.target.closest('[data-pm]');if(!c)return;var id=+c.dataset.pm,k=PM.indexOf(id);
   if(c.checked&&k<0){PM.push(id)}else if(!c.checked&&k>-1){PM.splice(k,1)}pmHitung()});
 $('pmAll').addEventListener('click',function(){pmIdsTampil().forEach(function(id){if(PM.indexOf(id)<0)PM.push(id)});pmRender()});
@@ -508,7 +521,8 @@ $('pmOk').addEventListener('click',function(){
   /* baris yang sudah ada tetap di tempatnya (kalau dicentang), yang baru ditambah di bawah, baris kosong dibuang */
   var tetap=FORM.filter(function(r){return r.peg&&PM.indexOf(+r.peg)>-1}).map(function(r){return +r.peg});
   var baru=PM.filter(function(id){return tetap.indexOf(id)<0});
-  FORM=tetap.concat(baru).map(function(id){return {peg:id}});
+  var luar=FORM.filter(function(r){return r.luar});
+  FORM=tetap.concat(baru).map(function(id){return {peg:id}}).concat(luar);
   if(!FORM.length)FORM=[{peg:''}];
   pmTutup();renderForm();
 });
@@ -523,15 +537,18 @@ $('btnTambah').addEventListener('click',bukaCreate);
 $('cBack').addEventListener('click',function(){tampilView('viewList')});$('cBatal').addEventListener('click',function(){tampilView('viewList')});
 $('cLay').addEventListener('change',function(){FORM.forEach(function(r){r.peg=''});renderForm()});
 $('cAddRow').addEventListener('click',function(){FORM.push({peg:''});renderForm()});
+$('cAddLuar').addEventListener('click',function(){FORM.push({luar:true,nama:''});renderForm();var k=$('cRows').querySelectorAll('[data-cn]');if(k.length)k[k.length-1].focus()});
+$('cRows').addEventListener('input',function(e){var c=e.target.closest('[data-cn]');if(!c)return;FORM[+c.dataset.cn].nama=c.value;
+  var n=FORM.filter(function(r){return r.luar?(r.nama||'').trim():r.peg}).length;$('cSimpanTxt').textContent=n>1?'Simpan '+n+' anggota':'Simpan'});
 $('cRows').addEventListener('click',function(e){
   var p=e.target.closest('[data-cp]');
   if(p){if(DD.i===+p.dataset.cp){ddTutup()}else{ddBuka(+p.dataset.cp,p)}return}
   var x=e.target.closest('[data-crm]');if(!x||x.disabled)return;FORM.splice(+x.dataset.crm,1);renderForm()});
 $('cSimpan').addEventListener('click',function(){
-  var isi=FORM.filter(function(r){return r.peg});
+  var isi=FORM.filter(function(r){return r.luar?(r.nama||'').trim():r.peg});
   if(!isi.length){toast('Isi minimal satu anggota.',1);return}
   var lay=layTujuan();if(!lay){toast('Pilih layanan dulu.',1);return}
-  post('/tambah',{layanan:lay,items:JSON.stringify(isi.map(function(r){return {peg:+r.peg}}))})
+  post('/tambah',{layanan:lay,items:JSON.stringify(isi.map(function(r){return r.luar?{nama:r.nama.trim()}:{peg:+r.peg}}))})
    .then(function(j){muatUlang(j.pesan)}).catch(function(e){toast(e.message,1)})});
 
 /* ===== mulai ===== */

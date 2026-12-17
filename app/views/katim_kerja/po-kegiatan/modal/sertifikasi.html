@@ -1,0 +1,48 @@
+<check if="{{ @tampil_modal_layanan }}">
+<!-- Modal pratinjau PO Sertifikasi (ikon mata di Daftar PO): memuat halaman "lihat" di dalam modal, tanpa pindah halaman -->
+<div class="modal fade" id="modalPreviewPoSertifikasi" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg" style="overflow:hidden;">
+            <div class="modal-header">
+                <h6 class="modal-title fw-bold"><i class="bi bi-clipboard2-data text-primary me-2"></i>Preview Petunjuk Operasional</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-0" style="background:#e9ecef;position:relative;height:calc(100vh - 140px);min-height:420px;">
+                <div id="modalPoSertifikasiMuat" class="position-absolute top-50 start-50 translate-middle text-center">
+                    <div class="spinner-border text-primary" role="status"></div>
+                    <p class="small text-muted mt-2 mb-0">Memuat PO...</p>
+                </div>
+                <iframe id="modalPoSertifikasiFrame" title="Preview PO Sertifikasi" style="width:100%;height:100%;border:0;visibility:hidden;"></iframe>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+(function () {
+    var el = document.getElementById('modalPreviewPoSertifikasi');
+    var frame = document.getElementById('modalPoSertifikasiFrame');
+    var muat = document.getElementById('modalPoSertifikasiMuat');
+    if (!el || !frame) { return; }
+    var timer = null;
+    function tampil() { clearTimeout(timer); frame.style.visibility = 'visible'; muat.style.display = 'none'; }
+    document.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-po-sertifikasi]');
+        if (!b) { return; }
+        var u = b.getAttribute('data-lihat') || '';
+        if (!u) { return; }
+        frame.style.visibility = 'hidden';
+        muat.style.display = '';
+        clearTimeout(timer);
+        timer = setTimeout(tampil, 9000);   // cadangan bila halaman tidak memberi tanda siap
+        frame.src = u + (u.indexOf('?') > -1 ? '&' : '?') + 'embed=1';
+        bootstrap.Modal.getOrCreateInstance(el).show();
+    });
+    window.addEventListener('message', function (e) {
+        if (e.origin !== window.location.origin || !e.data || !e.data.poPreview) { return; }
+        if (e.data.poPreview === 'siap') { tampil(); }
+        if (e.data.poPreview === 'tutup') { bootstrap.Modal.getOrCreateInstance(el).hide(); }
+    });
+    el.addEventListener('hidden.bs.modal', function () { clearTimeout(timer); frame.src = 'about:blank'; });
+})();
+</script>
+</check>

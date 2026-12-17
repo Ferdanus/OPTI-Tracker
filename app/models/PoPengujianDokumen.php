@@ -94,6 +94,24 @@ class PoPengujianDokumen
         return $v !== '' ? self::h($v) : '<span class="pp-ph">' . self::h($cadangan) . '</span>';
     }
 
+    /** Uraian tugas tim: HTML dari editor ringkas dibersihkan; teks polos lama dibiarkan (baris baru dijaga saat dirender). */
+    protected static function uraianMentah($v)
+    {
+        $v = (is_array($v) || $v === null) ? '' : trim((string) $v);
+        if ($v === '' || !preg_match('/<[a-z!\/]/i', $v)) { return $v; }
+        return \PoPengujian::bersihHtml($v);
+    }
+
+    /** Uraian tugas tim untuk sel tabel dokumen. */
+    protected static function uraianTimHtml($v)
+    {
+        $v = (string) $v;
+        if (trim($v) === '') { return ''; }
+        if (!preg_match('/<[a-z!\/]/i', $v)) { return str_replace("\n", '<br>', self::h($v)); }
+        $h = \PoPengujian::bersihHtml($v);
+        return \PoPengujian::teksPolos($h) === '' ? '' : '<div class="pp-rich pp-rich-tim">' . $h . '</div>';
+    }
+
     protected static function teks($v)
     {
         return (is_array($v) || $v === null) ? '' : trim((string) $v);
@@ -164,6 +182,8 @@ class PoPengujianDokumen
                     'nomor_surat'   => self::teks(isset($o['nomor_surat']) && !is_array($o['nomor_surat']) ? $o['nomor_surat'] : ''),
                     'tanggal_surat' => self::teks(isset($o['tanggal_surat']) && !is_array($o['tanggal_surat']) ? $o['tanggal_surat'] : ''),
                     'alamat'        => self::teks(isset($o['alamat']) && !is_array($o['alamat']) ? $o['alamat'] : ''),
+                    'noPenawaran'   => self::teks(isset($o['noPenawaran']) && !is_array($o['noPenawaran']) ? $o['noPenawaran'] : ''),
+                    'tglPenawaran'  => self::tanggalValid(isset($o['tglPenawaran']) && !is_array($o['tglPenawaran']) ? $o['tglPenawaran'] : ''),
                 );
             }
         }
@@ -181,7 +201,7 @@ class PoPengujianDokumen
             $S['tim'][] = array(
                 'nama'   => self::teks($n),
                 'tugas'  => self::teks(isset($tugas[$i]) ? $tugas[$i] : ''),
-                'uraian' => self::teks(isset($uraian[$i]) ? $uraian[$i] : ''),
+                'uraian' => self::uraianMentah(isset($uraian[$i]) ? $uraian[$i] : ''),
             );
         }
 
@@ -190,8 +210,16 @@ class PoPengujianDokumen
             'pengujian' => self::num(isset($p['rab_pengujian']) ? $p['rab_pengujian'] : 0),
             'jasa'      => self::num(isset($p['rab_jasa']) ? $p['rab_jasa'] : 0),
             'transport' => self::num(isset($p['rab_transport']) ? $p['rab_transport'] : 0),
+            'namaPokok' => self::teks(isset($p['rab_pokok_nama']) ? $p['rab_pokok_nama'] : ''),
+            'rincian'   => array(),
             'induk'     => array(),
         );
+        // rincian biaya tambahan (jasa pengambilan contoh, transportasi, dst): hanya baris bernilai > 0
+        $rinNama = $arr('rab_rinci_nama'); $rinNilai = $arr('rab_rinci_nilai');
+        foreach ($rinNama as $i => $n) {
+            $v = self::num(isset($rinNilai[$i]) ? $rinNilai[$i] : 0);
+            if ($v > 0) { $S['rab']['rincian'][] = array('nama' => self::teks($n), 'nilai' => $v); }
+        }
         // RAB dari file Excel (sama dengan PO OPTI): hanya dipakai bila berkasnya masih ada di server
         if (class_exists('RabExcelLayanan')) {
             $sumberXl = \RabExcelLayanan::dariPost($p);
@@ -247,7 +275,8 @@ class PoPengujianDokumen
         );
         $jmlP = (isset($p['est_jml_personel']) && is_numeric($p['est_jml_personel'])) ? (int) $p['est_jml_personel'] : count($arr('est_personel'));
         $jmlP = max(1, min(12, $jmlP));
-        for ($j = 0; $j < $jmlP; $j++) { $est['personel'][] = array('nama' => ''); }
+        $namaP = $arr('est_personel');   // nama personel di kepala kolom P1, P2, ... (boleh kosong)
+        for ($j = 0; $j < $jmlP; $j++) { $est['personel'][] = array('nama' => self::teks(isset($namaP[$j]) ? $namaP[$j] : '')); }
         foreach ($arr('est_kegiatan') as $i => $k) {
             $m = (isset($p['est_menit']) && is_array($p['est_menit']) && isset($p['est_menit'][$i]) && is_array($p['est_menit'][$i])) ? array_values($p['est_menit'][$i]) : array();
             $menit = array();
@@ -280,7 +309,17 @@ class PoPengujianDokumen
                     foreach (self::larik(isset($k['tanda']) ? $k['tanda'] : null) as $x) {
                         if (is_string($x) && $x !== '' && strlen($x) <= 20) { $tanda[] = $x; }
                     }
-                    if ($namaK !== '' || $tanda) { $rows[] = array('nama' => $namaK, 'tanda' => $tanda); }
+                    // bagian jadwal (nomor urut mulai 0) tempat kegiatan ini tampil, untuk kegiatan yang bersambung antar bagian
+                    $bagian = array();
+                    foreach (self::larik(isset($k['bagian']) ? $k['bagian'] : null) as $x) {
+                        if ((is_int($x) || (is_string($x) && ctype_digit($x))) && (int) $x >= 0 && (int) $x < 60) { $bagian[(int) $x] = (int) $x; }
+                    }
+                    ksort($bagian);
+                    if ($namaK !== '' || $tanda) {
+                        $baris = array('nama' => $namaK, 'tanda' => $tanda);
+                        if ($bagian) { $baris['bagian'] = array_values($bagian); }
+                        $rows[] = $baris;
+                    }
                 }
             }
         }
@@ -425,6 +464,7 @@ class PoPengujianDokumen
                     'o' => $o > 0 ? $o : '',
                     'h' => $h > 0 ? $h : '',
                     't' => max(0, self::num(isset($l['t']) ? $l['t'] : 0)),
+                    's' => (isset($l['s']) && $l['s'] === 'malam') ? 'malam' : '',   // satuan kedua: hari (bawaan) atau malam (Penginapan)
                 );
             }
             $out[] = array(
@@ -450,7 +490,8 @@ class PoPengujianDokumen
         $s = trim((string) (isset($l['u']) ? $l['u'] : ''));
         $o = self::num(isset($l['o']) ? $l['o'] : 0); $h = self::num(isset($l['h']) ? $l['h'] : 0);
         if ($o > 0 && $h > 0) {
-            $s .= ' : ' . self::angka($o) . ' orang x ' . self::angka($h) . ' hari @ Rp ' . self::rp(self::num($l['t'])) . ',-';
+            $sat = (isset($l['s']) && $l['s'] === 'malam') ? 'malam' : 'hari';
+            $s .= ' : ' . self::angka($o) . ' orang x ' . self::angka($h) . ' ' . $sat . ' @ Rp ' . self::rp(self::num($l['t'])) . ',-';
         }
         return $s;
     }
@@ -462,11 +503,43 @@ class PoPengujianDokumen
         return 'Perjalanan dinas pengambilan contoh' . ($teks !== '' ? ' (' . $teks . ')' : '') . ($lok !== '' ? ', ' . $lok : '');
     }
 
+    /** Jumlah baris rincian biaya tambahan (rab.rincian). PO lama tidak punya kunci ini. */
+    public static function jumlahRincian(array $r)
+    {
+        $t = 0.0;
+        if (isset($r['rincian']) && is_array($r['rincian'])) {
+            foreach ($r['rincian'] as $x) { $t += self::num(is_array($x) && isset($x['nilai']) ? $x['nilai'] : 0); }
+        }
+        return $t;
+    }
+
+    /**
+     * Baris rincian di bawah "Penerimaan" pada tabel RAB: [nama, nilai]. Kosong bila tidak ada baris tambahan yang terisi
+     * (dokumen cukup satu baris Penerimaan). Bila ada: baris pengujian lebih dulu, lalu jasa/transport lama (> 0), lalu rincian.
+     */
+    public static function barisRincian(array $r)
+    {
+        $lain = array();
+        if (self::num(isset($r['jasa']) ? $r['jasa'] : 0) > 0) { $lain[] = array('Biaya jasa pengambilan contoh', self::num($r['jasa'])); }
+        if (self::num(isset($r['transport']) ? $r['transport'] : 0) > 0) { $lain[] = array('Transportasi', self::num($r['transport'])); }
+        if (isset($r['rincian']) && is_array($r['rincian'])) {
+            foreach ($r['rincian'] as $x) {
+                if (!is_array($x) || self::num(isset($x['nilai']) ? $x['nilai'] : 0) <= 0) { continue; }
+                $nm = trim((string) (isset($x['nama']) ? $x['nama'] : ''));
+                $lain[] = array($nm !== '' ? $nm : 'Biaya lainnya', self::num($x['nilai']));
+            }
+        }
+        if (!$lain) { return array(); }
+        $pk = trim((string) (isset($r['namaPokok']) ? $r['namaPokok'] : ''));
+        array_unshift($lain, array($pk !== '' ? $pk : 'Biaya Pengujian', self::num($r['pengujian'])));
+        return $lain;
+    }
+
     public static function hitung(array $S)
     {
         $r = $S['rab'];
         $c = array();
-        $c['penerimaan'] = self::num($r['pengujian']) + self::num($r['jasa']) + self::num($r['transport']);
+        $c['penerimaan'] = self::num($r['pengujian']) + self::num($r['jasa']) + self::num($r['transport']) + self::jumlahRincian($r);
         $r4 = function ($x) { return round($x * 10000) / 10000; };
         $c['ind'] = array();
         $langsung = 0.0;
@@ -615,8 +688,11 @@ class PoPengujianDokumen
         // judul bagian 5 (tanpa margin atas) + jarak 5
         if (!$xl) { $total += 11 * 4 / 3 * 1.35 + 5; }
 
-        // tabel RAB: baris tetap = a, Penerimaan, 3 item, b, Total pengeluaran
-        if (!$xl) { $total += $baris(1, $fs) * 7; }
+        // tabel RAB: baris tetap = a, Penerimaan, b, Total pengeluaran + baris rincian penerimaan (bila diisi)
+        if (!$xl) {
+            $total += $baris(1, $fs) * 4;
+            foreach (self::barisRincian($S['rab']) as $br) { $total += $baris(self::barisTeks(self::h($br[0]), self::$kal['wrab'], $fs), $fs); }
+        }
         foreach ($xl ? array() : $S['rab']['induk'] as $d1) {
             $total += $baris(1, $fs);
             if ($d1['tipe'] === 'perjalanan') {
@@ -768,7 +844,7 @@ class PoPengujianDokumen
         $tim = '';
         foreach ($S['tim'] as $i => $t) {
             $tim .= '<tr><td class="pp-c">' . ($i + 1) . '</td><td>' . self::h($t['nama']) . '</td><td class="pp-c">' . self::h($t['tugas'])
-                . '</td><td style="text-align:justify">' . str_replace("\n", '<br>', self::h($t['uraian'])) . '</td></tr>';
+                . '</td><td style="text-align:justify">' . self::uraianTimHtml($t['uraian']) . '</td></tr>';
         }
         if ($tim === '') {
             $tim = '<tr><td colspan="4" class="pp-c pp-ph">Belum ada anggota</td></tr>';
@@ -862,16 +938,17 @@ class PoPengujianDokumen
             $w = 0.0;
             for ($i = 0; $i < $span; $i++) { $w += isset($lebar[$kol + $i]) ? $lebar[$kol + $i] : (1 / max(1, count($lebar))); }
             $kol += $span;
-            $fs = preg_match('#font-size:\s*([0-9.]+)pt#', $attr, $q) ? (float) $q[1] : 7.5;
+            $gayaManual = (strpos($attr, 'data-fs=') !== false);   // tabel Excel bergaya manual: huruf 11pt seperti tabel RAB isi manual
+            $fs = preg_match('#data-fs="([0-9.]+)"#', $attr, $q) ? (float) $q[1] : (preg_match('#font-size:\s*([0-9.]+)pt#', $attr, $q) ? (float) $q[1] : 7.5);
             $fpx = $fs * 4 / 3;
             if (preg_match('#height:\s*0#', $attr)) { continue; }   // baris pengatur lebar kolom (tinggi 0)
-            $tebal = (strpos($attr, 'font-weight:bold') !== false);
+            $tebal = (strpos($attr, 'font-weight:bold') !== false) || (strpos($attr, 'pp-b') !== false);
             $nowrap = (strpos($attr, 'nowrap') !== false);
             $teks = html_entity_decode(strip_tags(preg_replace('#<br\s*/?>#i', "\n", $c[2])), ENT_QUOTES, 'UTF-8');
             $cpl = max(1, (int) floor(($w * $lebarTabel - 8) / ($fpx * ($tebal ? 0.56 : 0.5))));
             $baris = 0;
             foreach (explode("\n", $teks) as $seg) { $baris += $nowrap ? 1 : max(1, (int) ceil(mb_strlen($seg, 'UTF-8') / $cpl)); }
-            $tinggi = max($tinggi, $baris * $fpx * 1.25 + 3);
+            $tinggi = max($tinggi, $gayaManual ? $baris * $fpx * 1.35 + 7 : $baris * $fpx * 1.25 + 3);
         }
         return max(4.0, $tinggi);
     }
@@ -934,7 +1011,7 @@ class PoPengujianDokumen
         if (!$potong) { return null; }
         $out = '';
         foreach ($potong as $i => $tbl) {
-            $out .= '<div class="pp-page framed" id="pv2x' . ($i + 1) . '"><div class="pp-frame">' . ($i === 0 ? $judul : '') . $tbl . '</div></div>';
+            $out .= '<div class="pp-page framed" id="pv2x' . ($i + 1) . '"><div class="pp-frame" style="--lh:' . $v['lh'] . ';--tp:' . $v['tp'] . 'px;--d:' . $v['d'] . 'pt">' . ($i === 0 ? $judul : '') . $tbl . '</div></div>';
         }
 
         $e = $S['estimasi'];
@@ -989,12 +1066,12 @@ class PoPengujianDokumen
             }
         }
         $hurufStr = implode('+', $hurufTot);
+        $rinPen = '';
+        foreach (self::barisRincian($r) as $br) { $rinPen .= $baris(self::h($br[0]), $br[1]); }
         $rab = '<table><colgroup><col style="width:28px"><col><col style="width:36px"><col style="width:118px"></colgroup><tbody>'
             . '<tr><td style="width:28px" class="pp-c pp-b">a</td><td colspan="3" class="pp-b">Laboratorium ' . self::h($S['jenis']) . '</td></tr>'
             . $baris('Penerimaan', $c['penerimaan'], true)
-            . $baris('Biaya Pengujian', self::num($r['pengujian']))
-            . $baris('Biaya jasa pengambilan contoh', self::num($r['jasa']))
-            . $baris('Transportasi', self::num($r['transport']))
+            . $rinPen
             . '<tr><td class="pp-c pp-b">b</td><td class="pp-b">Rencana Pengeluaran</td><td></td><td class="pp-r pp-rpk">' . self::rp($c['base']) . '</td></tr>'
             . $ind
             . $baris('Total Pengeluaran' . ($hurufStr !== '' ? ' (' . $hurufStr . ')' : ''), $c['total'], true)
@@ -1295,6 +1372,7 @@ class PoPengujianDokumen
             '.pp-page table.pp-smp td table.pp-nb{table-layout:fixed}',
             '.pp-sec{font-weight:700;margin:14px 0 5px}',
             '.pp-rich{padding-left:20px;text-align:justify}',
+            '.pp-rich.pp-rich-tim{padding-left:0}',
             '.pp-rich ol{list-style-type:decimal}',
             '.pp-rich ol[type="a"]{list-style-type:lower-alpha}',
             '.pp-rich ol[type="1"]{list-style-type:decimal}',

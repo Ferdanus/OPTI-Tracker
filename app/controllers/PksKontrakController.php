@@ -65,6 +65,7 @@ class PksKontrakController extends Controller {
         'ruangLingkup'      => ['ruang_lingkup',       'rich', 6000, true,  'Ruang lingkup'],
         'mulai'             => ['tgl_mulai',           'tgl',  0,    true,  'Tanggal mulai'],
         'selesai'           => ['tgl_selesai',         'tgl',  0,    true,  'Tanggal selesai'],
+        'jangka'            => ['jangka_hari',         'angka', 4,   false, 'Jangka waktu (hari)'],   // opsional: diisi Humas; kosong = Pasal 3 memakai selisih tanggal mulai dan selesai. Kolomnya dibuat lewat SQL (lihat adaKolomJangka)
         'biaya'             => ['biaya',               'uang', 0,    true,  'Nilai kontrak'],
         'sampel'            => ['sampel',              'bool', 0,    false, 'Klien menyiapkan sampel'],
         'upNama'            => ['up_nama',             'teks', 150,  true,  'UP (nama kontak)'],
@@ -318,7 +319,7 @@ class PksKontrakController extends Controller {
                 }
             } catch (\Throwable $eNotifTtd) {}
         }
-        $this->keluarkanJson(['ok' => true, 'file' => $nama, 'url' => $f3->get('BASE') . '/pks-mitra/o/' . $poId . '/ttd', 'waktu' => date('Y-m-d H:i:s'), 'pesan' => 'PKS yang sudah ditandatangani tersimpan.']);
+        $this->keluarkanJson(['ok' => true, 'file' => $nama, 'url' => $f3->get('BASE') . '/pks-mitra/o/' . $poId . '/ttd', 'waktu' => date('Y-m-d H:i:s'), 'oleh' => $unama, 'pesan' => 'PKS yang sudah ditandatangani tersimpan.']);
     }
 
     /** Nama tampil PKS ditandatangani: pks_PT_Nama_Perusahaan.pdf (awalan PT/CV dipertahankan). */
@@ -361,7 +362,13 @@ class PksKontrakController extends Controller {
         // UP Pihak Kedua = pembuat kontrak (kontrak yang sudah ada: pembuat aslinya; kontrak baru: yang sedang login)
         $uidPembuat = ($k && !empty($k['created_by'])) ? (int) $k['created_by'] : (int) $this->getUserId();
         $db = $this->susunDefault($po, $pejabat, $uidPembuat);
+        // Tanggal mulai (Pasal 3): bawaannya tanggal sampel diterima. Isian Humas yang sudah tersimpan tidak ditimpa (form menampilkan keterangan pembandingnya).
+        $sampelTgl = $this->tanggalSampelDiterima((int) $po['order_id']);
+        $mulaiPo = $db['mulai'];
+        $durasiProposal = $this->durasiProposal((int) $po['order_id']);   // hanya informasi untuk Humas (Pasal 3), tidak mengisi apa pun
+        if ($sampelTgl !== '') { $db['mulai'] = $sampelTgl; }
         $vals = $k ? $this->dariBaris($k) : $this->nilaiAwal($db);
+        if ($k && trim((string) $vals['mulai']) === '') { $vals['mulai'] = $db['mulai']; }
         $vals['tanggal'] = $this->tanggalOtomatis($k);   // otomatis: hari ini, kecuali sudah terkunci saat nomor terbit
 
         $data = [
@@ -373,10 +380,14 @@ class PksKontrakController extends Controller {
                 'disposisi' => substr((string) $po['tgl_disposisi'], 0, 10),
                 'mitra'     => $db['perusahaan'],
                 'nomor_sp'  => trim((string) (isset($po['sp_nomor_surat']) ? $po['sp_nomor_surat'] : '')),   // nomor surat penawaran yang deal
+                'sampel_tgl' => $sampelTgl,   // tanggal sampel diterima (Y-m-d), '' bila belum ada: acuan Tanggal mulai di Pasal 3
+                'mulai_po'   => $mulaiPo,     // jadwal mulai dari PO (cadangan bila sampel belum diterima)
+                'durasi_proposal' => $durasiProposal,   // mis. "30 Hari Kerja" dari proposal order; '' bila belum ada. Hanya keterangan di Pasal 3
             ],
             'db'      => $db,
             'pejabat' => $pejabat,
             'humas'   => $this->daftarHumas(),
+            'libur'   => $this->daftarLibur(),   // hari libur untuk kalender tanggal (merah): dari tb_tanggal_libur
             'vals'    => $vals,
             'status'  => $k ? $k['status'] : 'baru',
             'nomorPks' => $this->nomorTerbit($k),
@@ -461,6 +472,11 @@ class PksKontrakController extends Controller {
             $logoMime = null;
         }
 
+        // Logo perusahaan wajib saat Selesai (belum ada logo tersimpan dan tidak ada unggahan baru, atau logo lama dihapus)
+        if ($final && !$logoFile) {
+            $this->keluarkanJson(['ok' => false, 'pesan' => 'Masih ada isian wajib yang kosong: Logo perusahaan.', 'kosong' => ['logoKlien']], 422);
+        }
+
         // ---- simpan ----
         $uid = (int) $this->getUserId();
         $status = $final ? 'selesai' : 'draft';
@@ -498,7 +514,9 @@ class PksKontrakController extends Controller {
         $kolom = [];
         $nilai = [];
         $adaPosisi = self::pastikanKolomPosisi($this->db);
+        $adaJangka = self::adaKolomJangka($this->db);
         foreach (self::FIELDS as $fid => $def) {
+            if ($fid === 'jangka' && !$adaJangka) { continue; }   // kolom belum dibuat: jangka waktu tidak disimpan
             if ($fid === 'posisi' && !$adaPosisi) { continue; }   // kolom gagal dibuat: simpan tanpa posisi, jangan menggagalkan simpan
             $kolom[] = $def[0];
             $nilai[] = $this->keNilaiDb($vals[$fid], $def[1]);
@@ -930,6 +948,29 @@ class PksKontrakController extends Controller {
                 } catch (\Throwable $e) { $orderSelesai = []; }
             }
         } catch (\Throwable $e) { $info = []; }
+        // Rincian termin per order (kolom Pembayaran): Termin ke-N, tanggal bayar, jumlah. Baris Surat Kesanggupan Bayar ditandai sendiri.
+        $petaTermin = [];
+        try {
+            $idsT = [];
+            foreach ($hasil as $h) { if (!empty($h['order_id'])) { $idsT[(int) $h['order_id']] = true; } }
+            if ($idsT) {
+                $in = implode(',', array_map('intval', array_keys($idsT)));
+                try {
+                    $rt = $this->db->exec("SELECT order_id, termin_ke, tanggal_bayar, jumlah, is_kesanggupan_bayar FROM opti_pembayaran WHERE order_id IN (" . $in . ") ORDER BY order_id ASC, termin_ke ASC, id ASC");
+                } catch (\Throwable $e1) {
+                    $rt = $this->db->exec("SELECT order_id, termin_ke, tanggal_bayar, jumlah, 0 AS is_kesanggupan_bayar FROM opti_pembayaran WHERE order_id IN (" . $in . ") ORDER BY order_id ASC, termin_ke ASC, id ASC");
+                }
+                foreach ((array) $rt as $t) {
+                    $tg = trim((string) ($t['tanggal_bayar'] ?? ''));
+                    $petaTermin[(int) $t['order_id']][] = [
+                        'skb'    => !empty($t['is_kesanggupan_bayar']),
+                        'termin' => (int) $t['termin_ke'],
+                        'tgl'    => ($tg !== '' && strpos($tg, '0000') !== 0 && strtotime($tg)) ? date('d/m/Y', strtotime($tg)) : '',
+                        'jumlah' => number_format((float) $t['jumlah'], 0, ',', '.'),
+                    ];
+                }
+            }
+        } catch (\Throwable $e) { $petaTermin = []; }
         $petaMedia = [
             'whatsapp' => ['WhatsApp', 'bi-chat-dots'], 'telepon' => ['Telepon', 'bi-telephone'], 'email' => ['E-mail', 'bi-envelope-at'],
             'fax' => ['Fax', 'bi-printer'], 'datang_langsung' => ['Datang Langsung', 'bi-building'], 'website' => ['Website', 'bi-laptop'],
@@ -963,6 +1004,18 @@ class PksKontrakController extends Controller {
             $h['eb_terbayar']      = $bayar > 0 ? number_format($bayar, 0, ',', '.') : '';
             $h['eb_lunas']         = $lunas;
             $h['eb_sisa']          = (!$lunas && $bayar > 0 && $ro) ? number_format((float) ($ro['sisa_tagihan_order'] ?? 0), 0, ',', '.') : '';
+            // Kolom Pembayaran: status + terbayar dari total + persen (data sama dengan menu Pembayaran / Daftar Order)
+            $skbAda = $ro ? !empty($ro['punya_kesanggupan']) : false;
+            $h['by_status']   = $lunas ? 'lunas' : ($bayar > 0 ? 'sebagian' : ($skbAda ? 'skb' : 'belum'));
+            $h['by_skb']      = $skbAda;
+            $h['by_termin']   = isset($petaTermin[(int) ($h['order_id'] ?? 0)]) ? $petaTermin[(int) $h['order_id']] : [];
+            $h['by_terbayar'] = number_format($bayar, 0, ',', '.');
+            $h['by_persen']   = $acuan > 0 ? (int) min(100, round($bayar / $acuan * 100)) : ($lunas ? 100 : 0);
+            // Kolom Sampel datang: titik awal SPM (tanggal sampel diterima / kick-off / TTD PKS), sama dengan Detail Order
+            $tglMulaiSpm = $ro ? trim((string) (($ro['tanggal_spm_mulai'] ?? '') ?: ($ro['tanggal_terima_sampel'] ?? ''))) : '';
+            $tipeSpm = $ro ? trim((string) ($ro['spm_trigger_tipe'] ?? '')) : '';
+            $h['sampel_tipe'] = in_array($tipeSpm, ['kick_off', 'tanda_tangan_pks'], true) ? $tipeSpm : 'sampel_diterima';
+            $h['sampel_tgl']  = ($tglMulaiSpm !== '' && strpos($tglMulaiSpm, '0000') !== 0 && strtotime($tglMulaiSpm)) ? date('d/m/Y', strtotime($tglMulaiSpm)) : '';
         }
         unset($h);
         return $hasil;
@@ -1116,6 +1169,24 @@ class PksKontrakController extends Controller {
      * Skema PKS per order: kolom pks_kontrak.order_id (po_id boleh kosong, karena PKS dibuat sebelum PO), isi order_id dari PO untuk PKS lama,
      * dan tabel penanda "dibuka Humas" per order. Dijalankan otomatis (sekali per permintaan), tidak perlu SQL manual.
      */
+    /**
+     * Apakah kolom pks_kontrak.jangka_hari sudah ada. Hanya MEMERIKSA (tidak membuat kolom): kolomnya dibuat dengan SQL yang dijalankan manual.
+     * Kolom belum ada = jangka waktu tidak disimpan dan Pasal 3 memakai selisih tanggal, jadi simpan tetap berjalan.
+     *   ALTER TABLE pks_kontrak ADD COLUMN `jangka_hari` VARCHAR(4) NOT NULL DEFAULT '';
+     */
+    public static function adaKolomJangka($db) {
+        static $ada = null;
+        if ($ada !== null) { return $ada; }
+        $ada = false;
+        try {
+            $r = $db->exec("SHOW COLUMNS FROM pks_kontrak LIKE 'jangka_hari'");
+            $ada = !empty($r);
+        } catch (\Throwable $e) {
+            error_log('[PKS] cek kolom jangka_hari gagal: ' . $e->getMessage());
+        }
+        return $ada;
+    }
+
     /** Kolom pks_kontrak.posisi (posisi BBSPJIS: kedua | pertama). Dibuat otomatis sekali, PKS lama tetap 'kedua'. */
     public static function pastikanKolomPosisi($db) {
         static $ada = null;
@@ -1336,7 +1407,7 @@ class PksKontrakController extends Controller {
     protected function nilaiAwal(array $db) {
         return $db + [
             'nomorUrut' => '', 'nomorPihakPertama' => '', 'tanggal' => date('Y-m-d'),
-            'ttdNama' => '', 'ttdJabatan' => '', 'sampel' => false, 'upJabatan' => '', 'whatsapp' => '', 'posisi' => 'kedua',
+            'ttdNama' => '', 'ttdJabatan' => '', 'sampel' => false, 'upJabatan' => '', 'whatsapp' => '', 'posisi' => 'kedua', 'jangka' => '',
         ];
     }
 
@@ -1411,6 +1482,7 @@ class PksKontrakController extends Controller {
             if ($mentah === null && isset(self::TETAP[$fid])) { $mentah = self::TETAP[$fid]; }
             $hasil[$fid] = $this->bersihkan($mentah, $def[1], $def[2]);
         }
+        $hasil['jangka'] = ltrim((string) $hasil['jangka'], '0');   // angka saja, tanpa nol di depan
         $hasil['nomorUrut'] = $this->urutBersih($hasil['nomorUrut']);   // angka saja, tanpa nol di depan
         $hasil['posisi'] = $hasil['posisi'] === 'pertama' ? 'pertama' : 'kedua';   // hanya dua nilai ini
         return $hasil;
@@ -1442,6 +1514,109 @@ class PksKontrakController extends Controller {
                 $s = trim((string) preg_replace('/\s+/u', ' ', (string) $s));
                 return mb_substr($s, 0, $maks, 'UTF-8');
         }
+    }
+
+    /**
+     * Hari libur untuk kalender di form: [[Y-m-d, nama, 'n'|'c'], ...].
+     * Tanggalnya dari tabel tb_tanggal_libur (database sil2020), tabel yang sama dengan jadwal PO, jadi kalender selalu sesuai jadwal di sana.
+     * Nama libur dibaca dari kolom keterangan tabel itu kalau ada; kalau tidak ada, dilengkapi dari storage/hari_libur.json (cocok per tanggal),
+     * dan kalau tidak ada juga, ditulis "Hari libur". Tabel tidak bisa dibaca = seluruh daftar dari storage/hari_libur.json. File tidak ada = tanpa penanda (Minggu tetap merah).
+     */
+    protected function daftarLibur() {
+        $berkas = $this->liburDariBerkas();
+        $peta = [];
+        foreach ($berkas as $b) { $peta[$b[0]] = $b; }
+        try {
+            $rows = $this->db->exec('SELECT * FROM tb_tanggal_libur ORDER BY tanggal_libur');
+        } catch (\Throwable $e) {
+            return $berkas;
+        }
+        if (!is_array($rows)) { return $berkas; }
+        $hasil = [];
+        foreach ($rows as $r) {
+            if (!is_array($r) || count($hasil) >= 3000) { continue; }
+            $r = array_change_key_case($r, CASE_LOWER);
+            $mentah = trim((string) ($r['tanggal_libur'] ?? ''));
+            $t = ($mentah === '' || strpos($mentah, '0000') === 0) ? false : strtotime($mentah);
+            if (!$t) { continue; }
+            $tgl = date('Y-m-d', $t);
+            if (isset($hasil[$tgl])) { continue; }
+            $nama = '';
+            foreach (['keterangan', 'nama_libur', 'nama_hari_libur', 'nama', 'uraian', 'deskripsi', 'ket', 'judul', 'hari_libur'] as $k) {
+                if (isset($r[$k]) && trim((string) $r[$k]) !== '') { $nama = mb_substr(trim((string) $r[$k]), 0, 100); break; }
+            }
+            $cuti = false;
+            foreach (['jenis', 'tipe', 'kategori', 'jenis_libur', 'tipe_libur'] as $k) {
+                if (isset($r[$k]) && stripos((string) $r[$k], 'cuti') !== false) { $cuti = true; }
+            }
+            if ($nama === '' && isset($peta[$tgl])) { $nama = $peta[$tgl][1]; if ($peta[$tgl][2] === 'c') { $cuti = true; } }
+            if ($nama === '') { $nama = 'Hari libur'; }
+            if (stripos($nama, 'cuti bersama') === 0) { $cuti = true; }
+            $hasil[$tgl] = [$tgl, $nama, $cuti ? 'c' : 'n'];
+        }
+        return array_values($hasil);
+    }
+
+    /** Daftar libur dari storage/hari_libur.json (cadangan / pelengkap nama): [[Y-m-d, nama, 'n'|'c'], ...]. Kosong bila file tidak ada atau rusak. */
+    protected function liburDariBerkas() {
+        $berkas = dirname(__DIR__, 2) . '/storage/hari_libur.json';
+        if (!is_file($berkas)) { return []; }
+        try {
+            $j = json_decode((string) file_get_contents($berkas), true);
+        } catch (\Throwable $e) {
+            return [];
+        }
+        $hasil = [];
+        foreach ((is_array($j) && isset($j['libur']) && is_array($j['libur'])) ? $j['libur'] : [] as $b) {
+            if (!is_array($b) || count($b) < 2 || !preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $b[0])) { continue; }
+            $hasil[] = [(string) $b[0], mb_substr(trim((string) $b[1]), 0, 100), (isset($b[2]) && $b[2] === 'c') ? 'c' : 'n'];
+        }
+        return $hasil;
+    }
+
+    /**
+     * Durasi pelaksanaan pada proposal order (opti_proposal_riset.durasi_kegiatan), mis. "30 Hari Kerja". '' bila proposal / kolomnya belum ada.
+     * Hanya ditampilkan sebagai keterangan di Pasal 3 supaya Humas bisa menghitung sendiri jangka waktunya; tidak mengisi atau mengubah tanggal.
+     */
+    protected function durasiProposal($orderId) {
+        if ($orderId <= 0) { return ''; }
+        try {
+            $r = $this->db->exec("SELECT durasi_kegiatan FROM opti_proposal_riset WHERE order_id = ? ORDER BY id DESC LIMIT 1", [1 => $orderId]);
+        } catch (\Throwable $e) {
+            return '';
+        }
+        $s = !empty($r) ? trim((string) ($r[0]['durasi_kegiatan'] ?? '')) : '';
+        if ($s === '') { return ''; }
+        if (preg_match('/^(\d+)/', $s, $m)) {
+            $satuan = stripos($s, 'tahun') !== false ? 'Tahun' : (stripos($s, 'bulan') !== false ? 'Bulan' : 'Hari Kerja');
+            return (int) $m[1] . ' ' . $satuan;
+        }
+        return mb_substr($s, 0, 60);
+    }
+
+    /**
+     * Tanggal sampel diterima, Y-m-d ('' bila belum ada). Sumbernya sama dengan kartu "Data Sampel" di Detail Order (Prasyarat Aktifasi SPM):
+     * tanggal_spm_draft (sampel sudah dicatat tetapi SPM belum diaktifkan), lalu tanggal_terima_sampel, lalu tanggal_spm_mulai.
+     * Kalau titik awal SPM-nya Kick-off / TTD PKS, tanggal draf dan tanggal mulai SPM bukan tanggal sampel, jadi hanya tanggal_terima_sampel yang dipakai.
+     */
+    protected function tanggalSampelDiterima($orderId) {
+        if ($orderId <= 0) { return ''; }
+        try {
+            $r = $this->db->exec("SELECT * FROM order_layanan WHERE id = ? LIMIT 1", [1 => $orderId]);
+        } catch (\Throwable $e) {
+            return '';
+        }
+        if (empty($r)) { return ''; }
+        $o = $r[0];
+        $tipe = trim((string) ($o['spm_trigger_tipe'] ?? ''));
+        $urut = in_array($tipe, ['kick_off', 'tanda_tangan_pks'], true)
+            ? ['tanggal_terima_sampel']
+            : ['tanggal_spm_draft', 'tanggal_terima_sampel', 'tanggal_spm_mulai'];
+        foreach ($urut as $kol) {
+            $v = $this->tanggalValid(substr(trim((string) ($o[$kol] ?? '')), 0, 10));
+            if ($v !== '' && strpos($v, '0000') !== 0) { return $v; }
+        }
+        return '';
     }
 
     protected function tanggalValid($s) {
@@ -1906,6 +2081,8 @@ class PksKontrakController extends Controller {
         $m = $this->infoTanggal($v['mulai']);
         $s = $this->infoTanggal($v['selesai']);
         $n = ($m && $s && $s >= $m) ? ((int) $m->diff($s)->days + 1) : 0;
+        $jg = (int) preg_replace('/\D+/', '', (string) (isset($v['jangka']) ? $v['jangka'] : ''));
+        if ($jg > 0) { $n = $jg; }   // jangka waktu yang diisi Humas dipakai apa adanya; kosong = selisih tanggal
 
         $lingkup = [];   // satu poin = satu baris berformat (daftar run)
         foreach (\PksDocx::barisBertipe($v['ruangLingkup']) as $b) {   // [tp => n|a|b, runs => ...]: poin bernomor, sub-poin huruf, sub-poin bullet

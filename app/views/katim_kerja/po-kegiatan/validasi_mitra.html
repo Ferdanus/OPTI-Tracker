@@ -1234,9 +1234,21 @@
         if (!isUnread(p)) { return; }
         p.dibaca_at = nowStr();
         render();
+        if (p.pengujian) {   // PO Pengujian: kehadiran dicatat alurnya sendiri (state), bukan baca-mitra milik PO OPTI
+            api(BASE + '/petunjuk-operasional/pengujian/' + encodeURIComponent(p.id) + '/alur/state').catch(function () {});
+            return;
+        }
         post(BASE + '/po-kegiatan/' + p.id + '/baca-mitra', {}).then(function (j) {
             if (j && j.waktu) { p.dibaca_at = j.waktu; render(); if (current === p.id) { renderChrome(); } }
         }).catch(function () { /* gagal mencatat tidak mengganggu pekerjaan Tim Mitra */ });
+    }
+    // PO Pengujian punya alur sendiri (Ketua Tim -> Tim Mitra -> PPK BLU) tetapi dibuka dan diverifikasi langsung di slide halaman ini
+    // (dokumen dari rute PO Pengujian, verifikasi lewat aksi validasi_mitra). Fungsi di bawah tidak dipakai lagi dan dibiarkan sebagai cadangan.
+    function keDaftarPengujian(p) {
+        if (!p || !p.pengujian) { return false; }
+        var tabPg = p.awal ? 'berjalan' : (DATA_PERLU.indexOf(p) !== -1 ? 'tindakan' : (p.ppk_valid_at ? (p.order_selesai ? 'selesai' : 'disetujui') : 'berjalan'));
+        window.location.href = BASE + '/po-kegiatan?divisi=pengujian&tab=' + tabPg + '&mode=semua&buka=' + encodeURIComponent(p.id);
+        return true;
     }
     function openSheet(id) {
         var p = cariItem(id); if (!p) { return; }
@@ -1250,20 +1262,35 @@
         setTimeout(function () { $('hmShClose').focus(); }, 60);
         tandaiDibaca(p);
 
-        fetch(BASE + '/po-kegiatan/' + p.id + '/preview', { credentials: 'same-origin' }).then(function (r) {
+        var urlPreview = p.pengujian ? (BASE + '/petunjuk-operasional/pengujian/' + encodeURIComponent(p.id) + '/preview') : (BASE + '/po-kegiatan/' + p.id + '/preview');
+        berkasPg = null; berkasPgGalat = '';
+        fetch(urlPreview, { credentials: 'same-origin' }).then(function (r) {
             if (!r.ok) { throw new Error('Dokumen PO gagal dimuat.'); }
             return r.text();
         }).then(function (html) {
             if (tiket !== openTicket) { return; }
             $('hmDocHost').innerHTML = html; if (window.__poDokSiap) { setTimeout(window.__poDokSiap, 0); }
             fitDoc();
-            if (window.PoPaginasi) {   // halaman terpisah seperti PDF, lalu ukur ulang zoom
-                window.PoPaginasi.pasang($('hmDocHost').querySelector('#poDocSheet') || $('hmDocHost').querySelector('.po-doc-sheet'), {}, function () { fitDoc(); });
+            var elDok = $('hmDocHost').querySelector('#poDocSheet') || $('hmDocHost').querySelector('.po-doc-sheet');
+            if (window.PoPaginasi && elDok) {   // halaman terpisah seperti PDF, lalu ukur ulang zoom
+                window.PoPaginasi.pasang(elDok, {}, function () { fitDoc(); });
             }
         }).catch(function (e) {
             if (tiket !== openTicket) { return; }
             $('hmDocHost').innerHTML = '<div class="hm-loading err">' + esc(e.message) + '</div>'; if (window.__poDokSiap) { setTimeout(window.__poDokSiap, 0); }
         });
+        if (p.pengujian) {   // PO Pengujian: tanpa syarat pembayaran OPTI; tab Berkas memuat berkas PO Pengujian sendiri
+            p.bisa_validasi = true;
+            renderBody(); renderDock(p); render();
+            api(BASE + '/petunjuk-operasional/pengujian/' + encodeURIComponent(p.id) + '/berkas-info').then(function (j) {
+                if (tiket !== openTicket) { return; }
+                berkasPg = j; if (shTab === 'berkas') { renderBody(); }
+            }).catch(function (e) {
+                if (tiket !== openTicket) { return; }
+                berkasPgGalat = e.message; if (shTab === 'berkas') { renderBody(); }
+            });
+            return;
+        }
         api(BASE + '/po-kegiatan/' + p.id + '/validasi-detail').then(function (j) {
             if (tiket !== openTicket) { return; }
             detail = j;
@@ -1361,7 +1388,7 @@
         } else if (p.divalidasi) {
             h = '<div class="hintline"><i class="bi bi-check2-circle"></i> Diverifikasi pada <b>' + tglSingkat(p.tgl_validasi) + '</b> dan didisposisikan ke PPK BLU.</div>';
         } else {
-            var bisa = !!p.bisa_validasi;
+            var bisa = p.pengujian ? true : !!p.bisa_validasi;
             h = (bisa ? '' : '<div class="hintline" style="flex-basis:100%;color:#92400e;"><i class="bi bi-exclamation-triangle"></i> ' + PESAN_BELUM_BISA + '</div>') +
                 '<input type="text" id="hmCatatan" maxlength="500" placeholder="Catatan Tim Mitra (opsional)" aria-label="Catatan Tim Mitra" value="' + esc(p.catatan) + '">' +
                 '<span class="hm-cs" id="hmCS" role="status" aria-live="polite"></span>' +
@@ -1377,6 +1404,14 @@
        PDF dibuat di server (GET /po-kegiatan/@id/unduh). Selama PO belum disetujui PPK BLU, PDF diberi watermark DRAFT. */
     function unduhPo() {
         if (!current) { return; }
+        var pu = cariItem(current);
+        if (pu && pu.pengujian) {   // PO Pengujian: PDF dari rutenya sendiri
+            var ap = document.createElement('a');
+            ap.href = BASE + '/petunjuk-operasional/pengujian/' + encodeURIComponent(current) + '/cetak'; ap.target = '_blank'; ap.rel = 'noopener';
+            document.body.appendChild(ap); ap.click();
+            setTimeout(function () { if (ap.parentNode) { ap.parentNode.removeChild(ap); } }, 500);
+            return;
+        }
         if (window.optiUnduhPo) { window.optiUnduhPo(current); return; }   /* dialog pilihan tanda tangan; tanpa partial ini jatuh ke unduhan biasa di bawah */
         var a = document.createElement('a');
         a.href = BASE + '/po-kegiatan/' + current + '/unduh'; a.download = '';
@@ -1387,6 +1422,7 @@
     /* ---------- Kartu berkas gaya detail order ----------
        Isi mengikuti modal berkas di detail order. Rincian (keterangan + data dokumen) tertutup dulu dan terbuka lewat tombol "Detail". */
     var dokBuka = {};
+    var berkasPg = null, berkasPgGalat = '';   // tab Berkas PO Pengujian (GET .../berkas-info)
     var DOK_WARNA = { amber: ['#f1f5f9', '#1e293b'], primary: ['#f1f5f9', '#1e293b'], indigo: ['#f1f5f9', '#1e293b'], danger: ['#f1f5f9', '#1e293b'], success: ['#f1f5f9', '#1e293b'] };
     function dokMeta(dk) {
         var tg = dk.tanggal ? tglSingkat(dk.tanggal) : '', m;
@@ -1489,7 +1525,25 @@
                     '<a class="hm-btn" style="text-decoration:none" href="' + esc(dk.url_unduh || dk.url) + '" download data-no-loader="true"><i class="bi bi-download"></i>Unduh</a>') : '' });
         }).join('');
     }
+    // Tab Berkas PO Pengujian: PO bertanda tangan dan Laporan Akhir (diunggah Tim Kerja setelah PO Aktif)
+    function berkasPgHtml(p) {
+        if (berkasPgGalat) { return '<div class="hm-loading err"><i class="bi bi-exclamation-triangle d-block mb-1" style="font-size:22px;"></i>' + esc(berkasPgGalat) + '</div>'; }
+        if (!berkasPg) { return '<div class="hm-loading"><i class="bi bi-hourglass-split d-block mb-1" style="font-size:22px;"></i>Memuat berkas...</div>'; }
+        var j = berkasPg, h = '';
+        function kartuPg(kunci, ikon, label, sub, d, kosongKet) {
+            var ada = !!(d && d.ada && d.url);
+            var meta = ada ? [['Berkas Fisik', d.nama, 'fl', 1], ['Diunggah oleh', d.oleh, 'n'], ['Tanggal', d.at ? tglSingkat(d.at) : '', 'n']].filter(function (x) { return x[1]; }) : [];
+            return dokKartu({ kunci: kunci, ikon: ikon, warna: 'primary', label: label, sub: sub, ada: ada, badge: 'Sudah Diunggah', kosong: 'Belum Diunggah', url: ada ? d.url : '', ket: ada ? '' : kosongKet, meta: meta, bukaAwal: ada,
+                aksi: ada ? ('<button type="button" class="hm-btn pri" data-fv="' + esc(d.url) + '" data-judul="' + esc(label) + '"><i class="bi bi-eye"></i>Lihat Pratinjau</button>' +
+                    '<a class="hm-btn" style="text-decoration:none" href="' + esc(d.url_unduh || d.url) + '" download data-no-loader="true"><i class="bi bi-download"></i>Unduh</a>') : '' });
+        }
+        h += '<div class="hm-dtop"><button type="button" class="hm-tl" data-dok-semua="1">Buka semua detail</button> &middot; <button type="button" class="hm-tl" data-dok-semua="0">Tutup semua</button></div>';
+        h += kartuPg('po_ttd', 'bi-pen-fill', 'PO Bertanda Tangan', 'PO yang sudah ditandatangani, diunggah Tim Kerja setelah PO Aktif.', j.ttd, j.kunci || 'Belum ada PO bertanda tangan yang diunggah.');
+        h += kartuPg('laporan_akhir', 'bi-file-earmark-check-fill', 'Laporan Akhir', 'Laporan akhir kegiatan, diunggah setelah PO Aktif.', j.laporan, j.kunci || 'Belum ada Laporan Akhir yang diunggah.');
+        return h;
+    }
     function berkasHtml(p) {
+        if (p && p.pengujian) { return berkasPgHtml(p); }
         if (detailGalat) { return mapKartu(p) + akhirKartus() + '<div class="hm-loading err"><i class="bi bi-exclamation-triangle d-block mb-1" style="font-size:22px;"></i>' + esc(detailGalat) + '</div>'; }
         if (!detail) { return mapKartu(p) + akhirKartus() + '<div class="hm-loading"><i class="bi bi-hourglass-split d-block mb-1" style="font-size:22px;"></i>Memuat berkas...</div>'; }
         var j = detail, sisa = Math.max(0, (parseFloat(j.nilai) || 0) - (parseFloat(j.total_terbayar) || 0));
@@ -1619,6 +1673,7 @@
         var p = cariItem(current); if (!p || !$('hmCatatan')) { return; }
         if (csJalan) { csUlang = true; return; }   // masih menyimpan: ulangi setelah selesai supaya ketikan terakhir ikut
         var catatan = $('hmCatatan').value;
+        if (p.pengujian) { p.catatan = catatan; catatanDiubah = false; setCS('ok'); return; }   // PO Pengujian: catatan ikut terkirim saat Verifikasi
         csJalan = true; setCS('save');
         post(BASE + '/po-kegiatan/' + p.id + '/catatan-mitra', { catatan: catatan }).then(function () {
             p.catatan = catatan; csJalan = false;
@@ -1637,7 +1692,10 @@
         var btn = $('hmValidasi'), catatan = $('hmCatatan') ? $('hmCatatan').value : '';
         clearTimeout(csTimer); csTimer = null;   // catatan ikut terkirim bersama verifikasi
         if (btn) { btn.disabled = true; }
-        post(BASE + '/po-kegiatan/' + p.id + '/validasi', { catatan: catatan }).then(function () {
+        (p.pengujian
+            ? post(BASE + '/petunjuk-operasional/pengujian/' + encodeURIComponent(p.id) + '/alur/aksi', { aksi: 'validasi_mitra', catatan: catatan })
+            : post(BASE + '/po-kegiatan/' + p.id + '/validasi', { catatan: catatan })
+        ).then(function () {
             // PO langsung pindah dari "Perlu Diverifikasi" ke "Sudah Disetujui" tanpa reload
             DATA_PERLU = DATA_PERLU.filter(function (x) { return x.id !== p.id; });
             var t = nowStr();
@@ -1672,6 +1730,26 @@
         verifSibuk[p.id] = true;
         var html0 = btn ? btn.innerHTML : '';
         function lepas() { delete verifSibuk[p.id]; if (btn) { btn.disabled = false; btn.innerHTML = html0; } }
+        // PO Pengujian: alurnya di PoAlurLayananController (aksi validasi_mitra), tanpa syarat lunas / Surat Kesanggupan Bayar milik PO OPTI
+        if (p.pengujian) {
+            konfirmasi().then(function (ya) {
+                if (!ya) { lepas(); return; }
+                if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner-border spinner-border-sm" aria-hidden="true"></span><span class="lihat-lbl">Memverifikasi...</span>'; }
+                return post(BASE + '/petunjuk-operasional/pengujian/' + encodeURIComponent(p.id) + '/alur/aksi', { aksi: 'validasi_mitra', catatan: (typeof p.catatan === 'string' ? p.catatan : '') }).then(function () {
+                    DATA_PERLU = DATA_PERLU.filter(function (x) { return x.id !== p.id; });
+                    var tt = nowStr();
+                    p.divalidasi = true; p.mitra_valid_at = tt; p.tgl_validasi = tt; p.tanggal = tt.slice(0, 10);
+                    p.bulan = +tt.slice(5, 7); p.tahun = +tt.slice(0, 4);
+                    if (!p.dibaca_at) { p.dibaca_at = tt; }
+                    DATA_DISETUJUI.unshift(p);
+                    delete verifSibuk[p.id];
+                    isiOpsiFilter(); render(); renderChrome();
+                    toast('PO berhasil diverifikasi dan didisposisikan ke PPK BLU.');
+                    if (window.segarkanBadgeOrder) { window.segarkanBadgeOrder(); }
+                });
+            }).catch(function (e) { toast(e.message, true); lepas(); });
+            return;
+        }
         if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner-border spinner-border-sm" aria-hidden="true"></span><span class="lihat-lbl">Memeriksa...</span>'; }
         api(BASE + '/po-kegiatan/' + p.id + '/validasi-detail').then(function (j) {
             p.bisa_validasi = !!j.bisa_validasi; p.lunas = !!j.lunas; p.punya_kesanggupan = !!(j.kesanggupan && j.kesanggupan.ada);

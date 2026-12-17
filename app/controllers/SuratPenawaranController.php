@@ -1884,19 +1884,31 @@ $daftarPegawai = $arsipUser->find(
                 $order['nomor_order'] = $nomorOrderBaru;
             }
 
+            // Order dengan Surat Kesanggupan Bayar (SKB): dicatat otomatis, langsung masuk "Sedang Berjalan" di Pembayaran
+            // (tanpa Keuangan klik Catat Bayar). Tanpa SKB / gagal: alur biasa (masuk "Perlu Tindakan").
+            $skbOtomatis = false;
+            try {
+                $ctlPembayaran = new \PembayaranOptiController();
+                $skbOtomatis = $ctlPembayaran->catatKesanggupanOtomatis($orderId);
+            } catch (\Throwable $eSkbOtomatis) {
+                $skbOtomatis = false;
+            }
+
             $ordLblDispK = \NotificationService::formatOrderLabel($order, $orderId);
             $ptDispK = !empty($order['nama_perusahaan']) ? $order['nama_perusahaan'] : 'Klien';
 
-            // Kirim Notifikasi ke Ketua Tim Keuangan (action: proses pembayaran Tahap 7)
+            // Kirim Notifikasi ke Ketua Tim Keuangan (action: proses pembayaran Tahap 7; kalau ada SKB hanya informasi)
             \NotificationService::send($this->db, [
                 'order_id'        => $orderId,
                 'target_role'     => 'ketua_tim_keuangan',
                 'target_layanan'  => 'semua',
-                'judul'           => 'Tagihan Baru (DEAL)',
-                'pesan'           => "Order {$ordLblDispK} ({$ptDispK}, Rp " . number_format($nominal, 0, ',', '.') . ") siap diproses pembayarannya.",
-                'tipe'            => 'success',
+                'judul'           => $skbOtomatis ? 'Order Pakai Surat Kesanggupan Bayar' : 'Tagihan Baru (DEAL)',
+                'pesan'           => $skbOtomatis
+                    ? "Order {$ordLblDispK} ({$ptDispK}, Rp " . number_format($nominal, 0, ',', '.') . ") memakai Surat Kesanggupan Bayar dan otomatis masuk Sedang Berjalan. Silakan cek dokumen SKB-nya bila perlu."
+                    : "Order {$ordLblDispK} ({$ptDispK}, Rp " . number_format($nominal, 0, ',', '.') . ") siap diproses pembayarannya.",
+                'tipe'            => $skbOtomatis ? 'info' : 'success',
                 'icon'            => 'bi-wallet2',
-                'link_url'        => "/pembayaran/tambah?order_id={$orderId}",
+                'link_url'        => $skbOtomatis ? '/pembayaran' : "/pembayaran/tambah?order_id={$orderId}",
                 'created_by'      => $userId,
                 'created_by_name' => $userNama
             ]);
@@ -1959,7 +1971,11 @@ $daftarPegawai = $arsipUser->find(
 
             $this->logActivity($orderId, 'Penawaran', 'Disposisi Keuangan', "Disposisi penawaran DEAL ke Tim Keuangan");
 
-            $this->setFlashSuccess("Penawaran DEAL berhasil didisposisikan ke <strong>Tim Keuangan</strong>. Notifikasi telah dikirim dan order kini masuk ke antrean <strong>Pembayaran</strong>.");
+            if (!empty($skbOtomatis)) {
+                $this->setFlashSuccess("Penawaran DEAL berhasil didisposisikan ke <strong>Tim Keuangan</strong>. Surat Kesanggupan Bayar terdeteksi, jadi order langsung masuk <strong>Sedang Berjalan</strong> di Pembayaran dan Keuangan sudah diberi notifikasi.");
+            } else {
+                $this->setFlashSuccess("Penawaran DEAL berhasil didisposisikan ke <strong>Tim Keuangan</strong>. Notifikasi telah dikirim dan order kini masuk ke antrean <strong>Pembayaran</strong>.");
+            }
         } catch (\Exception $e) {
             $this->setFlashError("Gagal mendisposisikan ke Tim Keuangan: " . $e->getMessage());
         }

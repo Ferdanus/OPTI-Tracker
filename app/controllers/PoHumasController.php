@@ -136,6 +136,181 @@ class PoHumasController extends Controller {
         $this->render('humas/daftar_po.html', 'Daftar PO Humas', 'po_humas');
     }
 
+    /**
+     * GET /po-humas/arsip -- Arsip PO untuk Humas (hanya lihat): PO yang sudah lolos Tim Mitra (berjalan di PPK BLU / Kepala Balai) sampai yang sudah disetujui, dengan tombol Berkas PO dan Berkas PO Ditandatangani.
+     * Isi: PO OPTI (Selulosa / Lingkungan) + PO layanan (Pengujian, Kalibrasi, Pendampingan Teknis, Konsultansi, Inspeksi, Uji Profisiensi).
+     * PO Sertifikasi tidak ikut (datanya di database lain, dan punya halaman Daftar PO sendiri). Semua data dikirim ke halaman, penyaringan di browser.
+     * Tidak ada tindakan di halaman ini: hanya melihat dan mengunduh.
+     */
+    public function arsip($f3) {
+        $this->izinkan();
+        $items = [];
+        $errorMessage = null;
+        $base = (string) $f3->get('BASE');
+        try { \PoPengujian::pastikan($this->db); } catch (\Throwable $e) {}
+
+        $adaFile = $this->safeExec("SHOW COLUMNS FROM po_kegiatan LIKE 'po_ttd_file'");
+        $kolomTtd = !empty($adaFile) ? 'p.po_ttd_file' : "'' AS po_ttd_file";
+        foreach (['po_ttd_at', 'po_ttd_oleh_nama'] as $k) {
+            $ada = $this->safeExec("SHOW COLUMNS FROM po_kegiatan LIKE '" . $k . "'");
+            $kolomTtd .= ', ' . (!empty($ada) ? 'p.' . $k : 'NULL') . ' AS ' . $k;
+        }
+        $bukanSert = \PoSchema::bukanSertifikasi('p');
+        $hanyaOpti = ($bukanSert === '') ? '' : " AND (p.layanan IS NULL OR p.layanan LIKE 'opti-%')";   // PO layanan (Pengujian dst.) diambil terpisah di bawah
+
+        // Status PO (hanya ditampilkan di tab Semua). Istilahnya sama dengan kolom Status Alur di Daftar PO.
+        $statusPo = function (array $r) {
+            $w = function ($v) { return !empty($v) && strpos((string) $v, '0000-00-00') !== 0; };
+            if (!empty($r['po_aktif'])) {
+                if (!empty($r['order_selesai'])) { return ['Order Selesai', 'Order telah selesai', 'slate']; }
+                if ($w($r['kontrak_dibuat_at'] ?? '')) { return ['PO Aktif', 'PKS telah dibuat', 'emerald']; }
+                if (trim((string) ($r['po_ttd_file'] ?? '')) !== '' || $w($r['po_ttd_at'] ?? '')) { return ['PO Aktif', 'PO sudah ditandatangani', 'emerald']; }
+                return ['PO Aktif', 'Menunggu PKS', 'emerald'];
+            }
+            $ps = (string) ($r['ppk_status'] ?? '');
+            $mk = ((string) ($r['minta_dari'] ?? '') === 'kabalai');
+            $ket = function ($pemegang) { return 'Pemegang: ' . $pemegang; };
+            $sr = (string) ($r['status_review'] ?? '');
+            // tahap awal: PO baru dikirim PIC PO, masih di Ketua Tim (belum disetujui)
+            if (!empty($r['umum'])) {   // layanan bertab status umum (Kalibrasi, Pendampingan, Uji Profisiensi, Inspeksi): tidak ada review Ketua Tim
+                if ((string) ($r['po_status'] ?? '') === 'disetujui_mitra') { return ['Verifikasi PPK BLU', $ket('PPK BLU'), 'blue']; }
+                return ['Sedang berjalan', 'PO sudah dikirim', 'blue'];
+            }
+            if ($sr === 'perlu_revisi') { return ['Perlu revisi PO', $ket('Ketua Pelaksana'), 'rose']; }
+            if ($sr === 'direvisi') { return ['Revisi menunggu review', $ket('Ketua Tim'), 'amber']; }
+            if ($sr !== 'disetujui') { return ['Review Ketua Tim', $ket('Ketua Tim'), 'amber']; }
+            if (!empty($r['ajuan_id'])) {
+                if ($ps === 'minta') { return ['PPK BLU meminta revisi ajuan perbaikan', $ket('Ketua Tim'), 'rose']; }
+                if ($ps === 'katim_kerja') { return ['Ajuan perbaikan dikerjakan', $ket('Ketua Tim'), 'rose']; }
+                if ($ps === 'ketupel_kerja') { return ['Ajuan perbaikan dikerjakan', $ket('Ketua Pelaksana'), 'rose']; }
+                if ($ps === 'katim_review') { return ['Review hasil revisi ajuan perbaikan', $ket('Ketua Tim'), 'rose']; }
+                return ['Ajuan menunggu keputusan PPK BLU', $ket('PPK BLU'), 'blue'];
+            }
+            if ($ps === 'minta') { return [$mk ? 'Kepala Balai meminta revisi' : 'PPK BLU meminta revisi', $ket('Ketua Tim'), 'rose']; }
+            if ($ps === 'katim_kerja') { return [$mk ? 'Revisi Kepala Balai dikerjakan' : 'Revisi PPK BLU dikerjakan', $ket('Ketua Tim'), 'rose']; }
+            if ($ps === 'ketupel_kerja') { return [$mk ? 'Revisi Kepala Balai dikerjakan' : 'Revisi PPK BLU dikerjakan', $ket('Ketua Pelaksana'), 'rose']; }
+            if ($ps === 'katim_review') { return [$mk ? 'Review hasil revisi Kepala Balai' : 'Review hasil revisi PPK BLU', $ket('Ketua Tim'), 'rose']; }
+            if ($ps === 'kabalai') { return ['Verifikasi Kepala Balai', $ket('Kepala Balai'), 'blue']; }
+            if ($w($r['verif_mitra_at'] ?? '')) { return ['Verifikasi PPK BLU', $ket('PPK BLU'), 'blue']; }
+            return ['Verifikasi Tim Mitra', $ket('Tim Mitra'), 'blue'];
+        };
+
+        // satu baris arsip; tgl_acuan = tanggal PO disetujui PPK BLU (cadangan: tanggal PO / tanggal dibuat)
+        $susun = function (array $r, $label, $mitra, $order, $urlPo, $urlPoDl) use ($base, $statusPo) {
+            $tgl = (string) $r['tgl_acuan'];
+            $ts = $tgl !== '' ? strtotime($tgl) : false;
+            $adaTtd = trim((string) ($r['po_ttd_file'] ?? '')) !== '';
+            $tsTtd = !empty($r['po_ttd_at']) ? strtotime((string) $r['po_ttd_at']) : false;
+            $sp = $statusPo($r);
+            return [
+                'id'        => (int) $r['id'],
+                'nomor'     => (string) $r['nomor_po'],
+                'order'     => (string) $order,
+                'mitra'     => (string) $mitra,
+                'judul'     => (string) $r['judul_po'],
+                'layanan'   => (string) $label,
+                'tgl'       => $ts ? date('Y-m-d', $ts) : '',
+                'tgl_fmt'   => $ts ? date('d/m/Y', $ts) : '-',
+                'tab'       => empty($r['po_aktif']) ? 'berjalan' : (!empty($r['order_selesai']) ? 'order' : 'po'),   // berjalan = belum beres di PPK BLU / Kepala Balai (atau sedang direvisi); po = sudah disetujui; order = sudah disetujui dan ordernya selesai (PO layanan lain tidak punya Laporan Akhir, jadi tidak masuk 'order')
+                'status'    => $sp[0],
+                'ket'       => $sp[1],
+                'kelas'     => $sp[2],
+                'slide'     => false,   // true = "Lihat PO" membuka slide kanan Daftar PO (khusus PO OPTI)
+                'ttd'       => $adaTtd,
+                'ttd_fmt'   => ($adaTtd && $tsTtd) ? date('d/m/Y', $tsTtd) : '',
+                'url_po'    => (string) $urlPo,
+                'url_po_dl' => (string) $urlPoDl,
+                'url_ttd'   => $adaTtd ? $base . '/po-humas/' . (int) $r['id'] . '/po-ttd' : '',
+                'url_ttd_dl'=> $adaTtd ? $base . '/po-humas/' . (int) $r['id'] . '/po-ttd?unduh=1' : '',
+            ];
+        };
+
+        // 1) PO OPTI (Selulosa / Lingkungan). Aturan tab sama dengan Daftar PO: Sedang Berjalan = belum disetujui PPK BLU (atau sedang direvisi / diajukan perbaikan),
+        //    PO Selesai = sudah disetujui PPK BLU, PO Order Selesai = sudah disetujui dan order sudah diselesaikan Ketua Tim (Laporan Akhir selesai) atau ditutup lewat BAST.
+        $kolomPo = [];
+        foreach ($this->safeExec("SHOW COLUMNS FROM po_kegiatan") as $rk) { $kolomPo[strtolower((string) $rk['Field'])] = true; }
+        $kondRevisi = "(COALESCE(p.status_review, '') = 'perlu_revisi'"
+            . (isset($kolomPo['ppk_status']) ? " OR COALESCE(p.ppk_status, '') IN ('minta', 'katim_kerja', 'ketupel_kerja', 'katim_review')" : "")
+            . (isset($kolomPo['ajuan_id']) ? " OR p.ajuan_id IS NOT NULL" : "") . ")";
+        $kondDisetujui = "(p.validasi_keuangan_at IS NOT NULL OR p.status = 'disetujui')";
+        // kolom pembantu status PO (kolom opsional dicek dulu supaya query tidak gagal di database yang belum punya kolomnya)
+        $kolStatus = "p.tervalidasi_mitra_at AS verif_mitra_at, " . (isset($kolomPo['ppk_status']) ? 'p.ppk_status' : 'NULL') . " AS ppk_status, "
+            . (isset($kolomPo['ajuan_id']) ? 'p.ajuan_id' : 'NULL') . " AS ajuan_id, " . (isset($kolomPo['minta_dari']) ? 'p.minta_dari' : 'NULL') . " AS minta_dari, "
+            . (isset($kolomPo['kontrak_dibuat_at']) ? 'p.kontrak_dibuat_at' : 'NULL') . " AS kontrak_dibuat_at, ";
+        $kolDikirim = isset($kolomPo['dikirim_at']) ? 'p.dikirim_at' : 'NULL';   // tanggal PO dikirim PIC PO (dipakai untuk PO yang belum disetujui)
+        $adaLaporanAkhir = !empty($this->safeExec("SHOW COLUMNS FROM order_layanan LIKE 'laporan_akhir_selesai_at'"));
+        $kondSelesai = $adaLaporanAkhir ? "(o.laporan_akhir_selesai_at IS NOT NULL OR COALESCE(o.status, '') = 'selesai')" : "(COALESCE(o.status, '') = 'selesai')";
+        try {
+            $rows = $this->db->exec(
+                "SELECT p.id, p.nomor_po, COALESCE(p.validasi_keuangan_at, " . $kolDikirim . ", p.created_at) AS tgl_acuan, p.status AS po_status, p.status_review,
+                        (CASE WHEN " . $kondDisetujui . " AND NOT " . $kondRevisi . " THEN 1 ELSE 0 END) AS po_aktif,
+                        (CASE WHEN " . $kondSelesai . " THEN 1 ELSE 0 END) AS order_selesai, " . $kolStatus . $kolomTtd . ",
+                        o.nomor_order, " . $this->kolomJudul() . " AS judul_po, o.jenis_layanan_opti, c.nmcustomer, c.pt_cv
+                 FROM po_kegiatan p
+                 JOIN order_layanan o ON o.id = p.order_id
+                 JOIN tb_customer c ON c.id_customer = o.id_customer
+                 WHERE p.status IN " . self::STATUS_TERKIRIM . $bukanSert . $hanyaOpti . "
+                 ORDER BY COALESCE(p.validasi_keuangan_at, " . $kolDikirim . ", p.created_at) DESC, p.id DESC"
+            );
+        } catch (\Exception $e) {
+            $rows = [];
+            $errorMessage = 'Gagal memuat arsip PO: ' . $e->getMessage();
+        }
+        foreach ($rows as $r) {
+            $div = trim((string) ($r['jenis_layanan_opti'] ?? ''));
+            $it = $susun($r, $div !== '' ? ucfirst(strtolower($div)) : 'OPTI', $this->formatMitra($r['nmcustomer'], $r['pt_cv']), $r['nomor_order'],
+                $base . '/po-kegiatan/' . (int) $r['id'] . '/cetak', $base . '/po-kegiatan/' . (int) $r['id'] . '/unduh');
+            $it['slide'] = ((string) ($r['status_review'] ?? '') === 'disetujui');   // slide kanan Daftar PO hanya memuat PO yang sudah disetujui Ketua Tim; sebelum itu pakai dialog pratinjau PDF
+            $items[] = $it;
+        }
+
+        // 2) PO layanan lain di po_kegiatan (Pengujian, Kalibrasi, Pendampingan Teknis, Konsultansi, Inspeksi, Uji Profisiensi). Disetujui = sudah diverifikasi PPK BLU. Yang belum disetujui masuk Sedang Berjalan sejak PO dikirim PIC PO (draf tidak ikut).
+        $labelLayanan = ['pengujian' => 'Pengujian', 'kalibrasi' => 'Kalibrasi', 'pendampingan_teknis' => 'Pendampingan Teknis', 'konsultansi' => 'Konsultansi', 'inspeksi' => 'Inspeksi', 'uji_profesiensi' => 'Uji Profisiensi'];
+        $segUrl = ['pengujian' => 'pengujian', 'kalibrasi' => 'kalibrasi', 'pendampingan_teknis' => 'pendampingan', 'uji_profesiensi' => 'uji-profisiensi', 'inspeksi' => 'inspeksi'];
+        try {
+            $rowsL = $this->db->exec(
+                "SELECT p.id, p.layanan, p.nomor_po, p.nama_perusahaan, p.judul_kegiatan AS judul_po,
+                        COALESCE(p.validasi_keuangan_at, p.tanggal_po, p.created_at) AS tgl_acuan, p.status AS po_status, p.status_review,
+                        (CASE WHEN p.layanan = '" . \PoPengujian::LAYANAN . "' THEN 0 ELSE 1 END) AS umum,
+                        (CASE WHEN p.validasi_keuangan_at IS NOT NULL OR p.status = 'disetujui' THEN 1 ELSE 0 END) AS po_aktif, " . (isset($kolomPo['ppk_status']) ? 'p.ppk_status' : 'NULL') . " AS ppk_status, p.tervalidasi_mitra_at AS verif_mitra_at, " . $kolomTtd . ",
+                        s.nomor_surat, c.nmcustomer, c.pt_cv
+                 FROM po_kegiatan p
+                 LEFT JOIN tb_arsipsurat s ON p.layanan = 'pengujian' AND s.id_arsip = p.id_arsip_surat
+                 LEFT JOIN tb_customer c ON c.id_customer = s.id_customer
+                 WHERE p.layanan IS NOT NULL AND p.layanan NOT LIKE 'opti-%' AND p.layanan <> '" . \PoSchema::SERTIFIKASI . "'
+                   AND (p.validasi_keuangan_at IS NOT NULL OR p.status IN ('terkirim', 'disetujui_mitra', 'disetujui'))
+                 ORDER BY COALESCE(p.validasi_keuangan_at, p.tanggal_po, p.created_at) DESC, p.id DESC"
+            );
+        } catch (\Throwable $e) {
+            error_log('[Arsip PO Humas] gagal membaca PO layanan: ' . $e->getMessage());
+            $rowsL = [];
+            $errorMessage = ($errorMessage ? $errorMessage . ' ' : '') . 'Gagal memuat PO layanan (Pengujian, Kalibrasi, dst.): ' . $e->getMessage();
+        }
+        foreach ($rowsL as $r) {
+            $slug = (string) $r['layanan'];
+            $mitra = (trim((string) ($r['nmcustomer'] ?? '')) !== '' || trim((string) ($r['pt_cv'] ?? '')) !== '')
+                ? $this->formatMitra($r['nmcustomer'], $r['pt_cv']) : trim((string) ($r['nama_perusahaan'] ?? ''));
+            $label = isset($labelLayanan[$slug]) ? $labelLayanan[$slug] : ucfirst(str_replace('_', ' ', $slug));
+            $urlPo = isset($segUrl[$slug]) ? $base . '/petunjuk-operasional/' . $segUrl[$slug] . '/' . (int) $r['id'] . '/lihat?embed=1' : '';
+            $noSurat = trim((string) ($r['nomor_surat'] ?? ''));
+            $it = $susun($r, $label, $mitra, $noSurat !== '' ? 'Surat ' . $noSurat : '', $urlPo, '');
+            // data untuk slide kanan PO layanan (sama dengan slide di Daftar PO): alamat halaman lihat tanpa query, dan status efektif PO
+            $it['kal'] = isset($segUrl[$slug]);
+            $it['slug'] = $slug;
+            $it['url_lihat'] = isset($segUrl[$slug]) ? $base . '/petunjuk-operasional/' . $segUrl[$slug] . '/' . (int) $r['id'] . '/lihat' : '';
+            $it['status_po'] = !empty($r['po_aktif']) ? 'disetujui' : (in_array((string) ($r['po_status'] ?? ''), ['terkirim', 'disetujui_mitra'], true) ? (string) $r['po_status'] : 'terkirim');
+            $items[] = $it;
+        }
+
+        usort($items, function ($a, $b) {
+            $c = strcmp((string) $b['tgl'], (string) $a['tgl']);
+            return $c !== 0 ? $c : ((int) $b['id'] - (int) $a['id']);
+        });
+        $f3->set('arsip_json', json_encode($items, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP));
+        $f3->set('error_message', $errorMessage);
+        $this->render('humas/arsip_po.html', 'Daftar PO', 'arsip_po_humas');
+    }
+
     /** POST /po-humas/@id/verifikasi */
     public function verifikasi($f3, $params) {
         $this->izinkan(true);

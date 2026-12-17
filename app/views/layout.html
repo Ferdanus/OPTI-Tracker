@@ -2262,7 +2262,7 @@
               
 
                 <!-- 2. PELAKSANAAN TEKNIS -->
-                <check if="{{ @is_superadmin || @is_ketua_tim || @is_tim_kerja || @is_tim_pengujian || @is_role_sertifikasi || @is_tim_pendampingan || @is_tim_kalibrasi }}">
+                <check if="{{ @is_superadmin || @is_ketua_tim || @is_tim_kerja || @is_tim_pengujian || @is_role_sertifikasi || @is_tim_pendampingan || @is_tim_kalibrasi || @is_tim_profisiensi || @is_tim_inspeksi }}">
                     <li class="sidebar-section-label">Pelaksanaan Teknis</li>
                     
 
@@ -2270,25 +2270,33 @@
                     <!-- Superadmin: satu menu "Daftar PO" (semua divisi dan layanan, dipilih lewat filter Divisi di halamannya) -->
                     <check if="{{ @is_superadmin || (@is_tim_kerja && @divisi_tim_kerja == 'pengujian') || (@is_ketua_tim && @user_layanan != 'lingkungan' && @user_layanan != 'selulosa') }}">
                         <li>
-                            <a class="sidebar-link {{ @active_menu == 'po_kegiatan' ? 'active' : '' }}" href="{{ @BASE }}/po-kegiatan" title="Daftar Petunjuk Operasional">
+                            <a class="sidebar-link {{ (@active_menu == 'po_kegiatan' || @active_menu == 'po_pengujian') ? 'active' : '' }}" href="{{ @BASE }}/po-kegiatan" title="Daftar Petunjuk Operasional">
                                 <i class="bi bi-clipboard-check"></i> <span>Daftar PO</span>
-                                <check if="{{ (@jumlah_notif_po_lingkungan + @jumlah_notif_po_selulosa) > 0 }}">
-                                    <span class="badge rounded-pill ms-auto sidebar-notif-badge" style="font-size: 0.68rem; padding: 0.25em 0.6em; background-color: #e11d48; color: #ffffff;">{{ @jumlah_notif_po_lingkungan + @jumlah_notif_po_selulosa }}</span>
+                                <check if="{{ (@jumlah_notif_po_lingkungan + @jumlah_notif_po_selulosa + @jumlah_notif_po_pengujian) > 0 }}">
+                                    <span class="badge rounded-pill ms-auto sidebar-notif-badge" style="font-size: 0.68rem; padding: 0.25em 0.6em; background-color: #e11d48; color: #ffffff;">{{ @jumlah_notif_po_lingkungan + @jumlah_notif_po_selulosa + @jumlah_notif_po_pengujian }}</span>
                                 </check>
                             </a>
                         </li>
                     </check>
                     <!-- Superadmin: PO layanan lain (Sertifikasi, Pengujian, dst.) sudah digabung ke menu "Daftar PO" di atas (filter Divisi) -->
-                    <!-- Tim Kerja Pengujian (role layanan): Daftar PO terkunci ke layanan Pengujian + Review PO Pengujian -->
+                    <!-- Tim Kerja Pengujian (role layanan): Daftar PO terkunci ke layanan Pengujian (menu Review PO tidak ditampilkan, review sudah lewat Daftar PO) -->
                     <check if="{{ @is_tim_pengujian }}">
                         <li>
-                            <a class="sidebar-link {{ @active_menu == 'po_layanan' ? 'active' : '' }}" href="{{ @BASE }}/petunjuk-operasional" title="Daftar PO Pengujian">
+                            <a class="sidebar-link {{ (@active_menu == 'po_layanan' || @active_menu == 'po_pengujian') ? 'active' : '' }}" href="{{ @BASE }}/petunjuk-operasional" title="Daftar PO Pengujian">
                                 <i class="bi bi-clipboard-check"></i> <span>Daftar PO</span>
+                                <check if="{{ @jumlah_notif_po_pengujian > 0 }}">
+                                    <span class="badge rounded-pill ms-auto sidebar-notif-badge" style="font-size: 0.68rem; padding: 0.25em 0.6em; background-color: #e11d48; color: #ffffff;">{{ @jumlah_notif_po_pengujian }}</span>
+                                </check>
                             </a>
                         </li>
                         <li>
-                            <a class="sidebar-link {{ @active_menu == 'review_po_pengujian' ? 'active' : '' }}" href="{{ @BASE }}/petunjuk-operasional/pengujian/review" title="Review PO Pengujian">
-                                <i class="bi bi-clipboard2-check"></i> <span>Review PO</span>
+                            <a class="sidebar-link {{ @active_menu == 'master_tim_pelaksana' ? 'active' : '' }}" href="{{ @BASE }}/master-tim-pelaksana" title="Tim Pelaksana PO Pengujian">
+                                <i class="bi bi-people-fill"></i> <span>Tim Pelaksana PO</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a class="sidebar-link {{ @active_menu == 'master_jabatan_pelaksana' ? 'active' : '' }}" href="{{ @BASE }}/master-jabatan-pelaksana" title="Jabatan Pelaksana PO Pengujian">
+                                <i class="bi bi-award"></i> <span>Jabatan PO</span>
                             </a>
                         </li>
                     </check>
@@ -2312,6 +2320,22 @@
                     <check if="{{ @is_tim_kalibrasi }}">
                         <li>
                             <a class="sidebar-link {{ @active_menu == 'po_layanan' || @active_menu == 'po_kalibrasi' ? 'active' : '' }}" href="{{ @BASE }}/petunjuk-operasional" title="Daftar PO Kalibrasi">
+                                <i class="bi bi-clipboard-check"></i> <span>Daftar PO</span>
+                            </a>
+                        </li>
+                    </check>
+                    <!-- Tim PO Uji Profisiensi (role layanan): Daftar PO terkunci ke layanan Uji Profisiensi -->
+                    <check if="{{ @is_tim_profisiensi }}">
+                        <li>
+                            <a class="sidebar-link {{ @active_menu == 'po_layanan' || @active_menu == 'po_uji_profisiensi' ? 'active' : '' }}" href="{{ @BASE }}/petunjuk-operasional" title="Daftar PO Uji Profisiensi">
+                                <i class="bi bi-clipboard-check"></i> <span>Daftar PO</span>
+                            </a>
+                        </li>
+                    </check>
+                    <!-- Tim PO Inspeksi (role layanan): Daftar PO terkunci ke layanan Inspeksi -->
+                    <check if="{{ @is_tim_inspeksi }}">
+                        <li>
+                            <a class="sidebar-link {{ @active_menu == 'po_layanan' || @active_menu == 'po_inspeksi' ? 'active' : '' }}" href="{{ @BASE }}/petunjuk-operasional" title="Daftar PO Inspeksi">
                                 <i class="bi bi-clipboard-check"></i> <span>Daftar PO</span>
                             </a>
                         </li>
@@ -2433,7 +2457,7 @@
                             </check>
                         </a>
                     </li>
-                    <!-- BAST: daftar BAST yang dikirim Ketua Tim, Humas memilih pejabat yang mengetahui lalu menyelesaikan (nomor BAST = nomor PKS) -->
+                    <!-- BAST: daftar BAST yang dikirim Ketua Tim, Humas memilih pejabat yang mengetahui lalu menyelesaikan (nomor BAST diisi Humas) -->
                     <check if="{{ @is_superadmin || @is_admin_kontrak || @is_humas }}">
                         <li>
                             <a class="sidebar-link {{ @active_menu == 'bast_humas' ? 'active' : '' }}" href="{{ @BASE }}/humas/bast" title="BAST: pilih pejabat yang mengetahui dan selesaikan">
@@ -2441,6 +2465,12 @@
                                 <check if="{{ @jumlah_notif_bast_humas > 0 }}">
                                     <span class="badge rounded-pill ms-auto sidebar-notif-badge" style="font-size: 0.68rem; padding: 0.25em 0.6em; background-color: #e11d48; color: #ffffff;">{{ @jumlah_notif_bast_humas }}</span>
                                 </check>
+                            </a>
+                        </li>
+                        <!-- Daftar PO Humas: melihat PO dan PO bertanda tangan (hanya lihat) -->
+                        <li>
+                            <a class="sidebar-link {{ @active_menu == 'arsip_po_humas' ? 'active' : '' }}" href="{{ @BASE }}/po-humas/arsip" title="Daftar PO: lihat PO dan PO bertanda tangan">
+                                <i class="bi bi-archive"></i> <span>Daftar PO</span>
                             </a>
                         </li>
                     </check>
@@ -2594,10 +2624,12 @@
                                     <check if="{{ @SESSION.role == 'ketua_tim' }}">Ketua Tim {{ @SESSION.jenis_layanan_opti == 'selulosa' ? 'Selulosa' : (@SESSION.jenis_layanan_opti == 'lingkungan' ? 'Lingkungan' : (@SESSION.jenis_layanan_opti == 'sertifikasi' ? 'Sertifikasi' : (@SESSION.jenis_layanan_opti == 'pengujian' ? 'Pengujian' : (@SESSION.jenis_layanan_opti == 'kalibrasi' ? 'Kalibrasi' : (@SESSION.jenis_layanan_opti == 'inspeksi' ? 'Inspeksi' : (@SESSION.jenis_layanan_opti == 'pendampingan' ? 'Pendampingan Teknis' : (@SESSION.jenis_layanan_opti == 'profisiensi' ? 'Uji Profisiensi' : 'OPTI'))))))) }}</check>
                                     <check if="{{ @SESSION.role == 'ketua_tim_keuangan' }}">Ketua Tim Keuangan</check>
                                     <check if="{{ @SESSION.role == 'keuangan' }}">Staf Keuangan</check>
-                                    <check if="{{ @SESSION.role == 'tim_kerja' && !@is_tim_pendampingan && !@is_tim_kalibrasi }}">Tim Analis / Peneliti</check>
+                                    <check if="{{ @SESSION.role == 'tim_kerja' && !@is_tim_pendampingan && !@is_tim_kalibrasi && !@is_tim_profisiensi && !@is_tim_inspeksi && !@is_tim_pengujian }}">Tim Analis / Peneliti</check>
                                     <check if="{{ @is_tim_pendampingan }}">Tim PO Pendampingan Teknis</check>
                                     <check if="{{ @is_tim_kalibrasi }}">Tim PO Kalibrasi</check>
-                                    <check if="{{ @SESSION.role == 'tim_kerja_pengujian' }}">Tim Kerja Pengujian</check>
+                                    <check if="{{ @is_tim_profisiensi }}">Tim PO Uji Profisiensi</check>
+                                    <check if="{{ @is_tim_inspeksi }}">Tim PO Inspeksi</check>
+                                    <check if="{{ @is_tim_pengujian }}">Tim PO Pengujian</check>
                                     <check if="{{ @is_tim_sertifikasi }}">Tim Kerja Sertifikasi</check>
                                     <check if="{{ @SESSION.role == 'admin_kontrak' }}">Admin PKS</check>
                                     <check if="{{ @SESSION.role == 'user' }}">Pegawai Balai (Read-Only)</check>

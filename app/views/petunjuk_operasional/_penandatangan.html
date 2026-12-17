@@ -302,11 +302,19 @@
         // (masih bisa diganti lewat pilihan). Dilewati bila opt.auto === false (mis. PO terkirim yang hanya dilihat).
         function isiBawaan() {
             if (opt.auto === false || !master) { return; }
-            if (daftarSlot.some(function (sd) { return state[sd.key].nama; })) { return; }
+            var sudahIsi = daftarSlot.some(function (sd) { return state[sd.key].nama; });
+            // PO yang sudah punya penandatangan dibiarkan, kecuali halaman yang mengirim opt.ketuaCocok (PO Pengujian) dan kolom Ketua Tim-nya masih kosong: hanya kolom itu yang diisi
+            var hanyaKetua = sudahIsi && !!opt.ketuaCocok && !state.ketua.nama && daftarSlot.some(function (sd) { return sd.key === 'ketua'; });
+            if (sudahIsi && !hanyaKetua) { return; }
             var ada = false;
             daftarSlot.forEach(function (sd) {
+                if (hanyaKetua && sd.key !== 'ketua') { return; }
                 var d = null;
-                if (sd.key === 'ketua' && ketuaNama.length) {   // Ketua Tim sesuai layanan (selulosa / lingkungan)
+                // Halaman yang punya Ketua Tim sendiri (mis. PO Pengujian) bisa mengirim opt.ketuaCocok (regex) untuk menemukan pejabatnya di master
+                if (sd.key === 'ketua' && opt.ketuaCocok) {
+                    d = master.filter(function (x) { return opt.ketuaCocok.test(String(x.jabatan || '') + ' ' + (x.baris || []).join(' ')); })[0] || null;
+                }
+                if (!d && sd.key === 'ketua' && ketuaNama.length) {   // Ketua Tim sesuai layanan (selulosa / lingkungan)
                     d = master.filter(function (x) { return /ketua tim/i.test(x.jabatan) && namaKetuaCocok(x, ketuaNama); })[0] || null;
                     if (!d) { d = master.filter(function (x) { return namaKetuaCocok(x, ketuaNama); })[0] || null; }   // jabatan di master tidak memuat "Ketua Tim": cukup namanya cocok
                 }

@@ -3,25 +3,26 @@
 /**
  * Controller untuk mengelola Berita Acara Serah Terima (BAST) & Penutupan Order
  *
- * Form BAST (form + pratinjau dokumen) memakai data PKS yang sudah selesai. Nomor BAST = nomor kontrak (PKS) yang sama, jadi tidak ada langkah
- * "menunggu nomor": nomor sudah terisi dari PKS sejak BAST disusun. (BAST lama yang terbit dengan nomor urut sendiri tetap memakai nomornya,
- * tabel bast_nomor_urut dibiarkan.) BAST diselesaikan = order otomatis selesai.
+ * Form BAST (form + pratinjau dokumen) memakai data PKS yang sudah selesai. Nomor BAST BERBEDA dari nomor kontrak (PKS): nomor BAST diisi manual oleh
+ * Humas (kolom "Nomor BAST", bebas format) saat BAST diterbitkan / diarsipkan; nomor PKS tetap tersimpan terpisah (pks_nomor) sebagai dasar perjanjian.
+ * Selama belum diisi, nomor_bast berisi penanda 'DRAFT-<id order>' dan BAST tampil "belum bernomor". (BAST lama yang terbit dengan nomor urut sendiri
+ * atau dengan nomor PKS tetap memakai nomornya; Humas boleh menggantinya. Tabel bast_nomor_urut dibiarkan.) BAST diselesaikan = order otomatis selesai.
  */
 class BastController extends Controller {
 
     const HARI  = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
-    const BATAS = array('nomorUrut' => 9, 'perusahaan' => 255, 'alamat' => 1000, 'ttdNama' => 150, 'ttdJabatan' => 200, 'judul' => 1000,
+    const BATAS = array('nomorUrut' => 9, 'nomorBast' => 120, 'perusahaan' => 255, 'alamat' => 1000, 'ttdNama' => 150, 'ttdJabatan' => 200, 'judul' => 1000,
                         'pksNomor' => 120, 'pksNomorP1' => 120, 'keduaNama' => 150, 'keduaJabatan' => 200, 'keduaNip' => 60, 'mengetahuiNama' => 150, 'mengetahuiJabatan' => 150);
     /** Isian wajib saat Selesai: id => label */
-    const WAJIB = array('tanggal' => 'Tanggal BAST', 'perusahaan' => 'Perusahaan', 'alamat' => 'Alamat perusahaan',
-                        'judul' => 'Judul pekerjaan', 'pksNomor' => 'Nomor PKS',
+    const WAJIB = array('nomorUrut' => 'Nomor urut BAST', 'tanggal' => 'Tanggal BAST', 'perusahaan' => 'Perusahaan', 'ttdNama' => 'Nama penandatangan', 'ttdJabatan' => 'Jabatan penandatangan', 'alamat' => 'Alamat perusahaan',
+                        'judul' => 'Judul pekerjaan', 'pksNomorP1' => 'Nomor PKS Pihak Pertama', 'pksNomor' => 'Nomor PKS',
                         'pksTanggal' => 'Tanggal PKS', 'keduaNama' => 'Nama Pihak Kedua', 'keduaJabatan' => 'Jabatan Pihak Kedua', 'keduaNip' => 'NIP Pihak Kedua',
                         'mengetahuiNama' => 'Pejabat yang mengetahui', 'mengetahuiJabatan' => 'Jabatan pejabat yang mengetahui');
     /** Isian wajib saat Ketua Tim mengirim ke Humas (tanggal = hari kirim, pejabat yang mengetahui diisi Humas belakangan) */
-    const WAJIB_KIRIM = array('perusahaan' => 'Perusahaan', 'alamat' => 'Alamat perusahaan', 
-                              'judul' => 'Judul pekerjaan', 'pksNomor' => 'Nomor PKS', 'pksTanggal' => 'Tanggal PKS', 'keduaNama' => 'Nama Pihak Kedua', 'keduaJabatan' => 'Jabatan Pihak Kedua', 'keduaNip' => 'NIP Pihak Kedua');
+    const WAJIB_KIRIM = array('perusahaan' => 'Perusahaan', 'ttdNama' => 'Nama penandatangan', 'ttdJabatan' => 'Jabatan penandatangan', 'alamat' => 'Alamat perusahaan',
+                              'judul' => 'Judul pekerjaan', 'pksNomorP1' => 'Nomor PKS Pihak Pertama', 'pksNomor' => 'Nomor PKS', 'pksTanggal' => 'Tanggal PKS', 'keduaNama' => 'Nama Pihak Kedua', 'keduaJabatan' => 'Jabatan Pihak Kedua', 'keduaNip' => 'NIP Pihak Kedua');
     /** Isian yang dikunci dari PKS kalau PKS-nya ada */
-    const DARI_PKS = array('pksNomor', 'pksTanggal');   // hanya nomor & tanggal PKS yang tetap terkunci (nomor BAST = nomor PKS); isian lain diisi bawaan PKS tapi boleh diubah / dilengkapi
+    const DARI_PKS = array('pksNomor', 'pksTanggal');   // hanya nomor & tanggal PKS yang tetap terkunci; isian lain diisi bawaan PKS tapi boleh diubah / dilengkapi
 
     /**
      * Form BAST (form + pratinjau dokumen live), isinya mengikuti peran:
@@ -82,7 +83,7 @@ class BastController extends Controller {
         $kepala = $this->pilihKepala($pejabat);
 
         $v = array(
-            'nomorUrut' => '', 'tanggal' => date('Y-m-d'),
+            'nomorUrut' => '', 'nomorBast' => '', 'tanggal' => date('Y-m-d'),
             'perusahaan' => '', 'alamat' => '', 'ttdNama' => '', 'ttdJabatan' => '', 'judul' => '', 'pksNomor' => '', 'pksNomorP1' => '', 'pksTanggal' => '',
             'keduaNama' => '', 'keduaJabatan' => 'Pembina Industri', 'keduaNip' => '',   // jabatan bawaan Pihak Kedua; tetap bisa diubah
             'mengetahuiNama' => '', 'mengetahuiJabatan' => '',
@@ -112,12 +113,12 @@ class BastController extends Controller {
             $status = ($st === \OptiBast::ST_SELESAI) ? 'selesai' : ($st === \OptiBast::ST_KIRIM ? 'dikirim' : 'draft');
             $dariBast = $this->nilaiDariBast($bast);
             foreach ($dariBast as $id => $nilai) {
-                if ($pks && in_array($id, self::DARI_PKS, true)) { continue; }   // PKS jadi sumber kebenaran
+                if ($pks && in_array($id, self::DARI_PKS, true) && !in_array($id, $boleh, true)) { continue; }   // PKS jadi sumber kebenaran, kecuali peran yang boleh memperbaikinya (Humas / Superadmin): pakai isian tersimpan
                 if (trim((string) $nilai) !== '') { $v[$id] = (string) $nilai; }
             }
             if ($status === 'draft' && $mode === 'katim') { $v['tanggal'] = date('Y-m-d'); }       // tanggal BAST = hari Ketua Tim mengirim ke Humas (Humas bisa mengubahnya)
             elseif ($status === 'draft' && $mode !== 'penuh') { $v['tanggal'] = ''; }            // masih draft Ketua Tim: tanggal baru ada saat dikirim
-            if ($status === 'selesai') { $nomorTerbit = (string) $bast['nomor_bast']; }
+            if ($status === 'selesai' && !self::nomorBastKosong((string) $bast['nomor_bast'])) { $nomorTerbit = (string) $bast['nomor_bast']; }
             if (!empty($bast['file_dokumen_bast'])) { $fileUrl = $f3->get('BASE') . '/' . $bast['file_dokumen_bast']; }
         }
 
@@ -153,7 +154,7 @@ class BastController extends Controller {
             'info' => $info,
             'kembaliUrl' => $f3->get('BASE') . $urlKembali,
             'nomorTerbit' => $nomorTerbit,
-            'nomorBast' => $nomorTerbit !== '' ? $nomorTerbit : trim((string) $v['pksNomor']),   // nomor BAST = nomor kontrak (PKS); BAST lama yang sudah terbit tetap memakai nomornya
+            'nomorBast' => trim((string) $v['nomorBast']),   // nomor BAST diisi manual Humas (beda dari nomor PKS); kosong = belum bernomor
             'pksAda' => (bool) $pks,
             'vals' => $v,
             'pksAsli' => (object) $pksAsli,
@@ -188,7 +189,9 @@ class BastController extends Controller {
             return;
         }
 
-        $this->render('bast/form.html', "Berita Acara Serah Terima - Order #{$order['nomor_order']}", 'order');
+        // menu sidebar yang aktif: Humas (atau Superadmin yang membukanya dari daftar BAST Humas) tetap di menu BAST, bukan Daftar Order
+        $dariHumas = ($mode === 'humas') || (strpos((string) ($_SERVER['HTTP_REFERER'] ?? ''), '/humas/bast') !== false);
+        $this->render('bast/form.html', "Berita Acara Serah Terima - Order #{$order['nomor_order']}", $dariHumas ? 'bast_humas' : 'order');
     }
 
     /* ---------- peran dan hak edit ---------- */
@@ -205,7 +208,7 @@ class BastController extends Controller {
     /** Isian yang boleh diubah mode ini pada status BAST ini ('berkas' = unggah BAST bertanda tangan). Selain itu terkunci. */
     protected function bolehEdit($mode, $st, $bast) {
         if ($mode === 'penuh') {
-            return array('tanggal', 'perusahaan', 'alamat', 'ttdNama', 'ttdJabatan', 'judul', 'pksNomor', 'pksNomorP1', 'pksTanggal', 'keduaNama', 'keduaJabatan', 'keduaNip', 'mengetahuiNama', 'mengetahuiJabatan', 'berkas');
+            return array('nomorBast', 'nomorUrut', 'tanggal', 'perusahaan', 'alamat', 'ttdNama', 'ttdJabatan', 'judul', 'pksNomor', 'pksNomorP1', 'pksTanggal', 'keduaNama', 'keduaJabatan', 'keduaNip', 'mengetahuiNama', 'mengetahuiJabatan', 'berkas');
         }
         if ($mode === 'katim' && $st === \OptiBast::ST_DRAF) {
             $b = array('perusahaan', 'alamat', 'ttdNama', 'ttdJabatan', 'judul', 'pksNomorP1', 'keduaJabatan', 'keduaNip', 'mengetahuiNama', 'mengetahuiJabatan');   // Ketua Tim juga boleh memilih pejabat yang mengetahui (bawaan Kepala)
@@ -213,7 +216,7 @@ class BastController extends Controller {
             return $b;
         }
         if ($mode === 'humas' && ($st === \OptiBast::ST_KIRIM || $st === \OptiBast::ST_SELESAI)) {
-            return array('tanggal', 'perusahaan', 'alamat', 'ttdNama', 'ttdJabatan', 'judul', 'pksNomorP1', 'mengetahuiNama', 'mengetahuiJabatan', 'berkas');   // tanggal terisi dari tanggal kirim Ketua Tim, Humas boleh mengubah
+            return array('nomorBast', 'nomorUrut', 'tanggal', 'perusahaan', 'alamat', 'ttdNama', 'ttdJabatan', 'judul', 'pksNomor', 'pksNomorP1', 'pksTanggal', 'mengetahuiNama', 'mengetahuiJabatan', 'berkas');   // nomor & tanggal PKS bawaan PKS, Humas boleh memperbaiki kalau keliru / belum terisi   // nomor BAST diisi Humas; tanggal terisi dari tanggal kirim Ketua Tim, Humas boleh mengubah
         }
         return array();
     }
@@ -227,6 +230,12 @@ class BastController extends Controller {
         return $a;
     }
 
+    /** true bila nomor_bast belum diisi (kosong atau penanda 'DRAFT-<id order>'). */
+    protected static function nomorBastKosong($n) {
+        $n = trim((string) $n);
+        return $n === '' || strpos($n, 'DRAFT') === 0;
+    }
+
     /** Baris opti_bast -> nilai isian form (kunci sama dengan input form). */
     protected function nilaiDariBast(array $b) {
         $peta = array('nomorUrut' => 'nomor_urut', 'perusahaan' => 'pihak_pertama_perusahaan', 'alamat' => 'pihak_pertama_alamat', 'ttdNama' => 'pihak_pertama_nama',
@@ -234,6 +243,7 @@ class BastController extends Controller {
                       'keduaJabatan' => 'pihak_kedua_jabatan', 'keduaNip' => 'pihak_kedua_nip', 'mengetahuiNama' => 'mengetahui_nama', 'mengetahuiJabatan' => 'mengetahui_jabatan');
         $h = array();
         foreach ($peta as $id => $kol) { $h[$id] = isset($b[$kol]) ? (string) $b[$kol] : ''; }
+        $h['nomorBast']  = (isset($b['nomor_bast']) && !self::nomorBastKosong((string) $b['nomor_bast'])) ? trim((string) $b['nomor_bast']) : '';
         $h['tanggal']    = !empty($b['tanggal_bast']) ? substr((string) $b['tanggal_bast'], 0, 10) : '';
         $h['pksTanggal'] = !empty($b['pks_tanggal']) ? substr((string) $b['pks_tanggal'], 0, 10) : '';
         return $h;
@@ -367,7 +377,7 @@ class BastController extends Controller {
         $this->prosesSimpan($f3, (int)($params['id'] ?? 0), 'selesai');
     }
 
-    /** GET /order/@id/bast/cek-nomor?urut=12&tanggal=2026-10-21 : bentrok kalau urut + bulan + tahun sama dengan BAST lain. */
+    /** GET /order/@id/bast/cek-nomor?urut=12&tanggal=2026-10-21 : bentrok kalau urut + tahun sama dengan BAST lain (aturan sama dengan PKS). */
     public function cekNomor($f3, $params) {
         $this->izinkanJson('order:view');
         $orderId = (int)($params['id'] ?? 0);
@@ -386,7 +396,24 @@ class BastController extends Controller {
             $this->json(array('ok' => false, 'pesan' => 'Gagal memeriksa nomor: ' . $e->getMessage()), 500);
         }
         $this->json(array('ok' => true, 'bentrok' => (bool) $b, 'nomor' => OptiBast::detailNomor($urut, $bulan, $tahun),
-                          'pesan' => $b ? OptiBast::pesanBentrok($b, $urut, $bulan, $tahun) : ''));
+                          'pesan' => $b ? OptiBast::pesanBentrok($b, $urut, $bulan, $tahun) : '',
+                          'saran' => $b ? $this->teksSaranUrut($tahun, ($bast && !empty($bast['id_nomor_urut'])) ? (int) $bast['id_nomor_urut'] : null) : ''));
+    }
+
+    /** Patokan untuk Humas saat nomor bentrok: nomor urut terbesar BAST di sistem pada tahun itu ('' bila tidak bisa dihitung). */
+    protected function teksSaranUrut($tahun, $kecualiId = null) {
+        try {
+            $r = $this->db->exec(
+                'SELECT n.nomor_urut, (SELECT o.nomor_order FROM opti_bast b JOIN order_layanan o ON o.id = b.order_id WHERE b.id_nomor_urut = n.id LIMIT 1) AS nomor_order
+                   FROM bast_nomor_urut n WHERE n.tahun = ? AND n.id <> ? ORDER BY n.nomor_urut DESC LIMIT 1',
+                array(1 => (int) $tahun, 2 => (int) $kecualiId));
+        } catch (\Throwable $e) {
+            try {
+                $r = $this->db->exec('SELECT nomor_urut, NULL AS nomor_order FROM bast_nomor_urut WHERE tahun = ? AND id <> ? ORDER BY nomor_urut DESC LIMIT 1', array(1 => (int) $tahun, 2 => (int) $kecualiId));
+            } catch (\Throwable $e2) { return ''; }
+        }
+        if (empty($r)) { return ''; }
+        return 'Nomor BAST terbesar di sistem silopti tahun ' . (int) $tahun . ': ' . (int) $r[0]['nomor_urut'] . (!empty($r[0]['nomor_order']) ? ' (Order ' . $r[0]['nomor_order'] . ')' : '') . '.';
     }
 
     /** GET /order/@id/bast/unduh : BAST sebagai file Word dari template (storage/templates/bast_template.docx). */
@@ -407,7 +434,8 @@ class BastController extends Controller {
             return;
         }
         $per = trim(preg_replace('/[^A-Za-z0-9]+/', '-', (string) $bast['pihak_pertama_perusahaan']), '-');
-        $nama = 'BAST_' . trim(preg_replace('/[^A-Za-z0-9]+/', '-', (string) $bast['nomor_bast']), '-') . ($per !== '' ? '_' . $per : '') . '.docx';
+        $kodeNama = self::nomorBastKosong((string) $bast['nomor_bast']) ? 'Order-' . (int) $bast['order_id'] : trim(preg_replace('/[^A-Za-z0-9]+/', '-', (string) $bast['nomor_bast']), '-');
+        $nama = 'BAST_' . $kodeNama . ($per !== '' ? '_' . $per : '') . '.docx';
         header('Content-Type: application/vnd.openxmlformats-officedocument.wordprocessingml.document');
         header('Content-Disposition: attachment; filename="' . $nama . '"');
         header('Content-Length: ' . strlen($isi));
@@ -430,7 +458,7 @@ class BastController extends Controller {
             if ($p1 !== '') { $nomorPks = $p1 . '; ' . $nomorPks; }
         }
         return array(
-            'nomor_bast'         => (string) $b['nomor_bast'],
+            'nomor_bast'         => self::nomorBastKosong((string) $b['nomor_bast']) ? '..........' : (string) $b['nomor_bast'],   // belum diberi nomor: titik-titik untuk diisi tangan
             'hari'               => self::HARI[(int) date('N', $ts) - 1],
             'tanggal_kata'       => self::terbilang((int) date('j', $ts)),
             'bulan'              => OptiBast::BULAN[(int) date('n', $ts) - 1],
@@ -451,7 +479,7 @@ class BastController extends Controller {
 
     /**
      * Simpan BAST. $aksi: 'draft' (simpan), 'kirim' (Ketua Tim -> Humas), 'selesai' (Humas menyelesaikan).
-     * Nomor BAST = nomor PKS (tidak didaftarkan ke bast_nomor_urut lagi). Selesai: BAST berstatus selesai dan order otomatis ditutup
+     * Nomor BAST diisi manual oleh Humas (beda dari nomor PKS; tidak didaftarkan ke bast_nomor_urut lagi). Selesai: BAST berstatus selesai dan order otomatis ditutup
      * (Order Selesai) lewat OptiBast::tutupOrder.
      * Isian yang boleh diubah dibatasi menurut peran (bolehEdit); isian lain selalu diambil dari data tersimpan, bukan dari kiriman form.
      */
@@ -487,7 +515,13 @@ class BastController extends Controller {
             else { $pesan = 'Tindakan ini tidak tersedia untuk peran Anda pada BAST ini.'; }
             $this->json(array('ok' => false, 'pesan' => $pesan), 403);
         }
-        if ($statusLama === \OptiBast::ST_SELESAI) { $final = true; $kirim = false; }   // BAST yang sudah selesai tidak kembali jadi draft
+        // BAST yang sudah selesai tidak kembali jadi draft. Humas / Superadmin boleh "Simpan Draft" (isian wajib belum perlu lengkap, tidak ada notifikasi,
+        // status tetap selesai); "Kirim" (aksi selesai) memeriksa semua isian wajib seperti biasa.
+        $draftSaja = false;
+        if ($statusLama === \OptiBast::ST_SELESAI) {
+            $draftSaja = ($aksi === 'draft' && in_array($mode, array('humas', 'penuh'), true));
+            $final = !$draftSaja; $kirim = false;
+        }
         // Humas hanya menerima BAST: begitu Ketua Tim mengirim, BAST langsung selesai dan order ditutup (tidak ada lagi langkah "Selesaikan BAST" oleh Humas)
         if ($kirim && $mode === 'katim') { $final = true; }
 
@@ -517,9 +551,10 @@ class BastController extends Controller {
             foreach ($bawaan as $id => $nilaiPks) {
                 if (trim((string) (isset($v[$id]) ? $v[$id] : '')) === '') { $v[$id] = $nilaiPks; }
             }
-            $v['pksNomor']   = (string) $pks['nomor_pks'];
+            // nomor & tanggal PKS: ikut PKS, kecuali Humas / Superadmin mengisi / memperbaikinya di BAST (kosong = tetap ikut PKS)
+            if (!in_array('pksNomor', $boleh, true) || trim((string) (isset($v['pksNomor']) ? $v['pksNomor'] : '')) === '') { $v['pksNomor'] = (string) $pks['nomor_pks']; }
             if (trim((string) (isset($v['pksNomorP1']) ? $v['pksNomorP1'] : '')) === '') { $v['pksNomorP1'] = $this->nomorPihakPertama($pks); }   // boleh diisi / diubah di BAST; kosong = ikut PKS
-            $v['pksTanggal'] = $pks['tanggal_perjanjian'] ? substr((string) $pks['tanggal_perjanjian'], 0, 10) : '';
+            if (!in_array('pksTanggal', $boleh, true) || $this->tanggalValid((string) (isset($v['pksTanggal']) ? $v['pksTanggal'] : '')) === '') { $v['pksTanggal'] = $pks['tanggal_perjanjian'] ? substr((string) $pks['tanggal_perjanjian'], 0, 10) : ''; }
         }
         if (trim((string) (isset($v['mengetahuiNama']) ? $v['mengetahuiNama'] : '')) === '' && $statusLama !== \OptiBast::ST_SELESAI) {   // pejabat yang mengetahui bawaan = Kepala (Humas boleh menggantinya)
             $kp = $this->pilihKepala($this->daftarPejabat());
@@ -539,6 +574,11 @@ class BastController extends Controller {
         if ($final || $kirim) {
             $kosong = array(); $label = array();
             foreach (($final ? self::WAJIB : self::WAJIB_KIRIM) as $id => $lbl) {
+                if ($id === 'nomorUrut') {   // nomor urut diisi Humas / Superadmin; peran lain tidak ditahan. BAST lama dengan nomor bebas yang sudah ada dianggap terisi.
+                    if (!in_array('nomorUrut', $boleh, true)) { continue; }
+                    if ($lama && !self::nomorBastKosong((string) $lama['nomor_bast'])) { continue; }
+                }
+                if ($id === 'pksNomorP1' && $mode === 'katim') { continue; }   // nomor PKS Pihak Pertama (versi klien) opsional untuk Ketua Tim; wajib hanya untuk Humas / Superadmin
                 if ($id === 'keduaNip' && !in_array('keduaNip', $boleh, true)) { continue; }   // NIP diisi Ketua Tim; peran lain (mis. Humas pada BAST lama tanpa NIP) tidak bisa mengisinya, jadi tidak ditahan di sini
                 if (trim((string) $v[$id]) === '') { $kosong[] = $id; $label[] = $lbl; }
             }
@@ -575,14 +615,41 @@ class BastController extends Controller {
             if (move_uploaded_file($_FILES['file_bast']['tmp_name'], $target)) { $fileBaru = $target; $fileDokumen = $target; }
         }
 
-        // ---- nomor ---- nomor BAST = nomor kontrak (PKS). BAST lama yang sudah terbit dengan nomor urut sendiri tetap memakai nomornya.
+        // ---- nomor ---- Humas / Superadmin mengisi NOMOR URUT saja; nomor lengkap "B/<urut>/BBSPJIS/HK/<ROMAWI>/<TAHUN>" (bulan dan tahun dari tanggal BAST)
+        // didaftarkan ke bast_nomor_urut (deret BAST sendiri, terpisah dari PKS) dan dicek bentrok seperti PKS. Satu angka hanya boleh dipakai sekali dalam setahun.
+        // BAST lama dengan nomor bebas (mis. memakai nomor PKS) tetap memakai nomornya sampai Humas mengisi nomor urut. Belum diisi = penanda 'DRAFT-<id order>'.
         $idNomor = ($lama && !empty($lama['id_nomor_urut'])) ? (int) $lama['id_nomor_urut'] : null;
         $idNomorBaru = 0; $nomorLamaRow = null;
-        $nomorBast = ($idNomor !== null && trim((string) $lama['nomor_bast']) !== '') ? (string) $lama['nomor_bast'] : trim((string) $v['pksNomor']);
-        if ($nomorBast === '') { $nomorBast = 'DRAFT-' . $orderId; }
-        if ($idNomor === null) { $v['nomorUrut'] = ''; }
+        $nomorBast = $lama ? trim((string) $lama['nomor_bast']) : '';
+        $urutIn = in_array('nomorUrut', $boleh, true) ? $this->urutBersih((string) (isset($v['nomorUrut']) ? $v['nomorUrut'] : '')) : '';
+        if ($urutIn !== '') {
+            $tsNomor = strtotime((string) $v['tanggal']) ?: time();
+            $blnNomor = (int) date('n', $tsNomor); $thnNomor = (int) date('Y', $tsNomor);
+            $barisNomor = null;
+            if ($idNomor !== null) {
+                try { $rr = $this->db->exec('SELECT * FROM bast_nomor_urut WHERE id = ?', array(1 => $idNomor)); $barisNomor = !empty($rr) ? $rr[0] : null; } catch (\Throwable $e) { $barisNomor = null; }
+            }
+            if ($barisNomor && (int) $barisNomor['nomor_urut'] === (int) $urutIn && (int) $barisNomor['bulan'] === $blnNomor && (int) $barisNomor['tahun'] === $thnNomor) {
+                $nomorBast = (string) $barisNomor['detail_nomor'];   // tidak berubah: tidak perlu mendaftar ulang
+            } else {
+                try {
+                    $hasilNomor = $bastModel->daftarkanNomor((int) $urutIn, (string) $v['tanggal'], $idNomor);
+                } catch (\Throwable $e) {
+                    $kode = (int) $e->getCode();
+                    $this->json(array('ok' => false, 'kosong' => array('nomorUrut'), 'pesan' => $e->getMessage()), $kode === 409 ? 422 : 500);
+                }
+                $idNomor = (int) $hasilNomor['id'];
+                if (!empty($hasilNomor['baru'])) { $idNomorBaru = $idNomor; } else { $nomorLamaRow = $hasilNomor['lama']; }
+                $nomorBast = (string) $hasilNomor['detail_nomor'];
+            }
+        } elseif ($nomorBast === '') {
+            $nomorBast = 'DRAFT-' . $orderId;
+        }
+        $nomorBelum = self::nomorBastKosong($nomorBast);
+        $noTeks = $nomorBelum ? '' : ' No. ' . $nomorBast;   // untuk pesan log / notifikasi
+        $v['nomorUrut'] = ($idNomor === null) ? '' : ($urutIn !== '' ? $urutIn : (string) ($lama ? $lama['nomor_urut'] : ''));
 
-        $statusBaru = $final ? \OptiBast::ST_SELESAI : ($kirim ? \OptiBast::ST_KIRIM : ($statusLama === \OptiBast::ST_KIRIM ? \OptiBast::ST_KIRIM : \OptiBast::ST_DRAF));
+        $statusBaru = ($final || $draftSaja) ? \OptiBast::ST_SELESAI : ($kirim ? \OptiBast::ST_KIRIM : ($statusLama === \OptiBast::ST_KIRIM ? \OptiBast::ST_KIRIM : \OptiBast::ST_DRAF));
         $uid = (int) ($this->getUserId() ?? 0);
         try {
             $bastId = $bastModel->simpanFormulir(array(
@@ -614,13 +681,13 @@ class BastController extends Controller {
         if ($final) {
             try {
                 if (!$pertamaKali && $mode === 'humas') {
-                    $this->logActivity($orderId, 'bast', 'edit_bast_humas', "Humas memperbarui BAST No. {$nomorBast}");
+                    $this->logActivity($orderId, 'bast', 'edit_bast_humas', "Humas memperbarui BAST{$noTeks}");
                 } else {
-                    $this->logActivity($orderId, 'bast', 'terbitkan_bast', ($pertamaKali ? 'Terbitkan' : 'Perbarui') . " BAST No. {$nomorBast} (Selesai)");
+                    $this->logActivity($orderId, 'bast', 'terbitkan_bast', ($pertamaKali ? 'Terbitkan' : 'Perbarui') . " BAST{$noTeks} (Selesai)");
                 }
             } catch (\Throwable $e) {}
             if (!$pertamaKali && $mode === 'humas') {   // koreksi oleh Humas: Tim Mitra dan Ketua Tim diberi tahu
-                $this->kabari($order, 'BAST Diperbarui Humas', "Humas memperbarui BAST No. {$nomorBast} untuk Order #{$order['nomor_order']} {$order['nama_perusahaan']}.", 'bi-pencil-square');
+                $this->kabari($order, 'BAST Diperbarui Humas', "Humas memperbarui BAST{$noTeks} untuk Order #{$order['nomor_order']} {$order['nama_perusahaan']}.", 'bi-pencil-square');
             }
             // Selesai BAST = order selesai (hanya sekali; BAST yang sudah menutup order tidak menutup ulang)
             $sudahTutup = ($lama && ($lama['status_penutupan'] ?? '') === 'selesai_diarsipkan');
@@ -633,7 +700,8 @@ class BastController extends Controller {
                 }
             }
             if ($pertamaKali) {
-                $this->kabari($order, 'Order Selesai & Ditutup (Closing)', "Dokumen BAST No. {$nomorBast} untuk Order #{$order['nomor_order']} {$order['nama_perusahaan']} telah resmi diterbitkan dan order berhasil ditutup serta diarsipkan. Seluruh siklus layanan tuntas.", 'bi-check-all');
+                $this->kabari($order, 'BAST Resmi Diterbitkan', "Dokumen BAST{$noTeks} untuk Order #{$order['nomor_order']} {$order['nama_perusahaan']} telah diterbitkan.", 'bi-file-earmark-check-fill');
+                $this->kabari($order, 'Order Selesai & Ditutup (Closing)', "Order #{$order['nomor_order']} {$order['nama_perusahaan']} berhasil ditutup dan diarsipkan secara resmi. Seluruh siklus layanan tuntas.", 'bi-check-all');
                 // Konfirmasi juga ke Ketua Pelaksana PO
                 $ketupelId = (int) ($order['ketua_pelaksana_id'] ?? 0);
                 if ($ketupelId > 0 && $ketupelId !== (int) $this->getUserId()) {
@@ -641,7 +709,7 @@ class BastController extends Controller {
                         \NotificationService::send($this->db, array(
                             'order_id' => $orderId, 'target_user_id' => $ketupelId, 'target_role' => 'tim_kerja',
                             'target_layanan' => $order['jenis_layanan_opti'] ?? 'semua', 'judul' => 'BAST Resmi Diterbitkan',
-                            'pesan' => "Dokumen BAST No. {$nomorBast} untuk Order #{$order['nomor_order']} {$order['nama_perusahaan']} telah berhasil diterbitkan.",
+                            'pesan' => "Dokumen BAST{$noTeks} untuk Order #{$order['nomor_order']} {$order['nama_perusahaan']} telah berhasil diterbitkan.",
                             'tipe' => 'success', 'icon' => 'bi-file-earmark-check-fill', 'link_url' => "/order/{$orderId}",
                             'created_by' => (int) $this->getUserId(), 'created_by_name' => $unama,
                             'skip_wa' => true,
@@ -651,9 +719,9 @@ class BastController extends Controller {
             }
         }
 
-        $statusKeluar = $final ? 'selesai' : ($statusBaru === \OptiBast::ST_KIRIM ? 'dikirim' : 'draft');
+        $statusKeluar = ($final || $draftSaja) ? 'selesai' : ($statusBaru === \OptiBast::ST_KIRIM ? 'dikirim' : 'draft');
         $this->json(array(
-            'ok' => true, 'status' => $statusKeluar, 'nomor_bast' => $final ? $nomorBast : '',
+            'ok' => true, 'status' => $statusKeluar, 'nomor_bast' => ($final && !$nomorBelum) ? $nomorBast : '',
             'nomor_terbit' => (bool) $final,
             'fileUrl' => $fileDokumen ? ($f3->get('BASE') . '/' . $fileDokumen) : '',
             'redirect' => $f3->get('BASE') . ($mode === 'humas' ? '/humas/bast?tab=selesai' : '/order/' . $orderId),
@@ -722,6 +790,7 @@ class BastController extends Controller {
                 $h[] = array(
                     'file_ttd' => $adaBerkas ? basename($berkas) : '',                                   // dokumen BAST bertanda tangan (PDF) yang diunggah Humas
                     'file_ttd_url' => $adaBerkas ? $base . '/' . ltrim(str_replace('\\', '/', $berkas), '/') : '',
+                    'ttd_at' => ($adaBerkas && ($mt = @filemtime($berkas))) ? date('Y-m-d H:i:s', (int) $mt) : '',   // waktu berkas bertanda tangan diunggah (dari waktu berkas di server)
                     'boleh_unggah' => ($superadmin || in_array($stR, array(\OptiBast::ST_KIRIM, \OptiBast::ST_SELESAI), true)),
                     'layanan_kode' => (string) $r['jenis_layanan_opti'],
                     'tanggal_order' => ($ro && !empty($ro['tanggal_masuk'])) ? date('d/m/Y', strtotime($ro['tanggal_masuk'])) : '',
@@ -752,7 +821,7 @@ class BastController extends Controller {
                     'pks_nomor' => (string) $r['pks_nomor'],
                     'dikirim_at' => !empty($r['dikirim_at']) ? (string) $r['dikirim_at'] : '',
                     'dibuka_at' => !empty($r['dibuka_humas_at']) ? (string) $r['dibuka_humas_at'] : '',
-                    'nomor_bast' => (strpos((string) $r['nomor_bast'], 'DRAFT-') === 0) ? (string) $r['pks_nomor'] : (string) $r['nomor_bast'],   // nomor BAST = nomor PKS
+                    'nomor_bast' => self::nomorBastKosong((string) $r['nomor_bast']) ? '' : (string) $r['nomor_bast'],   // nomor BAST diisi Humas (beda dari nomor PKS); kosong = belum bernomor
                     'tanggal_bast' => !empty($r['tanggal_bast']) ? substr((string) $r['tanggal_bast'], 0, 10) : '',
                     'url_isi' => $base . '/order/' . $oid . '/bast/buat',
                     // tombol Edit BAST di daftar: Humas bisa mengedit BAST yang sudah dikirim Katim (termasuk yang sudah selesai); BAST draf tidak tampil di Humas
@@ -793,7 +862,7 @@ class BastController extends Controller {
 
     protected function bacaInput($f3) {
         $h = array();
-        foreach (array('perusahaan', 'ttdNama', 'ttdJabatan', 'pksNomor', 'pksNomorP1', 'keduaNama', 'keduaJabatan', 'keduaNip', 'mengetahuiNama', 'mengetahuiJabatan') as $id) {
+        foreach (array('nomorBast', 'perusahaan', 'ttdNama', 'ttdJabatan', 'pksNomor', 'pksNomorP1', 'keduaNama', 'keduaJabatan', 'keduaNip', 'mengetahuiNama', 'mengetahuiJabatan') as $id) {
             $h[$id] = $this->bersihTeks($f3->get('POST.' . $id), self::BATAS[$id], false);
         }
         foreach (array('alamat', 'judul') as $id) {

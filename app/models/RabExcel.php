@@ -1030,6 +1030,7 @@ class RabExcel {
             'sheets' => $sheetsOut, 'kategori' => $kategori, 'rekap' => $rekapRows,
             'masalah' => $masalah, 'koreksi' => $koreksi,
             'total' => $total, 'total_rekap' => $totalRekap, 'nilai_kontrak' => $nilaiKontrakExcel, 'nilai_pemasukan' => $nilaiPemasukanExcel, 'cek_ringkasan' => $cekRingkasan,
+            'total_pengeluaran_excel' => self::cariTotalPengeluaran($buku),
             'cocok_rekap' => $totalRekap === null ? null : (abs($total - $totalRekap) <= max(1, 0.001 * $totalRekap)),
         ];
     }
@@ -1040,7 +1041,7 @@ class RabExcel {
      * Nilai diambil dari berkas di server (hasil hitung terakhir), jadi selalu ikut perubahan yang disimpan dari form.
      * Mengembalikan HTML (gaya ditulis inline agar sama di layar dan Dompdf), atau '' bila gagal.
      */
-    public static function htmlDokumen($path, array $namaSheet, $namaBerkas = '') {
+    public static function htmlDokumen($path, array $namaSheet, $namaBerkas = '', array $opsi = []) {
         try {
             $buku = self::bacaBuku($path);
             $grid = self::gridDariBuku($buku);
@@ -1050,7 +1051,22 @@ class RabExcel {
         if (!$pilih && $grid['sheets']) { $pilih[] = $grid['sheets'][0]; }
         $h = '';
         foreach ($pilih as $sh) {
-            $t = self::htmlSheetDokumen($sh);
+            $tampil = isset($opsi['tampilan']) ? (string) $opsi['tampilan'] : 'kolom';
+            $shPakai = $sh;
+            if ($tampil === 'kalimat') {
+                // tata letak sama dengan tabel RAB isi manual (kode | uraian | Rp | jumlah); isi tetap dari Excel. null = susunan kolom tidak dikenali.
+                $manual = self::htmlGayaManual($sh, $opsi);
+                if ($manual !== null) {
+                    if (count($pilih) > 1) { $h .= '<div style="font-weight:bold;font-size:10pt;margin:10px 0 3px;">' . htmlspecialchars($sh['nama'], ENT_QUOTES, 'UTF-8') . '</div>'; }
+                    $h .= $manual;
+                    continue;
+                }
+            }
+            if ($tampil === 'kalimat' || $tampil === 'ringkas') {
+                $ubah = self::ubahTampilanSheet($sh, $tampil);   // null bila susunan kolom tidak dikenali: sheet tampil seperti di Excel
+                if ($ubah !== null) { $shPakai = $ubah; }
+            }
+            $t = self::htmlSheetDokumen($shPakai, $opsi);
             if ($t === '') { continue; }
             if (count($pilih) > 1) { $h .= '<div style="font-weight:bold;font-size:10pt;margin:10px 0 3px;">' . htmlspecialchars($sh['nama'], ENT_QUOTES, 'UTF-8') . '</div>'; }
             $h .= $t;
@@ -1077,7 +1093,192 @@ class RabExcel {
         return rtrim(rtrim(number_format($v, 4, ',', ''), '0'), ',');
     }
 
-    protected static function htmlSheetDokumen(array $sh) {
+    /**
+     * Tampilan rincian alternatif untuk dokumen PO. Mengenali kolom rincian (angka + satuan, mis. "1 kali | 3 orang | 1 hari") yang letaknya
+     * antara kolom uraian dan kolom tarif ("Satuan Biaya" / "Tarif" / "Harga Satuan"), lalu:
+     *   - 'kalimat': rincian + tarif dijadikan satu kalimat di kolom uraian ("Lumpsum : 1 kali x 3 orang x 1 hari @ Rp 70.000,-"),
+     *   - 'ringkas': rincian dan tarif disembunyikan, hanya uraian dan jumlah.
+     * Kolom rincian dan tarif dibuang dari tabel. Mengembalikan sheet yang sudah diubah, atau null bila susunan kolomnya tidak dikenali.
+     */
+    protected static function ubahTampilanSheet(array $sh, $mode) {
+        $rows = isset($sh['baris']) ? $sh['baris'] : [];
+        $teks = function ($c) { $v = self::nilaiSelDokumen($c); return ($v === null || $v === '') ? null : $v; };
+        // 1. baris judul kolom: yang memuat sel "Satuan Biaya / Tarif / Harga Satuan"
+        $hi = -1; $tarifCi = null; $labelCi = null; $unitHeader = [];
+        foreach ($rows as $i => $br) {
+            if ($i > 25) { break; }
+            $txt = [];
+            foreach ($br[1] as $ci => $c) { $v = $teks($c); if ($v !== null && !(is_numeric($v) && !is_string($v))) { $txt[$ci] = trim((string) $v); } }
+            if (count($txt) < 3) { continue; }
+            foreach ($txt as $ci => $t) { if (preg_match('/^(satuan\s*biaya|tarif|harga\s*satuan|harga)\b/iu', $t)) { $tarifCi = $ci; break; } }
+            if ($tarifCi === null) { continue; }
+            $hi = $i;
+            foreach ($txt as $ci => $t) { if (preg_match('/kegiatan|uraian|keterangan|nama\s*biaya|jenis/iu', $t)) { $labelCi = $ci; break; } }
+            if ($labelCi === null) { foreach ($txt as $ci => $t) { if (!preg_match('/^no\.?$/iu', $t)) { $labelCi = $ci; break; } } }
+            foreach ($txt as $ci => $t) {
+                if (preg_match('/^[\p{L}]+(\s+[\p{L}]+)?$/u', $t) && !preg_match('/^(rincian|detail|volume|vol|kuantitas|qty|jumlah|keterangan|satuan)$/iu', $t)) { $unitHeader[$ci] = mb_strtolower($t); }
+            }
+            break;
+        }
+        if ($hi < 0 || $labelCi === null || $tarifCi <= $labelCi) { return null; }
+        // 2. kolom rincian = kolom di antara uraian dan tarif yang punya isi pada baris data
+        $detail = [];
+        for ($i = $hi + 1; $i < count($rows); $i++) {
+            foreach ($rows[$i][1] as $ci => $c) { if ($ci > $labelCi && $ci < $tarifCi && $teks($c) !== null) { $detail[$ci] = true; } }
+        }
+        $detail = array_keys($detail); sort($detail);
+        if (!$detail) { return null; }
+        $buang = array_flip(array_merge($detail, [$tarifCi]));
+        // 3. susun ulang baris
+        $out = [];
+        foreach ($rows as $i => $br) {
+            $cells = $br[1];
+            if ($i > $hi && $mode === 'kalimat' && isset($cells[$labelCi])) {
+                $lab = $teks($cells[$labelCi]);
+                $tarif = isset($cells[$tarifCi]) ? $teks($cells[$tarifCi]) : null;
+                $pecah = []; $nunggu = null; $adaAngka = false;
+                $tulis = function ($n, $sat) { return self::teksAngkaDokumen($n, 'gen') . ($sat !== '' ? ' ' . $sat : ''); };
+                foreach ($detail as $ci) {
+                    $v = isset($cells[$ci]) ? $teks($cells[$ci]) : null;
+                    if ($v === null) { continue; }
+                    if (is_numeric($v) && !is_string($v)) {
+                        if ($nunggu !== null) { $pecah[] = $tulis($nunggu[0], isset($unitHeader[$nunggu[1]]) ? $unitHeader[$nunggu[1]] : ''); }
+                        $nunggu = [(float) $v, $ci]; $adaAngka = true;
+                    } else {
+                        $sat = trim((string) $v);
+                        if ($nunggu !== null) { $pecah[] = $tulis($nunggu[0], $sat); $nunggu = null; }
+                    }
+                }
+                if ($nunggu !== null) { $pecah[] = $tulis($nunggu[0], isset($unitHeader[$nunggu[1]]) ? $unitHeader[$nunggu[1]] : ''); }
+                if ($lab !== null && !(is_numeric($lab) && !is_string($lab)) && $adaAngka) {
+                    $kal = rtrim((string) $lab) . ' : ' . implode(' x ', $pecah);
+                    if ($tarif !== null && is_numeric($tarif)) { $kal .= ' @ Rp ' . number_format((float) $tarif, 0, ',', '.') . ',-'; }
+                    $cells[$labelCi] = $kal;
+                }
+            }
+            $baru = [];
+            foreach ($cells as $ci => $c) { if (!isset($buang[$ci])) { $baru[$ci] = $c; } }
+            $out[] = [$br[0], $baru];
+        }
+        $sh['baris'] = $out;
+        return $sh;
+    }
+
+    /**
+     * Tampilan "kalimat": sheet RAB disusun dengan tata letak yang sama dengan tabel RAB isi manual di dokumen PO
+     * (kolom kode | uraian | Rp | jumlah; judul tebal; rincian menjorok), isi angka dan teks tetap dari Excel.
+     * Kolom orang / hari / tarif dijadikan kalimat di uraian ("Lumpsum : 2 orang x 1 hari @ Rp 258.000,-").
+     * Mengembalikan null bila susunan kolom tidak dikenali (pemanggil lalu memakai tampilan lain).
+     */
+    protected static function htmlGayaManual(array $sh, array $opsi = []) {
+        $rows = isset($sh['baris']) ? $sh['baris'] : [];
+        $gayaSel = isset($sh['gaya']) ? (array) $sh['gaya'] : [];
+        $teks = function ($c) { $v = self::nilaiSelDokumen($c); return ($v === null || $v === '') ? null : $v; };
+        $angka = function ($v) { return ($v !== null && is_numeric($v) && !is_string($v)) ? (float) $v : null; };
+        // 1. baris judul kolom (memuat Satuan Biaya / Tarif / Harga Satuan)
+        $hi = -1; $tarifCi = null; $labelCi = null; $rincianCi = null; $jumlahCi = null; $unitHeader = [];
+        foreach ($rows as $i => $br) {
+            if ($i > 25) { break; }
+            $txt = [];
+            foreach ($br[1] as $ci => $c) { $v = $teks($c); if ($v !== null && !(is_numeric($v) && !is_string($v))) { $txt[$ci] = trim((string) $v); } }
+            if (count($txt) < 3) { continue; }
+            foreach ($txt as $ci => $t) { if (preg_match('/^(satuan\s*biaya|tarif|harga\s*satuan|harga)\b/iu', $t)) { $tarifCi = $ci; break; } }
+            if ($tarifCi === null) { continue; }
+            $hi = $i;
+            foreach ($txt as $ci => $t) { if (preg_match('/kegiatan|uraian|keterangan|nama\s*biaya|jenis/iu', $t)) { $labelCi = $ci; break; } }
+            if ($labelCi === null) { foreach ($txt as $ci => $t) { if (!preg_match('/^no\.?$/iu', $t)) { $labelCi = $ci; break; } } }
+            foreach ($txt as $ci => $t) {
+                if ($ci > $tarifCi && $rincianCi === null && preg_match('/rincian|detail/iu', $t)) { $rincianCi = $ci; }
+                if ($ci > $tarifCi && preg_match('/^(jumlah|total)\b/iu', $t)) { $jumlahCi = $ci; }
+                if (preg_match('/^[\p{L}]+(\s+[\p{L}]+)?$/u', $t) && !preg_match('/^(rincian|detail|volume|vol|kuantitas|qty|jumlah|keterangan|satuan)$/iu', $t)) { $unitHeader[$ci] = mb_strtolower($t); }
+            }
+            break;
+        }
+        if ($hi < 0 || $labelCi === null || $tarifCi <= $labelCi) { return null; }
+        $detail = [];
+        for ($i = $hi + 1; $i < count($rows); $i++) {
+            foreach ($rows[$i][1] as $ci => $c) { if ($ci > $labelCi && $ci < $tarifCi && $teks($c) !== null) { $detail[$ci] = true; } }
+        }
+        $detail = array_keys($detail); sort($detail);
+        if ($jumlahCi === null && $rincianCi === null) {   // tanpa judul "Jumlah / Rincian": pakai kolom angka terakhir
+            $mx = null;
+            for ($i = $hi + 1; $i < count($rows); $i++) { foreach ($rows[$i][1] as $ci => $c) { if ($ci > $tarifCi && $angka($teks($c)) !== null && ($mx === null || $ci > $mx)) { $mx = $ci; } } }
+            $jumlahCi = $mx;
+        }
+        if ($jumlahCi === null && $rincianCi === null) { return null; }
+        $kodeCols = []; for ($ci = 0; $ci < $labelCi; $ci++) { $kodeCols[] = $ci; }
+        // adaGaya: file punya info tebal -> tebal mengikuti Excel; kalau tidak, tebal ditebak dari susunan baris
+        $adaGaya = false;
+        foreach ($gayaSel as $g0) { $g0 = (array) $g0; if (isset($g0['b'])) { $adaGaya = true; break; } }
+        $hrf = function ($ci) { return self::hurufKolom($ci); };
+        $e = function ($t) { return htmlspecialchars((string) $t, ENT_QUOTES, 'UTF-8'); };
+        $tulisRp = !isset($opsi['rp']) || !empty($opsi['rp']);
+        $rupiah = function ($n) { return ($n < 0 ? '-' : '') . number_format(abs($n), 0, ',', '.'); };
+        $tulisDetail = function ($n, $sat) { return self::teksAngkaDokumen($n, 'gen') . ($sat !== '' ? ' ' . $sat : ''); };
+        $o = '<table data-sh="' . $e($sh['nama']) . '"><colgroup><col style="width:4.5%;"><col style="width:71.5%;"><col style="width:5.5%;"><col style="width:18.5%;"></colgroup><tbody>';
+        $adaBaris = false; $dalamTrip = false;
+        for ($i = $hi + 1; $i < count($rows); $i++) {
+            $no = (int) $rows[$i][0]; $cells = $rows[$i][1];
+            $v = function ($ci) use ($cells, $teks) { return ($ci !== null && isset($cells[$ci])) ? $teks($cells[$ci]) : null; };
+            $kode = null; foreach ($kodeCols as $ci) { $x = $v($ci); if ($x !== null) { $kode = trim((string) $x); break; } }
+            if ($kode !== null && mb_strlen($kode) > 5) {   // sel gabungan berisi judul panjang di kolom kode: tampil sebagai baris judul sendiri
+                $o .= '<tr><td data-fs="11" class="pp-b" colspan="4">' . $e($kode) . '</td></tr>'; $adaBaris = true; $kode = null;
+            }
+            $lab = $v($labelCi); $labTeks = ($lab === null) ? '' : trim((string) (is_float($lab) || is_int($lab) ? self::teksAngkaDokumen($lab, '') : $lab));
+            $aJ = $angka($v($jumlahCi)); $aR = $angka($v($rincianCi));
+            $amt = ($aJ !== null) ? $aJ : $aR; $dariRincian = ($aJ === null && $aR !== null);
+            // kalimat rincian: butuh tarif dan minimal satu angka rincian bukan persen
+            $tarif = $angka($v($tarifCi)); $adaDetail = false;
+            if ($labTeks !== '' && $tarif !== null && $detail) {
+                $pecah = []; $nunggu = null; $adaAngka = false;
+                foreach ($detail as $ci) {
+                    $x = $v($ci); if ($x === null) { continue; }
+                    if ($angka($x) !== null) {
+                        if ($nunggu !== null) { $pecah[] = $tulisDetail($nunggu[0], isset($unitHeader[$nunggu[1]]) ? $unitHeader[$nunggu[1]] : ''); }
+                        $nunggu = [(float) $x, $ci]; $adaAngka = true;
+                    } else {
+                        if ($nunggu !== null) { $pecah[] = $tulisDetail($nunggu[0], trim((string) $x)); $nunggu = null; }
+                    }
+                }
+                if ($nunggu !== null) { $pecah[] = $tulisDetail($nunggu[0], isset($unitHeader[$nunggu[1]]) ? $unitHeader[$nunggu[1]] : ''); }
+                if ($adaAngka) {
+                    $labTeks = rtrim($labTeks) . ' : ' . implode(' x ', $pecah) . ' @ Rp ' . number_format($tarif, 0, ',', '.') . ',-';
+                    $adaDetail = true;
+                }
+            }
+            if ($kode === null && $labTeks === '' && $amt === null) { continue; }   // baris kosong / sisa
+            $gl = isset($gayaSel[$hrf($labelCi) . $no]) ? (array) $gayaSel[$hrf($labelCi) . $no] : [];
+            $ga = ($jumlahCi !== null && isset($gayaSel[$hrf($jumlahCi) . $no])) ? (array) $gayaSel[$hrf($jumlahCi) . $no] : [];
+            $lowerItem = (bool) preg_match('/^[a-z]\.\s/u', $labTeks);
+            $jorok = 0;
+            if ($adaDetail) { $jorok = $dalamTrip ? 28 : 14; }
+            elseif ($dariRincian || $lowerItem) { $jorok = 14; }
+            if (!empty($gl['i']) && (int) $gl['i'] > 0) { $jorok = max($jorok, 14 * min(3, (int) $gl['i'])); }
+            if ($kode !== null) { $jorok = 0; }
+            if ($adaGaya) { $tebal = !empty($gl['b']) || ($amt !== null && !empty($ga['b'])); }
+            else { $tebal = ($kode !== null) || ($amt !== null && $jorok === 0); }
+            if ($kode !== null) { $dalamTrip = false; }
+            elseif ($lowerItem && $amt === null) { $dalamTrip = true; }
+            elseif ($jorok === 0) { $dalamTrip = false; }
+            $pb = $tebal ? ' pp-b' : '';
+            $padL = $jorok > 0 ? ' style="padding-left:' . $jorok . 'px"' : '';
+            $fs = ' data-fs="11"';
+            $o .= '<tr>';
+            $o .= '<td' . $fs . ' class="pp-c pp-b">' . ($kode !== null ? $e($kode) : '') . '</td>';
+            if ($amt === null) {
+                $o .= '<td' . $fs . ' colspan="3" class="' . trim($pb) . '"' . $padL . '>' . $e($labTeks) . '</td>';
+            } else {
+                $o .= '<td' . $fs . ' class="' . trim($pb) . '"' . $padL . '>' . $e($labTeks) . '</td>'
+                    . '<td' . $fs . ' class="pp-rpk">' . ($tulisRp ? 'Rp' : '') . '</td>'
+                    . '<td' . $fs . ' class="pp-r pp-rpk' . $pb . '">' . $rupiah($amt) . '</td>';
+            }
+            $o .= '</tr>'; $adaBaris = true;
+        }
+        if (!$adaBaris) { return null; }
+        return $o . '</tbody></table>';
+    }
+
+    protected static function htmlSheetDokumen(array $sh, array $opsi = []) {
         $huruf = function ($i) { $s = ''; $i++; while ($i > 0) { $m = ($i - 1) % 26; $s = chr(65 + $m) . $s; $i = intdiv($i - $m - 1, 26); } return $s; };
         $fmtSel = isset($sh['fmt']) ? (array) $sh['fmt'] : [];
         $gayaSel = isset($sh['gaya']) ? (array) $sh['gaya'] : [];
@@ -1094,7 +1295,11 @@ class RabExcel {
                 if ($v === null || $v === '') { $sel[$ci] = null; continue; }
                 $kosong = false; $adaKol[$ci] = true;
                 $adr = $huruf($ci) . $no; $gy = isset($gayaSel[$adr]) ? (array) $gayaSel[$adr] : [];
-                if (is_numeric($v) && !is_string($v)) { $sel[$ci] = ['n', (float) $v, self::teksAngkaDokumen($v, isset($fmtSel[$adr]) ? $fmtSel[$adr] : ''), $gy, $adr]; }
+                if (is_numeric($v) && !is_string($v)) {
+                    $tx = self::teksAngkaDokumen($v, isset($fmtSel[$adr]) ? $fmtSel[$adr] : '');
+                    if (isset($opsi['rp']) && !$opsi['rp']) { $tx = preg_replace('/^Rp\s*/', '', $tx); }   // "Tulis Rp di kolom jumlah" dimatikan
+                    $sel[$ci] = ['n', (float) $v, $tx, $gy, $adr];
+                }
                 else { $sel[$ci] = ['t', (string) $v, (string) $v, $gy, $adr]; }
             }
             if (!$kosong) { $baris[] = $sel; $noBaris[] = $no; }
@@ -1387,6 +1592,38 @@ class RabExcel {
             $sheets[] = ['nama' => ($nama === '' ? 'Sheet' : mb_substr($nama, 0, 31, 'UTF-8')), 'baris' => $baris, 'rumus' => $rumus, 'galat' => $galat, 'fmt' => $fmt, 'gaya' => $gaya, 'lebar' => $lebar, 'merges' => $merges];
         }
         return ['sheets' => $sheets];
+    }
+
+    /**
+     * Baris "Total Pengeluaran" PALING BAWAH di buku (sheet terakhir yang punya baris itu, baris terbawah di sheet tsb).
+     * Nilainya = angka paling kanan (> 0) di baris itu. Dipakai PO Pengujian sebagai Total RAB, karena RAB pengujian
+     * menulis rincian bertingkat (persen + sub-rincian) yang kalau dijumlah semua jadi dobel.
+     * Mengembalikan ['sheet','baris','sel','nilai'] atau null bila tidak ada.
+     */
+    public static function cariTotalPengeluaran(array $buku) {
+        $hasil = null;
+        foreach ($buku['sheets'] as $sh) {
+            if (empty($sh['baris']) || !is_array($sh['baris'])) { continue; }
+            $nos = array_keys($sh['baris']); sort($nos, SORT_NUMERIC);
+            foreach ($nos as $no) {
+                $cells = $sh['baris'][$no];
+                if (!is_array($cells) || !$cells) { continue; }
+                $adaLabel = false;
+                foreach ($cells as $v) {
+                    if (is_string($v) && preg_match('/\btotal\s+pengeluaran\b/iu', preg_replace('/\s+/u', ' ', $v))) { $adaLabel = true; break; }
+                }
+                if (!$adaLabel) { continue; }
+                $kol = array_keys($cells); rsort($kol, SORT_NUMERIC);
+                foreach ($kol as $k) {
+                    $a = self::angka($cells[$k]);
+                    if ($a !== null && $a > 0) {
+                        $hasil = ['sheet' => $sh['nama'], 'baris' => (int) $no, 'sel' => self::hurufKolom($k) . $no, 'nilai' => $a];
+                        break;
+                    }
+                }
+            }
+        }
+        return $hasil;
     }
 
     protected static function hurufKolom($i) {

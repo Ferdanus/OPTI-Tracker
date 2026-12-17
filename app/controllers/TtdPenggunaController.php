@@ -20,9 +20,9 @@ class TtdPenggunaController extends Controller
     const LEBAR_SIMPAN = 600;    // px, hasil akhir diperkecil (juga membatasi kualitas bila disalin orang lain)
     const TINGGI_SIMPAN = 260;
 
-    /** Role yang boleh membuat TTD digital (Ketua Tim, PPK, Keuangan). Role Kepala 'segera hadir'; role lain dinonaktifkan. */
-    public static $PERAN_AKTIF = array('ketua_tim', 'ppk', 'keuangan', 'ketua_tim_keuangan');
-    public static $PERAN_SEGERA = array('pejabat', 'kepala', 'kepala_balai');
+    /** Role yang boleh membuat TTD digital (Ketua Tim, PPK, Keuangan, Kepala Balai). Role Pejabat / Kepala 'segera hadir'; role lain dinonaktifkan. */
+    public static $PERAN_AKTIF = array('ketua_tim', 'ppk', 'keuangan', 'ketua_tim_keuangan', 'kepala_balai');
+    public static $PERAN_SEGERA = array('pejabat', 'kepala');
 
     /** 'aktif' | 'segera' | 'nonaktif' untuk role tertentu. */
     public static function statusPeran($role)
@@ -38,6 +38,7 @@ class TtdPenggunaController extends Controller
     {
         if ($role === 'ketua_tim') { return array('Pelaksana Kegiatan,', 'Ketua Tim'); }
         if ($role === 'ppk') { return array('Menyetujui,', 'PPK BLU'); }
+        if ($role === 'kepala_balai') { return array('Mengetahui,', 'Kepala Balai'); }
         if ($role === 'keuangan' || $role === 'ketua_tim_keuangan') { return array('Menyetujui,', 'Keuangan'); }
         return array('Menyetujui,', 'Penandatangan');
     }

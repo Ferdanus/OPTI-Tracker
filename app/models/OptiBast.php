@@ -199,7 +199,7 @@ class OptiBast extends \DB\SQL\Mapper {
         'dikirim_oleh'             => 'INT UNSIGNED NULL',
         'dibuka_humas_at'          => 'DATETIME NULL',          // Humas pertama kali membuka BAST yang dikirim
     ];
-    /** Alur status_bast: draft (disiapkan sistem, Katim melengkapi) -> proses_ttd (sudah dikirim ke Humas, menunggu Humas menyelesaikan) -> selesai (Humas menyelesaikan; nomor BAST = nomor PKS). */
+    /** Alur status_bast: draft (disiapkan sistem, Katim melengkapi) -> proses_ttd (sudah dikirim ke Humas, menunggu Humas menyelesaikan) -> selesai (Humas menyelesaikan; nomor BAST diisi manual Humas, beda dari nomor PKS). */
     const ST_DRAF   = 'draft';
     const ST_KIRIM  = 'proses_ttd';
     const ST_SELESAI = 'selesai';
@@ -337,7 +337,7 @@ class OptiBast extends \DB\SQL\Mapper {
 
             $id = (new self($db))->simpanFormulir(array(
                 'order_id' => $orderId, 'po_id' => !empty($order['po_id']) ? (int) $order['po_id'] : null,
-                'nomor_bast' => (trim((string) $pks['nomor_pks']) !== '' ? trim((string) $pks['nomor_pks']) : 'DRAFT-' . $orderId), 'nomor_urut' => '', 'id_nomor_urut' => null, 'tanggal_bast' => date('Y-m-d'),   // nomor BAST = nomor PKS
+                'nomor_bast' => 'DRAFT-' . $orderId, 'nomor_urut' => '', 'id_nomor_urut' => null, 'tanggal_bast' => date('Y-m-d'),   // nomor BAST BERBEDA dari nomor PKS: diisi manual Humas; 'DRAFT-<id order>' = belum bernomor (nomor PKS tetap di pks_nomor)
                 'pihak_pertama_nama' => trim((string) ($pks['ttd_nama'] ?? '')) !== '' ? trim((string) $pks['ttd_nama']) : trim((string) ($order['pic_klien'] ?? '')), 'pihak_pertama_jabatan' => (string) $pks['ttd_jabatan'],
                 'pihak_pertama_perusahaan' => $perusahaan, 'pihak_pertama_alamat' => self::teksPolos($pks['alamat_perusahaan']),
                 'pihak_kedua_nama' => $katim ? trim((string) $katim['nama_user']) : '', 'pihak_kedua_jabatan' => '', 'pihak_kedua_nip' => '',
@@ -451,25 +451,25 @@ class OptiBast extends \DB\SQL\Mapper {
     }
 
     /**
-     * Nomor yang bentrok = urut + bulan + tahun SAMA semua (urut sama beda bulan/tahun boleh).
+     * Nomor yang bentrok = urut + tahun SAMA (aturan sama dengan PKS: urut mulai lagi dari 1 tiap tahun; bulan tidak ikut dihitung).
      * $kecualiId = baris bast_nomor_urut milik BAST ini sendiri.
      * @return array|null ['id', 'detail_nomor', 'nomor_order']
      */
     public function cariBentrok($urut, $bulan, $tahun, $kecualiId = null) {
-        $arg = array(1 => (int) $urut, 2 => (int) $bulan, 3 => (int) $tahun, 4 => (int) $kecualiId);
+        $arg = array(1 => (int) $urut, 2 => (int) $tahun, 3 => (int) $kecualiId);
         try {
             $r = $this->db->exec(
                 'SELECT n.id, n.detail_nomor, (SELECT o.nomor_order FROM opti_bast b JOIN order_layanan o ON o.id = b.order_id WHERE b.id_nomor_urut = n.id LIMIT 1) AS nomor_order
-                   FROM bast_nomor_urut n WHERE n.nomor_urut = ? AND n.bulan = ? AND n.tahun = ? AND n.id <> ? LIMIT 1', $arg);
+                   FROM bast_nomor_urut n WHERE n.nomor_urut = ? AND n.tahun = ? AND n.id <> ? LIMIT 1', $arg);
         } catch (\Throwable $e) {
-            $r = $this->db->exec('SELECT n.id, n.detail_nomor, NULL AS nomor_order FROM bast_nomor_urut n WHERE n.nomor_urut = ? AND n.bulan = ? AND n.tahun = ? AND n.id <> ? LIMIT 1', $arg);
+            $r = $this->db->exec('SELECT n.id, n.detail_nomor, NULL AS nomor_order FROM bast_nomor_urut n WHERE n.nomor_urut = ? AND n.tahun = ? AND n.id <> ? LIMIT 1', $arg);
         }
         return empty($r) ? null : $r[0];
     }
 
     public static function pesanBentrok(array $b, $urut, $bulan, $tahun) {
-        return 'Nomor urut ' . (int) $urut . ' sudah dipakai BAST lain di ' . self::BULAN[(int) $bulan - 1] . ' ' . (int) $tahun . ' (' . $b['detail_nomor'] .
-            (!empty($b['nomor_order']) ? ', Order ' . $b['nomor_order'] : '') . '). Pakai angka lain, atau tanggal BAST di bulan/tahun berbeda: urut yang sama hanya boleh kalau bulan atau tahunnya beda.';
+        return 'Nomor urut ' . (int) $urut . ' sudah dipakai di tahun ' . (int) $tahun . ' (' . $b['detail_nomor'] .
+            (!empty($b['nomor_order']) ? ', Order ' . $b['nomor_order'] : '') . '). Isi ulang nomor.';
     }
 
     /**
@@ -482,7 +482,7 @@ class OptiBast extends \DB\SQL\Mapper {
         $tahun = (int) date('Y', $ts);
         $detail = self::detailNomor($urut, $bulan, $tahun);
 
-        $namaKunci = 'bast_nomor_' . $tahun . '_' . $bulan;
+        $namaKunci = 'bast_nomor_' . $tahun;   // dikunci per tahun, sama seperti PKS
         $kunciDapat = false;
         try {
             $r = $this->db->exec('SELECT GET_LOCK(?, 5) AS k', array(1 => $namaKunci));

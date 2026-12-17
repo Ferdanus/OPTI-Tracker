@@ -454,9 +454,9 @@ class PoTtd
      * HTML blok tanda tangan (tabel + style sebaris, aman untuk Dompdf maupun browser).
      * $bulanTahun = teks tanggal di atas tanda tangan, mis. "April 2026".
      * $o: ketuaBawaan (jabatan bila belum dipilih), gap (tinggi ruang tanda tangan, px),
-     *     cap = ['ppk' => bool, 'ketua' => bool]: PPK / Ketua Tim sudah approve (Kepala Balai tidak diberi cap / TTD).
+     *     cap = ['ppk' => bool, 'ketua' => bool, 'kabalai' => bool]: PPK / Ketua Tim / Kepala Balai sudah approve.
      *     waktu = ['ppk' => 'Y-m-d H:i:s', 'ketua' => ...]: waktu approve, ditulis di bawah cap APPROVE (mode layar saja).
-     *     ttd = ['ppk' => dataURI, 'ketua' => dataURI]: gambar tanda tangan pemilik akun yang approve (kosong bila belum upload).
+     *     ttd = ['ppk' => dataURI, 'ketua' => dataURI, 'kabalai' => dataURI]: gambar tanda tangan pemilik akun yang approve (kosong bila belum upload).
      *     mode = 'layar' (preview: hanya cap APPROVE miring) atau
      *            'cetak' (PDF / unduh: hanya TTD; tanpa TTD tidak ada apa-apa, ruangnya kosong untuk tanda tangan basah).
      */
@@ -474,6 +474,8 @@ class PoTtd
         $cetak = (isset($o['mode']) && $o['mode'] === 'cetak');
         $capPpk = self::htmlRuangTtd(!empty($cap['ppk']), isset($gambar['ppk']) ? (string) $gambar['ppk'] : '', $cetak, $gap, isset($waktu['ppk']) ? (string) $waktu['ppk'] : '');
         $capKetua = self::htmlRuangTtd(!empty($cap['ketua']), isset($gambar['ketua']) ? (string) $gambar['ketua'] : '', $cetak, $gap, isset($waktu['ketua']) ? (string) $waktu['ketua'] : '');
+        $gapKb = $gap + 12;
+        $capKabalai = self::htmlRuangTtd(!empty($cap['kabalai']), isset($gambar['kabalai']) ? (string) $gambar['kabalai'] : '', $cetak, $gapKb, isset($waktu['kabalai']) ? (string) $waktu['kabalai'] : '');
         return '<div class="ptd-blok" style="margin-top:18px;font-weight:700;page-break-inside:avoid">'
             . '<div style="text-align:right;margin-bottom:14px;font-weight:400">' . $kota . ',&nbsp;&nbsp; ' . $tgl . '</div>'
             . '<table style="width:100%;border-collapse:collapse;table-layout:fixed;border:0"><tr>'
@@ -486,7 +488,7 @@ class PoTtd
             . '<td ' . $td . '">' . self::blokNama($t['ppk']) . '</td><td style="border:0;padding:0">&nbsp;</td><td ' . $td . '">' . self::blokNama($t['ketua']) . '</td>'
             . '</tr></table>'
             . '<table style="width:100%;border-collapse:collapse;table-layout:fixed;border:0;margin-top:24px"><tr><td style="border:0;padding:0;width:15%">&nbsp;</td>'
-            . '<td ' . $td . 'width:70%"><div>Mengetahui</div>' . self::blokBaris($t['mengetahui'], 'Kepala ' . self::NAMA_BALAI . ',') . '<div style="height:' . ($gap + 12) . 'px">&nbsp;</div>' . self::blokNama($t['mengetahui']) . '</td>'
+            . '<td ' . $td . 'width:70%"><div>Mengetahui</div>' . self::blokBaris($t['mengetahui'], 'Kepala ' . self::NAMA_BALAI . ',') . '<table style="width:100%;border-collapse:collapse;table-layout:fixed;border:0"><tr><td style="border:0;padding:0;text-align:center;vertical-align:middle;height:' . $gapKb . 'px">' . $capKabalai . '</td></tr></table>' . self::blokNama($t['mengetahui']) . '</td>'
             . '<td style="border:0;padding:0;width:15%">&nbsp;</td></tr></table>'
             . '</div>';
     }

@@ -665,6 +665,7 @@ class PembayaranController extends Controller {
                 'verifikator_id'       => $userId
             ]);
 
+            \NotificationService::kabariHumasPembayaran($this->db, $orderId, (int)($post['termin_ke'] ?? 1), (float)$jumlah, null, false, $userId, $_SESSION['nama_lengkap'] ?? 'Bagian Keuangan');   // Humas selalu diberi tahu
             $this->setFlashSuccess("Transaksi pembayaran Termin #{$post['termin_ke']} sebesar <strong>Rp " . number_format($jumlah, 0, ',', '.') . "</strong> berhasil dicatat dan diverifikasi.");
             $f3->reroute("/order/{$orderId}");
         } catch (\Exception $e) {
