@@ -1263,7 +1263,7 @@ class PksKontrakController extends Controller {
         $cust = [];
         try {
             $rows = $this->db->exec(
-                "SELECT nmcustomer, pt_cv, alamatcustomer, contactperson, contactperson_opti, nama_pribadi,
+                "SELECT nmcustomer, pt_cv, alamatcustomer, alamatcustomer_baru, contactperson, contactperson_opti, nama_pribadi,
                         notelpcustomer, nohpcontactperson, nohpcontactperson_opti, emailcustomer, emailcustomer_sertifikasi
                  FROM tb_customer WHERE id_customer = ? LIMIT 1",
                 [1 => (int) $po['id_customer']]
@@ -1273,7 +1273,19 @@ class PksKontrakController extends Controller {
             // dibiarkan kosong: form tetap terbuka, isian diisi manual
         }
 
-        $alamat = trim((string) (isset($cust['alamatcustomer']) ? $cust['alamatcustomer'] : ''));
+        // Prioritas 1: alamat khusus order (order_layanan.alamat_klien); Prioritas 2: alamatcustomer_baru / alamatcustomer
+        $alamatOrder = '';
+        if (!empty($po['order_id'])) {
+            try {
+                $oRows = $this->db->exec("SELECT alamat_klien FROM order_layanan WHERE id = ? LIMIT 1", [1 => (int) $po['order_id']]);
+                if (!empty($oRows)) {
+                    $alamatOrder = trim((string) ($oRows[0]['alamat_klien'] ?? ''));
+                }
+            } catch (\Throwable $eOrdAlmt) {}
+        }
+        $alamat = $alamatOrder !== ''
+            ? $alamatOrder
+            : trim((string) (!empty($cust['alamatcustomer_baru']) ? $cust['alamatcustomer_baru'] : (isset($cust['alamatcustomer']) ? $cust['alamatcustomer'] : '')));
 
         $hasil = self::TETAP + [
             'perusahaan'       => $this->formatMitra(isset($cust['nmcustomer']) ? $cust['nmcustomer'] : $po['nmcustomer'], isset($cust['pt_cv']) ? $cust['pt_cv'] : $po['pt_cv']),

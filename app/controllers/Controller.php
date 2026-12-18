@@ -1478,6 +1478,25 @@ $this->f3->set('jumlah_notif_po_pengujian', $notifPoPengujian);
      *   turunkan role sesi menjadi 'user' agar konsisten dengan tb_arsipuser.
      */
     protected function verifyActiveArsipUser(): bool {
+        // Sesi Administrator Maintenance sementara: langsung dicabut seketika jika saklar di config.ini dimatikan
+        if (!empty($_SESSION['is_maintenance_admin'])) {
+            $maintOn = (int)($this->f3->get('maintenance_admin_enabled') ?? 0) === 1
+                && trim((string)($this->f3->get('maintenance_admin_user') ?? '')) !== ''
+                && trim((string)($this->f3->get('maintenance_admin_pass_hash') ?? '')) !== '';
+            if (!$maintOn) {
+                unset(
+                    $_SESSION['user_id'],
+                    $_SESSION['role'],
+                    $_SESSION['jenis_layanan_opti'],
+                    $_SESSION['nama_lengkap'],
+                    $_SESSION['nama_user'],
+                    $_SESSION['is_maintenance_admin']
+                );
+                return false;
+            }
+            return true;
+        }
+
         $uid = (int)($_SESSION['user_id'] ?? 0);
         if ($uid <= 0) {
             return false;
@@ -1542,11 +1561,11 @@ $this->f3->set('jumlah_notif_po_pengujian', $notifPoPengujian);
         $isLocalHost = in_array($hostNoPort, ['localhost', '127.0.0.1', '::1'], true);
 
         if ($devAutoLogin && $isLocalHost) {
-            $_SESSION['user_id']            = 9006;
-            $_SESSION['login']              = 'fajriasa';
-            $_SESSION['username']           = 'fajriasa';
-            $_SESSION['nama_lengkap']       = 'Fajriasa Erdanus';
-            $_SESSION['nama_user']          = 'Fajriasa Erdanus';
+            $_SESSION['user_id']            = 1;
+            $_SESSION['login']              = 'empunyadmin';
+            $_SESSION['username']           = 'empunyadmin';
+            $_SESSION['nama_lengkap']       = 'HK Administrator';
+            $_SESSION['nama_user']          = 'HK Administrator';
             $_SESSION['role']               = 'superadmin';
             $_SESSION['jenis_layanan_opti'] = 'semua';
             $_SESSION['bidang']             = 'all';
@@ -1611,23 +1630,29 @@ $this->f3->set('jumlah_notif_po_pengujian', $notifPoPengujian);
         }
         $f3->set('csrf_token', $_SESSION['csrf_token']);
 
-        // Auto-login default session (Superadmin) jika belum ada session
-        if (empty($_SESSION['user_id'])) {
-            $_SESSION['user_id']            = 9006;
-            $_SESSION['login']              = 'fajriasa';
-            $_SESSION['username']           = 'fajriasa';
-            $_SESSION['nama_lengkap']       = 'Fajriasa Erdanus';
-            $_SESSION['nama_user']          = 'Fajriasa Erdanus';
-            $_SESSION['role']               = 'superadmin';
-            $_SESSION['jenis_layanan_opti'] = 'semua';
-            $_SESSION['bidang']             = 'all';
-            $_SESSION['last_activity']      = time();
-            $_SESSION['mask_client_name']   = false;
+        // Sinkronisasi sesi dari SSO SIP PISAN; auto-login default Superadmin HANYA di localhost saat dev_auto_login=1
+        if (empty($_SESSION['user_id']) && !$this->hydrateSessionFromSippisan()) {
+            $devAutoLogin = (int)($f3->get('dev_auto_login') ?? 0) === 1;
+            $host = strtolower((string)($_SERVER['HTTP_HOST'] ?? ($_SERVER['SERVER_NAME'] ?? '')));
+            $hostNoPort = preg_replace('/:\d+$/', '', $host);
+            $isLocalHost = in_array($hostNoPort, ['localhost', '127.0.0.1', '::1'], true);
+            if ($devAutoLogin && $isLocalHost) {
+                $_SESSION['user_id']            = 1;
+                $_SESSION['login']              = 'empunyadmin';
+                $_SESSION['username']           = 'empunyadmin';
+                $_SESSION['nama_lengkap']       = 'HK Administrator';
+                $_SESSION['nama_user']          = 'HK Administrator';
+                $_SESSION['role']               = 'superadmin';
+                $_SESSION['jenis_layanan_opti'] = 'semua';
+                $_SESSION['bidang']             = 'all';
+                $_SESSION['last_activity']      = time();
+                $_SESSION['mask_client_name']   = false;
+            }
         }
 
         // Perbarui Hive F3 dengan session aktif
-        $f3->set('SESSION.user_id', $_SESSION['user_id']);
-        $f3->set('SESSION.login', $_SESSION['login'] ?? 'fajriasa');
+        $f3->set('SESSION.user_id', $_SESSION['user_id'] ?? null);
+        $f3->set('SESSION.login', $_SESSION['login'] ?? '');
         $f3->set('SESSION.username', $_SESSION['username'] ?? 'fajriasa');
         $f3->set('SESSION.nama_lengkap', $_SESSION['nama_lengkap'] ?? 'Fajriasa Erdanus');
         $f3->set('SESSION.nama_user', $_SESSION['nama_user'] ?? 'Fajriasa Erdanus');
@@ -1822,24 +1847,26 @@ $this->f3->set('jumlah_notif_po_pengujian', $notifPoPengujian);
             } catch (\Exception $e) {}
         }
 
-        // PO wajib pembayaran LUNAS atau Surat Kesanggupan Bayar terverifikasi Keuangan
-        $bayar = $lunas;
+        // PO dapat dibuka jika pembayaran sudah Lunas, ada pembayaran Termin/Sebagian terverifikasi (> 0), atau Surat Kesanggupan Bayar terverifikasi Keuangan
+        $adaTermin = ($statusKeu === 'terbayar_sebagian') || ($totalTerbayar > 0);
+        $bayar = $lunas || $adaTermin;
         $spm   = !empty($r[0]['tanggal_spm_mulai']) || !empty($r[0]['tanggal_terima_sampel']);
         // Surat Penawaran wajib sudah DEAL (disetujui klien). Tanpa itu PO tidak boleh dibuat, dikirim, atau disetujui.
         $deal  = ((int) ($r[0]['jumlah_deal'] ?? 0)) > 0;
         $aktif = !in_array(strtolower(trim((string) ($r[0]['status_order'] ?? ''))), ['batal', 'ditolak'], true);
         if (!$deal) { $pesan = 'Surat Penawaran order ini belum berstatus DEAL (disetujui klien).'; }
         elseif (!$aktif) { $pesan = 'Order ini sudah dibatalkan atau ditolak.'; }
-        elseif (!$bayar && !$spm) { $pesan = 'Pembayaran belum lunas (atau belum ada SKB terverifikasi) dan SPM belum diaktifkan.'; }
-        elseif (!$bayar) { $pesan = 'Pembayaran order ini belum lunas (atau belum ada Surat Kesanggupan Bayar terverifikasi Keuangan).'; }
-        elseif (!$spm) { $pesan = 'SPM (Tahap 7) belum diaktifkan.'; }
+        elseif (!$bayar && !$spm) { $pesan = 'Pembayaran belum tercatat (minimal Termin 1 / Lunas / SKB terverifikasi) dan SPM belum diaktifkan.'; }
+        elseif (!$bayar) { $pesan = 'Pembayaran order ini belum tercatat (minimal Termin 1 / Lunas / SKB terverifikasi Keuangan).'; }
+        elseif (!$spm) { $pesan = 'SPM (Tahap 8) belum diaktifkan.'; }
         else { $pesan = ''; }
         return ['ok' => ($deal && $aktif && $bayar && $spm), 'bayar' => $bayar, 'lunas' => $lunas, 'spm' => $spm, 'deal' => $deal, 'pesan' => $pesan];
     }
 
     /**
-     * Syarat penunjukan PIC PO / Ketua Pelaksana (Tahap 7):
-     * Penawaran harus sudah DEAL (bukan draft) dan pembayaran WAJIB LUNAS atau Surat Kesanggupan Bayar terverifikasi / file SKB + termin terverifikasi.
+     * Syarat penunjukan PIC PO / Ketua Pelaksana & Aktivasi SPM (Tahap 8):
+     * Penawaran harus sudah DEAL (bukan draft) dan pembayaran sudah terverifikasi Keuangan
+     * (Lunas, Termin/Sebagian, atau Surat Kesanggupan Bayar terverifikasi).
      */
     protected function syaratTunjukPelaksanaTerpenuhi(int $orderId): array {
         $orderId = (int)$orderId;
@@ -1874,10 +1901,10 @@ $this->f3->set('jumlah_notif_po_pengujian', $notifPoPengujian);
         $deal = (($row['status_penawaran'] ?? '') === 'deal') || ($spNotDraft && ($row['status_respon_klien'] ?? '') === 'deal');
         $biayaAcuan = (float)(!empty($row['nominal_penawaran']) ? $row['nominal_penawaran'] : ($row['estimasi_biaya'] ?? 0));
         $totalTerbayar = (float)($row['total_terbayar'] ?? 0);
-        $punyaFileSkb = !empty(trim((string)($row['surat_kesanggupan_bayar'] ?? '')));
         $bayarTuntas = (($row['status_keuangan'] ?? '') === 'lunas')
+            || (($row['status_keuangan'] ?? '') === 'terbayar_sebagian')
+            || ($totalTerbayar > 0)
             || ((int)($row['jml_skb'] ?? 0) > 0)
-            || ($punyaFileSkb && $totalTerbayar > 0)
             || ($biayaAcuan > 0 && $totalTerbayar >= $biayaAcuan);
         return ['ok' => ($deal && $bayarTuntas), 'deal' => $deal, 'bayar_mulai' => $bayarTuntas, 'bayar_tuntas' => $bayarTuntas];
     }

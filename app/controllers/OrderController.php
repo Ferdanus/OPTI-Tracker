@@ -362,6 +362,7 @@ class OrderController extends Controller {
         $deskripsi        = trim($post['deskripsi'] ?? '');
         $picKlien         = trim((string)($post['pic_klien'] ?? ''));
         $teleponPicKlien  = trim((string)($post['telepon_pic_klien'] ?? ''));
+        $alamatKlien      = trim((string)($post['alamat_klien'] ?? ''));
 
         if ($idCustomer <= 0) {
             $this->setFlashError('Silakan pilih instansi pelanggan resmi dari master data terlebih dahulu.');
@@ -429,6 +430,7 @@ class OrderController extends Controller {
                 'deskripsi'             => $deskripsi,
                 'pic_klien'             => $picKlien,
                 'telepon_pic_klien'     => $teleponPicKlien,
+                'alamat_klien'          => $alamatKlien,
                 'file_bukti_permohonan' => $fileBuktiPath,
                 'diklaim_oleh'          => $userId
             ]);
@@ -1617,10 +1619,10 @@ class OrderController extends Controller {
         } else {
             $bayarStatus = 'belum';
         }
-        // Tahap 6 dianggap tuntas (membuka Tahap 7 & 8) kalau lunas, atau SKB terverifikasi Keuangan, atau ada file SKB + pembayaran termin terverifikasi
+        // Tahap 7 memenuhi prasyarat SPM & PO kalau sudah lunas, ada pembayaran termin terverifikasi (sebagian), atau SKB terverifikasi Keuangan
         $punyaFileSkb = !empty(trim((string)($penawaran['surat_kesanggupan_bayar'] ?? '')));
         $punyaKesanggupan = $punyaKesanggupan || ($punyaFileSkb && $bayarTotal > 0);
-        $bayarTuntas = ($bayarStatus === 'lunas' || $punyaKesanggupan);
+        $bayarTuntas = ($bayarStatus === 'lunas' || $bayarStatus === 'sebagian' || $punyaKesanggupan);
         $f3->set('punya_kesanggupan', $punyaKesanggupan);
         $f3->set('bayar_status', $bayarStatus);
         $f3->set('bayar_tuntas', $bayarTuntas);
@@ -1739,7 +1741,11 @@ class OrderController extends Controller {
         $f3->set('spm_prasyarat', [
             'pembayaran_ok'      => (bool)$bayarTuntas,
             'pembayaran_label'   => $bayarTuntas
-                ? ($bayarStatus === 'lunas' ? 'Lunas' : 'Kesanggupan Bayar (SKB)')
+                ? ($bayarStatus === 'lunas'
+                    ? 'Lunas'
+                    : ($bayarStatus === 'sebagian'
+                        ? ('Termin ' . $bayarTermin . ($bayarAcuan > 0 ? ' (' . min(99, round($bayarTotal / $bayarAcuan * 100)) . '%)' : ''))
+                        : 'Kesanggupan Bayar (SKB)'))
                 : 'Belum Dibayar',
             'pembayaran_tanggal' => $bayarTuntas ? $fmtTglIndo($tglBayarRaw) : '',
             'sampel_ok'          => $isSampelTercatat,
@@ -2906,26 +2912,8 @@ class OrderController extends Controller {
                 $targetCustomerId = (int)$order['id_customer'];
             }
 
-            // Update details on the target customer
-            $namaPerusahaan = trim($post['nmcustomer'] ?? '');
-            $ptCv           = trim($post['pt_cv'] ?? 'PT');
-            $pic            = trim($post['pic'] ?? '');
-            $telepon        = trim($post['telepon'] ?? '');
-            $email          = trim($post['email'] ?? '');
-            $alamat         = trim($post['alamat'] ?? '');
-
-            if (!empty($namaPerusahaan)) {
-                $customerModel->updateData($targetCustomerId, array(
-                    'nmcustomer'             => $namaPerusahaan,
-                    'pt_cv'                  => $ptCv,
-                    'contactperson'          => $pic,
-                    'contactperson_opti'     => $pic,
-                    'notelpcustomer'         => $telepon,
-                    'nohpcontactperson_opti' => $telepon,
-                    'emailcustomer'          => $email,
-                    'alamatcustomer'         => $alamat
-                ));
-            }
+            // Data master tb_customer tidak ditimpa (read-only); perubahan alamat & PIC Surat disimpan per order di order_layanan
+            $alamat = trim((string)($post['alamat'] ?? ''));
 
             // Update data surat masuk jika ada dan dikirimkan
             $nomorSurat    = trim($post['nomor_surat'] ?? '');
@@ -2979,9 +2967,22 @@ class OrderController extends Controller {
                 }
             }
 
-            // Sinkronkan order_layanan jika nomor surat, tanggal masuk, atau perihal berubah
+            // Sinkronkan order_layanan (alamat khusus order, PIC Surat + No. WA PIC Surat, nomor surat, tanggal masuk, perihal)
+            \OrderLayanan::pastikanKolomAlamatKlien($this->db);
             $orderUpdates = [];
             $orderParams  = [];
+            if (array_key_exists('alamat', $post)) {
+                $orderUpdates[] = "alamat_klien = NULLIF(?, '')";
+                $orderParams[]  = $alamat;
+            }
+            if (array_key_exists('pic_surat', $post) || array_key_exists('kontak_person', $post)) {
+                $orderUpdates[] = "pic_klien = NULLIF(?, '')";
+                $orderParams[]  = $picSurat;
+            }
+            if (array_key_exists('hp_pic_surat', $post) || array_key_exists('hp_kontakperson', $post)) {
+                $orderUpdates[] = "telepon_pic_klien = NULLIF(?, '')";
+                $orderParams[]  = $hpPicSurat;
+            }
             if (!empty($nomorSurat)) {
                 $orderUpdates[] = "nomor_surat_masuk = ?";
                 $orderParams[]  = $nomorSurat;
@@ -6021,33 +6022,21 @@ class OrderController extends Controller {
                 return;
             }
 
+            \OrderLayanan::pastikanKolomAlamatKlien($this->db);
             $oldJenisLayanan = strtolower(trim((string)($order->jenis_layanan_opti ?? '')));
             $order->jenis_layanan_opti = $jenisLayanan;
             $order->deskripsi = !empty($penjelasan) ? trim($penjelasan) : null;
             $order->media_permohonan = $permintaanMelalui;
+            $alamatTrim = trim((string)($alamat ?? ''));
             $this->db->exec(
-                "UPDATE order_layanan SET jenis_layanan_opti = ?, deskripsi = ?, media_permohonan = ? WHERE id = ?",
-                [$jenisLayanan, !empty($penjelasan) ? trim($penjelasan) : null, $permintaanMelalui, $id]
+                "UPDATE order_layanan SET jenis_layanan_opti = ?, deskripsi = ?, media_permohonan = ?, alamat_klien = COALESCE(NULLIF(?, ''), alamat_klien) WHERE id = ?",
+                [$jenisLayanan, !empty($penjelasan) ? trim($penjelasan) : null, $permintaanMelalui, $alamatTrim, $id]
             );
 
-            // Update kontak/alamat di tb_customer jika kosong/diperbarui (tanpa menimpa nama instansi master dengan pt_cv keliru)
-            if (!empty($order->id_customer)) {
-                $custRow = $this->db->exec("SELECT pt_cv FROM tb_customer WHERE id_customer = ? LIMIT 1", [1 => (int)$order->id_customer]);
-                $ptCvMaster = !empty($custRow[0]['pt_cv']) ? (string)$custRow[0]['pt_cv'] : '';
-                $custUpdates = [];
-                $custParams = [];
-                if (!empty($nama)) {
-                    $custUpdates[] = "contactperson_opti = ?";
-                    $custParams[] = $nama;
-                }
-                if (!empty($alamat)) {
-                    $custUpdates[] = "alamatcustomer = ?";
-                    $custParams[] = $alamat;
-                }
-                if (!empty($custUpdates)) {
-                    $custParams[] = (int)$order->id_customer;
-                    $this->db->exec("UPDATE tb_customer SET " . implode(', ', $custUpdates) . " WHERE id_customer = ?", $custParams);
-                }
+            // Alamat disimpan per order di order_layanan.alamat_klien (tidak menimpa master tb_customer).
+            // Hanya perbarui contactperson_opti bila diisi.
+            if (!empty($order->id_customer) && !empty($nama)) {
+                $this->db->exec("UPDATE tb_customer SET contactperson_opti = ? WHERE id_customer = ?", [$nama, (int)$order->id_customer]);
             }
 
             // Sinkronisasi ke tb_surat_penawaran HANYA pada draf SP terbaru (jangan menimpa SP terbit/DEAL/batal)
@@ -7876,7 +7865,7 @@ class OrderController extends Controller {
                     return;
                 }
             } elseif (empty($syaratSpm['ok']) && !$this->canEditSubmittedData(true, $id)) {
-                $this->setFlashError('Aktivasi SPM belum dapat dilakukan: Surat Penawaran harus berstatus DEAL dan pembayaran wajib Lunas (atau Surat Kesanggupan Bayar terverifikasi Keuangan).');
+                $this->setFlashError('Aktivasi SPM belum dapat dilakukan: Surat Penawaran harus berstatus DEAL dan pembayaran minimal Termin 1 / Lunas (atau Surat Kesanggupan Bayar terverifikasi Keuangan).');
                 $f3->reroute("/order/{$id}#pane-stage-7");
                 return;
             }

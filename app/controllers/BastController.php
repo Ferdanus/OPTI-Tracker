@@ -15,12 +15,12 @@ class BastController extends Controller {
                         'pksNomor' => 120, 'pksNomorP1' => 120, 'keduaNama' => 150, 'keduaJabatan' => 200, 'keduaNip' => 60, 'mengetahuiNama' => 150, 'mengetahuiJabatan' => 150);
     /** Isian wajib saat Selesai: id => label */
     const WAJIB = array('nomorUrut' => 'Nomor urut BAST', 'tanggal' => 'Tanggal BAST', 'perusahaan' => 'Perusahaan', 'ttdNama' => 'Nama penandatangan', 'ttdJabatan' => 'Jabatan penandatangan', 'alamat' => 'Alamat perusahaan',
-                        'judul' => 'Judul pekerjaan', 'pksNomorP1' => 'Nomor PKS Pihak Pertama', 'pksNomor' => 'Nomor PKS',
+                        'judul' => 'Judul pekerjaan', 'pksNomor' => 'Nomor PKS',
                         'pksTanggal' => 'Tanggal PKS', 'keduaNama' => 'Nama Pihak Kedua', 'keduaJabatan' => 'Jabatan Pihak Kedua', 'keduaNip' => 'NIP Pihak Kedua',
                         'mengetahuiNama' => 'Pejabat yang mengetahui', 'mengetahuiJabatan' => 'Jabatan pejabat yang mengetahui');
     /** Isian wajib saat Ketua Tim mengirim ke Humas (tanggal = hari kirim, pejabat yang mengetahui diisi Humas belakangan) */
     const WAJIB_KIRIM = array('perusahaan' => 'Perusahaan', 'ttdNama' => 'Nama penandatangan', 'ttdJabatan' => 'Jabatan penandatangan', 'alamat' => 'Alamat perusahaan',
-                              'judul' => 'Judul pekerjaan', 'pksNomorP1' => 'Nomor PKS Pihak Pertama', 'pksNomor' => 'Nomor PKS', 'pksTanggal' => 'Tanggal PKS', 'keduaNama' => 'Nama Pihak Kedua', 'keduaJabatan' => 'Jabatan Pihak Kedua', 'keduaNip' => 'NIP Pihak Kedua');
+                              'judul' => 'Judul pekerjaan', 'pksNomor' => 'Nomor PKS', 'pksTanggal' => 'Tanggal PKS', 'keduaNama' => 'Nama Pihak Kedua', 'keduaJabatan' => 'Jabatan Pihak Kedua', 'keduaNip' => 'NIP Pihak Kedua');
     /** Isian yang dikunci dari PKS kalau PKS-nya ada */
     const DARI_PKS = array('pksNomor', 'pksTanggal');   // hanya nomor & tanggal PKS yang tetap terkunci; isian lain diisi bawaan PKS tapi boleh diubah / dilengkapi
 

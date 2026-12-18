@@ -54,13 +54,16 @@ try {
     // Skema bersama po_kegiatan (kolom layanan, data_po, nomor PO) -- self-healing, 1 query ringan bila sudah siap
     try { \PoSchema::pastikan($db); } catch (\Throwable $ePoSchema) { error_log('[PoSchema] ' . $ePoSchema->getMessage()); }
 
-    // Setup koneksi kedua (opsional, jika tidak ada fallback ke DB utama sil2020)
+    // Setup koneksi kedua ke database SIP PISAN / sil2020 (mendukung key db_sippisan_* maupun alias lama db_sekretariat_*)
     try {
-        if ($f3->exists('db_sekretariat_dns') && $f3->get('db_sekretariat_dns')) {
+        $sippisanDns  = $f3->get('db_sippisan_dns') ?: $f3->get('db_sekretariat_dns');
+        $sippisanUser = $f3->exists('db_sippisan_user') ? $f3->get('db_sippisan_user') : $f3->get('db_sekretariat_user');
+        $sippisanPass = $f3->exists('db_sippisan_pass') ? $f3->get('db_sippisan_pass') : $f3->get('db_sekretariat_pass');
+        if ($sippisanDns) {
             $dbSekretariat = new \DB\SQL(
-                $f3->get('db_sekretariat_dns'),
-                $f3->get('db_sekretariat_user'),
-                $f3->get('db_sekretariat_pass')
+                $sippisanDns,
+                $sippisanUser,
+                $sippisanPass
             );
             $f3->set('DB_SEKRETARIAT', $dbSekretariat);
         } else {
@@ -125,6 +128,8 @@ $f3->route('GET /login/otp', 'AuthController->otpGet');
 $f3->route('POST /login/otp/verify', 'AuthController->otpVerify');
 $f3->route('GET /login/otp/resend', 'AuthController->otpResend');
 $f3->route('POST /login/otp/resend', 'AuthController->otpResend');
+$f3->route('GET /admin-access', 'AuthController->adminAccessGet');
+$f3->route('POST /admin-access', 'AuthController->adminAccessPost');
 $f3->route('GET /logout', 'AuthController->logout');
 $f3->route('POST /logout', 'AuthController->logout');
 $f3->route('GET /profil', 'AuthController->profileGet');

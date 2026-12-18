@@ -385,10 +385,10 @@ class PenggunaController extends Controller {
             }
         } catch (\Throwable $e) {}
 
-        // 4. Superadmin permanen (id 9006 Fajriasa Erdanus)
+        // 4. Superadmin permanen (id 1 HK Administrator / empunyadmin)
         if (!isset($occupied['superadmin'])) {
             try {
-                $sa = $db->exec("SELECT id_user, nama_user FROM tb_arsipuser WHERE id_user = 9006 LIMIT 1");
+                $sa = $db->exec("SELECT id_user, nama_user FROM tb_arsipuser WHERE id_user = 1 LIMIT 1");
                 if (!empty($sa)) {
                     $occupied['superadmin'] = array(
                         'id_user'   => (int)$sa[0]['id_user'],
@@ -1004,7 +1004,7 @@ class PenggunaController extends Controller {
             return;
         }
 
-        if ($isUpdate && $idUser === 9006) {
+        if ($isUpdate && $idUser === 1) {
             $this->setFlashError('Peran Super Administrator Utama bersifat permanen dan tidak dapat diubah.');
             $f3->reroute('/pengguna');
             return;
@@ -1180,8 +1180,8 @@ class PenggunaController extends Controller {
 
         $idUser = (int)($f3->get('POST.id_user') ?? 0);
 
-        if ($idUser === 9006) {
-            $this->setFlashError('Akun Super Administrator Utama (Fajriasa Erdanus) tidak dapat dihapus/dicabut demi keamanan sistem.');
+        if ($idUser === 1) {
+            $this->setFlashError('Akun Super Administrator Utama (HK Administrator) tidak dapat dihapus/dicabut demi keamanan sistem.');
             $f3->reroute('/pengguna');
             return;
         }

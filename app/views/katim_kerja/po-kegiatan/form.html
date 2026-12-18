@@ -6751,7 +6751,7 @@ function hitungNestedRab(katBox) {
         if (grupContainer) {
             grupContainer.querySelectorAll(':scope > .rab-grup-box').forEach(function (g) { subtotalKeg += hitungGrupBiaya(g); });
         }
-        var subEl = kegBox.querySelector(':scope > .rab-kegiatan-subtotal') || (rabLing ? kegBox.querySelector(':scope > .d-flex .rab-kegiatan-subtotal') : null);   // Lingkungan: span subtotal ada di dalam baris pembungkus, bukan anak langsung
+        var subEl = kegBox.querySelector(':scope > .rab-kegiatan-subtotal') || kegBox.querySelector(':scope > .d-flex .rab-kegiatan-subtotal');
         if (subEl) subEl.textContent = rupiah(subtotalKeg);
         subtotalKat += subtotalKeg;
     });

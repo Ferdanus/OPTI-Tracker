@@ -1,5 +1,19 @@
-# Rewrite rules for Fat-Free Framework on Apache
+# Pastikan index.php jadi dokumen default & nonaktifkan directory listing
+DirectoryIndex index.php
+Options -Indexes
+
+# Rewrite & proteksi keamanan untuk Fat-Free Framework on Apache
 RewriteEngine On
+
+# Blokir akses HTTP langsung ke folder internal & sensitif
+RewriteRule ^(app|storage|tmp|lib|vendor|\.git|backup\s+file\s+demo)(/|$) - [F,L,NC]
+
+# Blokir akses HTTP langsung ke file konfigurasi, dump SQL, log, skrip, dan file tersembunyi
+RewriteRule (^|/)\.(?!well-known(/|$)) - [F,L]
+RewriteRule \.(ini|sql|log|bak|env|md|lock|example|ps1|py|sh|bat|cmd|zip~)$ - [F,L,NC]
+RewriteRule ^(composer\.json|composer\.lock|config\.ini)$ - [F,L,NC]
+
+# Fat-Free Framework Front Controller
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteRule .* index.php [L,QSA]

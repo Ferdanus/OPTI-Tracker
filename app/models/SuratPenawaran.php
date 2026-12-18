@@ -779,11 +779,11 @@ class SuratPenawaran extends \DB\SQL\Mapper
                 }
             }
 
-            // Kolom di silopti2026.tb_surat_penawaran
-            $colsSp = $this->db->exec("SHOW COLUMNS FROM silopti2026.tb_surat_penawaran");
+            // Kolom di tb_surat_penawaran
+            $colsSp = $this->db->exec("SHOW COLUMNS FROM tb_surat_penawaran");
             $namesSp = array_column($colsSp, 'Field');
             if (!in_array('id_surat_keluar', $namesSp)) {
-                $this->db->exec("ALTER TABLE silopti2026.tb_surat_penawaran ADD COLUMN id_surat_keluar INT(11) NULL AFTER file_penawaran_ttd");
+                $this->db->exec("ALTER TABLE tb_surat_penawaran ADD COLUMN id_surat_keluar INT(11) NULL AFTER file_penawaran_ttd");
             }
         } catch (\Exception $e) {
             error_log("pastikanKolomKlaimSuratKeluar error: " . $e->getMessage());
@@ -954,7 +954,7 @@ class SuratPenawaran extends \DB\SQL\Mapper
 
         // 2. Update di silopti2026.tb_surat_penawaran
         $this->db->exec(
-            "UPDATE silopti2026.tb_surat_penawaran SET 
+            "UPDATE tb_surat_penawaran SET 
                 file_penawaran_ttd = ?,
                 id_surat_keluar = ?,
                 nomor_surat = COALESCE(NULLIF(?, ''), nomor_surat)
@@ -1015,7 +1015,7 @@ class SuratPenawaran extends \DB\SQL\Mapper
         }
 
         $this->db->exec(
-            "UPDATE silopti2026.tb_surat_penawaran SET 
+            "UPDATE tb_surat_penawaran SET 
                 file_penawaran_ttd = NULL,
                 id_surat_keluar = NULL
              WHERE id = ?",

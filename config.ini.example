@@ -10,11 +10,11 @@ db_user=root
 db_pass=
 
 ; Konfigurasi Database Sekretariat (Master SIL 2020: tb_arsipsurat, tb_arsipuser, tb_customer, tb_hari_libur, tb_surat_keluar)
-db_sekretariat_dns=mysql:host=localhost;port=3306;dbname=sil2020;charset=utf8mb4
-db_sekretariat_user=root
-db_sekretariat_pass=
-db_sekretariat_table=tb_arsipsurat
-db_sekretariat_table_keluar=tb_surat_keluar
+db_sippisan_dns=mysql:host=localhost;port=3306;dbname=sil2020;charset=utf8mb4
+db_sippisan_user=root
+db_sippisan_pass=
+db_sippisan_table=tb_arsipsurat
+db_sippisan_table_keluar=tb_surat_keluar
 
 ; Konfigurasi WhatsApp API Gateway (WANotif)
 wa_provider=wanotif
@@ -29,3 +29,15 @@ app_public_url=https://sippisan-bbs.kemenperin.go.id/silopti
 vapid_public_key=ISI_VAPID_PUBLIC_KEY
 vapid_private_key_b64=ISI_VAPID_PRIVATE_KEY_BASE64
 vapid_subject=mailto:admin@bbspjis.go.id
+
+; Mode Login Pengembangan Lokal (0 = WAJIB untuk server produksi SIP PISAN)
+dev_auto_login=0
+sso_login_url=https://sippisan-bbs.kemenperin.go.id/login
+
+; Akses Administrator Maintenance Sementara (DEFAULT 0 = MATI TOTAL / 404)
+; Aktifkan sementara di server saat tahap setup, lalu kembalikan ke 0 setelah selesai.
+; Buat hash password via PHP: php -r "echo password_hash('PASSWORD_ANDA', PASSWORD_BCRYPT);"
+maintenance_admin_enabled=0
+maintenance_admin_user=
+maintenance_admin_name=
+maintenance_admin_pass_hash=

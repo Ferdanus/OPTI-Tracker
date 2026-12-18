@@ -1006,7 +1006,7 @@ class WhatsAppService {
             "SELECT o.id, o.nomor_order, o.nomor_permintaan, o.jenis_layanan_opti, o.pic_klien, o.telepon_pic_klien,
                     c.nmcustomer, c.pt_cv, c.contactperson_opti, c.contactperson, c.nama_pribadi,
                     c.nohpcontactperson_opti, c.nohpcontactperson, c.notelpcustomer
-             FROM silopti2026.order_layanan o
+             FROM order_layanan o
              LEFT JOIN sil2020.tb_customer c ON o.id_customer = c.id_customer
              WHERE o.id = ?
              LIMIT 1",
@@ -1114,7 +1114,7 @@ class WhatsAppService {
             "SELECT o.id, o.nomor_order, o.nomor_permintaan, o.jenis_layanan_opti, o.pic_klien, o.telepon_pic_klien,
                     c.nmcustomer, c.pt_cv, c.contactperson_opti, c.contactperson, c.nama_pribadi,
                     c.nohpcontactperson_opti, c.nohpcontactperson, c.notelpcustomer
-             FROM silopti2026.order_layanan o
+             FROM order_layanan o
              LEFT JOIN sil2020.tb_customer c ON o.id_customer = c.id_customer
              WHERE o.id = ?
              LIMIT 1",

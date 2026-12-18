@@ -2720,7 +2720,12 @@
                             <true><span class="badge bg-light text-muted stage-status-badge">Menunggu</span></true>
                             <false>
                                 <check if="{{ @bayar_tuntas }}">
-                                    <true><span class="badge bg-success text-white stage-status-badge"><i class="bi bi-check2 me-0.5"></i>{{ @bayar_status == 'lunas' ? 'Selesai' : 'Kesanggupan' }}</span></true>
+                                    <true>
+                                        <check if="{{ @bayar_status == 'sebagian' }}">
+                                            <true><span class="badge bg-warning text-dark stage-status-badge"><i class="bi bi-check2 me-0.5"></i>Termin {{ @bayar_termin }}</span></true>
+                                            <false><span class="badge bg-success text-white stage-status-badge"><i class="bi bi-check2 me-0.5"></i>{{ @bayar_status == 'lunas' ? 'Selesai' : 'Kesanggupan' }}</span></false>
+                                        </check>
+                                    </true>
                                     <false>
                                         <check if="{{ @bayar_status == 'sebagian' }}">
                                             <true><span class="badge bg-warning text-dark stage-status-badge">Belum Lunas</span></true>
@@ -4800,9 +4805,18 @@
                                         </div>
                                         <check if="{{ @penawaran.status != 'draft' && @penawaran.status_respon_klien == 'deal' }}">
                                             <check if="{{ @bayar_tuntas }}">
-                                                <span class="badge bg-success text-white px-2 py-1 small fw-semibold">
-                                                    <i class="bi bi-check2-all me-1"></i> {{ @bayar_status == 'lunas' ? 'Pembayaran Lunas' : 'Kesanggupan Bayar' }}
-                                                </span>
+                                                <check if="{{ @bayar_status == 'sebagian' }}">
+                                                    <true>
+                                                        <span class="badge bg-warning text-dark px-2 py-1 small fw-semibold">
+                                                            <i class="bi bi-check2 me-1"></i> Termin {{ @bayar_termin }} (Belum Lunas)
+                                                        </span>
+                                                    </true>
+                                                    <false>
+                                                        <span class="badge bg-success text-white px-2 py-1 small fw-semibold">
+                                                            <i class="bi bi-check2-all me-1"></i> {{ @bayar_status == 'lunas' ? 'Pembayaran Lunas' : 'Kesanggupan Bayar' }}
+                                                        </span>
+                                                    </false>
+                                                </check>
                                             </check>
                                             <check if="{{ !@bayar_tuntas }}">
                                                 <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1 small fw-semibold">
@@ -5401,9 +5415,18 @@
                     </div>
                     <div class="d-flex align-items-center gap-2">
                         <check if="{{ @bayar_tuntas }}">
-                            <span class="badge bg-light border text-success border border-success-subtle fw-semibold px-2.5 py-1">
-                                <i class="bi bi-check2-all me-1"></i> {{ @bayar_status == 'lunas' ? 'Pembayaran Terkonfirmasi (Lunas)' : 'Dicatat via Surat Kesanggupan Bayar' }}
-                            </span>
+                            <check if="{{ @bayar_status == 'sebagian' }}">
+                                <true>
+                                    <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle fw-semibold px-2.5 py-1">
+                                        <i class="bi bi-check2-circle me-1"></i> Pembayaran Termin {{ @bayar_termin }} Terkonfirmasi (Belum Lunas)
+                                    </span>
+                                </true>
+                                <false>
+                                    <span class="badge bg-light border text-success border border-success-subtle fw-semibold px-2.5 py-1">
+                                        <i class="bi bi-check2-all me-1"></i> {{ @bayar_status == 'lunas' ? 'Pembayaran Terkonfirmasi (Lunas)' : 'Dicatat via Surat Kesanggupan Bayar' }}
+                                    </span>
+                                </false>
+                            </check>
                         </check>
                         <check if="{{ !@bayar_tuntas }}">
                             <check if="{{ @is_disposisi_keuangan }}">
@@ -5501,8 +5524,8 @@
                                 <div class="px-3 py-2 bg-light border-top d-flex justify-content-between align-items-center flex-wrap gap-2">
                                     <check if="{{ @bayar_status == 'sebagian' && !@punya_kesanggupan }}">
                                         <true>
-                                            <small class="text-warning-emphasis fw-medium">
-                                                <i class="bi bi-hourglass-split me-1"></i> Baru dibayar sampai Termin {{ @bayar_termin }}. Penerbitan PO terbuka setelah pembayaran lunas (termin berikutnya dicatat oleh Tim Keuangan).
+                                            <small class="text-success fw-medium">
+                                                <i class="bi bi-check-circle-fill me-1"></i> Pembayaran Termin {{ @bayar_termin }} terverifikasi. Aktivasi SPM &amp; penerbitan PO sudah terbuka (pelunasan termin berikutnya dicatat oleh Tim Keuangan).
                                             </small>
                                         </true>
                                         <false>
@@ -10013,22 +10036,28 @@ function lihatPoOpti(poId, state) {
 
                             <div class="col-sm-6">
                                 <label class="form-label small fw-semibold text-dark mb-1" for="inputEditPic">
-                                    Nama Kontak / PIC
+                                    Nama Kontak / PIC Perusahaan
                                 </label>
                                 <input type="text" name="pic" id="inputEditPic" class="form-control form-control-sm bg-light" value="{{ @order.pic != '-' && @order.pic != '—' ? @order.pic : '' }}" readonly placeholder="-">
                             </div>
                             <div class="col-sm-6">
                                 <label class="form-label small fw-semibold text-dark mb-1" for="inputEditTelepon">
-                                    Telepon / No. WhatsApp
+                                    Telepon / No. WA PIC Perusahaan
                                 </label>
                                 <input type="text" name="telepon" id="inputEditTelepon" class="form-control form-control-sm bg-light" value="{{ @order.telepon != '-' && @order.telepon != '—' ? @order.telepon : '' }}" readonly placeholder="-">
                             </div>
 
-                            <div class="col-12">
+                            <div class="col-sm-6">
                                 <label class="form-label small fw-semibold text-dark mb-1" for="inputEditPicSurat">
                                     PIC Surat
                                 </label>
-                                <input type="text" name="pic_surat" id="inputEditPicSurat" class="form-control form-control-sm" value="{{ @surat_masuk.kontak_person ?: (@surat_masuk.pic_pengirim ?: (@order.pic_surat_masuk ?: '')) }}" placeholder="-">
+                                <input type="text" name="pic_surat" id="inputEditPicSurat" class="form-control form-control-sm" value="{{ @order.pic_klien ?: (@surat_masuk.kontak_person ?: (@surat_masuk.pic_pengirim ?: (@order.pic_surat_masuk ?: ''))) }}" placeholder="Nama PIC Surat">
+                            </div>
+                            <div class="col-sm-6">
+                                <label class="form-label small fw-semibold text-dark mb-1" for="inputEditHpPicSurat">
+                                    No. HP / WA PIC Surat
+                                </label>
+                                <input type="text" name="hp_pic_surat" id="inputEditHpPicSurat" class="form-control form-control-sm" value="{{ @order.telepon_pic_klien ?: (@surat_masuk.hp_kontakperson ?: (@surat_masuk.no_telp_pengirim ?: (@order.hp_pic_surat_masuk ?: ''))) }}" placeholder="08xxxxxxxxxx">
                             </div>
 
                             <div class="col-12">
@@ -10042,7 +10071,7 @@ function lihatPoOpti(poId, state) {
                                 <label class="form-label small fw-semibold text-dark mb-1" for="inputEditAlamat">
                                     Alamat Kantor / Pabrik
                                 </label>
-                                <textarea name="alamat" id="inputEditAlamat" class="form-control form-control-sm bg-light" rows="2" readonly placeholder="-">{{ @order.alamat != '-' && @order.alamat != '—' ? @order.alamat : '' }}</textarea>
+                                <textarea name="alamat" id="inputEditAlamat" class="form-control form-control-sm" rows="2" placeholder="Masukkan alamat perusahaan / lokasi pabrik untuk order ini...">{{ @order.alamat != '-' && @order.alamat != '—' ? @order.alamat : '' }}</textarea>
                             </div>
                         </div>
                     </div>

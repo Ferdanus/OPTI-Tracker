@@ -17,7 +17,7 @@ class SuratMasukRepository {
         $this->dbMain = $dbMain;
         $this->dbSekretariat = $dbSekretariat ?: $dbMain;
         $f3 = \Base::instance();
-        $this->tableSekretariat = $f3->get('db_sekretariat_table') ?: 'tb_arsipsurat';
+        $this->tableSekretariat = $f3->get('db_sippisan_table') ?: ($f3->get('db_sekretariat_table') ?: 'tb_arsipsurat');
 
         try {
             $r1 = $this->dbMain->exec("SELECT DATABASE() as d");

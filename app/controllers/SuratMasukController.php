@@ -569,7 +569,7 @@ class SuratMasukController extends Controller {
     public function simulasiSekretariat() {
         $this->requirePermission('surat_masuk:registrasi', '/order');
         
-        $table = $this->f3->get('db_sekretariat_table') ?: 'tb_arsipsurat';
+        $table = $this->f3->get('db_sippisan_table') ?: ($this->f3->get('db_sekretariat_table') ?: 'tb_arsipsurat');
         $daftarSuratSimulasi = array();
         $dbTarget = $this->dbSekretariat ?: $this->db;
         
@@ -633,7 +633,7 @@ class SuratMasukController extends Controller {
     public function kirimSimulasi() {
         $this->requirePermission('surat_masuk:registrasi', '/order');
         
-        $table = $this->f3->get('db_sekretariat_table') ?: 'tb_arsipsurat';
+        $table = $this->f3->get('db_sippisan_table') ?: ($this->f3->get('db_sekretariat_table') ?: 'tb_arsipsurat');
         $post = $this->f3->get('POST');
         $userId = $this->getUserId() ?? 1;
 
@@ -818,7 +818,7 @@ class SuratMasukController extends Controller {
     public function hapusSimulasi($f3, $params) {
         $this->requirePermission('surat_masuk:registrasi', '/order');
         $id = (int)($params['id'] ?? 0);
-        $table = $this->f3->get('db_sekretariat_table') ?: 'tb_arsipsurat';
+        $table = $this->f3->get('db_sippisan_table') ?: ($this->f3->get('db_sekretariat_table') ?: 'tb_arsipsurat');
         $idCol = (strpos($table, 'tb_arsipsurat') !== false) ? 'id_arsip' : 'id';
 
         if ($id > 0) {
