@@ -376,7 +376,7 @@ class PoValidasiMitraController extends Controller {
             'terbayar'           => $terbayar,
             'lunas'              => $lunas,
             'punya_kesanggupan'  => $punyaKesanggupan,
-            'bisa_validasi'      => !$awal && ($lunas || $punyaKesanggupan),
+            'bisa_validasi'      => !$awal && ($lunas || $terbayar > 0 || $punyaKesanggupan),
             'tanggal_bayar'      => $r['tanggal_bayar_terakhir'],
             // waktu PO masuk ke Tim Mitra = saat Humas memverifikasi (cadangan: waktu terakhir PO diubah)
             'dikirim'            => $verif !== '' ? $verif : (($pengujian || $kalibrasi || $sertifikasi) && self::tanggalJam((string) ($r['disetujui_at'] ?? '')) !== '' ? self::tanggalJam((string) $r['disetujui_at']) : (($awal && $tglKirim !== '') ? $tglKirim : self::tanggalJam((string) ($r['updated_at'] ?: $r['created_at'])))),
@@ -704,7 +704,7 @@ class PoValidasiMitraController extends Controller {
             ],
             'termin' => $termin,
             'dokumen' => $this->dokumenOrder((int) $order['id'], $kesanggupanAda ? ($f3->get('BASE') . '/penawaran/surat-kesanggupan/' . (int) $order['id']) : null),
-            'bisa_validasi' => !$belumGiliran && ($lunasOrder || $kesanggupanTerverifikasi),   // lunas, ATAU belum lunas tapi ada Surat Kesanggupan Bayar
+            'bisa_validasi' => !$belumGiliran && ($lunasOrder || $totalTerbayar > 0 || $kesanggupanTerverifikasi),   // lunas, ada termin terverifikasi, ATAU Surat Kesanggupan Bayar
         ]);
     }
 
@@ -761,9 +761,9 @@ class PoValidasiMitraController extends Controller {
         $lunas = ($nilai > 0 && $totalTerbayar >= $nilai) || $statusKeuOrd === 'lunas';
         $kesanggupanAda = $skbVerifCount > 0 || (!empty($sp['surat_kesanggupan_bayar']) && ($statusKeuOrd === 'lunas' || $totalTerbayar > 0));
 
-        // PO ditahan hanya kalau BELUM lunas DAN tidak ada Surat Kesanggupan Bayar
-        if (!$lunas && !$kesanggupanAda) {
-            $this->keluarkanJson(['ok' => false, 'pesan' => 'Belum bisa diverifikasi: order ini belum lunas dan belum ada Surat Kesanggupan Bayar. PO ditahan sampai salah satunya terpenuhi.'], 422);
+        // PO ditahan hanya kalau belum ada pembayaran sama sekali (minimal Termin 1 / Lunas) DAN tidak ada Surat Kesanggupan Bayar
+        if (!$lunas && $totalTerbayar <= 0 && !$kesanggupanAda) {
+            $this->keluarkanJson(['ok' => false, 'pesan' => 'Belum bisa diverifikasi: order ini belum ada pembayaran (minimal Termin 1 / Lunas) dan belum ada Surat Kesanggupan Bayar.'], 422);
         }
 
         $catatan = trim((string) $f3->get('POST.catatan'));

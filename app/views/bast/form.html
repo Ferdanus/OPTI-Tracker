@@ -479,7 +479,7 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
         var HARI = ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
         var ROMAWI = ['','I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'];
         var SATUAN = ['', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'delapan', 'sembilan', 'sepuluh', 'sebelas'];
-        var INSTANSI = 'Balai Besar Standarisasi dan Pelayanan Jasa Industri Selulosa';
+        var INSTANSI = 'Balai Besar Standardisasi dan Pelayanan Jasa Industri Selulosa';
         var ALAMAT_BBSPJIS = 'Jl. Raya Dayeuhkolot No. 132, Dayeuhkolot, Kec, Dayeuhkolot, Kabupaten Bandung, Jawa Barat 40258';
 
         function $(id) { return document.getElementById(id); }
@@ -519,7 +519,7 @@ html.dpk-dlm .pp-head { justify-content: flex-end; margin-bottom: 1rem; }
             { id: 'ttdJabatan', sec: 'pihak1', label: 'Jabatan penandatangan', src: 'db', req: true, ph: 'Masukkan jabatan penandatangan', ph2: '..........' },
             { id: 'alamat', sec: 'pihak1', label: 'Alamat perusahaan', src: 'db', req: true, type: 'textarea', rows: 2, ph: 'Masukkan alamat perusahaan', ph2: '..........' },
             { id: 'judul', sec: 'dasar', label: 'Judul pekerjaan kerja sama', src: 'db', req: true, type: 'textarea', rows: 2, ph: 'Masukkan judul pekerjaan', ph2: '..........' },
-            { id: 'pksNomorP1', sec: 'dasar', label: 'Nomor PKS Pihak Pertama', src: 'db', req: true, ph: 'Masukkan nomor PKS Pihak Pertama', ph2: '', hint: 'Nomor perjanjian versi klien. Tampil di dokumen sebelum Nomor PKS, dipisah tanda ;.' },
+            { id: 'pksNomorP1', sec: 'dasar', label: 'Nomor PKS Pihak Pertama', src: 'db', req: false, ph: 'Masukkan nomor PKS Pihak Pertama (opsional)', ph2: '', hint: 'Opsional. Nomor perjanjian versi klien. Tampil di dokumen sebelum Nomor PKS, dipisah tanda ;.' },
             { id: 'pksNomor', sec: 'dasar', label: 'Nomor PKS', src: 'db', req: true, ph: 'Masukkan nomor PKS', ph2: '..........' },
             { id: 'pksTanggal', sec: 'dasar', label: 'Tanggal PKS', src: 'db', req: true, type: 'date', ph2: '..........' },
             { id: 'keduaNama', sec: 'kedua', label: 'Nama', src: 'master', req: true, ph: 'Masukkan nama', ph2: '..........' },

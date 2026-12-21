@@ -635,7 +635,7 @@ class OrderLayanan extends \DB\SQL\Mapper {
                        COALESCE(NULLIF(o.pic_klien, ''), NULLIF(c.contactperson_opti, ''), NULLIF(c.contactperson, ''), c.nama_pribadi, '-') AS pic,
                        COALESCE(NULLIF(o.telepon_pic_klien, ''), NULLIF(c.nohpcontactperson_opti, ''), NULLIF(c.nohpcontactperson, ''), c.notelpcustomer, '-') AS telepon,
                        COALESCE(NULLIF(c.emailcustomer, ''), c.emailcustomer_sertifikasi, '-') AS email,
-                       COALESCE(NULLIF(c.alamatcustomer_baru, ''), c.alamatcustomer, '-') AS alamat,
+                       COALESCE(NULLIF(o.alamat_klien, ''), NULLIF(c.alamatcustomer_baru, ''), c.alamatcustomer, '-') AS alamat,
                        p.id AS po_id, p.nomor_po, p.status AS status_po, p.biaya AS biaya_po,
                        p.target_mulai AS po_target_mulai, p.target_selesai AS po_target_selesai,
                        pk.id AS pk_id," . $pkKolom . $pksSiapSql . "
@@ -1481,7 +1481,7 @@ class OrderLayanan extends \DB\SQL\Mapper {
                     COALESCE(NULLIF(c.contactperson_opti, ''), NULLIF(c.contactperson, ''), c.nama_pribadi, '-') AS pic_perusahaan,
                     COALESCE(NULLIF(c.nohpcontactperson_opti, ''), NULLIF(c.nohpcontactperson, ''), c.notelpcustomer, '-') AS telepon_perusahaan,
                     COALESCE(NULLIF(o.email_pic_klien, ''), NULLIF(c.emailcustomer, ''), c.emailcustomer_sertifikasi, '-') AS email,
-                    COALESCE(NULLIF(c.alamatcustomer_baru, ''), c.alamatcustomer, '-') AS alamat,
+                    COALESCE(NULLIF(o.alamat_klien, ''), NULLIF(c.alamatcustomer_baru, ''), c.alamatcustomer, '-') AS alamat,
                     p.id AS po_id, p.nomor_po, p.status AS status_po, p.biaya AS biaya_po,
                     p.target_mulai AS po_target_mulai, p.target_selesai AS target_po, p.target_selesai AS po_target_selesai,
                     sp.id AS surat_penawaran_id, sp.status AS sp_status, sp.status_respon_klien, sp.nomor_surat AS nomor_penawaran,
@@ -1609,7 +1609,7 @@ class OrderLayanan extends \DB\SQL\Mapper {
                 o.*,
                 c.contactperson AS nama_pelanggan,
                 c.nmcustomer AS nama_perusahaan,
-                c.alamatcustomer AS alamat_customer,
+                COALESCE(NULLIF(o.alamat_klien, ''), NULLIF(c.alamatcustomer_baru, ''), c.alamatcustomer) AS alamat_customer,
 
                 t.sdm_tersedia,
                 t.sdm_catatan,
@@ -1694,6 +1694,19 @@ class OrderLayanan extends \DB\SQL\Mapper {
     /**
      * Simpan permohonan manual dari channel non-surat (WhatsApp, Telepon, Datang Langsung, Website)
      */
+    /** Self-healing: pastikan kolom alamat_klien ada di order_layanan */
+    public static function pastikanKolomAlamatKlien(\DB\SQL $db): void {
+        static $checked = false;
+        if ($checked) return;
+        $checked = true;
+        try {
+            $cols = $db->exec("SHOW COLUMNS FROM order_layanan LIKE 'alamat_klien'");
+            if (empty($cols)) {
+                $db->exec("ALTER TABLE order_layanan ADD COLUMN alamat_klien TEXT NULL AFTER telepon_pic_klien");
+            }
+        } catch (\Throwable $e) {}
+    }
+
     public function simpanPermohonanManual(array $data): int {
         $idCustomer = (int)($data['id_customer'] ?? 0);
         if ($idCustomer <= 0) {
@@ -1730,9 +1743,12 @@ class OrderLayanan extends \DB\SQL\Mapper {
         $deskripsi = trim($data['deskripsi'] ?? '');
         $picKlien = trim((string)($data['pic_klien'] ?? ''));
         $teleponPicKlien = trim((string)($data['telepon_pic_klien'] ?? ''));
+        $alamatKlien = trim((string)($data['alamat_klien'] ?? ''));
         $fileBukti = !empty($data['file_bukti_permohonan']) ? trim($data['file_bukti_permohonan']) : null;
         $userId = !empty($data['diklaim_oleh']) ? (int)$data['diklaim_oleh'] : null;
         $waktuSekarang = date('Y-m-d H:i:s');
+
+        self::pastikanKolomAlamatKlien($this->db);
 
         $this->db->exec(
             "INSERT INTO order_layanan (
@@ -1740,13 +1756,13 @@ class OrderLayanan extends \DB\SQL\Mapper {
                 judul_kegiatan, deskripsi, spm_layanan, jenis_layanan_opti,
                 lokasi_pelaksanaan, jumlah_pekerjaan, estimasi_biaya,
                 status, diklaim_oleh, tanggal_klaim, media_permohonan, file_bukti_permohonan,
-                pic_klien, telepon_pic_klien, created_at
+                pic_klien, telepon_pic_klien, alamat_klien, created_at
             ) VALUES (
                 ?, NULL, ?, NULL, ?,
                 ?, ?, 'Lainnya', ?,
                 'internal', '1 paket kegiatan', 0.00,
                 'permintaan_masuk', ?, ?, ?, ?,
-                NULLIF(?, ''), NULLIF(?, ''), ?
+                NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), ?
             )",
             [
                 1  => $idCustomer,
@@ -1761,7 +1777,8 @@ class OrderLayanan extends \DB\SQL\Mapper {
                 10 => $fileBukti,
                 11 => $picKlien,
                 12 => $teleponPicKlien,
-                13 => $waktuSekarang
+                13 => $alamatKlien,
+                14 => $waktuSekarang
             ]
         );
 

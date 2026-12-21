@@ -97,13 +97,24 @@ class BerkasController extends Controller {
             ];
         }
 
-        // 6. PO Kegiatan Internal & PO Bertanda Tangan + Kontrak PKS
+        // 6. PO Kegiatan Internal & PO Bertanda Tangan + Kontrak PKS (+ PKS Bertanda Tangan jika ada)
         $items[] = $this->itemPoKegiatan($orderId);
         foreach ($this->itemsPoTtdDanKontrak($orderId) as $extraPoItem) {
             $items[] = $extraPoItem;
         }
+        $pksTtdItem = $this->itemPksTtd($orderId);
+        if ($pksTtdItem !== null) {
+            $items[] = $pksTtdItem;
+        }
 
-        // 7. Berita Acara Serah Terima (BAST & Laporan Akhir)
+        // 7. Laporan Akhir (Tahap 10)
+        $items[] = $this->itemLaporanAkhir($orderId);
+        $laTtdItem = $this->itemLaporanAkhirTtd($orderId);
+        if ($laTtdItem !== null) {
+            $items[] = $laTtdItem;
+        }
+
+        // 8. Berita Acara Serah Terima (BAST & BAST Bertanda Tangan)
         $items[] = $this->itemBast($orderId);
         $items[] = $this->itemBastTtd($orderId);   // BAST bertanda tangan (PDF unggahan Humas) berdiri sendiri, terpisah dari BAST
 
@@ -121,6 +132,9 @@ class BerkasController extends Controller {
             'po_kegiatan'        => 'Pelaksanaan Kerja Teknis (PO Balai)',
             'po_ttd'             => 'PO Kegiatan Bertanda Tangan',
             'pks_kontrak'        => 'Kontrak / Perjanjian Kerja Sama (PKS)',
+            'pks_ttd'            => 'PKS Bertanda Tangan',
+            'laporan_akhir'      => 'Laporan Akhir Pekerjaan',
+            'laporan_akhir_ttd'  => 'Laporan Akhir Bertanda Tangan',
             'bast'               => 'Serah Terima Resmi & Penutupan (BAST)',
             'bast_ttd'           => 'BAST Bertanda Tangan'
         ];
@@ -567,11 +581,11 @@ class BerkasController extends Controller {
         }
 
         $statusLabelMap = [
-            'disetujui_ketua'    => 'Disetujui Ka. Tim',
-            'disetujui'          => 'Disetujui Ka. Tim',
+            'disetujui_ketua'    => 'Disetujui Ketua Tim',
+            'disetujui'          => 'Disetujui Ketua Tim',
             'disetujui_pimpinan' => 'Disetujui',
-            'diajukan'           => 'Menunggu Review Ka. Tim',
-            'menunggu_approval'  => 'Menunggu Review Ka. Tim',
+            'diajukan'           => 'Menunggu Review Ketua Tim',
+            'menunggu_approval'  => 'Menunggu Review Ketua Tim',
             'perlu_revisi'       => 'Perlu Revisi',
             'revisi'             => 'Perlu Revisi',
             'draft_disimpan'     => 'Draft Disimpan',
@@ -636,6 +650,89 @@ class BerkasController extends Controller {
             'warna'      => 'success',
             'ada'        => !empty($daftar),
             'items'      => $daftar
+        ];
+    }
+
+    /** PKS Bertanda Tangan (PDF unggahan Humas / Tim Mitra) -- ditampilkan bila sudah ada */
+    protected function itemPksTtd($orderId) {
+        $r = $this->safeExec(
+            "SELECT pks_ttd_file, pks_ttd_nama_file, pks_ttd_at, nomor_pks FROM pks_kontrak
+             WHERE order_id = ? AND pks_ttd_file IS NOT NULL AND pks_ttd_file <> ''
+             ORDER BY (status = 'selesai') DESC, id DESC LIMIT 1",
+            [1 => (int)$orderId]
+        );
+        if (empty($r)) {
+            return null;
+        }
+        $row = $r[0];
+        $tgl = !empty($row['pks_ttd_at']) && strpos((string)$row['pks_ttd_at'], '0000') !== 0
+            ? date('d M Y', strtotime($row['pks_ttd_at'])) : null;
+        return [
+            'kategori'     => 'pks_ttd',
+            'label'        => 'PKS Bertanda Tangan',
+            'sub'          => 'Perjanjian Kerja Sama bertanda tangan basah/resmi',
+            'ikon'         => 'bi-patch-check-fill',
+            'warna'        => 'success',
+            'status_label' => 'Sudah TTD',
+            'nomor'        => !empty($row['nomor_pks']) ? (string)$row['nomor_pks'] : '-',
+            'tanggal'      => $tgl,
+            'file_name'    => !empty($row['pks_ttd_nama_file']) ? (string)$row['pks_ttd_nama_file'] : basename((string)$row['pks_ttd_file']),
+            'ada'          => true,
+            'url'          => $this->f3->get('BASE') . '/pks-mitra/o/' . (int)$orderId . '/ttd',
+        ];
+    }
+
+    /** Laporan Akhir (Tahap 10) */
+    protected function itemLaporanAkhir($orderId) {
+        $r = $this->safeExec(
+            "SELECT laporan_akhir_file, laporan_akhir_nama, laporan_akhir_selesai_at FROM order_layanan WHERE id = ? LIMIT 1",
+            [1 => (int)$orderId]
+        );
+        $row = !empty($r) ? $r[0] : [];
+        $file = trim((string)($row['laporan_akhir_file'] ?? ''));
+        $path = dirname(__DIR__, 2) . '/storage/laporan_akhir/' . $file;
+        $ada = ($file !== '' && basename($file) === $file && is_file($path));
+        $tgl = ($ada && !empty($row['laporan_akhir_selesai_at']) && strpos((string)$row['laporan_akhir_selesai_at'], '0000') !== 0)
+            ? date('d M Y', strtotime($row['laporan_akhir_selesai_at'])) : null;
+        return [
+            'kategori'     => 'laporan_akhir',
+            'label'        => 'Laporan Akhir Pekerjaan',
+            'sub'          => 'Dokumen hasil pengujian / laporan akhir layanan',
+            'ikon'         => 'bi-journal-check',
+            'warna'        => 'amber',
+            'status_label' => $ada ? 'Selesai' : 'Belum Diunggah',
+            'tanggal'      => $tgl,
+            'file_name'    => $ada ? (!empty($row['laporan_akhir_nama']) ? (string)$row['laporan_akhir_nama'] : $file) : null,
+            'ada'          => $ada,
+            'url'          => $ada ? ($this->f3->get('BASE') . '/order/' . (int)$orderId . '/laporan-akhir') : null,
+        ];
+    }
+
+    /** Laporan Akhir Bertanda Tangan (opsional menyusul) -- ditampilkan bila sudah ada */
+    protected function itemLaporanAkhirTtd($orderId) {
+        $r = $this->safeExec(
+            "SELECT laporan_akhir_ttd_file, laporan_akhir_ttd_nama, laporan_akhir_ttd_at FROM order_layanan WHERE id = ? LIMIT 1",
+            [1 => (int)$orderId]
+        );
+        $row = !empty($r) ? $r[0] : [];
+        $file = trim((string)($row['laporan_akhir_ttd_file'] ?? ''));
+        $path = dirname(__DIR__, 2) . '/storage/laporan_akhir/' . $file;
+        if ($file === '' || basename($file) !== $file || !is_file($path)) {
+            return null;
+        }
+        $tgl = (!empty($row['laporan_akhir_ttd_at']) && strpos((string)$row['laporan_akhir_ttd_at'], '0000') !== 0)
+            ? date('d M Y', strtotime($row['laporan_akhir_ttd_at'])) : null;
+        return [
+            'kategori'     => 'laporan_akhir_ttd',
+            'label'        => 'Laporan Akhir Bertanda Tangan',
+            'sub'          => 'Laporan akhir yang telah ditandatangani',
+            'ikon'         => 'bi-pen-fill',
+            'warna'        => 'success',
+            'status_label' => 'Sudah TTD',
+            'tanggal'      => $tgl,
+            'file_name'    => !empty($row['laporan_akhir_ttd_nama']) ? (string)$row['laporan_akhir_ttd_nama'] : $file,
+            'ada'          => true,
+            'url'          => $this->f3->get('BASE') . '/order/' . (int)$orderId . '/laporan-akhir/ttd',
         ];
     }
 

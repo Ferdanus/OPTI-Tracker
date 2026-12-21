@@ -207,7 +207,7 @@ protected function bersihkanUraianHtml($v) {
 protected function uraianHtmlTampil($v) {
     $v = (string) $v;
     if (trim($v) === '') { return ''; }
-    if (!preg_match('/<[a-z!\/]/i', $v)) { return nl2br(htmlspecialchars($v, ENT_QUOTES, 'UTF-8')); }
+    if (!preg_match('/<[a-z!\/]/i', $v)) { return nl2br(htmlspecialchars($v, ENT_QUOTES, 'UTF-8', false)); }
     return $this->bersihkanUraianHtml($v);
 }
 
@@ -1873,7 +1873,7 @@ $daftarPo = $this->safeQuery($sql, $params);
         $divisi = $this->divisiDariRequest($f3);
 
 $sqlOrder = "SELECT o.id, o.nomor_order, o.judul_kegiatan, o.tanggal_masuk, o.jenis_layanan_opti,
-                    c.nmcustomer AS nama_mitra, c.alamatcustomer AS alamat_mitra, c.pt_cv
+                    c.nmcustomer AS nama_mitra, COALESCE(NULLIF(o.alamat_klien, ''), NULLIF(c.alamatcustomer_baru, ''), c.alamatcustomer) AS alamat_mitra, c.pt_cv
              FROM order_layanan o
              JOIN tb_customer c ON o.id_customer = c.id_customer
 
@@ -1881,7 +1881,7 @@ $sqlOrder = "SELECT o.id, o.nomor_order, o.judul_kegiatan, o.tanggal_masuk, o.je
                AND o.status_tinjauan = 'layak'
                AND EXISTS (SELECT 1 FROM tb_surat_penawaran spd WHERE spd.order_id = o.id AND spd.status_respon_klien = 'deal')
                AND (
-                   o.status_keuangan = 'lunas'
+                   o.status_keuangan IN ('lunas', 'terbayar_sebagian')
                    OR EXISTS (SELECT 1 FROM tb_surat_penawaran sp WHERE sp.order_id = o.id AND sp.surat_kesanggupan_bayar IS NOT NULL AND sp.surat_kesanggupan_bayar <> '')
                    OR EXISTS (SELECT 1 FROM opti_pembayaran pb WHERE pb.order_id = o.id AND pb.is_kesanggupan_bayar = 1 AND pb.status_verifikasi = 'terverifikasi')
                )
@@ -3356,7 +3356,7 @@ protected function siapkanDataPo($po, $orderData) {
         if ($orderId <= 0) return null;
 
         $sql = "SELECT o.*,
-                       c.nmcustomer AS nama_mitra, c.pt_cv, c.alamatcustomer AS alamat_mitra,
+                       c.nmcustomer AS nama_mitra, c.pt_cv, COALESCE(NULLIF(o.alamat_klien, ''), NULLIF(c.alamatcustomer_baru, ''), c.alamatcustomer) AS alamat_mitra,
                        o.tanggal_masuk AS tanggal_permintaan,
                        o.created_at AS tanggal_bayar,
                        o.estimasi_biaya AS nilai_kontrak,

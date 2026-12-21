@@ -2713,12 +2713,14 @@
                                 <div class="fw-bold text-dark">{{ htmlspecialchars(@SESSION.nama_lengkap ?? 'User') }}</div>
                                 <div class="text-muted small">@{{ @SESSION.login ?? @SESSION.username }} &bull; <span class="badge bg-light text-dark border">{{ strtoupper(@SESSION.role ?? 'USER') }}</span></div>
                             </li>
+                            <check if="{{ @is_superadmin }}">
                             <li><hr class="dropdown-divider my-1"></li>
                             <li>
                                 <button type="button" class="dropdown-item py-2 d-flex align-items-center gap-2 fw-semibold text-primary" data-bs-toggle="modal" data-bs-target="#modalGantiUser">
                                     <i class="bi bi-arrow-left-right text-primary"></i> Ganti User
                                 </button>
                             </li>
+                            </check>
                             <li><hr class="dropdown-divider my-1"></li>
                             <li>
                                 <a class="dropdown-item py-2 d-flex align-items-center gap-2" href="{{ @BASE }}/profil">
@@ -3661,6 +3663,7 @@
         }
     </style>
 
+    <check if="{{ @is_superadmin }}">
     <!-- ========================================================================= -->
     <!-- MODAL GANTI USER (POP-UP DINAMIS UNTUK SIMULASI SEMUA ROLE DATA PENGGUNA)   -->
     <!-- ========================================================================= -->
@@ -3799,6 +3802,7 @@
             </div>
         </div>
     </div>
+    </check>
 
     <!-- ======================================================== -->
     <!-- MODAL UNIVERSAL PRATINJAU DOKUMEN / PDF (ZERO DOWNLOAD / IDM-IMMUNE CANVAS VIEWER) -->
@@ -3819,16 +3823,6 @@
                     
                     <!-- Zoom Controls & Actions Toolbar -->
                     <div class="d-flex align-items-center gap-2 flex-shrink-0">
-                        <!-- Sakelar Kop BBSPJIS vs Tanpa Kop (Khusus Surat Penawaran) -->
-                        <div class="btn-group btn-group-sm shadow-2xs d-none" id="universalKopSwitch" role="group" aria-label="Pilihan Kop Surat">
-                            <button type="button" class="btn btn-primary px-2.5 py-1 fw-semibold d-inline-flex align-items-center gap-1" id="btnUniversalKopWith" onclick="switchUniversalKop(true)" title="Cetak dengan Kop Surat Resmi BBSPJIS">
-                                <i class="bi bi-file-earmark-check"></i> <span>Dengan Kop</span>
-                            </button>
-                            <button type="button" class="btn btn-outline-secondary px-2.5 py-1 fw-semibold d-inline-flex align-items-center gap-1" id="btnUniversalKopWithout" onclick="switchUniversalKop(false)" title="Cetak Tanpa Kop (Kosongan untuk Kertas Stasioner Resmi)">
-                                <i class="bi bi-file-earmark"></i> <span>Tanpa Kop</span>
-                            </button>
-                        </div>
-
                         <div class="btn-group btn-group-sm shadow-2xs" id="universalZoomControls" style="visibility: hidden;">
                             <button type="button" class="btn btn-outline-secondary px-2 py-1" onclick="zoomUniversalPdf(-0.2)" title="Perkecil (-)">
                                 <i class="bi bi-zoom-out"></i>

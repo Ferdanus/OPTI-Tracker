@@ -193,6 +193,23 @@ class PoKepalaBalaiController extends PoRevisiPpkController {
         // Bekukan gambar TTD Kepala Balai yang memverifikasi (tampil di bagian "Mengetahui" dokumen PO)
         try { if (class_exists('PoTtdSnapshot')) { \PoTtdSnapshot::bekukan($this->db, (int) $po['id'], 'kabalai'); } } catch (\Throwable $eSnap) { error_log('[PoTtdSnapshot] ' . $eSnap->getMessage()); }
 
+        // Tandai notifikasi "PO menunggu verifikasi Kepala Balai" milik Kepala Balai ini sebagai sudah dibaca agar toast basi tidak muncul lagi
+        try {
+            $poIdInt = (int) $po['id'];
+            $kabalaiNotifs = $this->db->exec(
+                "SELECT id FROM opti_notifikasi WHERE target_user_id = ? AND (po_id = ? OR link_url LIKE ?) AND is_read = 0",
+                [1 => $uid, 2 => $poIdInt, 3 => '%/po-kabalai?buka=' . $poIdInt . '%']
+            );
+            if (!empty($kabalaiNotifs)) {
+                foreach ($kabalaiNotifs as $kn) {
+                    $nid = (int) ($kn['id'] ?? 0);
+                    if ($nid <= 0) { continue; }
+                    $this->db->exec("UPDATE opti_notifikasi SET is_read = 1, read_at = NOW() WHERE id = ?", [1 => $nid]);
+                    $this->db->exec("INSERT IGNORE INTO opti_notifikasi_user_read (notifikasi_id, user_id, read_at) VALUES (?, ?, NOW())", [1 => $nid, 2 => $uid]);
+                }
+            }
+        } catch (\Throwable $eNotifRead) {}
+
         $this->pesan($po, $uid, 'katim', 'Kepala Balai', 'memverifikasi PO.' . ($catatan !== '' ? ' Catatan: ' . $catatan : ''));
         $tujuan = self::idKatim($this->db, $po['jenis_layanan_opti']);
         $tujuan[] = (int) $po['ketua_pelaksana_id'];

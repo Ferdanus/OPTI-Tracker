@@ -11,9 +11,9 @@
 class AuthController extends Controller {
 
     /**
-     * Flag untuk menyembunyikan / membypass halaman login dan OTP (true = bypass langsung ke dashboard)
+     * Flag untuk menyembunyikan / membypass halaman login dan OTP (false = mode produksi aman, wajib autentikasi/SSO)
      */
-    protected static $bypassLogin = true;
+    protected static $bypassLogin = false;
 
     /**
      * Tampilkan form login / pemilihan role pengguna 1-klik
@@ -326,20 +326,146 @@ class AuthController extends Controller {
     }
 
     /**
-     * Reset sesi ke Super Admin
+     * Logout: di produksi hapus sesi & kembali ke login SIP PISAN;
+     * di localhost (dev_auto_login=1) reset sesi ke Super Admin (ID 1 - HK Administrator / empunyadmin).
      * Route: POST /logout atau GET /logout
      */
     public function logout($f3) {
-        $_SESSION['user_id']            = 9006;
-        $_SESSION['login']              = 'fajriasa';
-        $_SESSION['username']           = 'fajriasa';
-        $_SESSION['nama_lengkap']       = 'Fajriasa Erdanus';
-        $_SESSION['nama_user']          = 'Fajriasa Erdanus';
-        $_SESSION['role']               = 'superadmin';
-        $_SESSION['jenis_layanan_opti'] = 'semua';
-        $_SESSION['bidang']             = 'all';
-        $_SESSION['last_activity']      = time();
-        $this->setFlashSuccess('Sesi akun telah direset ke Super Admin (Fajriasa Erdanus).');
+        $devAutoLogin = (int)($f3->get('dev_auto_login') ?? 0) === 1;
+        $host = strtolower((string)($_SERVER['HTTP_HOST'] ?? ($_SERVER['SERVER_NAME'] ?? '')));
+        $hostNoPort = preg_replace('/:\d+$/', '', $host);
+        $isLocalHost = in_array($hostNoPort, ['localhost', '127.0.0.1', '::1'], true);
+
+        if ($devAutoLogin && $isLocalHost) {
+            $_SESSION['user_id']            = 1;
+            $_SESSION['login']              = 'empunyadmin';
+            $_SESSION['username']           = 'empunyadmin';
+            $_SESSION['nama_lengkap']       = 'HK Administrator';
+            $_SESSION['nama_user']          = 'HK Administrator';
+            $_SESSION['role']               = 'superadmin';
+            $_SESSION['jenis_layanan_opti'] = 'semua';
+            $_SESSION['bidang']             = 'all';
+            $_SESSION['last_activity']      = time();
+            $this->setFlashSuccess('Sesi akun telah direset ke Super Admin (HK Administrator).');
+            $f3->reroute('/dashboard');
+            return;
+        }
+
+        $_SESSION = array();
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_destroy();
+        }
+        $ssoUrl = trim((string)($f3->get('sso_login_url') ?? ''));
+        if ($ssoUrl !== '') {
+            header('Location: ' . $ssoUrl);
+            exit;
+        }
+        $f3->reroute('/login');
+    }
+
+    /**
+     * Cek apakah fitur Login Admin Maintenance sementara aktif di config.ini
+     * (Hanya aktif bila maintenance_admin_enabled=1, user & pass_hash terisi di config.ini server)
+     */
+    protected function getMaintenanceAdminConfig($f3): ?array {
+        $enabled = (int)($f3->get('maintenance_admin_enabled') ?? 0) === 1;
+        $user    = trim((string)($f3->get('maintenance_admin_user') ?? ''));
+        $hash    = trim((string)($f3->get('maintenance_admin_pass_hash') ?? ''));
+        $name    = trim((string)($f3->get('maintenance_admin_name') ?? ''));
+        if (!$enabled || $user === '' || $hash === '') {
+            return null;
+        }
+        return [
+            'user' => $user,
+            'hash' => $hash,
+            'name' => $name !== '' ? $name : 'Administrator Maintenance',
+        ];
+    }
+
+    /**
+     * Halaman Login Admin Maintenance Sementara (berbasis config.ini, nol hardcode)
+     * Route: GET /admin-access
+     */
+    public function adminAccessGet($f3) {
+        $cfg = $this->getMaintenanceAdminConfig($f3);
+        if ($cfg === null) {
+            $f3->error(404);
+            return;
+        }
+        if ($this->isLoggedIn() && $this->isSuperadmin()) {
+            $f3->reroute('/dashboard');
+            return;
+        }
+        $f3->set('page_title', 'Akses Administrator');
+        $f3->set('flash_error', $_SESSION['flash_error'] ?? null);
+        unset($_SESSION['flash_error']);
+        echo \Template::instance()->render('auth/admin_access.html');
+    }
+
+    /**
+     * Proses Login Admin Maintenance Sementara (wajib CSRF + bcrypt password_verify + rate-limit)
+     * Route: POST /admin-access
+     */
+    public function adminAccessPost($f3) {
+        $cfg = $this->getMaintenanceAdminConfig($f3);
+        if ($cfg === null) {
+            $f3->error(404);
+            return;
+        }
+
+        $csrfPost = (string)($f3->get('POST.csrf_token') ?? '');
+        $csrfSess = (string)($_SESSION['csrf_token'] ?? '');
+        if ($csrfSess === '' || !hash_equals($csrfSess, $csrfPost)) {
+            $this->setFlashError('Sesi form tidak valid. Silakan muat ulang halaman dan coba lagi.');
+            $f3->reroute('/admin-access');
+            return;
+        }
+
+        // Rate-limit sederhana per sesi: maks 5 kali gagal -> jeda 5 menit
+        $lockUntil = (int)($_SESSION['maint_lock_until'] ?? 0);
+        if ($lockUntil > time()) {
+            $sisaMenit = (int)ceil(($lockUntil - time()) / 60);
+            $this->setFlashError("Terlalu banyak percobaan gagal. Coba lagi dalam {$sisaMenit} menit.");
+            $f3->reroute('/admin-access');
+            return;
+        }
+
+        $inputUser = trim((string)($f3->get('POST.username') ?? ''));
+        $inputPass = (string)($f3->get('POST.password') ?? '');
+
+        $userOk = ($inputUser !== '') && hash_equals($cfg['user'], $inputUser);
+        $passOk = ($inputPass !== '') && password_verify($inputPass, $cfg['hash']);
+
+        if (!$userOk || !$passOk) {
+            $fails = (int)($_SESSION['maint_fail_count'] ?? 0) + 1;
+            $_SESSION['maint_fail_count'] = $fails;
+            if ($fails >= 5) {
+                $_SESSION['maint_lock_until'] = time() + 300;
+                $_SESSION['maint_fail_count'] = 0;
+            }
+            $this->setFlashError('Username atau password tidak sesuai.');
+            $f3->reroute('/admin-access');
+            return;
+        }
+
+        unset($_SESSION['maint_fail_count'], $_SESSION['maint_lock_until']);
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            @session_regenerate_id(true);
+        }
+
+        $_SESSION['user_id']              = 1;
+        $_SESSION['login']                = $cfg['user'];
+        $_SESSION['username']             = $cfg['user'];
+        $_SESSION['nama_lengkap']         = $cfg['name'];
+        $_SESSION['nama_user']            = $cfg['name'];
+        $_SESSION['role']                 = 'superadmin';
+        $_SESSION['jenis_layanan_opti']   = 'semua';
+        $_SESSION['bidang']               = 'all';
+        $_SESSION['last_activity']        = time();
+        $_SESSION['mask_client_name']     = false;
+        $_SESSION['is_maintenance_admin'] = true;
+
+        $this->setFlashSuccess('Berhasil masuk sebagai Administrator Maintenance (' . $cfg['name'] . ').');
         $f3->reroute('/dashboard');
     }
 

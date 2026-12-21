@@ -910,13 +910,15 @@ $daftarPegawai = $arsipUser->find(
             }
         }
 
-        // Ambil alamat customer terlengkap dari database tb_customer
-        $alamatCust = '';
+        // Prioritas 1: alamat khusus order (order_layanan.alamat_klien); Prioritas 2: master tb_customer
+        $alamatCust = trim((string)($order['alamat_klien'] ?? ''));
         if (!empty($order['id_customer'])) {
             $custRow = $this->db->exec("SELECT nmcustomer, pt_cv, contactperson, contactperson_opti, nama_pribadi, alamatcustomer, alamatcustomer_baru, lokasi_pabrik, kode_pos FROM tb_customer WHERE id_customer = ?", [1 => (int)$order['id_customer']]);
             if (!empty($custRow)) {
                 $cR = $custRow[0];
-                $alamatCust = trim($cR['alamatcustomer_baru'] ?: ($cR['alamatcustomer'] ?: ($cR['lokasi_pabrik'] ?: '')));
+                if ($alamatCust === '' || $alamatCust === '-') {
+                    $alamatCust = trim($cR['alamatcustomer_baru'] ?: ($cR['alamatcustomer'] ?: ($cR['lokasi_pabrik'] ?: '')));
+                }
                 if (empty($order['pic']) || $order['pic'] === '-') {
                     $order['pic'] = trim($cR['contactperson_opti'] ?: ($cR['contactperson'] ?: ($cR['nama_pribadi'] ?: '-')));
                 }
@@ -4796,7 +4798,7 @@ $daftarPegawai = $arsipUser->find(
                 $sp = $spModel->getByOrderId($id);
             }
             if (!$sp) {
-                $rows = $this->db->exec("SELECT * FROM silopti2026.tb_surat_penawaran WHERE order_id = ? ORDER BY (status_respon_klien = 'deal') DESC, id DESC LIMIT 1", [1 => $id]);
+                $rows = $this->db->exec("SELECT * FROM tb_surat_penawaran WHERE order_id = ? ORDER BY (status_respon_klien = 'deal') DESC, id DESC LIMIT 1", [1 => $id]);
                 if (!empty($rows)) {
                     $sp = $rows[0];
                 }
@@ -4866,7 +4868,7 @@ $daftarPegawai = $arsipUser->find(
                 $sp = $spModel->getByOrderId($orderId);
             }
             if (!$sp) {
-                $rows = $this->db->exec("SELECT * FROM silopti2026.tb_surat_penawaran WHERE order_id = ? ORDER BY (status_respon_klien = 'deal') DESC, id DESC LIMIT 1", [1 => $orderId]);
+                $rows = $this->db->exec("SELECT * FROM tb_surat_penawaran WHERE order_id = ? ORDER BY (status_respon_klien = 'deal') DESC, id DESC LIMIT 1", [1 => $orderId]);
                 if (!empty($rows)) {
                     $sp = $rows[0];
                 }
@@ -4906,7 +4908,7 @@ $daftarPegawai = $arsipUser->find(
 
         if (!empty($res['success'])) {
             if ($orderId > 0) {
-                $this->db->exec("UPDATE silopti2026.order_layanan SET surat_penawaran_id = ? WHERE id = ?", [1 => $spId, 2 => $orderId]);
+                $this->db->exec("UPDATE order_layanan SET surat_penawaran_id = ? WHERE id = ?", [1 => $spId, 2 => $orderId]);
                 $this->logActivity($orderId, 'penawaran', 'klaim_surat_keluar', 'Mengklaim Surat Penawaran TTD No. ' . ($res['no_surat'] ?? '') . ' dari Arsip Surat Keluar');
 
                 // Kirim otomatis tautan PDF Surat Penawaran ke WhatsApp PIC Klien
@@ -4972,7 +4974,7 @@ $daftarPegawai = $arsipUser->find(
                 $sp = $spModel->getByOrderId($orderId);
             }
             if (!$sp) {
-                $rows = $this->db->exec("SELECT * FROM silopti2026.tb_surat_penawaran WHERE order_id = ? ORDER BY (status_respon_klien = 'deal') DESC, id DESC LIMIT 1", [1 => $orderId]);
+                $rows = $this->db->exec("SELECT * FROM tb_surat_penawaran WHERE order_id = ? ORDER BY (status_respon_klien = 'deal') DESC, id DESC LIMIT 1", [1 => $orderId]);
                 if (!empty($rows)) {
                     $sp = $rows[0];
                 }
