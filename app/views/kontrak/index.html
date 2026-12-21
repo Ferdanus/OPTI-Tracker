@@ -359,6 +359,35 @@
         #mkPrintArea .mk-table td.tgl { font-size: calc(12.8 * var(--u)); padding-top: calc(5 * var(--u)); }
     }
 
+
+    /* ===== HP: tab jadi pilihan tunggal + daftar ringkas (sama seperti Daftar PO & Pembayaran). Desktop tidak berubah. ===== */
+    .dpk-tm { display: none; }
+    .dpk-tmb { width: 100%; display: flex; align-items: center; gap: .5rem; position: relative; border: 1px solid #1e293b; background: #1e293b; color: #fff; border-radius: 12px; padding: .7rem .9rem; font-size: .86rem; font-weight: 700; font-family: inherit; cursor: pointer; }
+    .dpk-tmb .dpk-tmc { background: rgba(255,255,255,.2); color: #fff; border-color: transparent; }
+    .dpk-tmb .dpk-tmcar { margin-left: auto; font-size: .8rem; transition: transform .15s; }
+    .dpk-tm.open .dpk-tmcar { transform: rotate(180deg); }
+    .dpk-tmb .dpk-tmdot { position: absolute; top: -4px; right: -4px; width: 12px; height: 12px; border-radius: 50%; background: #2563eb; border: 2px solid #fff; }
+    .dpk-tm.open .dpk-tmdot { display: none; }
+    .dpk-tmm { display: none; flex-direction: column; gap: 6px; margin-top: 6px; }
+    .dpk-tm.open .dpk-tmm { display: flex; }
+    .dpk-tmi { width: 100%; display: flex; align-items: center; gap: .5rem; border: 1px solid #e2e8f0; background: #fff; color: #475569; border-radius: 12px; padding: .7rem .9rem; font-size: .86rem; font-weight: 600; font-family: inherit; text-align: left; cursor: pointer; }
+    .dpk-tmi.sub { margin-left: 18px; width: calc(100% - 18px); }
+    .dpk-tmi.active { background: #f1f5f9; color: #0f172a; font-weight: 700; border-color: #cbd5e1; }
+    .dpk-tmi .dpk-tmc { margin-left: auto; }
+    .dpk-tmc { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 9999px; font-size: .72rem; font-weight: 700; background: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; }
+    .dpk-ml { border: 1px solid #e2e8f0; border-radius: 14px; overflow: hidden; background: #fff; }
+    .dpk-mr { display: flex; gap: 10px; align-items: center; padding: 11px 12px; border-bottom: 1px solid #e2e8f0; cursor: pointer; position: relative; -webkit-tap-highlight-color: transparent; }
+    .dpk-mr:last-child { border-bottom: 0; }
+    .dpk-mr:active { background: #f1f5f9; }
+    .dpk-qi { flex: none; width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: .95rem; }
+    .dpk-mt { flex: 1; min-width: 0; }
+    .dpk-mt b { display: block; font-size: .86rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #1e293b; }
+    .dpk-mt span { display: block; font: .72rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dpk-mx { text-align: right; flex: none; }
+    .dpk-mp { font-weight: 800; font-size: .8rem; color: #1e293b; margin-bottom: 2px; white-space: nowrap; }
+    .dpk-mpill { display: inline-block; font-size: .66rem; font-weight: 700; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
+    .dpk-m-ok { background: #dcfce7; color: #166534; } .dpk-m-sl { background: #e0e7ff; color: #3730a3; } .dpk-m-am { background: #fef3c7; color: #92400e; } .dpk-m-bl { background: #dbeafe; color: #1e40af; }
+    .dpk-md { position: absolute; left: 4px; top: 50%; width: 7px; height: 7px; margin-top: -3px; border-radius: 50%; background: #2563eb; }
     /* kartu untuk layar kecil */
     .dpk-mob { display: none; padding: 12px; }
     .dpk-pcard { border: 1px solid var(--dpk-border); border-radius: var(--dpk-radius); padding: 13px; margin-bottom: 10px; }
@@ -373,6 +402,8 @@
     @media (max-width: 767.98px) {
         .dpk-desk { display: none; }
         .dpk-mob { display: block; }
+        #dpkTabs { display: none !important; }
+        .dpk-tm { display: block; }
         .dpk-mc { padding: 14px; }
         .dpk-mc .n { font-size: 1.5rem; }
         .dpk-ib { width: 38px; height: 38px; font-size: 1rem; }
@@ -624,7 +655,7 @@
         </div></div>
 
         <div class="card border-0 shadow-sm overflow-hidden mb-4">
-            <div class="filter-tabs-wrapper"><div class="d-flex align-items-center gap-2 flex-wrap" id="dpkTabs"></div></div>
+            <div class="filter-tabs-wrapper"><div class="d-flex align-items-center gap-2 flex-wrap" id="dpkTabs"></div><div class="dpk-tm" id="dpkTabsM"></div></div>
             <div class="dpk-fnfo" id="dpkInfoTtd" hidden></div>
             <div id="dpkList"></div>
         </div>
@@ -1148,7 +1179,26 @@
                 }
                 return '<button type="button" class="po-tab filter-tab-pill' + (tab === k ? ' active' : '') + '" data-tab="' + k + '"><i class="bi ' + TAB_IKON[k] + '"></i>' + TAB_LABEL[k] + ' ' + chip(jml(d, k), false) + '</button>';
             }).join('');
+            gambarTabHp(d);
         }
+        /* HP: semua tab jadi satu tombol pilihan (menu turun); ketuk tombol = buka/tutup, pilih salah satu = pindah tab */
+        function gambarTabHp(d) {
+            var box = $('dpkTabsM'); if (!box) { return; }
+            var opsi = LIHAT ? [['berjalan', TAB_LABEL.berjalan, TAB_IKON.berjalan, 0], ['selesai', TAB_LABEL.selesai, TAB_IKON.selesai, 0], ['semua', TAB_LABEL.semua, TAB_IKON.semua, 0]]
+                : [['berjalan', TAB_LABEL.berjalan, TAB_IKON.berjalan, 0], ['tindakan', TAB_LABEL.tindakan, TAB_IKON.tindakan, 0], ['baru', 'Belum Dibuat', 'bi-inbox', 1], ['draft', 'Penyusunan', 'bi-pencil-square', 1], ['selesai', TAB_LABEL.selesai, TAB_IKON.selesai, 0], ['semua', TAB_LABEL.semua, TAB_IKON.semua, 0]];
+            var aktif = opsi.filter(function (o) { return o[0] === tab; })[0] || opsi[0];
+            var nama = (aktif[3] ? TAB_LABEL.tindakan + ' \u00B7 ' : '') + aktif[1];
+            box.innerHTML = '<button type="button" class="dpk-tmb" aria-haspopup="true"><i class="bi ' + aktif[2] + '"></i><span>' + nama + '</span><span class="dpk-tmc">' + jml(d, aktif[0]) + '</span><i class="bi bi-chevron-down dpk-tmcar"></i>' + (d.some(belumDibuka) ? '<span class="dpk-tmdot"></span>' : '') + '</button>' +
+                '<div class="dpk-tmm">' + opsi.map(function (o) { return '<button type="button" class="dpk-tmi' + (o[3] ? ' sub' : '') + (o[0] === aktif[0] ? ' active' : '') + '" data-tab="' + o[0] + '"><i class="bi ' + o[2] + '"></i>' + o[1] + '<span class="dpk-tmc">' + jml(d, o[0]) + '</span></button>'; }).join('') + '</div>';
+        }
+        (function () {
+            var box = document.getElementById('dpkTabsM'); if (!box) { return; }
+            box.addEventListener('click', function (e) {
+                if (e.target.closest('.dpk-tmb')) { box.classList.toggle('open'); }
+                else if (e.target.closest('.dpk-tmi')) { box.classList.remove('open'); }
+            });
+            document.addEventListener('click', function (e) { if (!box.contains(e.target)) { box.classList.remove('open'); } });
+        })();
         function gambarDaftar(d) {
             // Tab Semua: order TERBARU di atas (menurut nomor urut order); tab lain tetap menurut tanggal disposisi
             var rs = tab === 'semua' ? d.slice().sort(function (a, b) { return ((b.order_id || 0) - (a.order_id || 0)) || ((b.id || 0) - (a.id || 0)); }) : d.filter(function (p) { return (tab === 'baru' || tab === 'draft') ? p.status === tab : (grup(p) === tab && !(tab === 'berjalan' && S.belum && ttdOk(p))); });
@@ -1176,14 +1226,19 @@
                         '<td>' + bayarCell(p) + '</td><td>' + sampelCell(p) + '</td>' +
                         (alur ? (punyaStatus ? '<td class="dpk-c dpk-stat">' + pillOrderHtml(p) + '</td>' : '') + '<td class="dpk-ket">' + (tab === 'tindakan' ? ketTindakanHtml(p) : ketOrderHtml(p)) + '</td>' : '') + '<td class="dpk-c">' + aksiHtml(p) + '</td></tr>';
                 }).join('') + '</tbody></table></div>';
-            var kartu = '<div class="dpk-mob">' + pg.map(function (p) {
-                return '<div class="dpk-pcard" tabindex="0" data-row="' + p.id + '">' + (p.order ? '<div class="dpk-sub" style="margin-bottom:2px;">' + esc(p.order) + (p.tanggal_order ? ' &middot; ' + esc(p.tanggal_order) : '') + '</div>' : '') + nomorKontrakHtml(p) + '<span class="dpk-tag">' + esc(namaLayanan(p)) + '</span>' +
-                    '<div class="dpk-mitra" style="margin-top:4px;">' + esc(p.mitra) + '</div>' +
-                    '<div class="dpk-judul" style="min-width:0;max-width:none;margin:2px 0 6px;">' + esc(p.judul) + '</div>' +
-                    '<div class="dpk-sub" style="margin-bottom:8px;">Rp ' + rp(p.biaya) + '</div>' +
-                    '<div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:10px;"><div>' + bayarCell(p) + '</div><div>' + sampelCell(p) + '</div></div>' +
-                    statusHtml(p) + '<div class="foot">' + aksiHtml(p) + '</div></div>';
-            }).join('') + '</div>';
+            var pilM = function (p) {
+                if (p.status === 'baru') { return ['am', 'Menunggu PKS']; }
+                if (p.status === 'draft') { return ['bl', 'Penyusunan']; }
+                if (!ttdOk(p)) { return ['am', 'Belum TTD']; }
+                return lengkapSelesai(p) ? ['ok', 'Selesai'] : ['sl', 'Berjalan'];
+            };
+            var kartu = '<div class="dpk-mob"><div class="dpk-ml">' + pg.map(function (p) {
+                var pl = pilM(p);
+                return '<div class="dpk-mr" tabindex="0" data-row="' + p.id + '">' + (belumDibuka(p) ? '<span class="dpk-md"></span>' : '') +
+                    '<span class="dpk-qi dpk-m-' + pl[0] + '"><i class="bi bi-file-earmark-text"></i></span>' +
+                    '<div class="dpk-mt"><b>' + esc(p.mitra) + '</b><span>' + esc(p.nomor_pks || 'PKS belum dibuat') + '</span></div>' +
+                    '<div class="dpk-mx"><div class="dpk-mp">Rp ' + rp(p.biaya || 0) + '</div><span class="dpk-mpill dpk-m-' + pl[0] + '">' + pl[1] + '</span></div></div>';
+            }).join('') + '</div></div>';
             $('dpkList').innerHTML = tabel + kartu;
 
             renderFoot(rs.length, mulai + 1, mulai + pg.length, hal);

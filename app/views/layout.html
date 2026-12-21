@@ -953,6 +953,11 @@
                 max-width: 100% !important;
                 min-width: 0 !important;
                 overflow-x: clip;
+                /* footer menempel di dasar layar walau isi halaman pendek (margin-top:auto di .footer-gov hanya bekerja pada kolom flex) */
+                display: flex;
+                flex-direction: column;
+                min-height: 100vh;
+                min-height: 100dvh;
             }
         }
 
@@ -2267,7 +2272,8 @@
                 </check>
 
                 <!-- Daftar PO Humas: hanya untuk verifikasi PO Sertifikasi. PO OPTI dibaca Humas lewat menu PKS (tombol Lihat PO), jadi menu ini disembunyikan bila tidak ada PO Sertifikasi. -->
-                <check if="{{ @is_humas && @humas_po_sert_ada }}">
+                <!-- DISEMBUNYIKAN SEMENTARA (permintaan Kaa): untuk menampilkan lagi, isi variabel @tampilkan_menu_po_humas dengan true (atau hapus syarat itu di baris check di bawah). Halaman /po-humas tetap ada. -->
+                <check if="{{ @is_humas && @humas_po_sert_ada && @tampilkan_menu_po_humas }}">
                     <li>
                         <a class="sidebar-link {{ @active_menu == 'po_humas' ? 'active' : '' }}" href="{{ @BASE }}/po-humas" title="Daftar PO Humas">
                             <i class="bi bi-clipboard-check"></i> <span>Daftar PO</span>

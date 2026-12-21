@@ -200,11 +200,20 @@ class PoValidasiMitraController extends Controller {
             if (!preg_match('/^[A-Za-z0-9_]+$/', $dbS)) { $dbS = 'sisertifikasi2026'; }
             $nomorOrder = "COALESCE((SELECT a.nomor_order FROM `{$dbS}`.`tb_arsip_sertifikasi` a WHERE a.id_arsip_sertifikasi = p.order_id LIMIT 1), '')";
         }
+        // Estimasi Biaya & pembayaran: sama dengan Daftar PO. Sertifikasi = nilai & pembayaran kontrak di database SISERTIFIKASI (cadangan: biaya di PO); Pengujian tanpa order_layanan = biaya di PO.
+        // Kalibrasi diisi di PHP (biayaBayarKalibrasi). Tanpa ini kolom Estimasi Biaya tampil Rp 0.
+        $biayaPo = $this->kolomTersedia('biaya') ? "COALESCE(p.biaya, 0)" : '0';
+        $sqlBiaya = $kal ? '0' : $biayaPo;
+        $sqlBayar = '0';
+        if ($sert) {
+            $sqlBiaya = "COALESCE(NULLIF((SELECT a.total_nilai_kontrak FROM `{$dbS}`.`tb_arsip_sertifikasi` a WHERE a.id_arsip_sertifikasi = p.order_id LIMIT 1), 0), {$biayaPo})";
+            $sqlBayar = "COALESCE((SELECT a.total_bayar_kontrak FROM `{$dbS}`.`tb_arsip_sertifikasi` a WHERE a.id_arsip_sertifikasi = p.order_id LIMIT 1), 0)";
+        }
         try {
             $rows = $this->db->exec(
                 "SELECT p.id, p.nomor_po, p.status, p.created_at, p.updated_at, p.catatan_tim_mitra, p.tervalidasi_mitra_at, p.created_by,
                         COALESCE(p.order_id, 0) AS order_id, {$nomorOrder} AS nomor_order, p.judul_kegiatan, '{$layanan}' AS jenis_layanan_opti,
-                        0 AS estimasi_biaya, NULL AS ketua_pelaksana_id, NULL AS status_keuangan, NULL AS order_status, NULL AS laporan_akhir_selesai_at,
+                        {$sqlBiaya} AS estimasi_biaya, NULL AS ketua_pelaksana_id, NULL AS status_keuangan, NULL AS order_status, NULL AS laporan_akhir_selesai_at,
                         " . ($adaArsip ? "COALESCE(NULLIF(TRIM(c.nmcustomer), ''), {$nmPerusahaan}, '-')" : "COALESCE({$nmPerusahaan}, '-')") . " AS nmcustomer,
                         " . ($adaArsip ? 'c.pt_cv' : 'NULL') . " AS pt_cv,
                         NULL AS nominal_penawaran, NULL AS surat_kesanggupan_bayar, 0 AS skb_terverifikasi,
@@ -228,7 +237,7 @@ class PoValidasiMitraController extends Controller {
                         " . $this->kolom('p', 'dikirim_at') . " AS kirim_at,
                         " . $this->kolom('p', 'reviewed_at') . " AS katim_baca_at,
                         " . $this->kolom('p', 'disetujui_at') . " AS disetujui_at,
-                        0 AS total_terbayar, NULL AS tanggal_bayar_terakhir
+                        {$sqlBayar} AS total_terbayar, NULL AS tanggal_bayar_terakhir
                  FROM po_kegiatan p
                  " . ($adaArsip ? "LEFT JOIN tb_arsipsurat s ON s.id_arsip = p.id_arsip_surat
                  LEFT JOIN tb_customer c ON c.id_customer = s.id_customer" : '') . "
@@ -253,6 +262,10 @@ class PoValidasiMitraController extends Controller {
                 $r['order_id'] = 0;   // supaya perkayaInfoOrder() tidak mencocokkan id order Kalibrasi dengan order_layanan yang kebetulan bernomor sama
             }
             if ($sert) { $r['order_id'] = 0; }   // idem untuk id order Sertifikasi (database lain)
+            if (!$kal && !$sert) {   // Pengujian tanpa order_layanan: Estimasi Biaya dari RAB / biaya struktural, sama dengan Daftar PO
+                $bp = \PoBiayaTanpaOrder::hitung($this->db, (int) $r['id']);
+                if ($bp['biaya'] > 0) { $r['estimasi_biaya'] = $bp['biaya']; }
+            }
             $hasil[] = $this->petakan($r);
         }
         return $this->perkayaInfoOrder($hasil);

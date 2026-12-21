@@ -1929,6 +1929,18 @@ class PoRevisiPpkController extends Controller {
         ];
     }
 
+    /**
+     * Kolom Estimasi Biaya / Terbayar untuk PO yang tidak punya baris di order_layanan (Pengujian tanpa order, Sertifikasi): sama dengan Daftar PO.
+     * Sertifikasi = nilai & pembayaran kontrak di database SISERTIFIKASI (cadangan: biaya di PO); Pengujian = biaya di PO. Tanpa ini kolom tampil Rp 0.
+     */
+    protected function ordTanpaOrder($poId, $orderId, $sert) {
+        $o = ['req' => '', 'tgl' => '', 'media' => '', 'dur' => null, 'biaya' => 0.0, 'bayar' => 0.0, 'kesanggupan' => false, 'st_class' => '', 'st_label' => ''];
+        $b = \PoBiayaTanpaOrder::hitung($this->db, (int) $poId);
+        $o['biaya'] = $b['biaya'];
+        $o['bayar'] = $b['bayar'];
+        return $o;
+    }
+
     /** Kolom Estimasi Biaya / Terbayar PO Kalibrasi = biaya struktural order Kalibrasi (struktural_biaya_kerjasama_total dan struktural_bayar_kerjasama, tb_arsip_kalibrasi). */
     protected function ordKalibrasi($orderId) {
         $o = ['req' => '', 'tgl' => '', 'media' => '', 'dur' => null, 'biaya' => 0.0, 'bayar' => 0.0, 'kesanggupan' => false, 'st_class' => '', 'st_label' => ''];
@@ -2230,7 +2242,7 @@ class PoRevisiPpkController extends Controller {
                 'rab_ubah'    => (((string) ($r['minta_dari'] ?? '') === 'kabalai') ? (int) $r['jml_ubah_rab'] : 0),
                 'rab_ket'     => (((string) ($r['minta_dari'] ?? '') === 'kabalai' && (int) $r['jml_ubah_rab'] > 0) ? mb_substr((string) $r['ket_rab'], 0, 400, 'UTF-8') : ''),
                 'jml_ubah_baru' => (int) $r['jml_ubah_baru'],   // perubahan PO sejak PO terakhir dikirim/didisposisikan ke penerima
-                'ord'         => ($kalibrasiPo && isset($r['kal_order_id'])) ? $this->ordKalibrasi((int) $r['kal_order_id']) : (isset($ordMap[(int) $r['order_id']]) ? self::ringkasOrder($ordMap[(int) $r['order_id']]) : null),
+                'ord'         => ($kalibrasiPo && isset($r['kal_order_id'])) ? $this->ordKalibrasi((int) $r['kal_order_id']) : (isset($ordMap[(int) $r['order_id']]) ? self::ringkasOrder($ordMap[(int) $r['order_id']]) : (($pengujianPo || $sertifikasiPo) ? $this->ordTanpaOrder((int) $r['id'], (int) $r['order_id'], $sertifikasiPo) : null)),
                 'ajuan'       => (!empty($r['ajuan_id']) && isset($infoAjuan[(int) $r['ajuan_id']])) ? $infoAjuan[(int) $r['ajuan_id']] : null,
             ];
         }

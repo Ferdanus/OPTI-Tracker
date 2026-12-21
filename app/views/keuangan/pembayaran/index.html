@@ -327,7 +327,7 @@
     <!-- TABEL UTAMA DENGAN FILTER PILLS NAVIGASI -->
     <div class="card border-0 shadow-sm overflow-hidden mb-4">
         <div class="filter-tabs-wrapper d-flex justify-content-between align-items-center flex-wrap gap-3">
-            <div class="d-flex align-items-center gap-2 flex-wrap">
+            <div class="d-flex align-items-center gap-2 flex-wrap fp-menu" id="fpMenu">
                 <button type="button" class="filter-tab-pill active" data-tab="berjalan">
                     <i class="bi bi-hourglass-split"></i>
                     <span>Sedang Berjalan</span>
@@ -507,6 +507,42 @@
 .tab-panel-custom thead th { white-space: nowrap; }
 .tab-panel-custom .table-responsive { scrollbar-width: none; -ms-overflow-style: none; }
 .tab-panel-custom .table-responsive::-webkit-scrollbar { display: none; }
+
+/* ===== HP: kartu order ===== */
+/* Tombol aksi kartu dibuat satu baris: tombol utama melebar, tombol Rincian / Lampiran jadi kotak ikon (tanpa tombol utama: dibagi sama lebar + tulisan) */
+.oc-aksi { display: flex; gap: 8px; margin-top: 10px; }
+.oc-aksi .btn { width: auto !important; margin-top: 0 !important; flex: 1 1 0; min-height: 38px; }
+.oc-aksi:has(.btn-dark) > .btn:not(.btn-dark) { flex: 0 0 46px; padding-left: 0; padding-right: 0; }
+.oc-aksi:has(.btn-dark) .oc-t { display: none; }
+@media (max-width: 767.98px) {
+    /* Tabel desktop disembunyikan di HP (datanya tampil sebagai kartu), jadi bar "Menampilkan x dari y data" bawaan layout ikut disembunyikan (tadi muncul dobel, menumpuk di atas kartu) */
+    .tab-panel-custom .table-pagination-nav { display: none !important; }
+}
+/* Desktop (CLS): bar "Menampilkan x dari y data" dibuat JS di layout lalu disisipkan di atas tabel setelah halaman tampil, sehingga tabel turun.
+   Ruangnya dipesan dari awal (margin atas tabel), dilepas begitu bar terpasang; tinggi bar dikunci supaya persis sama. Tabel kosong (baris colspan) tidak punya bar, jadi tanpa margin. */
+@media (min-width: 768px) {
+    .tab-panel-custom > .table-responsive { margin-top: 64px; }
+    .tab-panel-custom > .table-pagination-nav-top { box-sizing: border-box; height: 64px; }
+    .tab-panel-custom > .table-pagination-nav-top + .table-responsive { margin-top: 0; }
+    .tab-panel-custom > .table-responsive:has(tbody td[colspan]) { margin-top: 0; }
+    .oc-t { display: none; }
+}
+/* ===== HP: tab filter jadi pilihan tunggal (dropdown) =====
+   Hanya tab aktif yang tampil sebagai tombol pilihan; ketuk untuk membuka daftar tab lain. Titik biru = ada lencana perhatian di tab lain. Desktop tidak berubah. */
+@media (max-width: 767.98px) {
+    .filter-tabs-wrapper { padding: 12px 14px; }
+    .fp-menu { width: 100%; flex-direction: column; align-items: stretch !important; flex-wrap: nowrap !important; gap: 6px !important; }
+    .fp-menu .filter-tab-pill { display: none; width: 100%; padding: 0.7rem 0.9rem; font-size: 0.86rem; border-radius: 12px; box-shadow: none; transform: none; }
+    .fp-menu .filter-tab-pill:hover { transform: none; }
+    .fp-menu .filter-tab-pill.active { display: flex; order: -1; }
+    .fp-menu.open .filter-tab-pill { display: flex; }
+    .fp-menu .filter-tab-pill .count-chip { margin-left: 0; }
+    .fp-menu .filter-tab-pill.active::after { content: "\F282"; font-family: "bootstrap-icons"; margin-left: auto; font-size: .9rem; transition: transform .15s; }
+    .fp-menu.open .filter-tab-pill.active::after { transform: rotate(180deg); }
+    .fp-menu .filter-tab-pill .mk { position: relative; top: auto; right: auto; margin-left: auto; transform-origin: center; }
+    .fp-menu .filter-tab-pill.active .mk { display: none; }
+    .fp-menu:not(.open):has(.filter-tab-pill:not(.active) .mk.on) .filter-tab-pill.active::before { content: ""; position: absolute; top: -4px; right: -4px; width: 12px; height: 12px; border-radius: 50%; background: #2563eb; border: 2px solid #fff; }
+}
 .tab-panel-custom .table > :not(caption) > * > * { padding-left: .6rem; padding-right: .6rem; }
 .tab-panel-custom td.font-monospace, .tab-panel-custom .font-monospace { white-space: nowrap; }
 .tab-panel-custom .tt-nowrap { white-space: nowrap; }
@@ -1048,6 +1084,16 @@ document.querySelectorAll('.filter-tab-pill').forEach(function (btn) {
     });
 });
 
+// HP: tab filter sebagai dropdown. Ketuk tab aktif = buka/tutup daftar; pilih tab lain = daftar menutup (tab-nya sendiri diganti oleh handler di atas).
+(function () {
+    var menu = document.getElementById('fpMenu'); if (!menu) return;
+    menu.addEventListener('click', function (e) {
+        var p = e.target.closest('.filter-tab-pill'); if (!p || !e.isTrusted) return;
+        if (p.classList.contains('active')) menu.classList.toggle('open'); else menu.classList.remove('open');
+    }, true);
+    document.addEventListener('click', function (e) { if (!menu.contains(e.target)) menu.classList.remove('open'); });
+})();
+
 function renderEmptyState(iconClass, titleText, descText) {
     if (window.__sahCtx) { iconClass = 'bi-patch-check'; titleText = 'Semua Pembayaran Sudah Disahkan'; descText = 'Tidak ada pembayaran yang belum disahkan di tab ini.'; }
     return '<tr><td colspan="10" class="text-center py-5 text-muted">' +
@@ -1241,7 +1287,7 @@ function tombolLampiran(o, mobile) {
     var data = 'data-order-id="' + o.id + '" data-nomor-order="' + escAttr(noTampil) + '" data-perusahaan="' + escAttr(o.nama_perusahaan) + '" ';
     if (mobile) {
         return '<button type="button" class="btn btn-sm w-100 mt-2 d-flex align-items-center justify-content-center gap-1 shadow-none btn-lampiran-clip btn-modal-lampiran-order" ' + data +
-            'title="Lihat Semua Lampiran &amp; Media Order" aria-label="Lihat lampiran order"><i class="bi bi-paperclip"></i></button>';
+            'title="Lihat Semua Lampiran &amp; Media Order" aria-label="Lihat lampiran order"><i class="bi bi-paperclip"></i><span class="oc-t"> Lampiran</span></button>';
     }
     return '<button type="button" class="btn btn-sm px-2 py-1 d-inline-flex align-items-center justify-content-center shadow-none btn-lampiran-clip btn-modal-lampiran-order" style="min-width:36px;" ' + data +
         'title="Lihat Semua Lampiran &amp; Media Order (Surat, SPH, Bukti Bayar, dll)" aria-label="Lihat lampiran order"><i class="bi bi-paperclip fs-6"></i></button>';
@@ -1295,10 +1341,12 @@ function renderBaru(list) {
                     '<span class="text-muted"><i class="bi bi-calendar3 me-1"></i>' + tglIndo(o.tanggal_masuk) + '</span>' +
                     '<span class="fw-bold text-dark font-monospace">' + rupiah(o.biaya_acuan) + '</span>' +
                 '</div>' +
+                '<div class="oc-aksi">' +
                 '<a href="' + BASE + '/pembayaran/tambah?order_id=' + o.id + '" class="btn btn-sm btn-dark w-100 mt-2 d-flex align-items-center justify-content-center gap-1" style="background:#1e293b; border-color:#1e293b;">' +
                     '<i class="bi bi-plus-circle"></i> Catat Pembayaran' +
                 '</a>' +
                 tombolLampiran(o, true) +
+                '</div>' +
             '</div>';
         }).join('');
 }
@@ -1358,13 +1406,15 @@ function renderBerjalan(list) {
                     '<span class="text-dark fw-semibold font-monospace">Terbayar: ' + rupiah(o.total_terbayar) + ' (' + o.persen_bayar + '%)</span>' +
                     '<span class="text-dark fw-bold font-monospace">Sisa: ' + rupiah(o.sisa_tagihan) + '</span>' +
                 '</div>' +
+                '<div class="oc-aksi">' +
                 '<a href="' + BASE + '/pembayaran/tambah?order_id=' + o.id + '" class="btn btn-sm btn-dark w-100 mt-2 d-flex align-items-center justify-content-center gap-1" style="background:#1e293b; border-color:#1e293b;">' +
                     '<i class="bi bi-plus-circle"></i> Tambah Termin' +
                 '</a>' +
                 '<button type="button" class="btn btn-sm btn-outline-secondary w-100 mt-2 d-flex align-items-center justify-content-center gap-1 position-relative" onclick="bukaRincian(' + o.id + ')" aria-label="Lihat rincian pembayaran" title="Lihat rincian pembayaran">' +
-                    '<i class="bi bi-list-ul"></i>' + (rtBelum(o.id) ? '<span class="rt-badge">i</span>' : '') +
+                    '<i class="bi bi-list-ul"></i><span class="oc-t"> Rincian</span>' + (rtBelum(o.id) ? '<span class="rt-badge">i</span>' : '') +
                 '</button>' +
                 tombolLampiran(o, true) +
+                '</div>' +
             '</div>';
         }).join('');
 }
@@ -1427,10 +1477,12 @@ function renderLunas(list) {
                     '<span class="text-dark small"><i class="bi bi-calendar-check me-1 text-muted"></i>Lunas ' + tglIndo(o.tanggal_lunas) + '</span>' +
                     '<span class="badge bg-light text-dark border">' + o.jumlah_termin + 'x termin</span>' +
                 '</div>' +
+                '<div class="oc-aksi">' +
                 '<button type="button" class="btn btn-sm btn-outline-secondary w-100 mt-2 d-flex align-items-center justify-content-center gap-1 position-relative" onclick="bukaRincian(' + o.id + ')" aria-label="Lihat rincian pembayaran" title="Lihat rincian pembayaran">' +
-                    '<i class="bi bi-list-ul"></i>' + (rtBelum(o.id) ? '<span class="rt-badge">i</span>' : '') +
+                    '<i class="bi bi-list-ul"></i><span class="oc-t"> Rincian</span>' + (rtBelum(o.id) ? '<span class="rt-badge">i</span>' : '') +
                 '</button>' +
                 tombolLampiran(o, true) +
+                '</div>' +
             '</div>';
         }).join('');
 }
@@ -1571,10 +1623,12 @@ function renderSelesai(list) {
                     '<span class="text-dark small"><i class="bi bi-calendar-check me-1 text-muted"></i>Lunas ' + rtTgl(o.tanggal_lunas) + '</span>' +
                     '<span class="badge bg-light text-dark border">' + o.jumlah_termin + 'x termin</span>' +
                 '</div>' +
+                '<div class="oc-aksi">' +
                 '<button type="button" class="btn btn-sm btn-outline-secondary w-100 mt-2 d-flex align-items-center justify-content-center gap-1 position-relative" onclick="bukaRincian(' + o.id + ')" aria-label="Lihat rincian pembayaran" title="Rincian pembayaran">' +
-                    '<i class="bi bi-list-ul"></i>' + (rtBelum(o.id) ? '<span class="rt-badge">i</span>' : '') +
+                    '<i class="bi bi-list-ul"></i><span class="oc-t"> Rincian</span>' + (rtBelum(o.id) ? '<span class="rt-badge">i</span>' : '') +
                 '</button>' +
                 tombolLampiran(o, true) +
+                '</div>' +
             '</div>';
         }).join('');
 }
@@ -1927,7 +1981,12 @@ window.addEventListener('resize', function () {
     updateDivisiGlider(null, false);
 });
 
-document.addEventListener('DOMContentLoaded', function () {
+// Render awal dipanggil langsung (data sudah tertanam di halaman) supaya tabel tidak sempat tampil kosong lalu melompat (CLS);
+// DOMContentLoaded sekarang menunggu script CDN yang di-defer, jadi tidak lagi dipakai sebagai pemicu utama.
+var __pbSudahInit = false;
+function pbInit() {
+    if (__pbSudahInit) return;
+    __pbSudahInit = true;
     muatFilterDariState(currentTab);
     aturKontrolFilter();
     terapkanFilter();
@@ -1944,5 +2003,7 @@ document.addEventListener('DOMContentLoaded', function () {
     setTimeout(function () {
         updateDivisiGlider(null, false);
     }, 50);
-});
+}
+try { pbInit(); } catch (err) { __pbSudahInit = false; }
+document.addEventListener('DOMContentLoaded', pbInit);
 </script>

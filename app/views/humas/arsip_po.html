@@ -93,6 +93,49 @@
     #arFv .ar-fv-kosong[hidden] { display: none; }
     @media (max-width: 575.98px) { #arFv .ar-btn span { display: none; } }
     @media (prefers-reduced-motion: reduce) { #arFv, #arFv.open, #arFvScrim { transition: none; } }
+    /* ===== HP: tab jadi pilihan tunggal + daftar ringkas, ketuk baris = lembar rincian berisi tombol berkas (sama seperti Daftar PO, PKS, BAST). Desktop tidak berubah. ===== */
+    .am-tm, .am-mob { display: none; }
+    .am-tm { padding: 12px 14px; background: #fff; border-bottom: 1px solid var(--ar-line); }
+    .am-tmb { width: 100%; display: flex; align-items: center; gap: .5rem; position: relative; border: 1px solid #1e293b; background: #1e293b; color: #fff; border-radius: 12px; padding: .7rem .9rem; font-size: .86rem; font-weight: 700; font-family: inherit; cursor: pointer; text-align: left; }
+    .am-tmb .am-tmc { background: rgba(255,255,255,.2); color: #fff; border-color: transparent; }
+    .am-tmb .am-tmcar { margin-left: auto; font-size: .8rem; transition: transform .15s; }
+    .am-tm.open .am-tmcar { transform: rotate(180deg); }
+    .am-tmm { display: none; flex-direction: column; gap: 6px; margin-top: 6px; }
+    .am-tm.open .am-tmm { display: flex; }
+    .am-tmi { width: 100%; display: flex; align-items: center; gap: .5rem; border: 1px solid #e2e8f0; background: #fff; color: #475569; border-radius: 12px; padding: .7rem .9rem; font-size: .86rem; font-weight: 600; font-family: inherit; text-align: left; cursor: pointer; }
+    .am-tmi.active { background: #f1f5f9; color: #0f172a; font-weight: 700; border-color: #cbd5e1; }
+    .am-tmi .am-tmc { margin-left: auto; }
+    .am-tmc { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 9999px; font-size: .72rem; font-weight: 700; background: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; }
+    .am-mob { padding: 12px; }
+    .am-ml { border: 1px solid #e2e8f0; border-radius: 14px; overflow: hidden; background: #fff; }
+    .am-mr { display: flex; gap: 10px; align-items: center; padding: 11px 12px; border-bottom: 1px solid #e2e8f0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    .am-mr:last-child { border-bottom: 0; }
+    .am-mr:active { background: #f1f5f9; }
+    .am-qi { flex: none; width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: .95rem; }
+    .am-mt { flex: 1; min-width: 0; }
+    .am-mt b { display: block; font-size: .86rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #1e293b; }
+    .am-mt span { display: block; font: .72rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .am-mx { text-align: right; flex: none; max-width: 42%; }
+    .am-mp { font-weight: 700; font-size: .72rem; color: #475569; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .am-mpill { display: inline-block; font-size: .66rem; font-weight: 700; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
+    .am-ok { background: #dcfce7; color: #166534; } .am-sl { background: #e0e7ff; color: #3730a3; } .am-am { background: #fef3c7; color: #92400e; } .am-bl { background: #dbeafe; color: #1e40af; } .am-rs { background: #ffe4e6; color: #9f1239; }
+    .am-more { display: block; width: 100%; margin-top: 10px; border: 1px solid #e2e8f0; background: #fff; color: #334155; border-radius: 10px; padding: 9px; font-size: .8rem; font-weight: 700; }
+    .am-scrim { position: fixed; inset: 0; background: rgba(15, 23, 42, .45); opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 1990; }
+    .am-sheet { position: fixed; left: 0; right: 0; bottom: 0; max-height: 86vh; overflow-y: auto; background: #fff; border-radius: 20px 20px 0 0; padding: 10px 16px calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateY(105%); transition: transform .25s ease; box-shadow: 0 -8px 24px rgba(15, 23, 42, .25); z-index: 1991; }
+    .am-open .am-scrim { opacity: 1; pointer-events: auto; } .am-open .am-sheet { transform: none; }
+    html.am-lock, html.am-lock body { overflow: hidden; }
+    .am-grab { width: 38px; height: 4px; border-radius: 2px; background: #cbd5e1; margin: 0 auto 10px; }
+    .am-hd { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .am-no { font: 700 .82rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #1e293b; word-break: break-all; }
+    .am-kl { font-weight: 700; font-size: .95rem; margin-top: 6px; color: #1e293b; }
+    .am-jd { font-size: .8rem; color: #64748b; margin-top: 2px; }
+    .am-hr { border-top: 1px dashed #e2e8f0; margin: 10px 0; }
+    .am-blk { display: grid; grid-template-columns: 92px 1fr; gap: 6px 8px; font-size: .8rem; padding: 5px 0; }
+    .am-k { color: #64748b; } .am-v { min-width: 0; overflow-wrap: anywhere; }
+    @media (max-width: 767.98px) {
+        #arTabs, .am-desk { display: none !important; }
+        .am-tm, .am-mob { display: block; }
+    }
 </style>
 
 <div class="ar-root" id="arRoot">
@@ -111,6 +154,7 @@
 
     <div class="card border-0 shadow-sm overflow-hidden mb-4">
         <div class="ar-tabs" id="arTabs"></div>
+        <div class="am-tm" id="arTabsM"></div>
         <div id="arInfoCari"></div>
         <div id="arList"></div>
         <div class="ar-foot" id="arInfo"></div>
@@ -245,6 +289,11 @@
         semuaTab.forEach(function (p) { c[p.tab] = (c[p.tab] || 0) + 1; });
         function T(k, ikon, t) { return '<button type="button" class="ar-tab' + (S.tab === k ? ' on' : '') + '" data-tab="' + k + '"><i class="bi ' + ikon + '"></i>' + t + ' <span class="c">' + (c[k] || 0) + '</span></button>'; }
         $('arTabs').innerHTML = T('berjalan', 'bi-hourglass-split', 'Sedang Berjalan') + T('po', 'bi-patch-check', 'PO Selesai') + T('order', 'bi-check2-all', 'PO Order Selesai') + T('semua', 'bi-list-ul', 'Semua');
+        // HP: semua tab jadi satu tombol pilihan
+        var op = [['berjalan', 'bi-hourglass-split', 'Sedang Berjalan'], ['po', 'bi-patch-check', 'PO Selesai'], ['order', 'bi-check2-all', 'PO Order Selesai'], ['semua', 'bi-list-ul', 'Semua']];
+        var ak = op.filter(function (o) { return o[0] === S.tab; })[0] || op[0];
+        $('arTabsM').innerHTML = '<button type="button" class="am-tmb" aria-haspopup="true"><i class="bi ' + ak[1] + '"></i><span>' + ak[2] + '</span><span class="am-tmc">' + (c[ak[0]] || 0) + '</span><i class="bi bi-chevron-down am-tmcar"></i></button>' +
+            '<div class="am-tmm">' + op.map(function (o) { return '<button type="button" class="am-tmi' + (o[0] === ak[0] ? ' active' : '') + '" data-am-tab="' + o[0] + '"><i class="bi ' + o[1] + '"></i>' + o[2] + '<span class="am-tmc">' + (c[o[0]] || 0) + '</span></button>'; }).join('') + '</div>';
     }
 
     function berkasPo(p) {
@@ -269,7 +318,7 @@
             $('arList').innerHTML = '<div class="ar-kosong">' + (DATA.length ? 'Tidak ada PO yang cocok dengan pencarian atau filter di tab ini.' : 'Belum ada PO di daftar.') + '</div>';
         } else {
             // class "table" -> nomor halaman dibuat otomatis oleh pagination bersama di layout (atas dan bawah tabel)
-            $('arList').innerHTML = '<div class="table-responsive"><table class="table table-hover align-middle mb-0 ar-table"><thead class="table-light"><tr><th class="text-center" style="width:46px;">No</th><th style="width:220px;">Nomor PO</th><th>Mitra dan judul</th><th style="width:150px;">Layanan</th>' + (S.tab === 'semua' ? '<th style="width:200px;">Status PO</th>' : '') + '<th style="width:130px;">Berkas PO</th><th style="width:240px;">Berkas PO Ditandatangani</th></tr></thead><tbody>' +
+            $('arList').innerHTML = '<div class="am-desk"><div class="table-responsive"><table class="table table-hover align-middle mb-0 ar-table"><thead class="table-light"><tr><th class="text-center" style="width:46px;">No</th><th style="width:220px;">Nomor PO</th><th>Mitra dan judul</th><th style="width:150px;">Layanan</th>' + (S.tab === 'semua' ? '<th style="width:200px;">Status PO</th>' : '') + '<th style="width:130px;">Berkas PO</th><th style="width:240px;">Berkas PO Ditandatangani</th></tr></thead><tbody>' +
                 rows.map(function (p, i) {
                     return '<tr><td class="text-center ar-sub">' + (i + 1) + '</td>' +
                         '<td><div class="ar-no">' + esc(p.nomor || '(belum bernomor)') + '</div><div class="ar-sub">' + esc(p.tgl_fmt) + (p.order ? ' &middot; ' + esc(p.order) : '') + '</div></td>' +
@@ -277,12 +326,54 @@
                         '<td><span class="ar-pill">' + esc(p.layanan) + '</span></td>' +
                         (S.tab === 'semua' ? '<td>' + (p.status ? '<span class="ar-st ' + esc(p.kelas) + '">' + esc(p.status) + '</span>' + (p.ket ? '<div class="ar-ket">' + esc(p.ket) + '</div>' : '') : '') + '</td>' : '') +
                         '<td>' + berkasPo(p) + '</td><td>' + berkasTtd(p) + '</td></tr>';
-                }).join('') + '</tbody></table></div>';
+                }).join('') + '</tbody></table></div></div>' + daftarHp(rows);
         }
         var ada = rows.filter(function (p) { return p.ttd; }).length;
         $('arInfo').textContent = rows.length + ' PO di tab ini, ' + ada + ' di antaranya sudah ada berkas PO ditandatangani.';
         $('arInfoCari').innerHTML = (mencari() && S.mode !== 'semua') ? '<div class="ar-info">Hasil pencarian dari semua periode. Hapus pencarian untuk kembali ke periode ' + esc(labelPeriode()) + '.</div>' : '';
     }
+    // ===== HP: daftar ringkas + lembar rincian =====
+    var amN = 20;
+    var KLS = { blue: 'bl', rose: 'rs', emerald: 'ok', amber: 'am', slate: 'sl' };
+    function daftarHp(rows) {
+        var n = Math.min(amN, rows.length);
+        return '<div class="am-mob"><div class="am-ml">' + rows.slice(0, n).map(function (p) {
+            var kl = KLS[p.kelas] || (p.ttd ? 'ok' : 'am');
+            return '<div class="am-mr" tabindex="0" data-am="' + p.id + '"><span class="am-qi am-' + kl + '"><i class="bi bi-file-earmark-text"></i></span>' +
+                '<div class="am-mt"><b>' + esc(p.mitra || '-') + '</b><span>' + esc(p.nomor || '(belum bernomor)') + '</span></div>' +
+                '<div class="am-mx"><div class="am-mp">' + esc(p.layanan) + '</div><span class="am-mpill am-' + kl + '">' + esc(p.status || (p.ttd ? 'Sudah TTD' : 'Belum TTD')) + '</span></div></div>';
+        }).join('') + '</div>' + (n < rows.length ? '<button type="button" class="am-more" data-am-more>Tampilkan ' + Math.min(20, rows.length - n) + ' lagi</button>' : '') + '</div>' +
+            '<div id="amSh"><div class="am-scrim"></div><div class="am-sheet" role="dialog" aria-modal="true"><div class="am-grab"></div><div id="amIsi"></div></div></div>';
+    }
+    function amBlok(k, v) { return v ? '<div class="am-blk"><div class="am-k">' + k + '</div><div class="am-v">' + v + '</div></div>' : ''; }
+    function amTutup() { var s = $('amSh'); if (s) { s.classList.remove('am-open'); } document.documentElement.classList.remove('am-lock'); }
+    function amBuka(id) {
+        var p = DATA.filter(function (x) { return x.id === id; })[0], s = $('amSh'); if (!p || !s) { return; }
+        var kl = KLS[p.kelas] || (p.ttd ? 'ok' : 'am');
+        $('amIsi').innerHTML = '<div class="am-hd"><span class="am-no">' + esc(p.nomor || '(belum bernomor)') + '</span>' + (p.status ? '<span class="am-mpill am-' + kl + '">' + esc(p.status) + '</span>' : '') + '</div>' +
+            '<div class="am-kl">' + esc(p.mitra || '-') + '</div>' + (p.judul ? '<div class="am-jd">' + esc(p.judul) + '</div>' : '') + '<div class="am-hr"></div>' +
+            amBlok('Layanan', esc(p.layanan)) + amBlok('Order', esc(p.order || '')) + amBlok('Tanggal PO', esc(p.tgl_fmt || '')) + amBlok('Keterangan', esc(p.ket || '')) +
+            '<div class="am-hr"></div>' + amBlok('Berkas PO', berkasPo(p)) + amBlok('PO ditandatangani', berkasTtd(p));
+        s.classList.add('am-open'); document.documentElement.classList.add('am-lock');
+    }
+    document.addEventListener('click', function (e) {
+        if (!$('arRoot')) { return; }
+        var tm = $('arTabsM');
+        if (e.target.closest('#arTabsM .am-tmb')) { tm.classList.toggle('open'); return; }
+        var ti = e.target.closest('#arTabsM [data-am-tab]');
+        if (ti) { amN = 20; S.tab = ti.getAttribute('data-am-tab'); S.dd = ''; semua(); return; }
+        if (tm && !tm.contains(e.target)) { tm.classList.remove('open'); }
+        var rw = e.target.closest('#arList .am-mr');
+        if (rw) { amBuka(parseInt(rw.getAttribute('data-am'), 10)); return; }
+        if (e.target.closest('#arList [data-am-more]')) { amN += 20; gambarIsi(); return; }
+        if (e.target.closest('#amSh .am-scrim') || e.target.closest('#amSh .ar-btn')) { amTutup(); }
+    });
+    document.addEventListener('keydown', function (e) {
+        if (!$('arRoot')) { return; }
+        var r = e.target.closest ? e.target.closest('.am-mr') : null;
+        if (r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); amBuka(parseInt(r.getAttribute('data-am'), 10)); }
+        else if (e.key === 'Escape') { amTutup(); }
+    });
     function semua() { gambarBar(); gambarTab(); gambarIsi(); }
 
     var aktif = null, fvSeq = 0;
