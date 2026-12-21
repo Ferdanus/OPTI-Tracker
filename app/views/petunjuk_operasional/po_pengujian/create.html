@@ -1706,7 +1706,7 @@ input[type=number] {
 </div>
 </div><!-- /#poSplitWrapper -->
 
-<link rel="stylesheet" href="{{ @BASE }}/public/css/rab-xl-po.css?v=1">
+<link rel="stylesheet" href="{{ @BASE }}/public/css/rab-xl-po.css?v=3">
 <style>
 /* Tinjau Excel RAB bergaya PO OPTI (hanya halaman Pengujian: adapter.reviewGayaOpti -> kelas .rabxl-go di panel slide).
    Disalin dari CSS form PO OPTI (katim_kerja/po-kegiatan/form.html), dibatasi ke .rabxl-go supaya layanan lain tidak berubah. */
@@ -1741,7 +1741,8 @@ html.rabxl-lock { overflow: hidden !important; }
 @media (max-width: 1250px) { .rabxl-dw-pan.rabxl-go.st2 .rabxl-dw-ft { flex-wrap: wrap; } .rabxl-dw-pan.rabxl-go.st2 .rabxl-ftr { flex: 1 1 100%; } .rabxl-dw-pan.rabxl-go.st2 .rabxl-ftr .rabxl-foot { justify-content: flex-end; padding: 6px 0 8px; } }
 </style>
 <script>window.RAB_XL_BASE = '{{ @BASE }}'; window.PO_CSRF = '{{ @csrf_po }}';</script>
-<script src="{{ @BASE }}/public/js/rab-xl-po.js?v=4"></script>
+<script src="{{ @BASE }}/public/js/rab-xl-po.js?v=7"></script>
+<script src="{{ @BASE }}/public/js/rab-xl-dok.js?v=1"></script>
 <script>
 /* ============================================================ */
 /* HELPER UMUM                                                  */
@@ -6331,16 +6332,25 @@ document.addEventListener('DOMContentLoaded', function () {
         var bDr = el('btnDraft'); if (bDr) { bDr.innerHTML = '<i class="bi bi-save me-1.5"></i> Simpan Perubahan'; }
         var bKi = el('btnKirim'); if (bKi) { var spK = bKi.querySelector('span'); if (spK) { spK.textContent = 'Kirim Revisi'; } }
         var CSS_RV_OPTI = `
-        .rv-bar { position: static; background: #fffbeb; border: 1px solid #fcd34d; border-radius: 12px; padding: 10px 14px; margin-bottom: 16px; box-shadow: 0 4px 14px rgba(15,23,42,.08); }
+        .rv-bar { position: static; background: #fff; border: 1px solid #e2e8f0; border-left: 4px solid #dc2626; border-radius: 12px; padding: 10px 14px; margin-bottom: 16px; box-shadow: 0 4px 14px rgba(15,23,42,.08); transition: border-color .25s; }
         .rv-bar-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-        .rv-bar-top b { font-size: .86rem; color: #92400e; }
-        .rv-bar-hit { font-size: .8rem; color: #78350f; }
-        .rv-bar-tog { margin-left: auto; border: 0; background: transparent; color: #92400e; font-size: .8rem; font-weight: 600; cursor: pointer; padding: 2px 4px; }
-        .rv-prog { height: 5px; background: #fde68a; border-radius: 99px; overflow: hidden; margin-top: 8px; }
-        .rv-prog i { display: block; height: 100%; width: 0; background: #059669; transition: width .25s; }
+        .rv-bar-top .rv-ic { color: #1e293b; }
+        .rv-bar-top b { font-size: .86rem; color: #dc2626; }
+        .rv-bar-hit { font-size: .8rem; color: #0f172a; }
+        .rv-bar-tog { margin-left: auto; border: 0; background: transparent; color: #dc2626; font-size: .8rem; font-weight: 600; cursor: pointer; padding: 2px 4px; }
+        .rv-prog { height: 5px; background: #e2e8f0; border-radius: 99px; overflow: hidden; margin-top: 8px; }
+        .rv-prog i { display: block; height: 100%; width: 0; background: #dc2626; transition: width .25s, background .25s; }
+        .rv-bar.ok { border-left-color: #1e293b; }
+        .rv-bar.ok .rv-bar-top b, .rv-bar.ok .rv-bar-tog { color: #1e293b; }   /* semua catatan dicentang: merah berubah jadi warna sidebar */
+        .rv-bar.ok .rv-prog i, .rv-drawer .rv-prog i { background: #1e293b; }
+        /* _tema_po_warna.html memaksa pita selalu merah + progress gelap; timpa agar: merah selama ada catatan, warna sidebar kalau semua beres */
+        #rvBar .rv-prog i { background: #dc2626 !important; }
+        #rvBar.ok { border-left-color: #1e293b !important; }
+        #rvBar.ok .rv-bar-top b, #rvBar.ok .rv-bar-tog { color: #1e293b !important; }
+        #rvBar.ok .rv-prog i { background: #1e293b !important; }
         .rv-list { margin: 10px 0 0; padding: 0; list-style: none; display: none; max-height: 40vh; overflow: auto; }
         .rv-list.open { display: block; }
-        .rv-item { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; padding: 6px 0; border-top: 1px solid #fde68a; font-size: .84rem; }
+        .rv-item { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; padding: 6px 0; border-top: 1px solid #fecaca; font-size: .84rem; }
         .rv-item label { margin: 0; cursor: pointer; flex: 1; }
         .rv-item .rv-bag { display: inline-block; font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; color: #92400e; background: #fef3c7; border-radius: 6px; padding: 1px 6px; margin-right: 6px; }
         .rv-item.done label span.t { text-decoration: line-through; color: #64748b; }
@@ -6348,8 +6358,8 @@ document.addEventListener('DOMContentLoaded', function () {
         /* "Ke bagian": kartu diluncurkan ke atas layar (di bawah bilah judul), bukan ke tengah, supaya catatan di bawah judul kartu langsung kelihatan */
         .po-card { scroll-margin-top: 104px; }
         html.silopti-embed .po-card { scroll-margin-top: 12px; }
-        .rv-inline { margin: 0 16px 12px; border-left: 3px solid #f59e0b; background: #fffbeb; border-radius: 8px; padding: 8px 12px; font-size: .84rem; }
-        .rv-inline.done { border-left-color: #059669; background: #ecfdf5; }
+        .rv-inline { margin: 0 16px 12px; border-left: 3px solid #dc2626; background: #fef2f2; border-radius: 8px; padding: 8px 12px; font-size: .84rem; }
+        .rv-inline.done { border-left-color: #1e293b; background: #f1f5f9; }
         .rv-inline .rv-row { display: flex; gap: 8px; align-items: flex-start; }
         .rv-inline .rv-row + .rv-row { margin-top: 6px; }
         .rv-item .pb-wrap, .rv-inline .pb-wrap { padding-left: 24px; margin-bottom: 4px; }
@@ -6358,8 +6368,8 @@ document.addEventListener('DOMContentLoaded', function () {
         .rv-asal { display: inline-block; font-size: .66rem; font-weight: 700; padding: 1px 8px; border-radius: 20px; background: #ffedd5; color: #c2410c; margin-right: 6px; }
         .rv-asal.kt { background: #f1f5f9; color: #1e293b; }
         .rv-inline .rv-row.lama, .rv-item.lama { opacity: .6; }
-        .rv-inline.kt { border-left-color: #1e293b; background: #f1f5f9; }
-        .rv-inline.kt.done { border-left-color: #059669; background: #ecfdf5; }
+        .rv-inline.kt { border-left-color: #dc2626; background: #fef2f2; }
+        .rv-inline.kt.done { border-left-color: #1e293b; background: #f1f5f9; }
         .rv-err { color: #b91c1c; font-size: .78rem; margin-top: 4px; }
         .rv-kirim { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; padding-top: 10px; border-top: 1px solid #fde68a; }
         .rv-kirim[hidden] { display: none; }
@@ -6396,7 +6406,7 @@ document.addEventListener('DOMContentLoaded', function () {
         .rv-drawer .rv-item.lama .rv-tx { cursor: default; }
         .rv-drawer .rv-item:has(.pb-th) { border-left-color: #1e293b; }   /* sudah dibalas: hitam, balik merah kalau balasannya habis */
         .rv-drawer .pb-wrap { box-sizing: border-box; }
-            .rv-teks { margin-top: 6px; font-size: .84rem; color: #78350f; white-space: pre-wrap; word-break: break-word; }
+            .rv-teks { margin-top: 6px; font-size: .84rem; color: #0f172a; white-space: pre-wrap; word-break: break-word; }
             .rv-teks[hidden] { display: none; }
         `;
         var cr = poData.catatan_revisi;
@@ -6410,7 +6420,7 @@ document.addEventListener('DOMContentLoaded', function () {
             var wrapRv = document.createElement('div');
             wrapRv.innerHTML =
                 '<div class="rv-bar" id="rvBar" role="region" aria-label="Catatan revisi" hidden>' +
-                    '<div class="rv-bar-top"><i class="bi bi-clipboard2-check text-warning"></i><b id="rvJudul">Catatan revisi</b>' +
+                    '<div class="rv-bar-top"><i class="bi bi-clipboard2-check rv-ic"></i><b id="rvJudul">Catatan revisi</b>' +
                     '<span class="rv-bar-hit" id="rvHit"></span><button type="button" class="rv-bar-tog" id="rvTog" aria-expanded="false">Buka daftar</button></div>' +
                     '<div class="rv-teks" id="rvTeks" hidden></div>' +
                     '<div class="rv-prog"><i id="rvProg"></i></div><div class="rv-err" id="rvErr" hidden></div></div>' +
@@ -6441,11 +6451,13 @@ document.addEventListener('DOMContentLoaded', function () {
                 var k = kunciRv(h.textContent), card = h.closest('.po-card');
                 if (k && card && !kartu[k]) { kartu[k] = card; }
             });
-            function sudahRv(c) { return c.state === 'selesai'; }
+            // catatan yang sudah dibalas otomatis dianggap sudah diperbaiki (tercentang, terkunci); balasan dihapus semua = kembali belum (merah), sama dengan form PO OPTI
+            function adaBalRv(c) { return !!(c.balasan && c.balasan.length); }
+            function sudahRv(c) { return c.state === 'selesai' || adaBalRv(c); }
             function galatRv(m) { var e = el('rvErr'); e.textContent = m; e.hidden = !m; }
             function tampilRv() {
                 var total = data.length, selesai = data.filter(sudahRv).length;
-                bar.hidden = false;
+                bar.hidden = false; bar.classList.toggle('ok', total > 0 && selesai >= total);   // merah selama ada catatan, warna sidebar kalau semua sudah dicentang
                 el('rvJudul').textContent = 'Catatan revisi ' + dari;
                 var tg = el('rvTog'), pr = bar.querySelector('.rv-prog'), tk = el('rvTeks');
                 if (!total) {   // revisi tanpa catatan per bagian: tampilkan teks catatannya saja
@@ -6463,7 +6475,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     var cs = data.filter(function (c) { return c.bagian === bg; });
                     return '<li class="rv-gh" style="list-style:none">' + escHtml(cs[0].label || bg) + '</li>' + cs.map(function (c) {
                         var done = sudahRv(c), ada = !!kartu[c.bagian];
-                        return '<li class="rv-item' + (done ? ' done' : '') + '"><input type="checkbox" id="rvc' + c.id + '" data-rv="' + c.id + '" aria-label="Tandai sudah diperbaiki"' + (done ? ' checked' : '') + (sibukRv ? ' disabled' : '') + '>' +
+                        return '<li class="rv-item' + (done ? ' done' : '') + '"><input type="checkbox" id="rvc' + c.id + '" data-rv="' + c.id + '" aria-label="Tandai sudah diperbaiki"' + (done ? ' checked' : '') + ((sibukRv || adaBalRv(c)) ? ' disabled' : '') + (adaBalRv(c) ? ' title="Sudah dibalas, otomatis tercentang. Hapus balasannya untuk membatalkan."' : '') + '>' +
                             '<div class="rv-tx' + (ada ? ' go' : '') + '"' + (ada ? ' data-rvgo="' + escHtml(c.bagian) + '" role="button" tabindex="0" title="Lihat di bagian ' + escHtml(c.label || c.bagian) + '"' : '') + '>' +
                             '<span class="t">' + escHtml(c.teks) + '</span></div>' + balasanRv(c, 'pn') + '</li>';
                     }).join('');
@@ -6484,7 +6496,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     var box = document.createElement('div'); box.className = 'rv-inline kt' + (cs.every(sudahRv) ? ' done' : '');
                     box.innerHTML = cs.map(function (c) {
                         var done = sudahRv(c);
-                        return '<div class="rv-row"><input type="checkbox" id="rvi' + c.id + '" data-rv="' + c.id + '"' + (done ? ' checked' : '') + (sibukRv ? ' disabled' : '') + '><label for="rvi' + c.id + '"><b>' + dari + ':</b> <span class="' + (done ? 'done-t' : '') + '">' + escHtml(c.teks) + '</span></label></div>' + balasanRv(c, 'in');
+                        return '<div class="rv-row"><input type="checkbox" id="rvi' + c.id + '" data-rv="' + c.id + '"' + (done ? ' checked' : '') + ((sibukRv || adaBalRv(c)) ? ' disabled' : '') + '><label for="rvi' + c.id + '"><b>' + dari + ':</b> <span class="' + (done ? 'done-t' : '') + '">' + escHtml(c.teks) + '</span></label></div>' + balasanRv(c, 'in');
                     }).join('');
                     var head = kartu[k].querySelector('.po-card-header');
                     head.parentNode.insertBefore(box, head.nextSibling);
@@ -6519,7 +6531,13 @@ document.addEventListener('DOMContentLoaded', function () {
                     },
                     ubah: function (nid, bid, teks) { return postBalasRv(URL_C + '/' + nid + '/balas/' + bid, { aksi: 'ubah', teks: teks }); },
                     hapus: function (nid, bid) { return postBalasRv(URL_C + '/' + nid + '/balas/' + bid, { aksi: 'hapus' }); },
-                    terapkan: function (nid, bl) { data.forEach(function (x) { if (x.id === nid) { x.balasan = bl; } }); },
+                    terapkan: function (nid, bl) {
+                        data.forEach(function (x) {
+                            if (x.id !== nid) { return; }
+                            var tadi = (x.balasan || []).length; x.balasan = bl;
+                            if (tadi > 0 && bl.length === 0 && x.state === 'selesai') { ubahRv(nid, false); }   // balasan terakhir dihapus: catatan kembali belum diperbaiki
+                        });
+                    },
                     render: function () { tampilRv(); }
                 });
             }
@@ -6626,6 +6644,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 }, true);
             }
             tampilRv();
+            // catatan yang sudah dibalas tapi di server masih "terbuka" (dibalas sebelum aturan otomatis centang): samakan ke "selesai"
+            data.forEach(function (c) { if (c.state === 'terbuka' && adaBalRv(c)) { ubahRv(c.id, true); } });
         }
     }
     pasangPanelOrder();
@@ -6699,6 +6719,8 @@ document.addEventListener('DOMContentLoaded', function () {
             tanpaKontrak: true,
             totalDariBarisTotal: true,
             reviewGayaOpti: true,
+            pratinjauDokumen: true,   // langkah "Pratinjau dokumen" di Tinjau Excel RAB (public/js/rab-xl-dok.js)
+            tampilanRingkas: true,    // setelah diterapkan, di form hanya kartu file (seperti PO OPTI); tabel dibuka lewat Edit tabel
             nilaiKontrak: function () { return biayaOrderTotal(); },
             get labelKontrak() { return ORDERS.length > 1 ? 'jumlah biaya order di sistem' : 'biaya order di sistem'; },
             catatanKontrak: function () {

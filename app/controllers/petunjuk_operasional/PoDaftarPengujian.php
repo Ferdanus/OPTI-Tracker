@@ -25,6 +25,7 @@ class PoDaftarPengujian extends PoDaftarLayanan {
         return $this->ambilUi([
             'tab' => $c['tabUi'], 'q' => $c['q'], 'bulan' => $c['bulan'], 'tahun' => $c['tahun'], 'limit' => $c['limit'],
             'semuaPerTab' => $c['semuaTabUi'],
+            'gabungPerlu' => ($c['isSuperadmin'] && (string) (isset($c['tab']) ? $c['tab'] : '') === 'perlu'),   // tab Perlu Tindakan di daftar gabungan: superadmin juga melihat giliran Tim Mitra / PPK BLU / Kepala Balai
             'peran' => $c['isSuperadmin'] ? 'superadmin' : ($c['peranPg'] !== '' ? $c['peranPg'] : ($c['role'] === 'tim_kerja_pengujian' ? 'tim' : 'lain')),
             'sembunyiDraft' => $c['sembunyiDraft'],
         ]);
@@ -90,6 +91,7 @@ class PoDaftarPengujian extends PoDaftarLayanan {
             $cond['revisi'] = '1 = 0';
         }
         if ($sembunyiDraft) { $cond['draft'] = '1 = 0'; }
+        if (!empty($o['gabungPerlu']) && $peran === 'superadmin') { $cond['revisi'] = '((' . $cond['revisi'] . ') OR ' . $cond['tindakan'] . ')'; }   // daftar gabungan: tab Perlu Tindakan memakai kolom 'revisi'; di sini ditambah yang menunggu tindakan peran mana pun
 
         $tglDraft = "COALESCE(p.updated_at, p.created_at)";
         $kolomTanggal = [

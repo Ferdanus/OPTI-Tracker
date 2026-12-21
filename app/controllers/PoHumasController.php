@@ -712,7 +712,8 @@ class PoHumasController extends Controller {
         $kolom = $this->safeExec("SHOW COLUMNS FROM po_kegiatan LIKE 'layanan'");
         if (empty($kolom)) { return []; }
         $db = $this->namaDbSertifikasi();
-        $akhir = " WHERE p.layanan = ? AND p.status IN " . self::STATUS_TERKIRIM . " AND p.status_review = 'disetujui' ORDER BY p.updated_at DESC, p.id DESC";
+        // Alur PO Sertifikasi sama dengan PO OPTI: Ketua Tim -> Tim Mitra -> PPK BLU (-> Kepala Balai). Humas baru melihatnya setelah divalidasi Tim Mitra.
+        $akhir = " WHERE p.layanan = ? AND p.status IN " . self::STATUS_TERKIRIM . " AND p.status_review = 'disetujui' AND p.tervalidasi_mitra_at IS NOT NULL ORDER BY p.updated_at DESC, p.id DESC";
         $varian = [
             "SELECT p.*, a.nomor_order AS a_nomor_order, a.no_id_order AS a_no_id_order, c.nmcustomer AS c_nama, c.pt_cv AS c_ptcv
                FROM po_kegiatan p

@@ -15,6 +15,27 @@ class PoDaftarSertifikasi extends PoDaftarLayanan {
     public function slug() { return 'sertifikasi'; }
     public function modeUi() { return true; }
 
+    /**
+     * Kondisi SQL (alias p) PO Sertifikasi yang menunggu tindakan peran itu ('katim' | 'tim' | 'mitra' | 'ppk' | 'kabalai' | 'superadmin'; selain itu tidak ada).
+     * Sama dengan isi tab Perlu Tindakan di Daftar PO dan dengan hitungan badge sidebar (Controller::notifikasi). Alur sama dengan Pengujian / Kalibrasi.
+     */
+    public static function kondisiPerlu($peran, $uid = 0) {
+        $dasar = "p.layanan = 'sertifikasi' AND p.status IN ('terkirim', 'disetujui_mitra') AND p.validasi_keuangan_at IS NULL";
+        $katim = "(COALESCE(p.status_review, '') NOT IN ('disetujui', 'perlu_revisi')
+                    OR (p.status = 'disetujui_mitra' AND p.status_review = 'disetujui' AND p.ppk_status = 'minta')
+                    OR (p.status_review = 'perlu_revisi' AND p.minta_dari = 'ppk' AND p.ppk_status = 'katim_kerja'))";
+        $tim = "(COALESCE(p.status_review, '') = 'perlu_revisi' AND NOT (COALESCE(p.minta_dari, '') = 'ppk' AND COALESCE(p.ppk_status, '') = 'katim_kerja'))";
+        $mitra = "(p.status = 'terkirim' AND p.status_review = 'disetujui' AND p.tervalidasi_mitra_at IS NULL)";
+        $ppk = "(p.status = 'disetujui_mitra' AND p.status_review = 'disetujui' AND COALESCE(p.ppk_status, '') = '')";
+        $kabalai = "(p.status = 'disetujui_mitra' AND p.status_review = 'disetujui' AND p.ppk_status = 'kabalai')";
+        if ($peran === 'katim') { return $dasar . ' AND ' . $katim; }
+        if ($peran === 'tim') { return $dasar . ' AND ' . $tim . ((int) $uid > 0 ? ' AND COALESCE(p.created_by, 0) IN (0, ' . (int) $uid . ')' : ''); }   // revisi hanya kembali ke pembuatnya (PO lama tanpa pembuat: semua Tim Kerja)
+        if ($peran === 'mitra') { return $dasar . ' AND ' . $mitra; }
+        if ($peran === 'ppk') { return $dasar . ' AND ' . $ppk; }
+        if ($peran === 'kabalai') { return $dasar . ' AND ' . $kabalai; }
+        return $dasar . ' AND (' . $katim . ' OR ' . $mitra . ' OR ' . $ppk . ' OR ' . $kabalai . ')';   // superadmin: giliran siapa pun
+    }
+
     /** Hanya-lihat ditentukan oleh data baris (peran & tahap alur), bukan oleh kunci layanan. */
     public function hanyaLihat(array $row, array $c) { return !empty($row['hanya_lihat']); }
 
@@ -24,7 +45,7 @@ class PoDaftarSertifikasi extends PoDaftarLayanan {
         return $this->ambilUi([
             'tab' => $c['tabUi'], 'q' => $c['q'], 'bulan' => $c['bulan'], 'tahun' => $c['tahun'], 'limit' => $c['limit'],
             'semuaPerTab' => $c['semuaTabUi'],
-            'peran' => $c['isSuperadmin'] ? 'superadmin' : ($c['katimSert'] ? 'katim' : ($c['timSert'] ? 'tim' : 'lain')),
+            'peran' => $c['isSuperadmin'] ? 'superadmin' : ($c['katimSert'] ? 'katim' : ($c['timSert'] ? 'tim' : (in_array((string) (isset($c['peranPg']) ? $c['peranPg'] : ''), ['mitra', 'ppk', 'kabalai'], true) ? (string) $c['peranPg'] : 'lain'))),
             'sembunyiDraft' => $c['sembunyiDraft'],
             'posisi' => $c['posisi'], 'jenis' => $c['jenis'], 'tindak' => $c['tindak'],
         ]);
@@ -33,7 +54,7 @@ class PoDaftarSertifikasi extends PoDaftarLayanan {
     /**
      * [BARU] Data PO Sertifikasi untuk Daftar PO (/po-kegiatan), dengan tab yang sama seperti PO OPTI:
      *   draft | tindakan (menunggu review Ketua Tim) | revisi (diminta revisi, dikerjakan Tim Kerja) | berjalan | disetujui (PO Aktif).
-     * Opsi $o: tab, q, bulan, tahun, limit, semuaPerTab [tab => bool: filter bulan dimatikan], peran ('superadmin' | 'katim' | 'tim' | 'lain'),
+     * Opsi $o: tab, q, bulan, tahun, limit, semuaPerTab [tab => bool: filter bulan dimatikan], peran ('superadmin' | 'katim' | 'tim' | 'mitra' | 'ppk' | 'kabalai' | 'lain'),
      *          sembunyiDraft (bool), posisi / jenis / tindak (filter tambahan seperti PO OPTI).
      * Return: ['total' => int, 'rows' => [], 'counts' => [tab => int] (ikut pencarian & bulan), 'counts_semua' => [tab => int], 'peringatan' => ''].
      */
@@ -52,6 +73,7 @@ class PoDaftarSertifikasi extends PoDaftarLayanan {
         $f3 = \Base::instance();
 
         try { $this->kendalaSkema(); } catch (\Throwable $e) { error_log('[PO Sertifikasi UI] ' . $e->getMessage()); }
+        try { \petunjuk_operasional\PoAlurLayananController::siapkanSkema($this->db); } catch (\Throwable $e) { error_log('[PO Sertifikasi UI] skema alur: ' . $e->getMessage()); }
         $kolom = [];
         try {
             foreach ($this->db->exec('SHOW COLUMNS FROM po_kegiatan') as $c) { $kolom[strtolower((string) $c['Field'])] = true; }
@@ -62,22 +84,39 @@ class PoDaftarSertifikasi extends PoDaftarLayanan {
         $stEf = isset($kolom['validasi_keuangan_at'])
             ? "(CASE WHEN p.validasi_keuangan_at IS NOT NULL OR p.status = 'disetujui' THEN 'disetujui' ELSE p.status END)"
             : "p.status";
+        // Alur sama dengan PO OPTI / Pengujian (PoAlurLayananController): Ketua Tim -> Tim Mitra -> PPK BLU -> [Kepala Balai] -> PO Aktif, tanpa Humas
         $kRevisi = "({$sr} = 'perlu_revisi')";
-        $kTindakan = "({$stEf} = 'terkirim' AND {$sr} NOT IN ('disetujui', 'perlu_revisi'))";
+        $kKatim = "({$stEf} IN ('terkirim', 'disetujui_mitra') AND {$sr} NOT IN ('disetujui', 'perlu_revisi'))";
+        $kMitra = "({$stEf} = 'terkirim' AND {$sr} = 'disetujui' AND p.tervalidasi_mitra_at IS NULL)";
+        $kPpk = "({$stEf} = 'disetujui_mitra' AND {$sr} = 'disetujui' AND COALESCE(p.ppk_status, '') = '')";
+        $kKabalai = "({$stEf} = 'disetujui_mitra' AND {$sr} = 'disetujui' AND p.ppk_status = 'kabalai')";
+        $kPpkMinta = "({$stEf} = 'disetujui_mitra' AND {$sr} = 'disetujui' AND p.ppk_status = 'minta')";   // PPK BLU minta revisi: Ketua Tim memutuskan
+        $kKatimKerja = "({$stEf} IN ('terkirim', 'disetujui_mitra') AND {$sr} = 'perlu_revisi' AND p.minta_dari = 'ppk' AND p.ppk_status = 'katim_kerja')";   // dikerjakan Ketua Tim sendiri
+        $kTindakan = "({$kKatim} OR {$kPpkMinta} OR {$kKatimKerja})";   // meja Ketua Tim
         $kBerjalan = "{$stEf} IN ('terkirim', 'disetujui_mitra')";
+        $tindakanPeran = ['katim' => $kTindakan, 'mitra' => $kMitra, 'ppk' => $kPpk, 'kabalai' => $kKabalai];
         $cond = [
             'draft'     => "{$stEf} = 'draft'",
             'tindakan'  => $kTindakan,
-            'revisi'    => "{$stEf} = 'terkirim' AND {$kRevisi}",
+            'revisi'    => "{$stEf} IN ('terkirim', 'disetujui_mitra') AND {$kRevisi}",
             'berjalan'  => $kBerjalan,
             'disetujui' => "{$stEf} = 'disetujui'",
         ];
-        if ($peran === 'katim') {
+        // Tim Kerja Sertifikasi: draf & revisi hanya milik PEMBUATNYA sendiri (created_by); PO buatan rekan se-peran hanya tampil di Sedang Berjalan / PO Aktif.
+        // created_by kosong (PO lama) tetap terlihat. Superadmin dan peran lain tidak terpengaruh.
+        $uidSaya = ($peran === 'tim') ? (int) (isset($_SESSION['user_id']) ? $_SESSION['user_id'] : 0) : 0;
+        $milikSaya = ($uidSaya > 0 && isset($kolom['created_by'])) ? "COALESCE(p.created_by, 0) IN (0, {$uidSaya})" : '1 = 1';
+        if ($peran === 'superadmin') {
+            $cond['tindakan'] = '(' . implode(' OR ', $tindakanPeran) . ')';   // semua giliran: Ketua Tim, Tim Mitra, PPK BLU, Kepala Balai
+        } elseif (isset($tindakanPeran[$peran])) {
+            $cond['tindakan'] = $tindakanPeran[$peran];
             $cond['draft'] = '1 = 0'; $cond['revisi'] = '1 = 0';
-            $cond['berjalan'] = "({$kBerjalan}) AND NOT {$kTindakan}";     // yang menunggu Ketua Tim hanya tampil di Perlu Tindakan
+            $cond['berjalan'] = "({$kBerjalan}) AND NOT ({$cond['tindakan']})";     // yang menunggu peran ini hanya tampil di Perlu Tindakan
         } elseif ($peran === 'tim') {
             $cond['tindakan'] = '1 = 0';
-            $cond['berjalan'] = "({$kBerjalan}) AND NOT {$kRevisi}";       // yang harus direvisi Tim Kerja hanya tampil di Revisi
+            $cond['draft'] = "({$cond['draft']}) AND {$milikSaya}";
+            $cond['revisi'] = "({$cond['revisi']}) AND {$milikSaya} AND NOT {$kKatimKerja}";   // revisi yang dikerjakan Ketua Tim sendiri bukan di meja Tim Kerja
+            $cond['berjalan'] = "({$kBerjalan}) AND NOT ({$kRevisi} AND {$milikSaya} AND NOT {$kKatimKerja})";   // revisi milik sendiri hanya tampil di Revisi; revisi rekan tetap terlihat di sini
         } elseif ($peran === 'lain') {
             $cond['tindakan'] = '1 = 0'; $cond['revisi'] = '1 = 0';
         }
@@ -110,7 +149,8 @@ class PoDaftarSertifikasi extends PoDaftarLayanan {
             'revisi' => $kRevisi,
             'humas'  => '1 = 0',   // Humas tidak memverifikasi lagi (hanya melihat): tidak ada posisi "Verifikasi Humas"
             'mitra'  => "{$sr} = 'disetujui' AND p.tervalidasi_mitra_at IS NULL AND NOT {$kRevisi}",
-            'ppk'    => "{$sr} = 'disetujui' AND p.tervalidasi_mitra_at IS NOT NULL AND NOT {$kRevisi}",
+            'ppk'    => "{$sr} = 'disetujui' AND p.tervalidasi_mitra_at IS NOT NULL AND COALESCE(p.ppk_status, '') <> 'kabalai' AND NOT {$kRevisi}",
+            'kabalai' => "{$sr} = 'disetujui' AND p.ppk_status = 'kabalai' AND NOT {$kRevisi}",
         ];
         $kJenis = ['katim' => $kRevisi, 'ppk' => '1 = 0'];
         $kTindak = [
@@ -213,12 +253,13 @@ class PoDaftarSertifikasi extends PoDaftarLayanan {
 
         $adaWaktu = function ($v) { $v = trim((string) $v); return $v !== '' && strpos($v, '0000') !== 0 && strtotime($v); };
         $blnId = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-        $punyaAksi = in_array($peran, ['superadmin', 'katim', 'tim'], true);
+        $punyaAksi = in_array($peran, ['superadmin', 'katim', 'tim', 'mitra', 'ppk', 'kabalai'], true);
+        $mesin = '\\petunjuk_operasional\\PoAlurLayananController';
         foreach ($peta as $i => $b) {
             $r = $siap[$i];
             $st = (string) $r['status_efektif'];
             $srv = (string) ($r['status_review'] ?? '');
-            if (in_array($st, ['disetujui_mitra', 'disetujui'], true) && $srv !== 'disetujui') { $srv = 'disetujui'; }   // PO lama (sebelum ada alur review) dianggap sudah lewat review
+            if (in_array($st, ['disetujui_mitra', 'disetujui'], true) && $srv === '') { $srv = 'disetujui'; $r['status_review'] = 'disetujui'; }   // PO lama (sebelum ada alur review) dianggap sudah lewat review
 
             $b['sort_ts'] = (string) $r['sort_ts'];
             $b['status'] = $st;
@@ -230,19 +271,33 @@ class PoDaftarSertifikasi extends PoDaftarLayanan {
             $b['po_dikirim_at'] = ($st !== 'draft' && $adaWaktu($kirim)) ? (string) $kirim : '';
             $b['hanya_lihat'] = ($peran === 'lain');
 
-            // ---- posisi PO di rantai Tim Kerja -> Ketua Tim -> Humas -> Tim Mitra -> PPK BLU -> PO Aktif ----
+            // ---- posisi PO di rantai Tim Kerja -> Ketua Tim -> Tim Mitra -> PPK BLU -> [Kepala Balai] -> PO Aktif (tanpa Humas; mesin: PoAlurLayananController) ----
             $pos = ['po_revisi' => false, 'posisi_teks' => '', 'posisi_pemegang' => '', 'posisi_kelas' => '', 'panel_jenis' => '', 'panel_label' => '',
                     'belum_dibaca' => false, 'baca_teks' => '', 'baca_status' => '', 'aksi_mode' => 'modal'];
             if (in_array($st, ['terkirim', 'disetujui_mitra', 'disetujui'], true)) {
                 $b2 = null;   // [kolom jejak baca, penerima, kolom waktu masuk]
                 $pemegang = '';
-                if ($srv === 'disetujui') {
-                    if ($adaWaktu($r['validasi_keuangan_at'] ?? '')) { $pos['posisi_teks'] = 'PO Aktif'; $pos['posisi_pemegang'] = 'Pengerjaan lab dimulai'; $pos['posisi_kelas'] = 'emerald'; }
-                    elseif ($adaWaktu($r['tervalidasi_mitra_at'] ?? '')) { $pos['posisi_teks'] = 'Verifikasi PPK BLU'; $pos['posisi_pemegang'] = 'PPK BLU'; $pos['posisi_kelas'] = 'blue'; $b2 = ['ppk_dibaca_at', 'PPK BLU', 'tervalidasi_mitra_at']; }
-                    else { $pos['posisi_teks'] = 'Verifikasi Tim Mitra'; $pos['posisi_pemegang'] = 'Tim Mitra'; $pos['posisi_kelas'] = 'blue'; $b2 = ['mitra_dibaca_at', 'Tim Mitra', 'verifikasi_humas_at']; }
-                } elseif ($srv === 'perlu_revisi') {
-                    $pos = array_merge($pos, ['po_revisi' => true, 'posisi_teks' => 'Perlu revisi PO', 'posisi_pemegang' => 'Tim Kerja', 'posisi_kelas' => 'rose', 'panel_label' => 'Buka']);
-                    $pemegang = 'tim'; $b2 = ['minta_dibaca_at', 'Tim Kerja', ''];
+                $fase = $mesin::keadaan($r);
+                $md = (string) ($r['minta_dari'] ?? '');
+                if ($fase === 'aktif') {
+                    $pos['posisi_teks'] = 'PO Aktif'; $pos['posisi_pemegang'] = 'Pengerjaan lab dimulai'; $pos['posisi_kelas'] = 'emerald';
+                } elseif ($fase === 'mitra') {
+                    $pos = array_merge($pos, ['posisi_teks' => 'Verifikasi Tim Mitra', 'posisi_pemegang' => 'Tim Mitra', 'posisi_kelas' => 'blue', 'panel_label' => 'Verifikasi']);
+                    $pemegang = 'mitra'; $b2 = ['mitra_dibaca_at', 'Tim Mitra', 'disetujui_at'];
+                } elseif ($fase === 'ppk') {
+                    $pos = array_merge($pos, ['posisi_teks' => 'Verifikasi PPK BLU', 'posisi_pemegang' => 'PPK BLU', 'posisi_kelas' => 'blue', 'panel_label' => 'Verifikasi']);
+                    $pemegang = 'ppk'; $b2 = ['ppk_dibaca_at', 'PPK BLU', 'tervalidasi_mitra_at'];
+                } elseif ($fase === 'kabalai') {
+                    $pos = array_merge($pos, ['posisi_teks' => 'Verifikasi Kepala Balai', 'posisi_pemegang' => 'Kepala Balai', 'posisi_kelas' => 'blue', 'panel_label' => 'Verifikasi']);
+                    $pemegang = 'kabalai'; $b2 = ['ppk_dibaca_at', 'Kepala Balai', 'ppk_status_at'];
+                } elseif ($fase === 'ppk_minta') {
+                    $pos = array_merge($pos, ['posisi_teks' => 'PPK BLU meminta revisi', 'posisi_pemegang' => 'Ketua Tim', 'posisi_kelas' => 'rose', 'panel_label' => 'Putuskan']);
+                    $pemegang = 'katim';
+                } elseif ($fase === 'perlu_revisi') {
+                    $sendiri = $mesin::katimMengerjakan($r);
+                    $teksRev = $md === 'ppk' ? 'Revisi PPK BLU dikerjakan' : ($md === 'kabalai' ? 'Revisi Kepala Balai dikerjakan' : 'Perlu revisi PO');
+                    $pos = array_merge($pos, ['po_revisi' => true, 'posisi_teks' => $teksRev, 'posisi_pemegang' => $sendiri ? 'Ketua Tim' : 'Tim Kerja', 'posisi_kelas' => 'rose', 'panel_label' => 'Buka']);
+                    $pemegang = $sendiri ? 'katim' : 'tim'; $b2 = ['minta_dibaca_at', $sendiri ? 'Ketua Tim' : 'Tim Kerja', ''];
                 } elseif ($srv === 'direvisi') {
                     $pos = array_merge($pos, ['posisi_teks' => 'Revisi menunggu review', 'posisi_pemegang' => 'Ketua Tim', 'posisi_kelas' => 'amber', 'panel_label' => 'Review']);
                     $pemegang = 'katim'; $b2 = ['revisi_dibaca_at', 'Ketua Tim', ''];
@@ -252,6 +307,7 @@ class PoDaftarSertifikasi extends PoDaftarLayanan {
                 }
                 // tombol Review / Buka hanya untuk pemegang PO (Superadmin boleh keduanya)
                 $bisa = $pemegang !== '' && ($peran === 'superadmin' || $peran === $pemegang);
+                if ($bisa && $peran === 'tim') { $pembuatId = (int) ($r['created_by'] ?? 0); if ($pembuatId > 0 && $uidSaya > 0 && $pembuatId !== $uidSaya) { $bisa = false; } }   // PO buatan rekan: hanya dilihat
                 if ($bisa) { $pos['panel_jenis'] = 'sert'; }
                 // keterangan "dibuka / belum dibuka" penerima di langkah yang sedang berjalan
                 if ($b2 !== null && $pos['posisi_teks'] !== 'PO Aktif') {
@@ -264,7 +320,7 @@ class PoDaftarSertifikasi extends PoDaftarLayanan {
                     $pos['belum_dibaca'] = $bisa && $peran !== 'superadmin' && $tb === '';
                 }
             }
-            $bisaLihat = $punyaAksi && in_array($st, ['terkirim', 'disetujui_mitra', 'disetujui'], true) && ($st === 'terkirim' || $srv === 'disetujui');
+            $bisaLihat = $punyaAksi && in_array($st, ['terkirim', 'disetujui_mitra', 'disetujui'], true);
             // draft: Superadmin dan Tim Kerja Sertifikasi juga memakai slide (sama seperti PO yang sudah terkirim), bukan jendela pratinjau
             if (!$bisaLihat && $st === 'draft' && in_array($peran, ['superadmin', 'tim'], true)) { $bisaLihat = true; }
             if ($pos['panel_jenis'] !== '' && !in_array($tab, ['berjalan', 'disetujui'], true)) { $pos['aksi_mode'] = 'review'; }

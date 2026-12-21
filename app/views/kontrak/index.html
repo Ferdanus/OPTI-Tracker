@@ -710,7 +710,8 @@
 
         <div class="dpk-toast" id="dpkToast" role="status"></div>
         <!-- area cetak Map Kendali (disembunyikan di layar, satu-satunya yang tampil saat print) -->
-        <div id="mkPrintArea"></div>
+        <script src="{{ @BASE }}/public/js/map-kendali.js?v=1" data-base="{{ @BASE }}" data-csrf="{{ @csrf_token }}"></script>
+<div id="mkPrintArea"></div>
     </div>
 
     <script>
@@ -1380,38 +1381,13 @@
         function mkBaris(kelas, tinggi, no, label, tgl) {
             return '<tr class="' + kelas + '" style="height:calc(' + tinggi + ' * var(--u, 1px))"><td class="no">' + no + '</td><td>' + label + '</td><td class="tgl">' + mkSel(tgl) + '</td><td></td><td class="tgl"></td><td></td><td></td></tr>';
         }
-        function htmlMap(p) {
-            var m = p.map || {};
-            return '<div class="mk-paper">' +
-                '<div class="mk-top"><div class="mk-logo"><img src="' + BASE + '/public/img/bbspjis-logo.png" alt="BBSPJIS"></div><div class="mk-title">MAP Kendali</div><div class="mk-kode">F.PJT-12-03/1</div></div>' +
-                '<div class="mk-meta">' +
-                    '<div><span class="k">Nomor</span><span>: ' + esc(p.nomor) + '</span></div>' +
-                    '<div><span class="k">Judul Kegiatan</span><span>: ' + esc(p.judul) + '</span></div>' +
-                    '<div><span class="k">Disiapkan Oleh</span><span>: ' + esc(p.disiapkan) + '</span></div>' +
-                '</div>' +
-                '<table class="mk-table"><colgroup><col style="width:7.4%"><col style="width:31%"><col style="width:11.9%"><col style="width:12.7%"><col style="width:12.8%"><col style="width:12.7%"><col style="width:11.5%"></colgroup><thead>' +
-                    '<tr><th rowspan="2">No.</th><th rowspan="2" style="font-size:calc(16 * var(--u, 1px));">Tahap Proses</th><th colspan="2">Verifikasi</th><th colspan="2">Validasi</th><th rowspan="2">Ket</th></tr>' +
-                    '<tr><th>Tanggal</th><th>Tanda Tangan</th><th>Tanggal</th><th>Tanda Tangan</th></tr>' +
-                '</thead><tbody>' +
-                    mkBaris('head', 64, 1, 'PROPOSAL', m.proposal) +
-                    mkBaris('head', 96, 2, 'KONTRAK', '') +
-                    mkBaris('head', 32, 3, 'PETUNJUK OPERASIONAL', '') +
-                    mkBaris('sub', 31, '', 'Adm KS &amp; Humas', m.humas) +
-                    mkBaris('sub', 31, '', 'Tim Mitra Industri', m.mitra) +
-                    mkBaris('sub', 31, '', 'PPK BLU', m.keuangan) +
-                    mkBaris('sub', 64, '', 'Ka. BBSPJIS', '') +
-                    mkBaris('head', 32, 4, 'DISTRIBUSI', '') +
-                    mkBaris('sub', 31, '', 'Bag. TU', '') +
-                    mkBaris('sub', 62, '', 'Tim Kepeg, Organisasi &amp;<br>Tata Laksana', '') +
-                    mkBaris('sub', 62, '', 'Tim Keuangan &amp;<br>Penatausahaan BMN', '') +
-                    mkBaris('sub', 84, '', 'Tim :', '') +
-                '</tbody></table>' +
-            '</div>';
-        }
+        function htmlMap(p) { return window.MapKendali ? MapKendali.kerangka(p) : ''; }
         function cetakMap(p) {
             var area = $('mkPrintArea');
             if (area.parentNode !== document.body) { document.body.appendChild(area); }
-            area.innerHTML = htmlMap(p);
+            MapKendali.cetak(p, area, function () { cetakMapLanjut(); });
+        return;
+        function cetakMapLanjut() {
             var imgs = Array.prototype.slice.call(area.querySelectorAll('img')), selesai = false;
             function cetak() { if (selesai) { return; } selesai = true; window.print(); }
             var tunggu = imgs.filter(function (im) { return !im.complete; });
@@ -1420,6 +1396,7 @@
             tunggu.forEach(function (im) { var f = function () { if (--sisa <= 0) { cetak(); } }; im.addEventListener('load', f); im.addEventListener('error', f); });
             setTimeout(cetak, 2000);
         }
+    }
         function bukaMap() {
             if (!MK) { return; }
             fvSeq++;
@@ -1431,12 +1408,12 @@
         }
         function renderBerkas(j) {
             var h = '<div class="kd-dtop"><button type="button" class="kd-tl" data-dok-semua="1">Buka semua detail</button> &middot; <button type="button" class="kd-tl" data-dok-semua="0">Tutup semua</button></div>', n = 0;
-            MK = { nomor: (j.po && j.po.nomor) || '', judul: j.judul || (j.order && j.order.judul) || '', disiapkan: j.disiapkan || 'Tim Kerja OPTI', map: j.map || {} };
+            MK = { id: (j.po && j.po.id) || 0, nomor: (j.po && j.po.nomor) || '', judul: j.judul || (j.order && j.order.judul) || '', disiapkan: j.disiapkan || 'Tim Kerja OPTI', map: j.map || {} };
             // Map Kendali selalu ada (lembar bawaan sistem)
             h += dokKartu({ kunci: 'mapkendali', ikon: 'bi-diagram-3-fill', warna: 'indigo', label: 'Map Kendali', sub: 'Form F.PJT-12-03/1: lembar kendali tahap proses (verifikasi dan validasi) untuk PO ini',
                 ada: true, badge: 'Terisi Otomatis',
                 aksi: '<button type="button" class="kd-btn pri" data-mk-lihat><i class="bi bi-eye"></i>Lihat Pratinjau</button><button type="button" class="kd-btn" data-mk-cetak><i class="bi bi-printer"></i>Cetak</button>',
-                isi: '<div class="kd-dk" style="border-left-color:#1e293b"><i class="bi bi-info-circle"></i> Tanggal terisi otomatis dari sistem (jam tidak ditampilkan). Ikon gembok = tahap belum dilalui.</div>' });
+                isi: '<div class="kd-dk" style="border-left-color:#1e293b"><i class="bi bi-info-circle"></i> Verifikasi terisi otomatis dari sistem. Validasi diklik oleh pemegang tahapnya (hanya catatan, tidak menahan alur PO).</div>' });
             n++;
             // Dokumen PO: satu kartu, dua baris. Baris 1 = PO versi sistem (belum TTD basah, selalu ada), baris 2 = PO bertanda tangan (setelah diunggah Ketua Tim)
             var ttdAda = !!(j.po_ttd && j.po_ttd.ada && j.po_ttd.url);

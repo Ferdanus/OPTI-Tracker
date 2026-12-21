@@ -152,6 +152,11 @@ var XL = (function () {
           case 'INT': return Math.floor(num(vals[0].v));
           case 'SQRT': { var q = num(vals[0].v); if (q < 0) throw '#NUM!'; return Math.sqrt(q); }
           case 'PRODUCT': return nums.length ? nums.reduce(function (a, b) { return a * b; }, 1) : 0;
+          case 'FIXED': { // FIXED(angka; desimal; tanpa_ribuan) -> teks, ribuan dipisah koma seperti di Excel
+            var fd = vals.length > 1 ? Math.max(0, Math.min(10, Math.round(num(vals[1].v)))) : 2, f3 = vals.length > 2 ? vals[2].v : false, fnc = f3 === true || (typeof f3 === 'number' && f3 !== 0);
+            var fx = num(vals[0].v), fp = Math.abs(Math.round(fx * Math.pow(10, fd)) / Math.pow(10, fd)).toFixed(fd).split('.');
+            return (fx < 0 && Number(fp.join('.')) !== 0 ? '-' : '') + (fnc ? fp[0] : fp[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',')) + (fp[1] ? '.' + fp[1] : '');
+          }
           case 'MOD': { var dv = num(vals[1].v); if (dv === 0) throw '#DIV/0!'; var m = num(vals[0].v) % dv; return (m !== 0 && (m < 0) !== (dv < 0)) ? m + dv : m; }
           default: throw '#NAME?';
         }

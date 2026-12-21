@@ -538,6 +538,9 @@
     html.rvw-phgo .rvw-sheet, html.rvw-phgo .rvw-sheet.open, html.rvw-phgo .rvw-scrim, html.rvw-phgo .rvw-fv { transition: none !important; animation: none !important; }
     /* ===== Gaya slide disamakan dengan slide Kontrak (PKS): animasi masuk, tab, zoom + unduh melayang, pratinjau berkas ===== */
     .rvw-scrim { transition: opacity .3s; }
+    /* Slide PO Kalibrasi: memakai tampilan slide PPK BLU yang sama (rvw-*); dokumen dimuat halaman Lihat PO Kalibrasi lewat bingkai */
+    .kpl-frame { display: block; width: 100%; height: 600px; border: 0; background: transparent; }
+    .kpl-load { padding: 40px 0; text-align: center; color: #64748b; font-size: .9rem; }
     .rvw-sheet { transform: translateX(104%); transition: transform .42s cubic-bezier(.22,.9,.25,1), width .24s ease, visibility 0s .42s; }
     .rvw-sheet.open { transform: none; transition: transform .42s cubic-bezier(.22,.9,.25,1), width .24s ease, visibility 0s; }
     #rvwShClose, #rvwShWide, #rvwShInfo { transition: transform .3s cubic-bezier(.3,.8,.3,1), background .2s, color .2s, border-color .2s; }
@@ -840,6 +843,29 @@
             <div id="rvwList"></div>
         </div>
 
+        <div class="rvw-scrim" id="kplScrim"></div>
+        <aside class="rvw-sheet" id="kplSheet" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="kplNo">
+            <div class="rvw-shh">
+                <div class="grow">
+                    <div class="t1"><h2 id="kplNo">-</h2><span id="kplPill"></span></div>
+                    <div class="sub2" id="kplSub">-</div>
+                    <div class="meta" id="kplMeta">-</div>
+                </div>
+                <div class="rvw-shtools">
+                    <button type="button" class="rvw-ibtn" id="kplInfo" aria-label="Sembunyikan info dan alur" aria-pressed="false" title="Sembunyikan info dan alur"><i class="bi bi-chevron-up"></i></button>
+                    <button type="button" class="rvw-ibtn" id="kplWide" aria-label="Lebarkan panel" aria-pressed="false" title="Lebarkan panel (sembunyikan sidebar)"><i class="bi bi-arrows-angle-expand"></i></button>
+                    <button type="button" class="rvw-ibtn" id="kplClose" aria-label="Tutup"><i class="bi bi-x-lg"></i></button>
+                </div>
+            </div>
+            <div class="rvw-stepper" id="kplStepper"></div>
+            <div class="rvw-shtabs" id="kplTabs"></div>
+            <div class="rvw-shbody" id="kplBody">
+                <div id="kplPanePo"><div class="kpl-load" id="kplMuat">Memuat dokumen PO...</div><iframe class="kpl-frame" id="kplFrame" title="Dokumen PO Kalibrasi" style="visibility:hidden"></iframe></div>
+                <div id="kplPaneBerkas" hidden></div>
+            </div>
+            <div class="rvw-dock" id="kplDock"></div>
+        </aside>
+
         <div class="rvw-scrim" id="rvwScrim"></div>
         <aside class="rvw-sheet" id="rvwSheet" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="rvwShNo">
             <div class="rvw-shh">
@@ -970,7 +996,8 @@
 </script>
         <div class="rvw-toast" id="rvwToast" role="status"></div>
     </div>
-    <div id="mkPrintArea"></div>
+    <script src="{{ @BASE }}/public/js/map-kendali.js?v=1" data-base="{{ @BASE }}" data-csrf="{{ @csrf_token }}"></script>
+<div id="mkPrintArea"></div>
 
 <script>
     (function () {
@@ -1326,7 +1353,7 @@
         function biayaCell(p) {
             var o = p.ord || {};
             return '<div class="fw-bold text-dark small">' + rupiah(o.biaya) + '</div>' +
-                (o.bayar > 0 ? '<div class="text-success" style="font-size: 0.725rem;"><i class="bi bi-check2 me-1"></i>Terbayar: ' + rupiah(o.bayar) + '</div>' : '') +
+                (o.bayar > 0 ? '<div class="text-success text-nowrap" style="font-size: 0.725rem;"><i class="bi bi-check2 me-1"></i>Terbayar: ' + rupiah(o.bayar) + '</div>' : '') +
                 (o.kesanggupan ? '<div class="text-secondary fw-semibold" style="font-size: 0.725rem;" title="Pembayaran dicatat via Surat Kesanggupan Bayar"><i class="bi bi-file-earmark-text me-1"></i>Surat Kesanggupan</div>' : '');
         }
         function alurCell(p) {
@@ -1357,7 +1384,7 @@
             }
             var tbl = '<div class="table-responsive"><table class="table table-hover align-middle mb-0 rvw-idx-table" data-page-size="5"><thead class="bg-light"><tr>' +
                 '<th class="text-center" style="width: 40px;">No</th><th style="width: 155px;">No. &amp; Tgl Order</th><th style="min-width: 290px;">Judul Kegiatan &amp; Klien</th>' +
-                '<th class="text-center" style="width: 110px;">Divisi OPTI</th><th class="text-end text-nowrap" style="width: 155px;">Estimasi Biaya</th>' +
+                '<th class="text-center text-nowrap" style="width: 120px; min-width: 120px;">Divisi OPTI</th><th class="text-end text-nowrap" style="width: 155px;">Estimasi Biaya</th>' +
                 '<th class="text-center" style="width: 130px;">Status Alur</th><th style="width: 240px; min-width: 240px;">Keterangan</th>' +
                 '<th class="text-center" style="width: 120px;">Aksi</th></tr></thead><tbody>' +
                 rows.map(function (p, i) {
@@ -2079,34 +2106,7 @@
         function mapBaris(kelas, tinggi, no, label, tgl, kunci) {
             return '<tr class="' + kelas + '" style="height:calc(' + tinggi + ' * var(--u, 1px))"><td class="no">' + no + '</td><td>' + label + '</td><td class="tgl">' + mapSel(tgl, kunci) + '</td><td></td><td class="tgl"></td><td></td><td></td></tr>';
         }
-        function htmlMap(p) {
-            var mp = p.map || {};
-            return '<div class="mk-paper">' +
-                '<div class="mk-top"><div class="mk-logo"><img src="' + BASE + '/public/img/bbspjis-logo.png" alt="BBSPJIS"></div><div class="mk-title">MAP Kendali</div><div class="mk-kode">F.PJT-12-03/1</div></div>' +
-                '<div class="mk-meta">' +
-                    '<div><span class="k">Nomor</span><span>: ' + esc(p.nomor) + '</span></div>' +
-                    '<div><span class="k">Judul Kegiatan</span><span>: ' + esc(p.judul) + '</span></div>' +
-                    '<div><span class="k">Disiapkan Oleh</span><span>: ' + esc(p.disiapkan) + '</span></div>' +
-                '</div>' +
-                '<table class="mk-table"><colgroup><col style="width:7.4%"><col style="width:31%"><col style="width:11.9%"><col style="width:12.7%"><col style="width:12.8%"><col style="width:12.7%"><col style="width:11.5%"></colgroup><thead>' +
-                    '<tr><th rowspan="2">No.</th><th rowspan="2" style="font-size:calc(16 * var(--u, 1px));">Tahap Proses</th><th colspan="2">Verifikasi</th><th colspan="2">Validasi</th><th rowspan="2">Ket</th></tr>' +
-                    '<tr><th>Tanggal</th><th>Tanda Tangan</th><th>Tanggal</th><th>Tanda Tangan</th></tr>' +
-                '</thead><tbody>' +
-                    mapBaris('head', 64, 1, 'PROPOSAL', mp.proposal) +
-                    mapBaris('head', 96, 2, 'KONTRAK', '') +
-                    mapBaris('head', 32, 3, 'PETUNJUK OPERASIONAL', '') +
-                    mapBaris('sub', 31, '', 'Adm KS &amp; Humas', mp.humas) +
-                    mapBaris('sub', 31, '', 'Tim Mitra Industri', mp.mitra) +
-                    mapBaris('sub', 31, '', 'PPK BLU', mp.keuangan) +
-                    mapBaris('sub', 64, '', 'Ka. BBSPJIS', '') +
-                    mapBaris('head', 32, 4, 'DISTRIBUSI', '') +
-                    mapBaris('sub', 31, '', 'Bag. TU', '') +
-                    mapBaris('sub', 62, '', 'Tim Kepeg, Organisasi &amp;<br>Tata Laksana', '') +
-                    mapBaris('sub', 62, '', 'Tim Keuangan &amp;<br>Penatausahaan BMN', '') +
-                    mapBaris('sub', 84, '', 'Tim :', '') +
-                '</tbody></table>' +
-            '</div>';
-        }
+        function htmlMap(p) { return window.MapKendali ? MapKendali.kerangka(p) : ''; }
         // Kartu PO Bertanda Tangan + Kontrak (PKS) di tab Berkas: HANYA tampil setelah PO disetujui PPK BLU
         function ttdKontrakKartus(p) {
             if (!p || !p.ppk_valid_at || /^0000/.test(String(p.ppk_valid_at))) { return ''; }
@@ -2133,7 +2133,7 @@
             return dokKartu({ kunci: 'mapkendali', ikon: 'bi-diagram-3-fill', warna: 'indigo', label: 'Map Kendali', sub: 'Form F.PJT-12-03/1: lembar kendali tahap proses (verifikasi dan validasi) untuk PO ini',
                 ada: true, badge: 'Terisi Otomatis',
                 aksi: '<button type="button" class="rvw-btn pri" data-mk-lihat><i class="bi bi-eye"></i>Lihat Pratinjau</button><button type="button" class="rvw-btn" data-mk-cetak><i class="bi bi-printer"></i>Cetak</button>',
-                isi: '<div class="rvw-dk" style="border-left-color:#1e293b"><i class="bi bi-info-circle"></i> Tanggal terisi otomatis dari sistem (jam tidak ditampilkan). Ikon gembok = tahap belum dilalui.</div><div class="mk-inline">' + htmlMap(p) + '</div>' });
+                isi: '<div class="rvw-dk" style="border-left-color:#1e293b"><i class="bi bi-info-circle"></i> Verifikasi terisi otomatis dari sistem. Validasi diklik oleh pemegang tahapnya (hanya catatan, tidak menahan alur PO).</div><div class="mk-inline">' + htmlMap(p) + '</div>' });
         }
         function bukaMapFv() {
             var p = curPo(); if (!p) { return; }
@@ -2149,7 +2149,9 @@
         function cetakMap(p) {
             var area = $('mkPrintArea');
             if (area.parentNode !== document.body) { document.body.appendChild(area); }
-            area.innerHTML = htmlMap(p);
+            MapKendali.cetak(p, area, function () { cetakMapLanjut(); });
+        return;
+        function cetakMapLanjut() {
             var imgs = Array.prototype.slice.call(area.querySelectorAll('img')), selesai = false;
             function cetak() { if (selesai) { return; } selesai = true; window.print(); }
             var tunggu = imgs.filter(function (im) { return !im.complete; });
@@ -2158,6 +2160,7 @@
             tunggu.forEach(function (im) { var f = function () { if (--sisa <= 0) { cetak(); } }; im.addEventListener('load', f); im.addEventListener('error', f); });
             setTimeout(cetak, 2000);
         }
+    }
 
         /* ---------- Progres catatan (mode baca-saja) ---------- */
         var NAMA_BAGIAN = { dasar: 'Dasar', tujuan: 'Tujuan', lingkup: 'Ruang Lingkup', alat: 'Alat dan Bahan', metoda: 'Metoda', alamat: 'Alamat', tim: 'Tim', rab: 'RAB', jadwal: 'Jadwal', umum: 'Umum' };
@@ -2186,10 +2189,182 @@
 
         /* ---------- Buka dan tutup panel ---------- */
         function terapkanDetail(j) { j.po = kbNorm1(j.po); detail = j; updateRow(j.po); renderChrome(); renderNotes(); }
+        /* ---------- Slide PO Kalibrasi ----------
+           PO Kalibrasi punya alur sendiri (PoAlurLayananController): dokumen dari halaman Lihat PO Kalibrasi, aksi lewat alur/aksi.
+           Daftar PO layanan Kalibrasi belum punya aksi untuk peran ini, jadi PO dikerjakan langsung di slide ini (tampilan sama dengan slide PO lain). */
+        var kplCur = 0, kplTiket = 0, kplTab = 'po', kplSt = null, kplBiaya = null, kplGalat = '', kplPenawaran = [], kplBerkas = null, kplBerkasGalat = '';
+        var KPL_PEJABAT = (String(PREFIX).indexOf('kabalai') !== -1) ? 'Kepala Balai' : 'PPK BLU';
+        function kplUrl(bagian) { return BASE + '/petunjuk-operasional/kalibrasi/' + encodeURIComponent(kplCur) + bagian; }
+        function kplStepper(p) {
+            var kb = (typeof KB_BERLAKU !== 'undefined') ? KB_BERLAKU : true;
+            var steps = ['Review Ketua Tim', 'Verifikasi Tim Mitra', 'Verifikasi PPK BLU', kb ? 'Verifikasi Kepala Balai' : 'PO Aktif'];
+            var c = 3, note = '';
+            if (p.state === 'awal') { c = (p.awal_key === 'mitra') ? 2 : 1; note = 'PO masih di ' + (p.awal_oleh || '-') + ' (' + (p.awal_teks || '-') + '). Belum giliran ' + KPL_PEJABAT + ', jadi hanya bisa dilihat.'; }
+            else if (p.state === 'kabalai_cek') { c = 4; note = KPL_PEJABAT === 'Kepala Balai' ? 'PO sudah diverifikasi PPK BLU. Setelah Anda verifikasi, PO menjadi Aktif.' : 'PO sudah Anda verifikasi dan menunggu Kepala Balai.'; }
+            else if (p.state === 'selesai') { c = 5; note = 'PO sudah Aktif.'; }
+            else if (sedangRevisi(p)) { c = 1; note = 'Revisi PO sedang diproses, lalu kembali ke tahap verifikasi.'; }
+            else { note = 'Revisi bisa berulang sampai PO diverifikasi. Humas tidak terlibat di alur Kalibrasi.'; }
+            var h = '<div class="rvw-steps">';
+            steps.forEach(function (st, i) {
+                var n = i + 1, cls = (c === 5 || n < c) ? 'done' : (n === c ? 'cur' : '');
+                h += '<div class="rvw-step ' + cls + '"><span class="n">' + (cls === 'done' ? '<i class="bi bi-check-lg"></i>' : n) + '</span><span class="lb">' + st + '</span></div>';
+                if (i < 3) { h += '<div class="rvw-sline' + (cls === 'done' ? ' done' : '') + '"></div>'; }
+            });
+            $('kplStepper').innerHTML = h + '</div><div class="rvw-nextnote">' + esc(note) + '</div>';
+        }
+        function kplTabs() {
+            $('kplTabs').innerHTML =
+                '<button type="button" class="rvw-shtab' + (kplTab === 'po' ? ' on' : '') + '" data-kshtab="po">PO</button>' +
+                '<button type="button" class="rvw-shtab' + (kplTab === 'berkas' ? ' on' : '') + '" data-kshtab="berkas">Berkas</button>' +
+                (kplTab === 'po' ? '<button type="button" class="rvw-tabdl" id="kplUnduh" title="Unduh PO (PDF)" aria-label="Unduh PO"><i class="bi bi-download"></i><span class="tx">Unduh PO</span></button>' : '');
+            $('kplPanePo').hidden = kplTab !== 'po'; $('kplPaneBerkas').hidden = kplTab !== 'berkas';
+            if (kplTab === 'berkas') { $('kplPaneBerkas').innerHTML = kplBerkasHtml(rowOf(kplCur)); }
+        }
+        function kplTampilan() {
+            $('kplSheet').classList.toggle('cmp', shCmp); $('kplSheet').classList.toggle('wide', shWide);
+            var bi = $('kplInfo'), bw = $('kplWide');
+            bi.innerHTML = '<i class="bi ' + (shCmp ? 'bi-chevron-down' : 'bi-chevron-up') + '"></i>'; bi.setAttribute('aria-pressed', shCmp ? 'true' : 'false'); bi.title = shCmp ? 'Tampilkan info dan alur' : 'Sembunyikan info dan alur';
+            bw.innerHTML = '<i class="bi ' + (shWide ? 'bi-arrows-angle-contract' : 'bi-arrows-angle-expand') + '"></i>'; bw.setAttribute('aria-pressed', shWide ? 'true' : 'false'); bw.title = shWide ? 'Kecilkan panel (tampilkan sidebar)' : 'Lebarkan panel (sembunyikan sidebar)';
+        }
+        // Dokumen PO Kalibrasi dimuat di iframe: tinggi iframe mengikuti isi dokumen supaya tidak ada kotak/scrollbar sendiri, seluruh slide yang di-scroll (sama seperti slide OPTI)
+        function kalFitFrame(fr) {
+            var d, w, pv;
+            try { d = fr.contentDocument; w = fr.contentWindow; pv = d && d.getElementById('pvBox'); } catch (e) { return; }
+            if (!pv) { return; }
+            try {
+                var st = d.createElement('style');
+                st.textContent = 'html.pp-slide, html.pp-slide body, html.pp-slide .po-live-card, html.pp-slide #pvBox { background: transparent !important; } html.pp-slide #pvBox { padding-bottom: 12px !important; }';
+                d.head.appendChild(st);
+            } catch (e) {}
+            function ukur() {
+                var top = pv.getBoundingClientRect().top, mx = 0, i;
+                for (i = 0; i < pv.children.length; i++) { mx = Math.max(mx, pv.children[i].getBoundingClientRect().bottom); }
+                var h = Math.ceil(mx - top + pv.scrollTop + 12);
+                if (h > 120 && Math.abs(h - fr.offsetHeight) > 1) { fr.style.height = h + 'px'; }
+                if (pv.scrollTop) { pv.scrollTop = 0; }
+            }
+            try { if (w.ResizeObserver) { var ro = new w.ResizeObserver(ukur); ro.observe(pv); for (var k = 0; k < pv.children.length; k++) { ro.observe(pv.children[k]); } var pg = d.getElementById('pvPages'); if (pg) { ro.observe(pg); } } } catch (e) {}
+            try { w.addEventListener('resize', ukur); w.addEventListener('message', function () { setTimeout(ukur, 80); }); } catch (e) {}
+            ukur(); setTimeout(ukur, 250); setTimeout(ukur, 900); setTimeout(ukur, 2000);
+        }
+        function kplBuka(p) {
+            var t = ++kplTiket; kplCur = p.id; kplTab = 'po'; kplSt = null; kplBiaya = null; kplGalat = ''; kplPenawaran = []; kplBerkas = null; kplBerkasGalat = '';
+            $('kplNo').textContent = p.nomor || '';
+            try { $('kplPill').innerHTML = badge(p); } catch (e) { $('kplPill').textContent = ''; }
+            $('kplSub').textContent = (p.mitra || '-') + ' - ' + (p.judul || '-');
+            $('kplMeta').innerHTML = 'Ketua Pelaksana <b>' + esc(p.pembuat || '-') + '</b> &middot; Ketua Tim <b>' + esc(p.katim || '-') + '</b> &middot; Disetujui Ketua Tim ' + fmt(p.disetujui_at);
+            kplStepper(p); kplTabs(); kplTampilan(); kplDock(p, null);
+            var fr = $('kplFrame'); fr.style.visibility = 'hidden'; $('kplMuat').hidden = false;
+            fr.onload = function () { if (t !== kplTiket) { return; } fr.style.visibility = ''; $('kplMuat').hidden = true; kalFitFrame(fr); };
+            fr.src = kplUrl('/lihat?embed=1&slide=1');
+            $('kplScrim').classList.add('open'); $('kplSheet').classList.add('open'); $('kplSheet').setAttribute('aria-hidden', 'false');
+            api(kplUrl('/alur/state')).then(function (j) { if (t === kplTiket) { kplSt = j; kplDock(p, j); } }).catch(function (e) { if (t === kplTiket) { kplDock(p, { galat: e.message }); } });
+            api(kplUrl('/berkas')).then(function (j) {
+                if (t !== kplTiket) { return; }
+                kplBiaya = j && j.biaya ? j.biaya : null; kplGalat = (j && j.biaya_galat) || ''; kplPenawaran = (j && j.berkas) || [];
+                if (kplTab === 'berkas') { kplTabs(); }
+            }).catch(function (e) { if (t === kplTiket) { kplGalat = e.message; if (kplTab === 'berkas') { kplTabs(); } } });
+            api(kplUrl('/berkas-info')).then(function (j) { if (t === kplTiket) { kplBerkas = j; if (kplTab === 'berkas') { kplTabs(); } } })
+                .catch(function (e) { if (t === kplTiket) { kplBerkasGalat = e.message; if (kplTab === 'berkas') { kplTabs(); } } });
+        }
+        function kplTutup() {
+            kplTiket++; kplCur = 0;
+            $('kplScrim').classList.remove('open'); $('kplSheet').classList.remove('open'); $('kplSheet').setAttribute('aria-hidden', 'true');
+            setTimeout(function () { if (!kplCur) { $('kplFrame').src = 'about:blank'; } }, 480);
+        }
+        function kplBerkasHtml(p) {
+            var h = '';
+            if (kplBiaya) {
+                var tot = parseFloat(kplBiaya.total) || 0, byr = parseFloat(kplBiaya.bayar_kerjasama) || 0, lunas = tot > 0 && byr >= tot - 0.5;
+                h += '<div class="rvw-bn ' + (lunas ? 'ok' : 'warn') + '"><i class="bi ' + (lunas ? 'bi-check-circle' : 'bi-exclamation-triangle') + '"></i><div>' + (lunas ? 'Order sudah lunas.' : 'Order belum lunas.') + '</div></div>';
+                h += '<div class="rvw-sumgrid"><div class="rvw-sum"><div class="l">Biaya kerjasama</div><div class="v">' + rp(tot) + '</div></div>' +
+                    '<div class="rvw-sum"><div class="l">Sudah dibayar</div><div class="v ' + (lunas ? 'ok' : 'warn') + '">' + rp(byr) + '</div></div>' +
+                    '<div class="rvw-sum"><div class="l">Sisa pembayaran</div><div class="v">' + rp(Math.max(0, tot - byr)) + '</div></div></div>';
+            } else if (kplGalat) { h += '<div class="rvw-bn warn"><i class="bi bi-exclamation-triangle"></i><div>Data pembayaran order belum bisa dimuat: ' + esc(kplGalat) + '</div></div>'; }
+            else { h += '<div class="kpl-load">Memuat data pembayaran...</div>'; }
+            kplPenawaran.forEach(function (b) {
+                h += '<div class="rvw-dk" style="border-left-color:#1e293b;margin-top:10px"><i class="bi bi-envelope-paper"></i> ' + esc(b.jenis || 'Surat Penawaran') + (b.no_surat ? ' <b>' + esc(b.no_surat) + '</b>' : '') + (b.tanggal_fmt ? ' &middot; ' + esc(b.tanggal_fmt) : '') + (b.perihal ? '<br>' + esc(b.perihal) : '') + '</div>';
+            });
+            if (kplBerkasGalat) { return h + '<div class="rvw-loading">' + esc(kplBerkasGalat) + '</div>'; }
+            if (!kplBerkas) { return h + '<div class="kpl-load">Memuat berkas...</div>'; }
+            function kartu(kunci, ikon, label, sub, d, kosongKet) {
+                var ada = !!(d && d.ada && d.url);
+                var meta = ada ? [['Berkas Fisik', d.nama, 'fl', 1], ['Diunggah oleh', d.oleh, 'n'], ['Tanggal', d.at ? tglSingkat(d.at) : '', 'n']].filter(function (x) { return x[1]; }) : [];
+                return dokKartu({ kunci: kunci, ikon: ikon, warna: 'primary', label: label, sub: sub, ada: ada, badge: 'Sudah Diunggah', kosong: 'Belum Diunggah', url: ada ? d.url : '', ket: ada ? '' : kosongKet, meta: meta, bukaAwal: ada,
+                    aksi: ada ? ('<button type="button" class="rvw-btn pri" data-fv="' + esc(d.url) + '" data-judul="' + esc(label) + '"><i class="bi bi-eye"></i>Lihat Pratinjau</button>' +
+                        '<a class="rvw-btn" style="text-decoration:none" href="' + esc(d.url_unduh || d.url) + '" download data-no-loader="true"><i class="bi bi-download"></i>Unduh</a>') : '' });
+            }
+            h += '<div class="rvw-dtop" style="margin-top:12px"><button type="button" class="rvw-dtl" data-dok-semua="1">Buka semua detail</button> &middot; <button type="button" class="rvw-dtl" data-dok-semua="0">Tutup semua</button></div>';
+            h += kartu('po_ttd', 'bi-pen-fill', 'PO Bertanda Tangan', 'PO yang sudah ditandatangani, diunggah Tim Kerja setelah PO Aktif.', kplBerkas.ttd, kplBerkas.kunci || 'Belum ada PO bertanda tangan yang diunggah.');
+            h += kartu('laporan_akhir', 'bi-file-earmark-check-fill', 'Laporan Akhir', 'Laporan akhir kegiatan, diunggah setelah PO Aktif.', kplBerkas.laporan, kplBerkas.kunci || 'Belum ada Laporan Akhir yang diunggah.');
+            return h;
+        }
+        function kplDock(p, st) {
+            var B = function (cls, act, ic, txt) { return '<button type="button" class="rvw-btn ' + cls + '" data-kpl="' + act + '"><i class="bi ' + ic + '"></i>' + txt + '</button>'; };
+            var boleh = (st && st.boleh) ? st.boleh : [], hint = '', btns = '';
+            if (!st) { hint = 'Memuat...'; }
+            else if (st.galat) { hint = esc(st.galat); }
+            else if (boleh.indexOf('validasi_ppk') !== -1 || boleh.indexOf('verifikasi_kabalai') !== -1) {
+                var av = boleh.indexOf('validasi_ppk') !== -1 ? 'validasi_ppk' : 'verifikasi_kabalai';
+                hint = KPL_PEJABAT === 'Kepala Balai' ? 'Kalau ada yang perlu diperbaiki, klik Minta revisi dan tulis catatannya. Kalau sudah sesuai, verifikasi PO.' : 'Beri catatan pada bagian dokumen yang perlu diperbaiki lalu Minta revisi. Kalau sudah sesuai, setujui PO.';
+                btns = (boleh.indexOf('minta_revisi') !== -1 ? B('warnb', 'minta_revisi', 'bi-pencil-square', 'Minta revisi') : '') + B('green', av, 'bi-patch-check', KPL_PEJABAT === 'Kepala Balai' ? 'Verifikasi' : 'Setujui');
+            } else {
+                var tk = p.state === 'awal' ? 'PO belum giliran ' + KPL_PEJABAT + '. Slide ini hanya untuk dilihat.' : p.state === 'kabalai_cek' ? (KPL_PEJABAT === 'Kepala Balai' ? 'Tahap verifikasi Kepala Balai sedang tidak aktif. Slide ini hanya untuk dibaca.' : 'PO sudah Anda verifikasi dan menunggu Kepala Balai. Slide ini hanya untuk dibaca.') : p.state === 'selesai' ? 'PO sudah diverifikasi. Slide ini hanya untuk dibaca.' : 'Revisi PO sedang diproses. Slide ini hanya untuk dibaca.';
+                hint = '<span class="rvw-lock"><i class="bi bi-lock-fill"></i><span>' + esc(tk) + '</span></span>';
+            }
+            $('kplDock').className = 'rvw-dock';
+            $('kplDock').innerHTML = '<div class="hintline">' + hint + '</div><div class="acts">' + btns + '</div>';
+        }
+        function kplAksi(aksi) {
+            var p = rowOf(kplCur); if (!p) { return; }
+            var minta = aksi === 'minta_revisi', kabalai = KPL_PEJABAT === 'Kepala Balai';
+            function kirim(catatan, buang) {
+                $('kplDock').querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+                post(kplUrl('/alur/aksi'), { aksi: aksi, catatan: catatan || '', buang_draf: buang ? '1' : '' }).then(function (j) {
+                    toast((j && j.pesan) || 'Berhasil.');
+                    setTimeout(function () { window.location.reload(); }, 800);
+                }).catch(function (e) {
+                    $('kplDock').querySelectorAll('button').forEach(function (b) { b.disabled = false; });
+                    if (!buang && /catatan draf/i.test(e.message)) {
+                        dialog({ judul: 'Buang catatan draf?', pesan: e.message, ya: 'Ya, buang dan lanjutkan', ikon: 'bi-exclamation-triangle' }).then(function (r2) { if (r2 && r2.h === 'ya') { kirim(catatan, true); } });
+                    } else { toast(e.message, true); }
+                });
+            }
+            var nd = (kplSt && kplSt.catatan_hitung) ? (parseInt(kplSt.catatan_hitung.draf, 10) || 0) : 0;
+            var kbOn = (typeof KB_BERLAKU !== 'undefined') ? KB_BERLAKU : true;
+            // teks dialog disamakan dengan slide OPTI
+            dialog(minta
+                ? (kabalai
+                    ? { judul: 'Kirim permintaan revisi?', pesan: 'PO dikembalikan ke Ketua Tim untuk direvisi; hasilnya kembali langsung ke Kepala Balai. Tulis catatan revisi yang perlu dikerjakan.', ya: 'Kirim', ikon: 'bi-send', warna: 'warn', alasan: true }
+                    : { judul: 'Kirim permintaan revisi?', pesan: nd + ' catatan akan dikirim ke Ketua Tim untuk diputuskan siapa yang mengerjakan.', ya: 'Kirim', ikon: 'bi-send', warna: 'warn' })
+                : (kabalai
+                    ? { judul: 'Verifikasi PO ini?', pesan: 'PO menjadi Aktif dan langsung terkunci, jadi tidak ada putaran revisi lagi.', ya: 'Verifikasi PO', ikon: 'bi-patch-check', warna: 'ok' }
+                    : (kbOn
+                        ? { judul: 'Setujui PO dan teruskan ke Kepala Balai?', pesan: 'PO diteruskan ke Kepala Balai untuk diverifikasi. PO menjadi Aktif setelah Kepala Balai memverifikasi.', ya: 'Setujui dan teruskan', ikon: 'bi-patch-check', warna: 'ok' }
+                        : { judul: 'Setujui PO sebagai PPK BLU?', pesan: 'PO ini selesai di tahap PPK BLU dan langsung terkunci, jadi tidak ada putaran revisi lagi.', ya: 'Setujui PO', ikon: 'bi-patch-check', warna: 'ok' }))
+            ).then(function (r) { if (r && r.h === 'ya') { kirim(r.alasan, false); } });
+        }
+        $('kplDock').addEventListener('click', function (e) { var b = e.target.closest('[data-kpl]'); if (b && !b.disabled) { kplAksi(b.getAttribute('data-kpl')); } });
+        $('kplTabs').addEventListener('click', function (e) {
+            var b = e.target.closest('[data-kshtab]');
+            if (b) { kplTab = b.getAttribute('data-kshtab'); kplTabs(); return; }
+            if (e.target.closest('#kplUnduh')) { var fr = $('kplFrame'); if (fr && fr.contentWindow) { try { fr.contentWindow.postMessage({ kalCmd: 'cetak' }, window.location.origin); } catch (x) {} } }
+        });
+        $('kplClose').addEventListener('click', kplTutup);
+        $('kplScrim').addEventListener('click', kplTutup);
+        $('kplInfo').addEventListener('click', function () { shCmp = !shCmp; simpanTampilanSheet(); terapkanTampilanSheet(); kplTampilan(); });
+        $('kplWide').addEventListener('click', function () { shWide = !shWide; simpanTampilanSheet(); terapkanTampilanSheet(); kplTampilan(); });
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && kplCur && $('rvwDlg').hidden) { kplTutup(); } });
+
         // PO Pengujian punya alur dan panel sendiri (Ketua Tim -> Tim Mitra -> PPK BLU -> Kepala Balai): barisnya tampil di daftar gabungan ini,
         // tetapi dibuka dan diverifikasi di Daftar PO layanan Pengujian (langsung membuka panel PO yang sama).
         function keDaftarPengujian(p) {
-            if (!p || !p.pengujian) { return false; }
+            if (!p || !(p.pengujian || p.kalibrasi || p.sertifikasi)) { return false; }
+            if (p.sertifikasi) {   // PO Sertifikasi: dikerjakan di Daftar PO layanan Sertifikasi (slide alur yang sama dengan Pengujian)
+                window.location.href = BASE + '/po-kegiatan?divisi=sertifikasi&tab=' + (p.state === 'kabalai_cek' ? 'tindakan' : (p.order_selesai ? 'selesai' : 'berjalan')) + '&mode=semua&buka=' + encodeURIComponent(p.id);
+                return true;
+            }
+            if (p.kalibrasi) { kplBuka(p); return true; }   // PO Kalibrasi: dikerjakan di slide khusus di halaman ini
             var tabPg = p.state === 'ppk_cek' ? 'tindakan' : ((sedangRevisi(p) || poAwal(p) || p.state === 'kabalai_cek') ? 'berjalan' : (p.order_selesai ? 'selesai' : 'disetujui'));
             window.location.href = BASE + '/po-kegiatan?divisi=pengujian&tab=' + tabPg + '&mode=semua&buka=' + encodeURIComponent(p.id);
             return true;

@@ -778,15 +778,41 @@ class PoSchema
             'tim_pelaksana'     => self::jsonKolom($tim),
             'rab'               => self::jsonKolom($rabKolom),
             'ttd_json'          => self::jsonKolom(\PoTtd::bersihkan(isset($d['ttd']) ? $d['ttd'] : array())),
-            'jadwal'            => self::jsonKolom(array(
+            'jadwal'            => self::jsonKolom(array_merge(array(
                 'mode'  => isset($jd['mode']) ? (string) $jd['mode'] : 'teks',
                 'mulai'   => (isset($jd['mulai']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $jd['mulai'])) ? (string) $jd['mulai'] : '',
                 'selesai' => (isset($jd['selesai']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $jd['selesai'])) ? (string) $jd['selesai'] : '',
                 'teks'  => (string) $g('jadwalTeks'),
                 'bulan' => (isset($jd['bulan']) && is_array($jd['bulan'])) ? $jd['bulan'] : array(),
                 'rows'  => (isset($jd['rows']) && is_array($jd['rows'])) ? $jd['rows'] : array(),
-            )),
+            ), self::jadwalTambahan($jd))),
         );
+    }
+
+    /**
+     * Jadwal lebih dari satu (PO Sertifikasi: Kegiatan I, II, ...): jadwal pertama tetap di kunci utama (mode/mulai/selesai/rows),
+     * judulnya di 'judul' dan jadwal berikutnya di 'extra'. Kunci ini hanya ditulis bila ada, jadi PO layanan lain tidak berubah.
+     */
+    public static function jadwalTambahan($jd)
+    {
+        $out = array();
+        $tgl = function ($v) { return (is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $v)) ? $v : ''; };
+        if (isset($jd['judul']) && trim((string) $jd['judul']) !== '') { $out['judul'] = mb_substr(trim((string) $jd['judul']), 0, 255); }
+        if (isset($jd['extra']) && is_array($jd['extra']) && count($jd['extra']) > 0) {
+            $ex = array();
+            foreach ($jd['extra'] as $e) {
+                if (!is_array($e)) { continue; }
+                $ex[] = array(
+                    'judul'   => mb_substr(trim((string) (isset($e['judul']) ? $e['judul'] : '')), 0, 255),
+                    'order'   => (isset($e['order']) && (is_string($e['order']) || is_int($e['order']))) ? (string) $e['order'] : '',
+                    'mulai'   => $tgl(isset($e['mulai']) ? $e['mulai'] : ''),
+                    'selesai' => $tgl(isset($e['selesai']) ? $e['selesai'] : ''),
+                    'rows'    => (isset($e['rows']) && is_array($e['rows'])) ? array_values($e['rows']) : array(),
+                );
+            }
+            if ($ex) { $out['extra'] = $ex; }
+        }
+        return $out;
     }
 
     /**
@@ -865,6 +891,8 @@ class PoSchema
                 'bulan' => isset($jd['bulan']) && is_array($jd['bulan']) ? $jd['bulan'] : array(),
                 'rows'  => isset($jd['rows']) && is_array($jd['rows']) ? $jd['rows'] : array(),
             );
+            if (isset($jd['judul'])) { $S['jadwal']['judul'] = (string) $jd['judul']; }
+            if (isset($jd['extra']) && is_array($jd['extra'])) { $S['jadwal']['extra'] = array_values($jd['extra']); }
             $S['jadwalTeks'] = (string) (isset($jd['teks']) ? $jd['teks'] : '');
         }
         $ttd = isset($r['ttd_json']) ? json_decode((string) $r['ttd_json'], true) : null;

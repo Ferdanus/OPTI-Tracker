@@ -266,14 +266,14 @@ class Controller {
 
             if ($role === 'humas') {
                 // Daftar PO Humas tidak lagi tampil untuk PO OPTI (Humas membaca PO lewat menu PKS, tombol Lihat PO). Menunya hanya muncul
-                // bila ada PO Sertifikasi, karena PO Sertifikasi masih diverifikasi Humas di sana.
-                // Badge = angka tab "Perlu Tindakan" di Daftar PO Humas: PO Sertifikasi yang belum diverifikasi Humas
+                // bila ada PO Sertifikasi. PO Sertifikasi baru sampai ke Humas setelah divalidasi Tim Mitra (alur sama dengan OPTI).
+                // Badge = angka tab "Perlu Tindakan" di Daftar PO Humas: PO Sertifikasi (sudah divalidasi Tim Mitra) yang belum diverifikasi Humas
                 // + PO OPTI (sudah diverifikasi Tim Mitra) yang belum dibuka Humas sejak masuk.
                 $resHumas = $this->db->exec(
                     "SELECT COUNT(*) AS c FROM po_kegiatan p
                       WHERE p.status IN ('terkirim','disetujui_mitra','disetujui') AND p.status_review = 'disetujui'
                         AND (
-                              (p.layanan = '" . \PoSchema::SERTIFIKASI . "' AND p.verifikasi_humas_at IS NULL)
+                              (p.layanan = '" . \PoSchema::SERTIFIKASI . "' AND p.tervalidasi_mitra_at IS NOT NULL AND p.verifikasi_humas_at IS NULL)
                            OR (p.tervalidasi_mitra_at IS NOT NULL" . \PoSchema::bukanSertifikasi('p') . "
                                AND (p.humas_dibaca_at IS NULL OR p.humas_dibaca_at < p.tervalidasi_mitra_at))
                         )"
@@ -530,7 +530,7 @@ try {
     $notifPo = array('lingkungan' => 0, 'selulosa' => 0);
 }
 // Ketua Tim Pengujian hanya memegang PO Pengujian (Daftar PO-nya terkunci ke Pengujian): PO OPTI (Lingkungan / Selulosa) tidak ikut dihitung di badge-nya
-if ($role === 'ketua_tim' && strtolower(trim((string) $layanan)) === 'pengujian') { $notifPo = array('lingkungan' => 0, 'selulosa' => 0); }
+if ($role === 'ketua_tim' && in_array(strtolower(trim((string) $layanan)), array('pengujian', 'kalibrasi'), true)) { $notifPo = array('lingkungan' => 0, 'selulosa' => 0); }
 $this->f3->set('jumlah_notif_po_lingkungan', $notifPo['lingkungan']);
 $this->f3->set('jumlah_notif_po_selulosa', $notifPo['selulosa']);
 // [BARU] Badge Daftar PO Ketua Tim Pengujian = PO Pengujian yang menunggu reviewnya + revisi PPK BLU yang menunggu keputusannya / dikerjakannya sendiri (sama dengan isi tab "Perlu Tindakan" di Daftar PO)
@@ -541,6 +541,11 @@ try {
                 OR (p.status = 'disetujui_mitra' AND p.status_review = 'disetujui' AND p.ppk_status = 'minta')
                 OR (p.status_review = 'perlu_revisi' AND p.minta_dari = 'ppk' AND p.ppk_status = 'katim_kerja'))");
         $notifPoPengujian = (int) ($rPg[0]['c'] ?? 0);
+    } elseif ($role === 'ketua_tim' && strtolower(trim((string) $layanan)) === 'kalibrasi') {
+        // Ketua Tim Kalibrasi: badge Daftar PO = PO Kalibrasi yang menunggu review / keputusannya (sama dengan isi tab Perlu Tindakan di Daftar PO)
+        \petunjuk_operasional\PoAlurLayananController::siapkanSkema($this->db);
+        $rKl = $this->db->exec("SELECT COUNT(*) AS c FROM po_kegiatan p WHERE " . \petunjuk_operasional\PoDaftarKalibrasi::kondisiPerlu('katim'));
+        $notifPoPengujian = (int) ($rKl[0]['c'] ?? 0);
     } elseif ($this->isTimMitra()) {
         // Tim Mitra: badge Daftar PO Pengujian = PO Pengujian yang sudah disetujui Ketua Tim dan menunggu verifikasi Tim Mitra (isi tab Perlu Tindakan-nya)
         $rPg = $this->db->exec("SELECT COUNT(*) AS c FROM po_kegiatan p WHERE p.layanan = 'pengujian' AND p.status = 'terkirim' AND p.validasi_keuangan_at IS NULL AND COALESCE(p.status_review, '') = 'disetujui' AND p.tervalidasi_mitra_at IS NULL");
@@ -549,6 +554,22 @@ try {
         // Tim Mitra: badge "Daftar PO Pengujian" = PO Pengujian yang sudah disetujui Ketua Tim dan menunggu verifikasi Tim Mitra (sama dengan isi tab Perlu Tindakan di Daftar PO Pengujian)
         $rPg = $this->db->exec("SELECT COUNT(*) AS c FROM po_kegiatan p WHERE p.layanan = 'pengujian' AND p.status = 'terkirim' AND p.validasi_keuangan_at IS NULL AND COALESCE(p.status_review, '') = 'disetujui' AND p.tervalidasi_mitra_at IS NULL");
         $notifPoPengujian = (int) ($rPg[0]['c'] ?? 0);
+    } elseif ($role === 'tim_kerja_kalibrasi') {
+        // Tim Kerja Kalibrasi: badge Daftar PO = angka tombol Perlu Tindakan di Daftar PO (PO Kalibrasi yang diminta direvisi), sama dengan Tim Kerja Pengujian
+        \petunjuk_operasional\PoAlurLayananController::siapkanSkema($this->db);
+        $rKt = $this->db->exec("SELECT COUNT(*) AS c FROM po_kegiatan p WHERE " . \petunjuk_operasional\PoDaftarKalibrasi::kondisiPerlu('tim', (int) ($this->getUserId() ?? 0)));
+        $notifPoPengujian = (int) ($rKt[0]['c'] ?? 0);
+    } elseif ($role === 'ketua_tim' && strtolower(trim((string) $layanan)) === 'sertifikasi') {
+        // Ketua Tim Sertifikasi: badge Daftar PO = angka tab Perlu Tindakan (PO menunggu review Ketua Tim + revisi PPK BLU yang menunggu keputusannya / dikerjakannya sendiri); sama dengan Pengujian
+        \petunjuk_operasional\PoAlurLayananController::siapkanSkema($this->db);
+        $rKs = $this->db->exec("SELECT COUNT(*) AS c FROM po_kegiatan p WHERE " . \petunjuk_operasional\PoDaftarSertifikasi::kondisiPerlu('katim'));
+        $notifPoPengujian = (int) ($rKs[0]['c'] ?? 0);
+    } elseif (in_array($role, array('tim_kerja_sertifikasi', 'tk_sertifikasi'), true)) {
+        // Tim Kerja Sertifikasi (PIC PO): badge Daftar PO = angka PO Sertifikasi yang diminta direvisi DAN dibuat akun ini sendiri (revisi buatan rekan tidak ikut dihitung)
+        $uidSt = (int) ($this->getUserId() ?? 0);
+        \petunjuk_operasional\PoAlurLayananController::siapkanSkema($this->db);
+        $rSt = $this->db->exec("SELECT COUNT(*) AS c FROM po_kegiatan p WHERE " . \petunjuk_operasional\PoDaftarSertifikasi::kondisiPerlu('tim', $uidSt));
+        $notifPoPengujian = (int) ($rSt[0]['c'] ?? 0);
     } elseif ($role === 'tim_kerja_pengujian') {
         // Tim Kerja Pengujian: badge Daftar PO = angka tombol "Perlu Tindakan" di Daftar PO (PO yang diminta direvisi Ketua Tim / Tim Mitra / PPK BLU / Kepala Balai)
         $rPg = $this->db->exec("SELECT COUNT(*) AS c FROM po_kegiatan p WHERE p.layanan = 'pengujian' AND p.validasi_keuangan_at IS NULL AND p.status IN ('terkirim', 'disetujui_mitra') AND COALESCE(p.status_review, '') = 'perlu_revisi'");
@@ -629,6 +650,12 @@ $this->f3->set('jumlah_notif_po_pengujian', $notifPoPengujian);
                 $atauPengujian = ($bkSert !== '') ? " OR layanan = 'pengujian'" : '';
                 $resValidasi = $this->db->exec("SELECT COUNT(*) as c FROM po_kegiatan WHERE status = 'terkirim' AND status_review = 'disetujui' AND (verifikasi_humas_at IS NOT NULL" . $atauPengujian . ")" . $bkSert);
                 $notifValidasiPo = (int)($resValidasi[0]['c'] ?? 0);
+                // PO Sertifikasi: alur sama dengan Pengujian (Ketua Tim -> Tim Mitra), tanpa Humas: langsung dihitung begitu disetujui Ketua Tim
+                try {
+                    \petunjuk_operasional\PoAlurLayananController::siapkanSkema($this->db);
+                    $resValSert = $this->db->exec("SELECT COUNT(*) AS c FROM po_kegiatan p WHERE " . \petunjuk_operasional\PoDaftarSertifikasi::kondisiPerlu('mitra'));
+                    $notifValidasiPo += (int) ($resValSert[0]['c'] ?? 0);
+                } catch (\Throwable $eVs) { /* badge Sertifikasi dilewati */ }
             } catch (\Exception $eValidasi) {
                 $notifValidasiPo = 0;
             }
@@ -1024,6 +1051,12 @@ $this->f3->set('jumlah_notif_po_pengujian', $notifPoPengujian);
         if ($r === 'pic_po_inspeksi' || $r === 'tim_po_inspeksi'
             || (($r === 'tim_kerja' || $r === 'pic_po') && strtolower((string) ($_SESSION['jenis_layanan_opti'] ?? '')) === 'inspeksi')) {
             return 'tim_kerja_inspeksi';
+        }
+        // Tim PO Sertifikasi (si_opti pic_po_sertifikasi): sesinya tercatat 'tim_kerja' / 'pic_po' dengan layanan 'sertifikasi' (atau 'pic_po_sertifikasi').
+        // Disatukan jadi role 'tim_kerja_sertifikasi' supaya memakai menu Daftar PO Sertifikasi (bukan menu Tim Kerja OPTI), sama seperti Ketua Tim Sertifikasi.
+        if ($r === 'pic_po_sertifikasi' || $r === 'tim_po_sertifikasi'
+            || (($r === 'tim_kerja' || $r === 'pic_po') && strtolower((string) ($_SESSION['jenis_layanan_opti'] ?? '')) === 'sertifikasi')) {
+            return 'tim_kerja_sertifikasi';
         }
         return $r;
     }

@@ -27,14 +27,14 @@ class MasterJabatanPelaksanaController extends MasterTimPelaksanaController {
     protected function bisaKelolaJabatan() {
         return $this->isSuperadmin()
             || (self::KETUA_TIM_KELOLA && $this->getUserRole() === 'ketua_tim' && $this->layananTerkunci() !== null)
-            || ($this->getUserRole() === 'tim_kerja_pengujian' && $this->layananTerkunci() === 'pengujian');
+            || (isset(self::$ROLE_PIC[$this->getUserRole()]) && $this->layananTerkunci() === self::$ROLE_PIC[$this->getUserRole()]);
     }
 
     /** Aksi tulis: hanya yang boleh kelola. Halaman daftar ($hanyaLihatBoleh = true): PIC PO Pengujian boleh melihat. */
     protected function izinkanJabatan($json = false, $hanyaLihatBoleh = false) {
         $this->requireAuth();
         $ok = $this->bisaKelolaJabatan()
-            || ($hanyaLihatBoleh && $this->getUserRole() === 'tim_kerja_pengujian' && $this->layananTerkunci() !== null);
+            || ($hanyaLihatBoleh && isset(self::$ROLE_PIC[$this->getUserRole()]) && $this->layananTerkunci() !== null);
         if ($ok) { return; }
         if ($json) { $this->keluarkanJson(['ok' => false, 'pesan' => 'Anda tidak punya akses untuk aksi ini.'], 403); }
         $this->setFlashError('Anda tidak punya akses ke halaman Master Jabatan Pelaksana PO.');

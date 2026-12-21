@@ -183,3 +183,63 @@ table.rabxl-doctbl tr[data-r] { cursor: pointer; } table.rabxl-doctbl tr[data-r]
 .rab-modebar { display: flex; align-items: center; gap: 8px; font-size: .8rem; color: #334155; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 6px 10px; margin: 2px 0 10px; }
 .rab-modebar b { color: #0f172a; }
 .rab-modebar a { margin-left: auto; color: #64748b; cursor: pointer; text-decoration: underline; }
+
+/* Tampilan ringkas (adapter.tampilanRingkas): di form hanya kartu file. Tabel, ringkasan, dan rincian dibuka lewat tombol Edit tabel (layar penuh) */
+#rabXlPanel.rabxl-ringkas #rabXlTiles, #rabXlPanel.rabxl-ringkas #rabXlTabs, #rabXlPanel.rabxl-ringkas .rabxl-tabrow #rabXlPill,
+#rabXlPanel.rabxl-ringkas #rabXlPRing:not(.rabxl-ov), #rabXlPanel.rabxl-ringkas #rabXlPRinci:not(.rabxl-ov), #rabXlPanel.rabxl-ringkas #rabXlPXl:not(.rabxl-fs) { display: none !important; }
+#rabXlPanel.rabxl-ringkas .rabxl-tabrow { margin: 0; min-height: 0; }
+#rabXlPanel.rabxl-ringkas .rabxl-file { margin-bottom: 8px; }
+
+/* Tampilan ringkas: layar penuh Edit tabel memakai bar atas putih, toolbar satu baris, dan bilah formula di bawah (sama dengan form OPTI) */
+#rabXlPanel.rabxl-ringkas #rabXlPXl.rabxl-fs.rabxl-editing .rabxl-fshd { position: static; transform: none; width: auto; max-width: none; flex: none; border: 0; border-bottom: 1px solid #e2e8f0; border-radius: 0; box-shadow: none; background: #fff; padding: 8px 14px; gap: 10px; min-height: 50px; flex-wrap: nowrap; }
+#rabXlPanel.rabxl-ringkas #rabXlPXl.rabxl-fs.rabxl-editing .rabxl-fshd #rabXlFsPill { order: 1; }
+#rabXlPanel.rabxl-ringkas #rabXlPXl.rabxl-fs.rabxl-editing .rabxl-fshd #rabXlEditBox { order: 2; display: inline-flex; gap: 8px; }
+#rabXlPanel.rabxl-ringkas #rabXlPXl.rabxl-fs.rabxl-editing .rabxl-fshd #rabXlFsPv { order: 3; }
+#rabXlPanel.rabxl-ringkas #rabXlPXl.rabxl-fs.rabxl-editing .rabxl-fshd #rabXlFsTutup { order: 4; }
+#rabXlPanel.rabxl-ringkas #rabXlPXl.rabxl-fs.rabxl-editing .xl-stat { flex-wrap: nowrap; gap: 12px; padding: 0 14px 0 6px; }
+#rabXlPanel.rabxl-ringkas #rabXlPXl.rabxl-fs.rabxl-editing .xl-stat .xl-bar { flex: 1 1 auto; min-width: 0; border: 1px solid #d6d6d6; border-radius: 4px; margin: 3px 0; }
+#rabXlPanel.rabxl-ringkas #rabXlPXl.rabxl-fs.rabxl-editing .xl-stat .xl-stsp { display: none; }
+#rabXlPanel.rabxl-ringkas #rabXlPXl.rabxl-fs.rabxl-editing .xl-stat .xl-st1, #rabXlPanel.rabxl-ringkas #rabXlPXl.rabxl-fs.rabxl-editing .xl-stat .xl-st2, #rabXlPanel.rabxl-ringkas #rabXlPXl.rabxl-fs.rabxl-editing .xl-stat .xl-st3 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto; }
+#rabXlPanel.rabxl-ringkas #rabXlPXl.rabxl-fs.rabxl-editing .xl-stat .xl-zm { flex: none; }
+#rabXlPanel.rabxl-ringkas #rabXlPXl.rabxl-fs.rabxl-editing .rabxl-prev .xl-bar { display: flex; }
+#rabXlPanel.rabxl-ringkas #rabXlFsSeg { order: 0; }
+#rabXlPanel.rabxl-ringkas #rabXlPXl:not(.rabxl-fs) #rabXlFsSeg { display: none; }
+#rabXlPanel.rabxl-ringkas #rabXlPXl.rabxl-fs.rabxl-editing #rabXlFsPv { display: inline-flex; }
+#rabXlPanel.rabxl-ringkas #rabXlPRing.rabxl-ov, #rabXlPanel.rabxl-ringkas #rabXlPRinci.rabxl-ov { display: block !important; position: fixed; top: 58px; left: 0; right: 0; bottom: 0; z-index: 1060; background: #fff; overflow: auto; padding: 16px 24px; }
+#rabXlFsSeg { display: none; }
+#rabXlPanel.rabxl-ringkas #rabXlPXl.rabxl-fs #rabXlFsSeg { display: inline-flex; }
+
+/* Tampilan ringkas, layar HP (<= 700px): bar atas ringkas, seg Ringkasan/Rincian/Excel satu baris penuh, toolbar satu baris yang bisa digeser,
+   bilah formula di atas tabel, tombol Batal / Simpan perubahan menempel di bawah layar */
+@media (max-width: 700px) {
+    #rabXlPanel.rabxl-ringkas #rabXlPXl.rabxl-fs .rabxl-fshd,
+    #rabXlPanel.rabxl-ringkas #rabXlPXl.rabxl-fs.rabxl-editing .rabxl-fshd { flex-wrap: wrap; gap: 6px 8px; padding: 8px 10px 6px; min-height: 0; align-items: center; }
+    #rabXlPanel.rabxl-ringkas #rabXlPXl.rabxl-fs .rabxl-fshd b { order: 0; white-space: nowrap; font-size: .95rem; margin-right: 2px; }
+    #rabXlPanel.rabxl-ringkas #rabXlPXl.rabxl-fs .rabxl-fshd > span[style*="flex:1"] { display: none; }
+    #rabXlPanel.rabxl-ringkas #rabXlPXl.rabxl-fs #rabXlTiles2 { order: 1; flex: 0 1 auto; min-width: 0; }
+    #rabXlPanel.rabxl-ringkas #rabXlPXl.rabxl-fs #rabXlTiles2 .rabxl-tile { padding: 2px 10px; }
+    #rabXlPanel.rabxl-ringkas #rabXlPXl.rabxl-fs #rabXlTiles2 .rabxl-tile .l { display: none; }
+    #rabXlPanel.rabxl-ringkas #rabXlPXl.rabxl-fs.rabxl-editing .rabxl-fshd #rabXlFsPill { order: 2; flex: 0 1 auto; min-width: 0; max-width: 100%; }
+    #rabXlPanel.rabxl-ringkas #rabXlPXl.rabxl-fs #rabXlFsPill .xg-pill { font-size: .72rem; padding: 3px 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+    #rabXlPanel.rabxl-ringkas #rabXlPXl.rabxl-fs.rabxl-editing .rabxl-fshd #rabXlFsTutup { order: 3; margin-left: auto; width: 34px; height: 34px; padding: 0; font-size: 0; line-height: 1; border-radius: 50%; flex: none; position: relative; border-color: #cbd5e1; background: #fff; }
+    #rabXlPanel.rabxl-ringkas #rabXlPXl.rabxl-fs #rabXlFsTutup::before { content: "\00d7"; font-size: 1.5rem; line-height: 32px; display: block; }
+    #rabXlPanel.rabxl-ringkas #rabXlPXl.rabxl-fs #rabXlFsSeg { order: 4; flex: 1 0 100%; display: flex; }
+    #rabXlPanel.rabxl-ringkas #rabXlPXl.rabxl-fs #rabXlFsSeg button { flex: 1; padding: 6px 4px; font-size: .84rem; }
+    #rabXlPanel.rabxl-ringkas #rabXlPXl.rabxl-fs.rabxl-editing .rabxl-fshd #rabXlFsPv { display: none; }
+    /* tombol Batal / Simpan perubahan: bar bawah */
+    #rabXlPanel.rabxl-ringkas #rabXlPXl.rabxl-fs.rabxl-editing .rabxl-fshd #rabXlEditBox { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1065; display: flex; gap: 10px; order: 9; padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)); background: #fff; border-top: 1px solid #e2e8f0; box-shadow: 0 -4px 14px rgba(15,23,42,.08); }
+    #rabXlPanel.rabxl-ringkas #rabXlPXl.rabxl-fs.rabxl-editing #rabXlEditBox .btn { flex: 1; padding: 9px 12px; font-size: .92rem; }
+    #rabXlPanel.rabxl-ringkas #rabXlPXl.rabxl-fs.rabxl-editing #rabXlEditBox #rabXlEditSimpan { flex: 2; }
+    #rabXlPanel.rabxl-ringkas #rabXlPXl.rabxl-fs.rabxl-editing { padding-bottom: calc(62px + env(safe-area-inset-bottom, 0px)); }
+    /* pesan status (mis. ada perubahan yang belum disimpan) tampil di atas bar bawah */
+    #rabXlPanel.rabxl-ringkas #rabXlPXl.rabxl-fs.rabxl-editing #rabXlStatus2:not(:empty) { position: fixed; left: 12px; right: 12px; bottom: calc(74px + env(safe-area-inset-bottom, 0px)); z-index: 1066; background: #1e293b; color: #fff; border-radius: 10px; padding: 8px 12px; font-size: .8rem; text-align: center; }
+    /* toolbar satu baris, geser ke samping */
+    #rabXlPanel.rabxl-ringkas #rabXlPXl.rabxl-fs .xlg.xl-mini .xl-pane[data-pane="home"] { flex-wrap: nowrap !important; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+    #rabXlPanel.rabxl-ringkas #rabXlPXl.rabxl-fs .xlg.xl-mini .xl-pane[data-pane="home"]::-webkit-scrollbar { display: none; }
+    #rabXlPanel.rabxl-ringkas #rabXlPXl.rabxl-fs .xlg.xl-mini .xl-pane[data-pane="home"] > * { flex: none; }
+    /* bilah formula di atas tabel, bar bawah hanya sheet + status */
+    #rabXlPanel.rabxl-ringkas #rabXlPXl.rabxl-fs .xlg > .xl-bar { display: flex; flex: none; margin: 0; border: 0; border-bottom: 1px solid #e2e8f0; border-radius: 0; padding: 2px 8px; min-width: 0; }
+    #rabXlPanel.rabxl-ringkas #rabXlPXl.rabxl-fs .xl-stat .xl-zm, #rabXlPanel.rabxl-ringkas #rabXlPXl.rabxl-fs .xl-stat .xl-st3, #rabXlPanel.rabxl-ringkas #rabXlPXl.rabxl-fs .xl-stat .xl-stsp { display: none; }
+    #rabXlPanel.rabxl-ringkas #rabXlPXl.rabxl-fs #rabXlFsHint, #rabXlPanel.rabxl-ringkas #rabXlPXl.rabxl-fs #rabXlFsVbar { display: none; }
+    #rabXlPanel.rabxl-ringkas #rabXlPRing.rabxl-ov, #rabXlPanel.rabxl-ringkas #rabXlPRinci.rabxl-ov { top: 96px; padding: 12px 14px calc(14px + env(safe-area-inset-bottom, 0px)); }
+}

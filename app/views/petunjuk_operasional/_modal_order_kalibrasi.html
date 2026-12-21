@@ -69,7 +69,7 @@
     #modalOrderKal .kal-lbl { font-size: .66rem; letter-spacing: .08em; text-transform: uppercase; font-weight: 700; color: #64748b; margin-bottom: 5px; display: block; }
     #modalOrderKal .kal-biaya { border-top: 1px dashed #cbd5e1; padding-top: 10px; display: grid; gap: 3px; font-size: .82rem; }
     #modalOrderKal .kal-biaya div { display: flex; justify-content: space-between; gap: 10px; }
-    #modalOrderKal .kal-biaya .tot { font-weight: 700; border-top: 1px solid #e2e8f0; padding-top: 4px; margin-top: 2px; }
+    #modalOrderKal .kal-biaya .tot { border-top: 0; padding-top: 0; margin-top: 0; }
     #modalOrderKal .kal-buat { display: inline-flex; justify-content: center; align-items: center; gap: 6px; background: #1e293b; border-color: #1e293b; color: #fff; font-weight: 600; }
     #modalOrderKal .kal-buat:hover:not(:disabled) { background: #0f172a; border-color: #0f172a; color: #fff; }
     #modalOrderKal .kal-buat:disabled { background: #1e293b; border-color: #1e293b; color: #fff; opacity: .4; }
@@ -154,12 +154,7 @@ document.addEventListener('DOMContentLoaded', function () {
         var b = o.biaya || {};
         var bi = elKal('div', 'kal-biaya');
         function baris(label, nilai, cls) { var d = elKal('div', cls || ''); d.appendChild(elKal('span', '', label)); d.appendChild(elKal('span', '', rp(nilai))); bi.appendChild(d); }
-        baris('Biaya kerja sama', b.kerjasama);
-        if (b.petugas) { baris('Biaya petugas', b.petugas); }
-        if (b.insitu) { baris('In-situ', b.insitu); }
-        if (b.transportasi) { baris('Transportasi', b.transportasi); }
-        if (b.pembulatan) { baris('Pembulatan', b.pembulatan); }
-        baris('Total', b.total, 'tot');
+        baris('Total Biaya Kerja Sama', b.total, 'tot');
         detEl.appendChild(bi);
 
     }

@@ -11,7 +11,7 @@
             <div class="modal-header">
                 <div>
                     <h5 class="modal-title fw-bold mb-0" id="modalOrderSertLabel">Pilih Order Sertifikasi</h5>
-                    <div class="small text-muted">Satu order untuk satu PO. Klik order di kiri untuk melihat rinciannya. Hanya order yang kontraknya sudah terbayar penuh dan belum dibuatkan PO yang tampil.</div>
+                    <div class="small text-muted">Satu order untuk satu PO. Klik order di kiri untuk melihat rinciannya. Semua order yang belum dibuatkan PO tampil, termasuk yang kontraknya belum terbayar penuh (diberi penanda).</div>
                 </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
             </div>
@@ -115,11 +115,9 @@ document.addEventListener('DOMContentLoaded', function () {
         var head = elSert('div');
         head.appendChild(elSert('h6', '', o.mitra || '(mitra tidak ditemukan)'));
         head.appendChild(elSert('div', 'no text-muted small', o.nomor_order || ('Order #' + o.id)));
-        if (o.lunas === true) {
-            var stTags = elSert('div', 'kal-tags');
-            stTags.appendChild(elSert('span', 'st-sel', 'Kontrak terbayar penuh'));
-            head.appendChild(stTags);
-        }
+        var stTags = elSert('div', 'kal-tags');
+        stTags.appendChild(o.lunas === true ? elSert('span', 'st-sel', 'Kontrak terbayar penuh') : elSert('span', 'st-blm', 'Kontrak belum terbayar penuh'));
+        head.appendChild(stTags);
         detEl.appendChild(head);
 
         var kv = elSert('div', 'kal-kv');
@@ -138,6 +136,10 @@ document.addEventListener('DOMContentLoaded', function () {
         var bi = elSert('div', 'kal-biaya');
         var d = elSert('div', 'tot'); d.appendChild(elSert('span', '', 'Nilai kontrak')); d.appendChild(elSert('span', '', rp(o.nilai_kontrak)));
         bi.appendChild(d);
+        var d2 = elSert('div'); d2.appendChild(elSert('span', '', 'Total bayar kontrak')); d2.appendChild(elSert('span', '', rp(o.total_bayar)));
+        bi.appendChild(d2);
+        var d3 = elSert('div'); d3.appendChild(elSert('span', '', 'Sisa pembayaran')); d3.appendChild(elSert('span', '', rp(Math.max(0, (o.nilai_kontrak || 0) - (o.total_bayar || 0)))));
+        bi.appendChild(d3);
         detEl.appendChild(bi);
     }
 
@@ -156,8 +158,9 @@ document.addEventListener('DOMContentLoaded', function () {
             b.appendChild(kiri);
             var meta = elSert('div', 'meta');
             meta.appendChild(elSert('span', '', rp(o.nilai_kontrak)));
+            meta.appendChild(elSert('span', '', 'Dibayar ' + rp(o.total_bayar)));
             if (o.tanggal_order) { meta.appendChild(elSert('span', '', 'Order ' + o.tanggal_order)); }
-            if (o.lunas === true) { meta.appendChild(elSert('span', 'st-sel', 'Terbayar penuh')); }
+            meta.appendChild(o.lunas === true ? elSert('span', 'st-sel', 'Terbayar penuh') : elSert('span', 'st-blm', 'Belum terbayar penuh'));
             b.appendChild(meta);
             b.addEventListener('click', function () { cur = o._i; gambarList(); gambarDetail(); if (window.innerWidth < 768 && detEl.scrollIntoView) { detEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } });
             listEl.appendChild(b);

@@ -33,6 +33,12 @@ class MasterTimPelaksanaController extends Controller {
     /** true = Tim Kerja boleh tambah/ubah/hapus di layanannya sendiri. */
     const TIM_KERJA_KELOLA = false;
 
+    /** role PIC PO (Tim PO layanan) => layanan yang dikunci untuknya */
+    protected static $ROLE_PIC = [
+        'tim_kerja_pengujian' => 'pengujian', 'tim_kerja_kalibrasi' => 'kalibrasi', 'tim_kerja_sertifikasi' => 'sertifikasi',
+        'tim_kerja_pendampingan' => 'pendampingan', 'tim_kerja_inspeksi' => 'inspeksi', 'tim_kerja_profisiensi' => 'profisiensi',
+    ];
+
     /** kunci layanan => label */
     protected static $LAYANAN = [
         'selulosa'     => 'OPTI Selulosa',
@@ -57,9 +63,9 @@ class MasterTimPelaksanaController extends Controller {
             $l = strtolower(trim((string) $this->getUserLayanan()));
         } elseif ($role === 'tim_kerja') {
             $l = strtolower(trim((string) $this->getDivisiTimKerja()));
-        } elseif ($role === 'tim_kerja_pengujian') {
-            // PIC PO Pengujian (role layanan): terkunci ke layanan Pengujian
-            $l = 'pengujian';
+        } elseif (isset(self::$ROLE_PIC[$role])) {
+            // PIC PO layanan (Pengujian, Kalibrasi, Sertifikasi, dst.): terkunci ke layanannya sendiri
+            $l = self::$ROLE_PIC[$role];
         } else {
             return null;
         }
@@ -72,7 +78,7 @@ class MasterTimPelaksanaController extends Controller {
         if ($role === 'ketua_tim') { return $this->layananTerkunci() !== null; }
         if ($role === 'tim_kerja') { return self::TIM_KERJA_KELOLA && $this->layananTerkunci() !== null; }
         // PIC PO Pengujian (yang membuat PO) boleh menambah/mengelola anggota tim layanan Pengujian saja (terkunci lewat layananTerkunci())
-        if ($role === 'tim_kerja_pengujian') { return $this->layananTerkunci() === 'pengujian'; }
+        if (isset(self::$ROLE_PIC[$role])) { return $this->layananTerkunci() === self::$ROLE_PIC[$role]; }
         return false;
     }
 

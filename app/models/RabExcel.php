@@ -1046,6 +1046,16 @@ class RabExcel {
             $buku = self::bacaBuku($path);
             $grid = self::gridDariBuku($buku);
         } catch (\Throwable $e) { return ''; }
+        return self::htmlDokumenGrid($grid, $namaSheet, $opsi);
+    }
+
+    /** Sama dengan htmlDokumen, tetapi dari isi tabel yang sedang diedit di browser (payload XL.toGrid), tanpa menyimpan berkas. '' bila tidak valid. */
+    public static function htmlDokumenData($data, array $namaSheet, array $opsi = []) {
+        try { $grid = self::gridDariBuku(self::bukuDariGrid($data)); } catch (\Throwable $e) { return ''; }
+        return self::htmlDokumenGrid($grid, $namaSheet, $opsi);
+    }
+
+    protected static function htmlDokumenGrid(array $grid, array $namaSheet, array $opsi = []) {
         $pilih = [];
         foreach ($grid['sheets'] as $sh) { if (!$namaSheet || in_array($sh['nama'], $namaSheet, true)) { $pilih[] = $sh; } }
         if (!$pilih && $grid['sheets']) { $pilih[] = $grid['sheets'][0]; }
@@ -1283,6 +1293,17 @@ class RabExcel {
         $fmtSel = isset($sh['fmt']) ? (array) $sh['fmt'] : [];
         $gayaSel = isset($sh['gaya']) ? (array) $sh['gaya'] : [];
         $lebarSel = isset($sh['lebar']) ? (array) $sh['lebar'] : [];
+        // pengaturan tampilan dokumen per sheet (langkah "Pratinjau dokumen" PO Kalibrasi): lebar kolom, lebar / letak tabel, miring + ukuran huruf per sel
+        $dk = (isset($opsi['doc']) && is_array($opsi['doc']) && isset($opsi['doc'][(string) $sh['nama']]) && is_array($opsi['doc'][(string) $sh['nama']])) ? $opsi['doc'][(string) $sh['nama']] : [];
+        $ikut = !empty($opsi['ikutExcel']);   // perataan mengikuti Excel: teks rata kiri, angka rata kanan (bukan tebakan rata tengah)
+        $dkCell = (isset($dk['cell']) && is_array($dk['cell'])) ? $dk['cell'] : [];
+        $ex = function ($x) use ($dkCell) {
+            if (!$x || empty($x[4]) || empty($dkCell[$x[4]]) || !is_array($dkCell[$x[4]])) { return ''; }
+            $c = $dkCell[$x[4]]; $o = '';
+            if (!empty($c['i'])) { $o .= 'font-style:italic;'; }
+            if (isset($c['fs']) && is_numeric($c['fs']) && $c['fs'] >= 6 && $c['fs'] <= 20) { $o .= 'font-size:' . rtrim(rtrim(number_format((float) $c['fs'], 1, '.', ''), '0'), '.') . 'pt;'; }
+            return $o;
+        };
         $adaGaya = false;   // true bila file punya gaya tebal / rata / bungkus (indent saja tidak dihitung, supaya tebal otomatis tetap jalan)
         foreach ($gayaSel as $gSel) { $gSel = (array) $gSel; if (isset($gSel['b']) || isset($gSel['a']) || isset($gSel['w'])) { $adaGaya = true; break; } }   // gaya dikunci per alamat sel (mis. K17 => ['b'=>1])
         // 1. baris yang ada isinya
@@ -1345,11 +1366,22 @@ class RabExcel {
             $sp[$bis[0]][$ks[0]] = [count($ks), count($bis)];
             foreach ($bis as $bi) { foreach ($ks as $k) { if (!($bi === $bis[0] && $k === $ks[0])) { $tt[$bi][$k] = true; } } }
         }
+        // baris yang tertutup sel gabungan vertikal dari baris di atasnya: jarak kosong di bawah tidak boleh disisipkan di situ (menggeser rowspan)
+        $tutupJarak = [];
+        foreach ($sp as $bi0 => $perKol) { foreach ($perKol as $dim) { if ($dim[1] > 1) { for ($q = $bi0 + 1; $q < $bi0 + $dim[1]; $q++) { $tutupJarak[$q] = true; } } } }
         $jml = array_sum($bobot); $lebar = [];
         foreach ($bobot as $k => $b) { $lebar[$k] = number_format($b * 100 / $jml, 2, '.', ''); }   // titik desimal dipaksa: di PHP 7 angka ikut locale (Accept-Language browser lewat F3), "12,5%" tidak valid di CSS dan lebar kolom diabaikan (kolom jadi sama lebar)
+        if (isset($dk['cw']) && is_array($dk['cw']) && count($dk['cw']) === $nk) {   // lebar kolom hasil tarikan di Pratinjau dokumen (persen)
+            $cw = []; $okCw = true;
+            foreach ($dk['cw'] as $v) { if (!is_numeric($v) || $v < 1) { $okCw = false; break; } $cw[] = (float) $v; }
+            if ($okCw) { $sc = array_sum($cw); foreach ($cw as $k => $v) { $lebar[$k] = number_format($v * 100 / $sc, 2, '.', ''); } }
+        }
+        $twLebar = (isset($dk['tbl']['w']) && is_numeric($dk['tbl']['w'])) ? max(50, min(100, (int) $dk['tbl']['w'])) : 100;
+        $twPos = (isset($dk['tbl']['pos']) && in_array($dk['tbl']['pos'], ['l', 'c', 'r'], true)) ? $dk['tbl']['pos'] : 'c';
+        $twMargin = $twLebar >= 100 ? '0' : ($twPos === 'l' ? '0 auto 0 0' : ($twPos === 'r' ? '0 0 0 auto' : '0 auto'));
         // 3. HTML
         $tb = 'border:1px solid #444;padding:1px 3px;font-size:7.5pt;line-height:1.25;vertical-align:middle;';
-        $o = '<table data-sh="' . htmlspecialchars((string) $sh['nama'], ENT_QUOTES, 'UTF-8') . '" style="border-collapse:collapse;width:100%;table-layout:fixed;margin:0;"><colgroup>';
+        $o = '<table data-sh="' . htmlspecialchars((string) $sh['nama'], ENT_QUOTES, 'UTF-8') . '" style="border-collapse:collapse;width:' . $twLebar . '%;table-layout:fixed;margin:' . $twMargin . ';"><colgroup>';
         foreach ($lebar as $w) { $o .= '<col style="width:' . $w . '%;">'; }
         // baris judul di awal tabel (judul tabel + judul kolom) dimasukkan ke <thead>: pemecah halaman pratinjau dan PDF mengulangnya di tiap halaman
         // dan tidak meninggalkan judul sendirian di dasar halaman. Hanya bila ada baris judul kolom dan sesudahnya masih ada baris isi.
@@ -1370,11 +1402,11 @@ class RabExcel {
             if ($nHead > 0 && $bi === $nHead) { $o .= '</thead><tbody>'; }
             $c = $r['c']; $jenis = $r['jenis'];
             // jarak kosong tanpa garis antara blok di atas judul kolom (Nilai Kontrak + ringkasan kategori) dan tabel rinciannya
-            if ($jenis === 'judul' && !$sudahPemisah && $bi > 0) { $o .= '<tr><td colspan="' . $nk . '" style="border:0;padding:0;height:9px;font-size:1px;line-height:1px;"></td></tr>'; $sudahPemisah = true; }
+            if ($jenis === 'judul' && !$sudahPemisah && $bi > 0) { if (empty($tutupJarak[$bi])) { $o .= '<tr><td colspan="' . $nk . '" style="border:0;padding:0;height:9px;font-size:1px;line-height:1px;"></td></tr>'; } $sudahPemisah = true; }
             $tebalSel = function ($x, $biasa) use ($adaGaya) { return $adaGaya ? !empty($x[3]['b']) : $biasa; };
-            $ratakan = function ($x, $bawaan) { $a = isset($x[3]['a']) ? $x[3]['a'] : ''; $jorok = !empty($x[3]['i']) ? 'padding-left:' . (3 + 9 * (int) $x[3]['i']) . 'px;' : ''; if ($a === 'l') { return 'text-align:left;' . $jorok; } if ($a === 'c') { return 'text-align:center;' . $jorok; } if ($a === 'r') { return 'text-align:right;' . $jorok; } return $bawaan . $jorok; };
-            if ($jenis === 'bagian') { $o .= '<tr><td' . $dA($c[0]) . ' colspan="' . $nk . '" style="' . $tb . $ratakan($c[0], 'text-align:center;') . ($tebalSel($c[0], true) ? 'font-weight:bold;' : '') . '">' . $e($c[0][2]) . '</td></tr>'; continue; }
-            if ($jenis === 'sub') { $p = $r['pertama']; $o .= '<tr>' . ($p > 0 ? '<td colspan="' . $p . '" style="' . $tb . '"></td>' : '') . '<td' . $dA($c[$p]) . ' colspan="' . ($nk - $p) . '" style="' . $tb . $ratakan($c[$p], '') . ($tebalSel($c[$p], false) ? 'font-weight:bold;' : '') . '">' . $e($c[$p][2]) . '</td></tr>'; continue; }
+            $ratakan = function ($x, $bawaan) use ($ikut) { $a = isset($x[3]['a']) ? $x[3]['a'] : ''; $jorok = !empty($x[3]['i']) ? 'padding-left:' . (3 + 9 * (int) $x[3]['i']) . 'px;' : ''; if ($a === 'l') { return 'text-align:left;' . $jorok; } if ($a === 'c') { return 'text-align:center;' . $jorok; } if ($a === 'r') { return 'text-align:right;' . $jorok; } if ($ikut) { return ($x[0] === 'n' ? 'text-align:right;' : 'text-align:left;') . $jorok; } return $bawaan . $jorok; };
+            if ($jenis === 'bagian') { $o .= '<tr><td' . $dA($c[0]) . ' colspan="' . $nk . '" style="' . $tb . $ratakan($c[0], 'text-align:center;') . ($tebalSel($c[0], true) ? 'font-weight:bold;' : '') . $ex($c[0]) . '">' . $e($c[0][2]) . '</td></tr>'; continue; }
+            if ($jenis === 'sub') { $p = $r['pertama']; $o .= '<tr>' . ($p > 0 ? '<td colspan="' . $p . '" style="' . $tb . '"></td>' : '') . '<td' . $dA($c[$p]) . ' colspan="' . ($nk - $p) . '" style="' . $tb . $ratakan($c[$p], '') . ($tebalSel($c[$p], false) ? 'font-weight:bold;' : '') . $ex($c[$p]) . '">' . $e($c[$p][2]) . '</td></tr>'; continue; }
             $o .= '<tr>';
             if ($jenis === 'judul') {
                 for ($k = 0; $k < $nk; $k++) {
@@ -1384,7 +1416,7 @@ class RabExcel {
                     $span = 1; while ($k + $span < $nk && $c[$k + $span] === null && empty($tt[$bi][$k + $span])) { $span++; }
                     if ($mgk) { $span = $mgk[0]; }
                     $rsp = ($mgk && $mgk[1] > 1) ? ' rowspan="' . $mgk[1] . '"' : '';
-                    $o .= '<td' . $dA($c[$k]) . ($span > 1 ? ' colspan="' . $span . '"' : '') . $rsp . ' style="' . $tb . ($c[$k] !== null ? $ratakan($c[$k], 'text-align:center;') . ($tebalSel($c[$k], true) ? 'font-weight:bold;' : '') : '') . '">' . ($c[$k] !== null ? $e($c[$k][2]) : '') . '</td>';
+                    $o .= '<td' . $dA($c[$k]) . ($span > 1 ? ' colspan="' . $span . '"' : '') . $rsp . ' style="' . $tb . ($c[$k] !== null ? $ratakan($c[$k], 'text-align:center;') . ($tebalSel($c[$k], true) ? 'font-weight:bold;' : '') . $ex($c[$k]) : '') . '">' . ($c[$k] !== null ? $e($c[$k][2]) : '') . '</td>';
                     $k += $span - 1;
                 }
             } else {
@@ -1400,7 +1432,7 @@ class RabExcel {
                     if ($x[0] === 'n') { $st .= $ratakan($x, ($k === 0) ? 'text-align:center;' : 'text-align:right;'); if ($k !== 0 || !empty($x[3]['a'])) { $st .= 'white-space:nowrap;'; } }
                     elseif ($r['nNum'] > 0 && mb_strlen($x[1]) <= 6) { $st .= $ratakan($x, 'text-align:center;'); }
                     else { $st .= $ratakan($x, ''); }
-                    $o .= '<td' . $mgAttr . $dA($x) . ' style="' . $st . '">' . $e($x[2]) . '</td>';
+                    $o .= '<td' . $mgAttr . $dA($x) . ' style="' . $st . $ex($x) . '">' . $e($x[2]) . '</td>';
                 }
             }
             $o .= '</tr>';

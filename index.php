@@ -249,6 +249,11 @@ $f3->route('GET /po-kegiatan/@id/validasi-bukti/@pid', 'PoValidasiMitraControlle
 // path khusus Mitra: 'POST /po-kegiatan/@id/catatan' sudah dipakai PoReviewController (catatan Ketua Tim), route yang sama akan saling menimpa
 $f3->route('POST /po-kegiatan/@id/catatan-mitra', 'PoValidasiMitraController->simpanCatatan');
 $f3->route('POST /po-kegiatan/@id/baca-mitra', 'PoValidasiMitraController->baca');
+// Map Kendali (kartu di tab Berkas slide Lihat PO): data baris + klik Validasi oleh pemegang tahap
+$f3->route('GET /po-map-kendali/@id', 'MapKendaliController->data');
+$f3->route('POST /po-map-kendali/@id/validasi', 'MapKendaliController->validasi');
+$f3->route('POST /po-map-kendali/@id/batal', 'MapKendaliController->batal');
+$f3->route('POST /po-map-kendali/@id/ket', 'MapKendaliController->ket');
 $f3->route('POST /po-kegiatan/@id/validasi', 'PoValidasiMitraController->validasi');
 
 // Daftar PO untuk Humas (verifikasi PO + Map Kendali) -- sementara Superadmin, role Humas menyusul
@@ -572,6 +577,9 @@ $f3->route('GET /po-rab-excel/@token', 'PoKegiatanController->rabExcelLihat');
 $f3->route('GET /po-rab-excel/@token/grid', 'PoKegiatanController->rabExcelGrid');
 $f3->route('GET /po-rab-excel/@token/dokumen', 'PoRabExcelLayananController->dokumen');   // isi sheet Excel untuk dokumen PO per layanan
 $f3->route('POST /po-rab-excel/hitung', 'PoKegiatanController->rabExcelHitung');
+$f3->route('POST /po-rab-excel/dokumen-grid', 'PoRabExcelLayananController->dokumenGrid');   // pratinjau dokumen dari isi tabel yang sedang diedit (PO Kalibrasi)
+$f3->route('GET /po-rab-excel/@token/tampilan', 'PoRabExcelLayananController->tampilan');
+$f3->route('POST /po-rab-excel/tampilan', 'PoRabExcelLayananController->simpanTampilan');
 $f3->route('GET /po-kegiatan/@id/edit', 'PoKegiatanController->edit');
 $f3->route('POST /po-kegiatan/@id/update', 'PoKegiatanController->update');
 $f3->route('GET /po-kegiatan/@id/preview', 'PoKegiatanController->previewFragment');
@@ -654,13 +662,13 @@ $f3->route('GET /petunjuk-operasional/sertifikasi/order', 'petunjuk_operasional\
 $f3->route('GET /petunjuk-operasional/sertifikasi/jadwal-kolom', 'petunjuk_operasional\PoSertifikasiController->jadwalKolom');
 $f3->route('GET /petunjuk-operasional/sertifikasi/review', 'petunjuk_operasional\PoSertifikasiController->review');
 $f3->route('GET /petunjuk-operasional/sertifikasi/review/data', 'petunjuk_operasional\PoSertifikasiController->reviewData');   // daftar review terbaru (JSON)
-$f3->route('POST /petunjuk-operasional/sertifikasi/@id/setujui', 'petunjuk_operasional\PoSertifikasiController->setujui');   // Ketua Tim Sertifikasi menyetujui -> Humas
-$f3->route('POST /petunjuk-operasional/sertifikasi/@id/minta-revisi', 'petunjuk_operasional\PoSertifikasiController->mintaRevisi');   // Ketua Tim Sertifikasi minta revisi
 $f3->route('POST /petunjuk-operasional/sertifikasi/simpan', 'petunjuk_operasional\PoSertifikasiController->simpan');
 $f3->route('GET /petunjuk-operasional/sertifikasi/@id/edit', 'petunjuk_operasional\PoSertifikasiController->edit');
 $f3->route('GET /petunjuk-operasional/sertifikasi/@id/lihat', 'petunjuk_operasional\PoSertifikasiController->lihat');
-$f3->route('POST /petunjuk-operasional/sertifikasi/@id/baca', 'petunjuk_operasional\PoSertifikasiController->baca');
 $f3->route('POST /petunjuk-operasional/sertifikasi/@id/update', 'petunjuk_operasional\PoSertifikasiController->update');
+$f3->route('GET /petunjuk-operasional/sertifikasi/surat-keluar', 'petunjuk_operasional\PoSertifikasiController->daftarSurat');          // arsip surat keluar sekretariat yang belum diklaim (surat penawaran)
+$f3->route('POST /petunjuk-operasional/sertifikasi/surat-keluar/klaim', 'petunjuk_operasional\PoSertifikasiController->klaimSurat');     // klaim surat penawaran untuk satu order sertifikasi
+$f3->route('POST /petunjuk-operasional/sertifikasi/surat-keluar/batal', 'petunjuk_operasional\PoSertifikasiController->batalKlaimSurat'); // batal klaim
 $f3->route('GET /petunjuk-operasional/pendampingan/create', 'petunjuk_operasional\PoPendampinganController->create');
 $f3->route('POST /petunjuk-operasional/pendampingan/simpan', 'petunjuk_operasional\PoPendampinganController->simpan');
 $f3->route('GET /petunjuk-operasional/pendampingan/@id/edit', 'petunjuk_operasional\PoPendampinganController->edit');
@@ -827,6 +835,30 @@ $f3->route('POST /kontrak/@id/selesai', 'PksKontrakController->selesai');
 $f3->route('GET /kontrak/@id/unduh',    'PksKontrakController->unduh');
 $f3->route('GET /kontrak/@id/pdf',      'PksKontrakController->pdf');
 $f3->route('GET /kontrak/@id/logo',     'PksKontrakController->logo');
+
+// Performa: kompres (gzip) halaman HTML / JSON yang besar. Server bawaan PHP (php -S) tidak mengompres sendiri, sehingga satu halaman Daftar PO ±700 KB
+// dikirim utuh. Aturan pengaman: hanya GET, hanya bila browser menerima gzip, hanya satu kali kirim utuh, dan tidak pernah menyentuh unduhan berkas
+// (yang memakai Content-Length / Content-Disposition, atau mengosongkan buffer lebih dulu seperti readfile di atas). Bila ada yang tidak cocok, keluaran dikirim apa adanya.
+if (PHP_SAPI !== 'cli' && function_exists('gzencode') && ($_SERVER['REQUEST_METHOD'] ?? '') === 'GET'
+    && stripos((string) ($_SERVER['HTTP_ACCEPT_ENCODING'] ?? ''), 'gzip') !== false
+    && !ini_get('zlib.output_compression')) {   // (php.ini bisa sudah punya output_buffering; buffer ini ditumpuk di atasnya)
+    ob_start(function ($buf, $fase) {
+        if (!(($fase & PHP_OUTPUT_HANDLER_START) && ($fase & PHP_OUTPUT_HANDLER_FINAL))) { return false; }   // pembilasan di tengah jalan: kirim apa adanya
+        if (strlen($buf) < 4096 || headers_sent()) { return false; }
+        $ct = '';
+        foreach (headers_list() as $h) {
+            $l = strtolower($h);
+            if (strpos($l, 'content-type:') === 0) { $ct = $l; }
+            elseif (strpos($l, 'content-encoding:') === 0 || strpos($l, 'content-length:') === 0 || strpos($l, 'content-disposition:') === 0) { return false; }
+        }
+        if ($ct !== '' && strpos($ct, 'text/html') === false && strpos($ct, 'application/json') === false) { return false; }
+        $z = gzencode($buf, 5);
+        if ($z === false || strlen($z) >= strlen($buf)) { return false; }
+        header('Content-Encoding: gzip');
+        header('Vary: Accept-Encoding');
+        return $z;
+    });
+}
 
 // Jalankan Fat-Free Framework Router
 $f3->run();

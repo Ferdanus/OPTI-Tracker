@@ -43,6 +43,35 @@ class PoKalibrasiController extends \Controller {
         return $this->isSuperadmin() || $this->isTimKalibrasi();
     }
 
+    /** Ketua Tim Kalibrasi (role ketua_tim dengan layanan kalibrasi). */
+    protected function isKatimKal() {
+        return $this->getUserRole() === 'ketua_tim' && strtolower(trim((string) $this->getUserLayanan())) === 'kalibrasi';
+    }
+
+    /** Boleh MELIHAT PO Kalibrasi: penyusun, Ketua Tim Kalibrasi, pihak alur persetujuan (Tim Mitra, PPK BLU, Kepala Balai), Humas dan Admin PKS. */
+    protected function izinLihat() {
+        if ($this->izinKalibrasi() || $this->isKatimKal()) { return true; }
+        $r = $this->getUserRole();
+        return in_array($r, array_merge(array('humas', 'admin_kontrak', 'kepala_balai'), PoAlurLayananController::ROLE_MITRA, PoAlurLayananController::ROLE_PPK), true);
+    }
+
+    /**
+     * Boleh MENGEDIT PO ini sekarang: draft -> penyusun (Tim Kalibrasi); PO yang diminta revisi -> pembuat PO, atau Ketua Tim bila revisi PPK BLU dikerjakannya sendiri.
+     * PO terkirim di luar revisi terkunci. Superadmin mengikuti aturan status yang sama.
+     */
+    protected function izinEditPo(array $po) {
+        $draft = in_array((string) ($po['status'] ?? ''), array('', 'draft'), true);
+        $rev = PoAlurLayananController::sedangRevisi($po);
+        if (!$draft && !$rev) { return false; }
+        if ($this->isSuperadmin()) { return true; }
+        if ($rev && PoAlurLayananController::katimMengerjakan($po)) { return $this->isKatimKal(); }
+        if ($rev && $this->isTimKalibrasi()) {   // revisi: hanya yang membuat PO ini (PO lama tanpa pembuat tercatat: semua Tim Kalibrasi)
+            $pembuat = (int) ($po['created_by'] ?? 0);
+            return $pembuat <= 0 || $pembuat === (int) $this->getUserId();
+        }
+        return $this->isTimKalibrasi();
+    }
+
     protected function json($data, $status = 200) {
         http_response_code($status);
         header('Content-Type: application/json; charset=utf-8');
@@ -129,6 +158,8 @@ class PoKalibrasiController extends \Controller {
         }
 
         $f3->set('order_json', $this->jsonHive($order));
+        // belum ada PO (belum disimpan draft / dikirim): klaim surat sisa sesi sebelumnya dilepas dulu, supaya tidak nempel
+        $this->lepasKlaimTanpaPo($idOrder);
         $f3->set('klaim_json', $this->jsonHive($this->klaimUntukView($idOrder)));
         $this->setVarMaster($f3);
         $f3->set('po_json', 'null');
@@ -204,8 +235,47 @@ class PoKalibrasiController extends \Controller {
 
     protected function urlIndex($tab = 'draft') {
         $base = \Base::instance()->get('BASE');
-        if ($this->isSuperadmin()) { return $base . '/po-kegiatan?tab=' . $tab; }
+        if ($this->isSuperadmin() || $this->isKatimKal()) { return $base . '/po-kegiatan?tab=' . $tab; }
         return $base . '/petunjuk-operasional?layanan=kalibrasi&tab=' . $tab;
+    }
+
+    /**
+     * Tulis id PO ke baris order di tb_arsip_kalibrasi (database sikalib2024, kolom id_po), supaya order langsung menunjuk ke PO-nya.
+     * Tidak fatal: kolom id_po belum ada / tidak ada hak tulis -> hanya dicatat di log, PO tetap tersimpan.
+     */
+    protected function tautkanOrder($orderId, $poId) {
+        if ((int) $orderId <= 0 || (int) $poId <= 0) { return; }
+        try {
+            $sk = \PoKalibrasi::skema($this->db, \PoKalibrasi::TABEL_ORDER);
+            if ($sk === '') { return; }
+            $kol = \PoKalibrasi::kolom($this->db, $sk, \PoKalibrasi::TABEL_ORDER);
+            if (!isset($kol['id_po'])) { return; }
+            $this->db->exec('UPDATE `' . str_replace('`', '', $sk) . '`.`' . \PoKalibrasi::TABEL_ORDER . '` SET id_po = ? WHERE id_arsip_kalibrasi = ?', array(1 => (int) $poId, 2 => (int) $orderId));
+        } catch (\Throwable $e) {
+            error_log('[PO Kalibrasi] gagal mengisi id_po di order ' . (int) $orderId . ': ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Isi po_kegiatan.id_arsip_surat dengan id surat penawaran yang diklaim order ini (sil2020.tb_surat_keluar.id_surat_keluar); kosong bila belum ada klaim.
+     * $poId = 0: cari PO Kalibrasi milik order itu. Tidak fatal: kolom belum ada / gagal -> hanya dicatat di log.
+     */
+    protected function tautkanSurat($orderId, $poId = 0) {
+        $orderId = (int) $orderId;
+        if ($orderId <= 0) { return; }
+        try {
+            if (!$this->db->exec("SHOW COLUMNS FROM po_kegiatan LIKE 'id_arsip_surat'")) { return; }
+            if ((int) $poId <= 0) {
+                $ada = $this->cariPoOrder($orderId);
+                if (!$ada) { return; }
+                $poId = (int) $ada['id'];
+            }
+            $idSurat = 0;
+            try { $s = $this->suratKlaimOrder($orderId); $idSurat = $s ? (int) $s['id'] : 0; } catch (\Throwable $e) { $idSurat = 0; }   // kolom klaim belum ada = belum ada surat
+            $this->db->exec('UPDATE po_kegiatan SET id_arsip_surat = ? WHERE id = ? AND layanan = ?', array(1 => $idSurat > 0 ? $idSurat : null, 2 => (int) $poId, 3 => \PoKalibrasi::LAYANAN));
+        } catch (\Throwable $e) {
+            error_log('[PO Kalibrasi] gagal mengisi id_arsip_surat PO ' . (int) $poId . ': ' . $e->getMessage());
+        }
     }
 
     protected function urlEdit($poId) {
@@ -417,7 +487,10 @@ class PoKalibrasiController extends \Controller {
             return $this->json(array('ok' => false, 'message' => 'Gagal menyimpan PO: ' . $e->getMessage()), 500);
         }
 
+        $this->tautkanOrder($orderId, (int) $poId);   // tulis id PO ke baris order di sikalib2024 (kolom id_po)
+        $this->tautkanSurat($orderId, (int) $poId);   // tulis id surat penawaran (sil2020.tb_surat_keluar) ke po_kegiatan.id_arsip_surat
         $kirim = ($status === 'terkirim');
+        if ($kirim) { PoAlurLayananController::masukReview($this->db, \PoKalibrasi::LAYANAN, (int) $poId, false, (string) $nomor['detail_nomor']); }   // masuk antrean review Ketua Tim
         return $this->json(array(
             'ok'             => true,
             'message'        => $kirim ? 'PO berhasil dibuat dan dikirim.' : 'PO berhasil disimpan sebagai draft.',
@@ -439,7 +512,7 @@ class PoKalibrasiController extends \Controller {
      */
     public function update($f3, $params) {
         $this->requireAuth();
-        if (!$this->izinKalibrasi()) {
+        if (!$this->izinKalibrasi() && !$this->isKatimKal()) {
             return $this->json(array('ok' => false, 'message' => 'PO Kalibrasi hanya bisa diakses Superadmin dan Tim PO Kalibrasi.'), 403);
         }
         $kendala = $this->kendalaSkema();
@@ -448,12 +521,26 @@ class PoKalibrasiController extends \Controller {
         try { $po = $this->ambilPo((int) $params['id']); } catch (\Throwable $e) { $po = null; }
         if (!$po) { return $this->json(array('ok' => false, 'message' => 'PO Kalibrasi tidak ditemukan.'), 404); }
         $statusLama = (string) ($po['status'] ?? 'draft');
-        if (!in_array($statusLama, array('', 'draft'), true)) {
+        $revisi = PoAlurLayananController::sedangRevisi($po);   // diminta revisi (Ketua Tim / PPK BLU / Kepala Balai): isi boleh diubah lalu dikirim ulang
+        if (!in_array($statusLama, array('', 'draft'), true) && !$revisi) {
             return $this->json(array('ok' => false, 'message' => $statusLama === 'terkirim'
-                ? 'PO ini sudah terkirim dan tidak bisa diedit lagi.'
+                ? 'PO ini sudah terkirim dan tidak bisa diedit lagi. Perubahan hanya bisa lewat permintaan revisi.'
                 : 'PO ini sudah berstatus "' . $statusLama . '" dan tidak bisa diubah lagi.'), 409);
         }
-        $status = $this->statusDariAksi($f3);
+        if (!$this->izinEditPo($po)) {
+            return $this->json(array('ok' => false, 'message' => 'Anda tidak berhak mengedit PO ini pada tahap saat ini.'), 403);
+        }
+        $status = $revisi ? $statusLama : $this->statusDariAksi($f3);   // revisi: status PO tidak berubah
+        $kirimRevisi = $revisi && ((string) $f3->get('POST.aksi') === 'kirim');
+        // revisi: semua catatan per bagian harus sudah ditandai diperbaiki sebelum dikirim ulang (perubahan tetap disimpan)
+        $catatanTertahan = 0;
+        $mintaDariPo = (string) ($po['minta_dari'] ?? '');
+        if ($kirimRevisi && $mintaDariPo !== 'kabalai') {
+            $catatanTertahan = $mintaDariPo === 'ppk'
+                ? PoAlurLayananController::catatanBelumSelesai($this->db, (int) $po['id'], (int) ($po['ronde_ppk'] ?? 0), 'ppk')
+                : PoAlurLayananController::catatanBelumSelesai($this->db, (int) $po['id'], (int) ($po['ronde_revisi'] ?? 0));
+            if ($catatanTertahan > 0) { $kirimRevisi = false; }
+        }
 
         $tglLama = (string) ($po['tanggal_po'] ?? '');
         $tglTetap = ($tglLama !== '' && strpos($tglLama, '0000') !== 0 && strtotime($tglLama)) ? date('Y-m-d', strtotime($tglLama)) : null;
@@ -492,8 +579,32 @@ class PoKalibrasiController extends \Controller {
             error_log('[PO Kalibrasi] gagal memperbarui PO: ' . $e->getMessage());
             return $this->json(array('ok' => false, 'message' => 'Gagal memperbarui PO: ' . $e->getMessage()), 500);
         }
+        $this->tautkanSurat((int) ($po['order_id'] ?? 0), (int) $po['id']);   // surat penawaran yang diklaim bisa berganti selama draft
         $nomorAkhir = $nomorBaru ? $nomorBaru['detail_nomor'] : (string) ($po['nomor_po'] ?? '');
-        $kirim = ($status === 'terkirim');
+        $kirim = $revisi ? $kirimRevisi : ($status === 'terkirim');
+        if ($revisi && $kirimRevisi) {
+            if (PoAlurLayananController::katimMengerjakan($po)) { PoAlurLayananController::kirimKatimKePpk($this->db, $po, (int) $this->getUserId()); }   // Ketua Tim mengerjakan sendiri: langsung kembali ke PPK BLU
+            else { PoAlurLayananController::masukReview($this->db, \PoKalibrasi::LAYANAN, (int) $po['id'], true, $nomorAkhir); }
+        } elseif (!$revisi && $status === 'terkirim') {
+            PoAlurLayananController::masukReview($this->db, \PoKalibrasi::LAYANAN, (int) $po['id'], false, $nomorAkhir);   // draft dikirim pertama kali: masuk antrean review Ketua Tim
+        }
+        if ($revisi) {
+            return $this->json(array(
+                'ok'             => true,
+                'tertahan'       => $catatanTertahan > 0,
+                'message'        => $catatanTertahan > 0
+                    ? 'Perubahan tersimpan, tetapi revisi belum dikirim: masih ' . $catatanTertahan . ' catatan yang belum ditandai sudah diperbaiki. Buka PO lewat ikon Lihat di Daftar PO, tandai tiap catatan, lalu kirim lagi.'
+                    : ($kirimRevisi ? 'Revisi PO berhasil dikirim.' : 'Perubahan PO berhasil disimpan.'),
+                'id'             => (int) $po['id'],
+                'nomor'          => $nomorAkhir,
+                'nomor_baru'     => false,
+                'tanggal_po'     => $in['tanggal_po'],
+                'dikirim'        => $this->tglDikirimTeks($po),
+                'status'         => $status,
+                'revisi'         => true,
+                'redirect_index' => $this->urlIndex($kirimRevisi ? 'berjalan' : 'perlu'),   // revisi belum terkirim (hanya disimpan / masih ada catatan): PO tetap di Perlu Tindakan
+            ));
+        }
         return $this->json(array(
             'ok'             => true,
             'message'        => $kirim ? 'PO berhasil diperbarui dan dikirim.' : 'PO berhasil diperbarui sebagai draft.',
@@ -708,6 +819,7 @@ class PoKalibrasiController extends \Controller {
 
         $surat = null;
         try { $surat = $this->suratKlaimOrder($orderId); } catch (\Throwable $e) {}
+        $this->tautkanSurat($orderId, 0);   // PO draft order ini sudah ada: id_arsip_surat ikut diperbarui
         return $this->json(array('ok' => true, 'message' => 'Surat penawaran berhasil diklaim.', 'surat' => $surat));
     }
 
@@ -731,7 +843,25 @@ class PoKalibrasiController extends \Controller {
             error_log('[PO Kalibrasi] batalKlaimSurat: ' . $e->getMessage());
             return $this->json(array('ok' => false, 'message' => 'Gagal membatalkan klaim. Coba lagi.'), 500);
         }
+        $this->tautkanSurat($orderId, 0);   // klaim dilepas: id_arsip_surat PO draft dikosongkan
         return $this->json(array('ok' => true, 'message' => 'Klaim dibatalkan, surat kembali ke daftar arsip.'));
+    }
+
+    /** Belum ada PO (belum disimpan draft / dikirim) -> klaim surat Kalibrasi milik order ini dilepas, jadi surat tidak "nempel". */
+    protected function lepasKlaimTanpaPo($orderId) {
+        $orderId = (int) $orderId;
+        if ($orderId <= 0) { return; }
+        try {
+            if ($this->cariPoOrder($orderId)) { return; }                 // sudah ada PO (draft / terkirim): klaim dibiarkan
+            if ($this->pastikanKolomKlaim() !== '') { return; }
+            $this->db->exec(
+                "UPDATE sil2020.tb_surat_keluar SET dipilih_kalibrasi = 'N', tgl_klaim_kalibrasi = NULL, id_user_klaim_kalibrasi = NULL, id_order_klaim_kalibrasi = NULL
+                 WHERE id_order_klaim_kalibrasi = ? AND dipilih_kalibrasi = 'Y'",
+                array(1 => $orderId)
+            );
+        } catch (\Throwable $e) {
+            error_log('[PO Kalibrasi] lepasKlaimTanpaPo: ' . $e->getMessage());
+        }
     }
 
     public function edit($f3, $params) { return $this->tampilkan($f3, $params, false); }
@@ -745,8 +875,8 @@ class PoKalibrasiController extends \Controller {
      */
     public function berkas($f3, $params) {
         // Humas / Admin PKS boleh MELIHAT berkas PO (tab Berkas di slide Lihat PO), seperti halaman lihatnya
-        if (in_array($this->getUserRole(), ['humas', 'admin_kontrak'], true)) { $this->requireAuth(); }
-        elseif (!$this->cekAkses()) { return; }
+        $this->requireAuth();
+        if (!$this->izinLihat()) { $this->json(array('ok' => false, 'message' => 'PO Kalibrasi hanya bisa diakses Superadmin dan Tim PO Kalibrasi.'), 403); return; }
         $po = null;
         try { $po = $this->ambilPo((int) $params['id']); } catch (\Throwable $e) { $po = null; }
         if (!$po) { $this->json(array('ok' => false, 'message' => 'PO Kalibrasi tidak ditemukan.'), 404); return; }
@@ -803,8 +933,8 @@ class PoKalibrasiController extends \Controller {
 
     protected function tampilkan($f3, $params, $lihat) {
         $this->requireAuth();
-        // Humas / Admin PKS: boleh MELIHAT PO (halaman lihat saja), tidak boleh mengedit
-        if (!$this->izinKalibrasi() && !($lihat && in_array($this->getUserRole(), ['humas', 'admin_kontrak'], true))) {
+        // Humas / Admin PKS / Ketua Tim / pihak alur persetujuan: boleh MELIHAT PO (halaman lihat saja); mengedit mengikuti izinEditPo() di bawah
+        if (!($lihat ? $this->izinLihat() : ($this->izinKalibrasi() || $this->isKatimKal()))) {
             $this->setFlashError('PO Kalibrasi hanya bisa diakses Superadmin dan Tim PO Kalibrasi.');
             $f3->reroute('/dashboard');
             return;
@@ -818,8 +948,8 @@ class PoKalibrasiController extends \Controller {
             $f3->reroute('/petunjuk-operasional?layanan=kalibrasi');
             return;
         }
-        if (!$lihat && !in_array((string) ($po['status'] ?? ''), array('', 'draft'), true)) {
-            $this->setFlashWarning('PO yang sudah terkirim tidak bisa diedit lagi.');
+        if (!$lihat && !$this->izinEditPo($po)) {
+            $this->setFlashWarning(in_array((string) ($po['status'] ?? ''), array('', 'draft'), true) ? 'Anda tidak berhak mengedit PO ini.' : 'PO yang sudah terkirim tidak bisa diedit lagi. Perubahan hanya bisa lewat permintaan revisi.');
             $f3->reroute('/petunjuk-operasional/kalibrasi/' . (int) $po['id'] . '/lihat');
             return;
         }
@@ -846,6 +976,9 @@ class PoKalibrasiController extends \Controller {
             'judul'      => (string) ($po['judul_kegiatan'] ?? ''),
             'status'     => (string) ($po['status'] ?? ''),
             'data'       => is_array($data) ? $data : null,
+            'revisi'     => PoAlurLayananController::sedangRevisi($po),
+            'catatan_revisi' => PoAlurLayananController::sedangRevisi($po) ? PoAlurLayananController::catatanRevisiTerakhir($this->db, (int) $po['id']) : null,
+            'katim_mengerjakan' => PoAlurLayananController::sedangRevisi($po) && PoAlurLayananController::katimMengerjakan($po),
         );
 
         $f3->set('order_json', $this->jsonHive($order));

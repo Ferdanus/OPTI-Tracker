@@ -83,12 +83,74 @@ class RabExcelLayanan {
         return self::bersihkan($in);
     }
 
+    /** Lokasi berkas pengaturan tampilan dokumen (lebar kolom, letak tabel, dst.) milik token ini; '' bila token tidak valid. */
+    public static function jalurTampilan($token) {
+        $p = self::jalur($token);
+        return $p === '' ? '' : substr($p, 0, -5) . '.tampilan.json';
+    }
+
+    /**
+     * Bersihkan pengaturan tampilan dokumen dari browser: {"NamaSheet": {cw:[persen...], tbl:{w, pos}, cell:{"E4":{i, fs}}}}.
+     * Mengembalikan array siap simpan / pakai (kunci 'sheet'), batas ukuran dan nilai dijaga ketat karena datang dari klien.
+     */
+    public static function bersihTampilan($in) {
+        $hasil = [];
+        if (!is_array($in)) { return $hasil; }
+        foreach (array_slice($in, 0, 20, true) as $nama => $dk) {
+            if (!is_string($nama) || trim($nama) === '' || !is_array($dk)) { continue; }
+            $o = [];
+            if (isset($dk['cw']) && is_array($dk['cw']) && count($dk['cw']) >= 1 && count($dk['cw']) <= 40) {
+                $cw = [];
+                foreach ($dk['cw'] as $v) { if (!is_numeric($v) || $v < 1 || $v > 100) { $cw = []; break; } $cw[] = round((float) $v, 2); }
+                if ($cw) { $o['cw'] = $cw; }
+            }
+            if (isset($dk['tbl']) && is_array($dk['tbl'])) {
+                $w = (isset($dk['tbl']['w']) && is_numeric($dk['tbl']['w'])) ? (int) max(50, min(100, round((float) $dk['tbl']['w']))) : 100;
+                $pos = (isset($dk['tbl']['pos']) && in_array($dk['tbl']['pos'], ['l', 'c', 'r'], true)) ? $dk['tbl']['pos'] : 'c';
+                if ($w < 100 || $pos !== 'c') { $o['tbl'] = ['w' => $w, 'pos' => $pos]; }
+            }
+            if (isset($dk['cell']) && is_array($dk['cell'])) {
+                $cell = [];
+                foreach (array_slice($dk['cell'], 0, 600, true) as $adr => $c) {
+                    if (!is_string($adr) || !preg_match('/^[A-Z]{1,3}\d{1,5}$/', $adr) || !is_array($c)) { continue; }
+                    $x = [];
+                    if (!empty($c['i'])) { $x['i'] = 1; }
+                    if (isset($c['fs']) && is_numeric($c['fs']) && $c['fs'] >= 6 && $c['fs'] <= 20) { $x['fs'] = round((float) $c['fs'], 1); }
+                    if ($x) { $cell[$adr] = $x; }
+                }
+                if ($cell) { $o['cell'] = $cell; }
+            }
+            if ($o) { $hasil[mb_substr(trim($nama), 0, 80)] = $o; }
+        }
+        return $hasil;
+    }
+
+    /** Pengaturan tampilan dokumen yang tersimpan untuk token ini (array per sheet, bisa kosong); null bila belum pernah diatur. */
+    public static function bacaTampilan($token) {
+        $p = self::jalurTampilan($token);
+        if ($p === '' || !is_file($p)) { return null; }
+        $j = json_decode((string) @file_get_contents($p), true);
+        return (is_array($j) && isset($j['sheet']) && is_array($j['sheet'])) ? self::bersihTampilan($j['sheet']) : null;
+    }
+
+    /** Simpan pengaturan tampilan dokumen (sudah lewat bersihTampilan). Daftar kosong tetap disimpan sebagai penanda "perataan ikut Excel". */
+    public static function simpanTampilan($token, array $sheet) {
+        $p = self::jalurTampilan($token);
+        if ($p === '' || !is_file(self::jalur($token))) { return false; }
+        $tmp = $p . '.tmp';
+        if (@file_put_contents($tmp, json_encode(['ikut' => 1, 'sheet' => $sheet], JSON_UNESCAPED_UNICODE)) === false) { return false; }
+        if (!@rename($tmp, $p)) { @unlink($tmp); return false; }
+        return true;
+    }
+
     /** Isi sheet Excel untuk dokumen PO ('' bila berkas tidak ada / gagal dibaca; dokumen lalu memakai tabel RAB biasa). */
     public static function html($sumber) {
         if (!is_array($sumber) || ($sumber['tipe'] ?? '') !== 'excel') { return ''; }
         $path = self::jalur($sumber['token'] ?? '');
         if ($path === '' || !is_file($path)) { return ''; }
-        return (string) \RabExcel::htmlDokumen($path, is_array($sumber['sheets'] ?? null) ? $sumber['sheets'] : [], (string) ($sumber['nama'] ?? ''),
-            ['tampilan' => (string) ($sumber['tampilan'] ?? 'kolom'), 'rp' => !isset($sumber['rp']) || !empty($sumber['rp'])]);
+        $opsi = ['tampilan' => (string) ($sumber['tampilan'] ?? 'kolom'), 'rp' => !isset($sumber['rp']) || !empty($sumber['rp'])];
+        $tp = self::bacaTampilan($sumber['token'] ?? '');   // hanya ada bila diatur lewat langkah "Pratinjau dokumen" (PO Kalibrasi); layanan lain tidak berubah
+        if ($tp !== null) { $opsi['ikutExcel'] = true; $opsi['doc'] = $tp; }
+        return (string) \RabExcel::htmlDokumen($path, is_array($sumber['sheets'] ?? null) ? $sumber['sheets'] : [], (string) ($sumber['nama'] ?? ''), $opsi);
     }
 }

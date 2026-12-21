@@ -705,15 +705,15 @@ public function index($f3) {
     $divReqPg = strtolower(trim((string) $f3->get('GET.divisi')));
     $peranPg = '';
     if ($role === 'ketua_tim_pengujian' || ($role === 'ketua_tim' && strtolower((string) $this->getUserLayanan()) === 'pengujian')) { $peranPg = 'katim'; }
-    elseif ($divReqPg === 'pengujian') {
+    elseif ($divReqPg === 'pengujian' || $divReqPg === 'sertifikasi') {   // Sertifikasi: alur sama dengan Pengujian (Ketua Tim -> Tim Mitra -> PPK BLU -> Kepala Balai)
         if ($this->isTimMitra()) { $peranPg = 'mitra'; }
         elseif (in_array($role, ['ppk_blu', 'ppk', 'pejabat'], true)) { $peranPg = 'ppk'; }
         elseif ($role === 'kepala_balai') { $peranPg = 'kabalai'; }
     }
     $katimPg = $peranPg !== '';
-    $layananTerkunci = ($role === 'tim_kerja_pengujian' || $peranPg === 'katim') ? 'pengujian' : ($this->isRoleSertifikasi() ? 'sertifikasi' : ($this->isTimPendampingan() ? 'pendampingan_teknis' : ($this->isTimKalibrasi() ? 'kalibrasi' : ($this->isTimProfisiensi() ? 'uji_profesiensi' : ($this->isTimInspeksi() ? 'inspeksi' : '')))));
+    $layananTerkunci = ($role === 'tim_kerja_pengujian' || $peranPg === 'katim') ? 'pengujian' : ($this->isRoleSertifikasi() ? 'sertifikasi' : ($this->isTimPendampingan() ? 'pendampingan_teknis' : (($this->isTimKalibrasi() || ($role === 'ketua_tim' && strtolower((string) $this->getUserLayanan()) === 'kalibrasi')) ? 'kalibrasi' : ($this->isTimProfisiensi() ? 'uji_profesiensi' : ($this->isTimInspeksi() ? 'inspeksi' : '')))));
     $untukKatim = ($role === 'ketua_tim') && $layananTerkunci === '';
-    // Ketua Tim / Tim Kerja Sertifikasi: PO Sertifikasi memakai alur yang sama dengan PO OPTI (Ketua Tim review -> Humas -> Tim Mitra -> PPK BLU)
+    // Ketua Tim / Tim Kerja Sertifikasi: PO Sertifikasi memakai alur yang sama dengan PO OPTI (Ketua Tim review -> Tim Mitra -> PPK BLU -> Kepala Balai)
     $katimSert = $this->isKetuaSertifikasi();
     $timSert = $this->isTimSertifikasi();
     $katimLay = $katimSert || $katimPg;   // Ketua Tim layanan (Sertifikasi / Pengujian) dan pihak alur Pengujian: tampilan ala Ketua Tim
@@ -762,12 +762,12 @@ public function index($f3) {
     $gabung = $isSuperadmin ? !$divisi : (!$divisi && ($divRaw === 'semua' || $layananFilter !== ''));
     // draf divisi / layanan lain tidak ditampilkan untuk non-superadmin (draf belum dikirim, masih milik pembuatnya)
     // (role layanan boleh melihat draf layanannya sendiri; draf divisi / layanan lain tetap disembunyikan)
-    $sembunyikanDrafLain = !$isSuperadmin && ($layananTerkunci === '' || $layananFilter !== $layananTerkunci);
+    $sembunyikanDrafLain = !$isSuperadmin && ($layananTerkunci === '' || $layananFilter !== $layananTerkunci || $role === 'ketua_tim');   // Ketua Tim Kalibrasi tidak melihat draf (belum dikirim)
     $bolehDrafDivisi = ($divisiTerkunci !== '') ? $divisiTerkunci : ($layananTerkunci !== '' ? 'tidak-ada' : '');
     if ($layananFilter !== '') {
         $namaDivisiTampilan = $labelLayananLain[$layananFilter];
         // "PO Masuk" hanya untuk order OPTI (Lingkungan & Selulosa). Superadmin dan Tim Kerja layanan membuka Draft dulu; Ketua Tim layanan membuka Sedang Berjalan.
-        if (trim((string) $f3->get('GET.tab')) === '' || $tab === 'masuk' || $tab === 'selesai') { $tab = $katimLay ? 'tindakan' : (($isSuperadmin || $layananTerkunci !== '') ? ((!$isSuperadmin && in_array($layananFilter, ['pengujian', 'sertifikasi'], true)) ? 'perlu' : 'draft') : 'berjalan'); }   // Tim Kerja layanan bertab ala OPTI: dibuka di Perlu Tindakan seperti Ketua Pelaksana OPTI
+        if (trim((string) $f3->get('GET.tab')) === '' || $tab === 'masuk' || $tab === 'selesai') { $tab = $katimLay ? 'tindakan' : (($isSuperadmin || $layananTerkunci !== '') ? ((!$isSuperadmin && (in_array($layananFilter, ['pengujian', 'sertifikasi', 'kalibrasi'], true) || $role === 'ketua_tim')) ? 'perlu' : 'draft') : 'berjalan'); }   // Tim Kerja layanan bertab ala OPTI: dibuka di Perlu Tindakan seperti Ketua Pelaksana OPTI
     }
     // Ketua Tim Sertifikasi tidak menyusun PO: tab PO Masuk / Draft / Revisi tidak ada, tautan lama dialihkan ke Perlu Tindakan
     if ($katimLay && in_array($tab, ['masuk', 'draft', 'revisi'], true)) { $tab = 'tindakan'; }
@@ -1159,6 +1159,7 @@ public function index($f3) {
             foreach (['counts', 'counts_semua'] as $kC) {
                 foreach ($hL[$kC] as $kSt => $nSt) { $lain[$kC][$kSt] = (int) ($lain[$kC][$kSt] ?? 0) + (int) $nSt; }
             }
+            foreach (['perlu_alur', 'perlu_alur_semua'] as $kX) { if (isset($hL[$kX])) { $lain[$kX] = (int) ($lain[$kX] ?? 0) + (int) $hL[$kX]; } }   // PO Kalibrasi yang menunggu tindakan (alur persetujuan)
             if ($lain['peringatan'] === '' && !empty($hL['peringatan'])) { $lain['peringatan'] = $hL['peringatan']; }
         }
         if ($posisiFilter !== '' || $jenisFilter !== '' || $tindakFilter !== '') { $lain['total'] = 0; $lain['rows'] = []; }   // PO layanan lain tidak punya posisi / jenis revisi
@@ -1569,6 +1570,9 @@ $daftarPo = $this->safeQuery($sql, $params);
         // Tab gabungan Perlu Tindakan: draf PO layanan lain ikut dihitung (sama seperti tab Draft)
         $tabCounts['perlu'] += (int) $lain['counts']['draft'];
         $tabGlobal['perlu'] += (int) $lain['counts_semua']['draft'];
+        // Alur persetujuan PO Kalibrasi: PO yang menunggu tindakan peran ini (Ketua Tim: review / keputusan; Tim Kerja Kalibrasi: revisi) ikut dihitung di Perlu Tindakan
+        $tabCounts['perlu'] += (int) ($lain['perlu_alur'] ?? 0);
+        $tabGlobal['perlu'] += (int) ($lain['perlu_alur_semua'] ?? 0);
         $totalPoSemua += array_sum($lain['counts_semua']);
     }
     foreach ($uiLay as $hUi) {
@@ -1837,7 +1841,7 @@ $daftarPo = $this->safeQuery($sql, $params);
     // Ketua Tim layanan non-OPTI (mis. Ketua Tim Sertifikasi) juga boleh Tambah PO; di OPTI (Lingkungan / Selulosa) tetap tidak.
     $f3->set('katim_tambah_atas', $role === 'ketua_tim' && $layananFilter !== '');
 
-    $this->render('katim_kerja/po-kegiatan/index.html', 'Petunjuk Operasional (PO)', ($divisiTerkunci && !$isSuperadmin) ? 'po_' . $divisiTerkunci : (($layananTerkunci !== '' && !$isSuperadmin && $peranPg !== 'katim') ? 'po_layanan' : 'po_kegiatan'));   // Ketua Tim Pengujian: menu sidebarnya 'po_kegiatan' (sama dengan Ketua Tim layanan lain), bukan 'po_layanan' milik Tim Kerja
+    $this->render('katim_kerja/po-kegiatan/index.html', 'Petunjuk Operasional (PO)', ($divisiTerkunci && !$isSuperadmin) ? 'po_' . $divisiTerkunci : (($layananTerkunci !== '' && !$isSuperadmin && $peranPg !== 'katim' && $role !== 'ketua_tim') ? 'po_layanan' : 'po_kegiatan'));   // Ketua Tim Pengujian: menu sidebarnya 'po_kegiatan' (sama dengan Ketua Tim layanan lain), bukan 'po_layanan' milik Tim Kerja
 }
 
     /**

@@ -4,6 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ @csrf_token }}">
+    <!-- Performa: buka sambungan ke CDN lebih awal (CSS Bootstrap, ikon, skrip) -->
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
     <script>
         (function () {
             function getCsrfToken() {
@@ -95,30 +98,41 @@
     <!-- Google Fonts: Inter & Plus Jakarta Sans -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=optional" rel="stylesheet">   <!-- optional (bukan swap): font yang telat datang tidak menukar huruf di tengah jalan, jadi isi halaman tidak melompat (CLS) -->
 
     <!-- Bootstrap 5 CSS CDN -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <!-- Bootstrap Icons CDN -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <style>
+        /* Performa (CLS): ikon Bootstrap Icons memakai font yang datang belakangan. Selama belum termuat, ikon tak punya lebar, lalu "melebar" dan mendorong teks / baris tabel.
+           Lebar 1em dipesan dari awal supaya tata letak tidak bergeser saat font ikon tiba. */
+        .bi::before, [class^="bi-"]::before, [class*=" bi-"]::before { width: 1em; text-align: center; }
+    </style>
     <!-- Tom Select CDN for Fast Searchable Dropdowns -->
     <link href="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/css/tom-select.bootstrap5.min.css" rel="stylesheet">
     <!-- SweetAlert2 CDN -->
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <!-- jsPDF & html2canvas untuk download/cetak -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <!-- defer: pustaka berat ini hanya dipakai saat tombol diklik, jadi tidak boleh menahan tampilan halaman (performa) -->
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <!-- PDF.js CDN untuk render dokumen di Canvas (Bebas Intersepsi IDM) -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <!-- Mammoth.js untuk render & preview dokumen Word (.docx) di Browser -->
-    <script src="{{ @BASE }}/public/js/mammoth.browser.min.js"></script>
+    <script defer src="{{ @BASE }}/public/js/mammoth.browser.min.js"></script>
     <script src="{{ @BASE }}/public/js/po-paginasi.js?v=4"></script>
     <script src="{{ @BASE }}/public/js/po-balasan.js?v=2"></script>
     <script src="{{ @BASE }}/public/js/po-ajuan-perbaikan.js?v=3" data-base="{{ @BASE }}"></script>
     <script>
-        if (typeof mammoth === 'undefined') {
-            document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"><\/script>');
-        }
+        /* cadangan Mammoth dari CDN bila berkas lokal gagal dimuat; dicek setelah semua skrip defer selesai (tidak memakai document.write) */
+        window.addEventListener('DOMContentLoaded', function () {
+            if (typeof mammoth === 'undefined') {
+                var m = document.createElement('script');
+                m.src = 'https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js';
+                document.head.appendChild(m);
+            }
+        });
     </script>
 
     <style>
@@ -917,6 +931,7 @@
                 width: var(--sidebar-expanded-width);
                 transform: translateX(-100%);
                 transition: transform 0.25s ease;
+                z-index: 1046;   /* di atas .sidebar-backdrop (1045): sebelumnya backdrop menutupi sidebar sehingga menu tidak bisa diklik di mode mobile */
             }
             .sidebar.show { transform: translateX(0); }
             .sidebar .sidebar-brand-text,
@@ -2305,6 +2320,19 @@
                         <li>
                             <a class="sidebar-link {{ @active_menu == 'po_layanan' ? 'active' : '' }}" href="{{ @BASE }}/petunjuk-operasional" title="Daftar PO Sertifikasi">
                                 <i class="bi bi-clipboard-check"></i> <span>Daftar PO</span>
+                                <check if="{{ @jumlah_notif_po_pengujian > 0 }}">
+                                    <span class="badge rounded-pill ms-auto sidebar-notif-badge" style="font-size: 0.68rem; padding: 0.25em 0.6em; background-color: #e11d48; color: #ffffff;">{{ @jumlah_notif_po_pengujian }}</span>
+                                </check>
+                            </a>
+                        </li>
+                        <li>
+                            <a class="sidebar-link {{ @active_menu == 'master_tim_pelaksana' ? 'active' : '' }}" href="{{ @BASE }}/master-tim-pelaksana" title="Tim Pelaksana PO Sertifikasi">
+                                <i class="bi bi-people-fill"></i> <span>Tim Pelaksana PO</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a class="sidebar-link {{ @active_menu == 'master_jabatan_pelaksana' ? 'active' : '' }}" href="{{ @BASE }}/master-jabatan-pelaksana" title="Jabatan Pelaksana PO Sertifikasi">
+                                <i class="bi bi-award"></i> <span>Jabatan PO</span>
                             </a>
                         </li>
                     </check>
@@ -2315,12 +2343,35 @@
                                 <i class="bi bi-clipboard-check"></i> <span>Daftar PO</span>
                             </a>
                         </li>
+                        <li>
+                            <a class="sidebar-link {{ @active_menu == 'master_tim_pelaksana' ? 'active' : '' }}" href="{{ @BASE }}/master-tim-pelaksana" title="Tim Pelaksana PO Pendampingan Teknis">
+                                <i class="bi bi-people-fill"></i> <span>Tim Pelaksana PO</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a class="sidebar-link {{ @active_menu == 'master_jabatan_pelaksana' ? 'active' : '' }}" href="{{ @BASE }}/master-jabatan-pelaksana" title="Jabatan Pelaksana PO Pendampingan Teknis">
+                                <i class="bi bi-award"></i> <span>Jabatan PO</span>
+                            </a>
+                        </li>
                     </check>
                     <!-- Tim PO Kalibrasi (role layanan): Daftar PO terkunci ke layanan Kalibrasi -->
                     <check if="{{ @is_tim_kalibrasi }}">
                         <li>
                             <a class="sidebar-link {{ @active_menu == 'po_layanan' || @active_menu == 'po_kalibrasi' ? 'active' : '' }}" href="{{ @BASE }}/petunjuk-operasional" title="Daftar PO Kalibrasi">
                                 <i class="bi bi-clipboard-check"></i> <span>Daftar PO</span>
+                                <check if="{{ @jumlah_notif_po_pengujian > 0 }}">
+                                    <span class="badge rounded-pill ms-auto sidebar-notif-badge" style="font-size: 0.68rem; padding: 0.25em 0.6em; background-color: #e11d48; color: #ffffff;">{{ @jumlah_notif_po_pengujian }}</span>
+                                </check>
+                            </a>
+                        </li>
+                        <li>
+                            <a class="sidebar-link {{ @active_menu == 'master_tim_pelaksana' ? 'active' : '' }}" href="{{ @BASE }}/master-tim-pelaksana" title="Tim Pelaksana PO Kalibrasi">
+                                <i class="bi bi-people-fill"></i> <span>Tim Pelaksana PO</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a class="sidebar-link {{ @active_menu == 'master_jabatan_pelaksana' ? 'active' : '' }}" href="{{ @BASE }}/master-jabatan-pelaksana" title="Jabatan Pelaksana PO Kalibrasi">
+                                <i class="bi bi-award"></i> <span>Jabatan PO</span>
                             </a>
                         </li>
                     </check>
@@ -2331,12 +2382,32 @@
                                 <i class="bi bi-clipboard-check"></i> <span>Daftar PO</span>
                             </a>
                         </li>
+                        <li>
+                            <a class="sidebar-link {{ @active_menu == 'master_tim_pelaksana' ? 'active' : '' }}" href="{{ @BASE }}/master-tim-pelaksana" title="Tim Pelaksana PO Uji Profisiensi">
+                                <i class="bi bi-people-fill"></i> <span>Tim Pelaksana PO</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a class="sidebar-link {{ @active_menu == 'master_jabatan_pelaksana' ? 'active' : '' }}" href="{{ @BASE }}/master-jabatan-pelaksana" title="Jabatan Pelaksana PO Uji Profisiensi">
+                                <i class="bi bi-award"></i> <span>Jabatan PO</span>
+                            </a>
+                        </li>
                     </check>
                     <!-- Tim PO Inspeksi (role layanan): Daftar PO terkunci ke layanan Inspeksi -->
                     <check if="{{ @is_tim_inspeksi }}">
                         <li>
                             <a class="sidebar-link {{ @active_menu == 'po_layanan' || @active_menu == 'po_inspeksi' ? 'active' : '' }}" href="{{ @BASE }}/petunjuk-operasional" title="Daftar PO Inspeksi">
                                 <i class="bi bi-clipboard-check"></i> <span>Daftar PO</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a class="sidebar-link {{ @active_menu == 'master_tim_pelaksana' ? 'active' : '' }}" href="{{ @BASE }}/master-tim-pelaksana" title="Tim Pelaksana PO Inspeksi">
+                                <i class="bi bi-people-fill"></i> <span>Tim Pelaksana PO</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a class="sidebar-link {{ @active_menu == 'master_jabatan_pelaksana' ? 'active' : '' }}" href="{{ @BASE }}/master-jabatan-pelaksana" title="Jabatan Pelaksana PO Inspeksi">
+                                <i class="bi bi-award"></i> <span>Jabatan PO</span>
                             </a>
                         </li>
                     </check>
@@ -2624,13 +2695,14 @@
                                     <check if="{{ @SESSION.role == 'ketua_tim' }}">Ketua Tim {{ @SESSION.jenis_layanan_opti == 'selulosa' ? 'Selulosa' : (@SESSION.jenis_layanan_opti == 'lingkungan' ? 'Lingkungan' : (@SESSION.jenis_layanan_opti == 'sertifikasi' ? 'Sertifikasi' : (@SESSION.jenis_layanan_opti == 'pengujian' ? 'Pengujian' : (@SESSION.jenis_layanan_opti == 'kalibrasi' ? 'Kalibrasi' : (@SESSION.jenis_layanan_opti == 'inspeksi' ? 'Inspeksi' : (@SESSION.jenis_layanan_opti == 'pendampingan' ? 'Pendampingan Teknis' : (@SESSION.jenis_layanan_opti == 'profisiensi' ? 'Uji Profisiensi' : 'OPTI'))))))) }}</check>
                                     <check if="{{ @SESSION.role == 'ketua_tim_keuangan' }}">Ketua Tim Keuangan</check>
                                     <check if="{{ @SESSION.role == 'keuangan' }}">Staf Keuangan</check>
-                                    <check if="{{ @SESSION.role == 'tim_kerja' && !@is_tim_pendampingan && !@is_tim_kalibrasi && !@is_tim_profisiensi && !@is_tim_inspeksi && !@is_tim_pengujian }}">Tim Analis / Peneliti</check>
+                                    <check if="{{ @SESSION.role == 'tim_kerja' && !@is_tim_pendampingan && !@is_tim_kalibrasi && !@is_tim_profisiensi && !@is_tim_inspeksi && !@is_tim_pengujian && (@SESSION.jenis_layanan_opti == '' || @SESSION.jenis_layanan_opti == 'semua' || @SESSION.jenis_layanan_opti == 'selulosa' || @SESSION.jenis_layanan_opti == 'lingkungan') }}">Tim Analis / Peneliti</check>
+                                    <check if="{{ @SESSION.role == 'tim_kerja' && !@is_tim_pendampingan && !@is_tim_kalibrasi && !@is_tim_profisiensi && !@is_tim_inspeksi && !@is_tim_pengujian && !@is_tim_sertifikasi && !(@SESSION.jenis_layanan_opti == '' || @SESSION.jenis_layanan_opti == 'semua' || @SESSION.jenis_layanan_opti == 'selulosa' || @SESSION.jenis_layanan_opti == 'lingkungan') }}">Tim PO {{ ucfirst(@SESSION.jenis_layanan_opti) }}</check>
                                     <check if="{{ @is_tim_pendampingan }}">Tim PO Pendampingan Teknis</check>
                                     <check if="{{ @is_tim_kalibrasi }}">Tim PO Kalibrasi</check>
                                     <check if="{{ @is_tim_profisiensi }}">Tim PO Uji Profisiensi</check>
                                     <check if="{{ @is_tim_inspeksi }}">Tim PO Inspeksi</check>
                                     <check if="{{ @is_tim_pengujian }}">Tim PO Pengujian</check>
-                                    <check if="{{ @is_tim_sertifikasi }}">Tim Kerja Sertifikasi</check>
+                                    <check if="{{ @is_tim_sertifikasi }}">Tim PO Sertifikasi</check>
                                     <check if="{{ @SESSION.role == 'admin_kontrak' }}">Admin PKS</check>
                                     <check if="{{ @SESSION.role == 'user' }}">Pegawai Balai (Read-Only)</check>
                                 </div>

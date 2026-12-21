@@ -171,7 +171,7 @@ window.PgCatatan = (function () {
         sibuk = true;
         var fd = new URLSearchParams(); fd.append('aksi', aksi);
         Object.keys(f || {}).forEach(function (k) { fd.append(k, f[k]); });
-        fetch(O.base + '/petunjuk-operasional/pengujian/' + O.aksi().poid + '/alur/catatan', { method: 'POST', credentials: 'same-origin', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } })
+        fetch(O.base + '/petunjuk-operasional/' + (O.layanan || 'pengujian') + '/' + O.aksi().poid + '/alur/catatan', { method: 'POST', credentials: 'same-origin', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } })
             .then(function (r) { return r.json().then(function (j) { return j; }, function () { return { ok: false, pesan: 'Respons server tidak valid (HTTP ' + r.status + ').' }; }); })
             .then(function (j) {
                 sibuk = false;
@@ -217,7 +217,7 @@ window.PgCatatan = (function () {
         init: function (opsi) {
             O = opsi; O.dok.addEventListener('click', klik);
             if (window.PoBalasan) {
-                var u = function (nid, bid) { return O.base + '/petunjuk-operasional/pengujian/' + O.aksi().poid + '/alur/catatan/' + nid + '/balas' + (bid ? '/' + bid : ''); };
+                var u = function (nid, bid) { return O.base + '/petunjuk-operasional/' + (O.layanan || 'pengujian') + '/' + O.aksi().poid + '/alur/catatan/' + nid + '/balas' + (bid ? '/' + bid : ''); };
                 var post = function (url, f) {
                     var fd = new URLSearchParams(); Object.keys(f).forEach(function (k) { fd.append(k, f[k]); });
                     return fetch(url, { method: 'POST', credentials: 'same-origin', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } })

@@ -459,6 +459,7 @@
     @media (prefers-reduced-motion: reduce) { .rvw-root * { transition: none !important; } }
     </style>
 <include href="petunjuk_operasional/_tema_catatan.html" />
+<include href="katim_kerja/po-kegiatan/panel/catatan_pengujian.html" />   <!-- modul catatan per bagian yang sama dengan Pengujian / Kalibrasi (hanya dipakai, tidak diubah) -->
 
 <style>
     /* tambahan kecil untuk slide Sertifikasi (selebihnya memakai CSS slide OPTI apa adanya) */
@@ -466,6 +467,25 @@
     .rvw-dlg-box textarea.err { border-color: #dc2626; }
     .rvw-dlg-err { color: #dc2626; font-size: .76rem; margin: 0 0 10px; text-align: left; }
     .rvw-paper iframe { display: block; }
+    /* tampilan disamakan dengan slide OPTI: pemuat berputar, tombol Unduh PO di baris tab, panel muncul halus */
+    .rvw-loading { display: grid; justify-items: center; gap: 10px; padding: 56px 16px; }
+    .rvw-loading:not(.err)::before { content: ''; width: 22px; height: 22px; border: 2.5px solid #94a3b8; border-right-color: transparent; border-radius: 50%; animation: rvwRot .7s linear infinite; }
+    @keyframes rvwRot { to { transform: rotate(1turn); } }
+    .rvw-shtabs { align-items: center; }
+    .rvw-shtabs .rvw-shtab { flex: none; white-space: nowrap; }
+    .rvw-shtabs .rvw-tabdl { margin-left: auto; align-self: center; flex: none; white-space: nowrap; display: inline-flex; align-items: center; gap: 7px; border: 1px solid #cbd5e1; background: #fff; color: #0f172a; border-radius: 8px; padding: 6px 12px; font-size: .8rem; font-weight: 600; font-family: var(--rvw-display); cursor: pointer; transition: background .15s, border-color .15s, transform .15s; }
+    .rvw-shtabs .rvw-tabdl:hover { background: #f1f5f9; border-color: #94a3b8; }
+    .rvw-shtabs .rvw-tabdl:active { transform: scale(.97); }
+    .rvw-shtabs .rvw-tabdl:focus-visible { outline: 2px solid #0f172a; outline-offset: 2px; }
+    @media (max-width: 575.98px) { .rvw-shtabs .rvw-tabdl { padding: 7px 9px; } .rvw-shtabs .rvw-tabdl .tx { display: none; } }
+    @keyframes rvwRise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+    #rvwDokPane, #rvwBerkasPane, #rvwAlurPane { animation: rvwRise .35s ease-out both; }
+    /* dokumen: pemuat di atas, dokumen baru memudar masuk setelah catatan terpasang (tidak berkedip) */
+    #rvwDocHost { position: relative; min-height: 220px; }
+    #rvwDocHost > .rvw-loading { position: absolute; left: 0; right: 0; top: 0; transition: opacity .2s; }
+    #rvwDocHost > iframe { opacity: 0; transition: opacity .3s ease; }
+    #rvwDocHost.siap > iframe { opacity: 1; }
+    #rvwDocHost.siap > .rvw-loading { opacity: 0; pointer-events: none; }
     .rvw-note { max-width: 210mm; margin: 0 auto 12px; }
     #rvwCatBawah .rvw-catmitra { margin-bottom: 8px; }
 </style>
@@ -491,7 +511,6 @@
                 <div id="rvwDokPane">
                     <div id="rvwBanner"></div>
                     
-                    <div class="rvw-pobar"><span class="sp"></span><button type="button" class="rvw-btn pri sm" id="rvwUnduhPo" data-unduh-po><i class="bi bi-download"></i>Unduh PO</button></div>
                     <div class="rvw-paper"><div id="rvwDocHost"><div class="rvw-loading">Memuat dokumen PO...</div></div></div>
                     <div id="rvwCatBawah"></div>
                     
@@ -527,6 +546,7 @@
         </div>
         <div class="rvw-toast" id="rvwToast" role="status"></div><div class="rvw-toast" id="rvwToast" role="status"></div>
 </div>
+<script src="{{ @BASE }}/public/js/map-kendali.js?v=1" data-base="{{ @BASE }}" data-csrf="{{ @csrf_token }}"></script>
 <div id="mkPrintArea"></div>
 
 <script>
@@ -536,6 +556,7 @@
     var BOLEH_REVIEW = {{ @boleh_review }};
     var BOLEH_EDIT = {{ @boleh_edit }};
     var DATA = {{ @review_json | raw }} || [];
+    DATA.forEach(function (x) { if (x && x.al) { x.cat = x.al; } });   // PgCatatan membaca state alur dari p.cat; isinya sama dengan p.al
     var current = null, shTab = 'dok', berkas = null, openTicket = 0;
     var SOLO = document.documentElement.classList.contains('rvw-solo');
     var SOLO_ID = (function () { var m = /[?&]buka=(\d+)/.exec(window.location.search); return m ? parseInt(m[1], 10) : 0; })();
@@ -561,7 +582,7 @@ var BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Ags', 'Sep', 'Okt
             return r.text().then(function (t) {
                 var j;
                 try { j = JSON.parse(t); } catch (e) { throw new Error('Server membalas ' + r.status + ' (bukan JSON).'); }
-                if (!r.ok || !j.ok) { throw new Error(j.pesan || 'Terjadi kesalahan.'); }
+                if (!r.ok || !j.ok) { var er = new Error(j.pesan || 'Terjadi kesalahan.'); er.data = j; throw er; }
                 return j;
             });
         });
@@ -579,12 +600,12 @@ var BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Ags', 'Sep', 'Okt
         return new Promise(function (resolve) {
             if (dlgResolve) { dlgResolve(null); }
             clearTimeout(dlgTimer);
-            dlgResolve = resolve; dlgFokus = document.activeElement; dlgCatatan = !!o.catatan;
+            dlgResolve = resolve; dlgFokus = document.activeElement; dlgCatatan = !!o.catatan && !o.opsional;
             $('rvwDlgIcon').className = 'rvw-dlg-icon' + (o.warna === 'ok' ? ' ok' : '');
             $('rvwDlgIcon').innerHTML = '<i class="bi ' + (o.ikon || 'bi-question-circle') + '"></i>';
             $('rvwDlgTitle').textContent = o.judul; $('rvwDlgMsg').textContent = o.pesan;
             $('rvwDlgYes').textContent = o.ya; $('rvwDlgNo').textContent = o.tidak || 'Batal';
-            var tx = $('rvwDlgTx'); tx.hidden = !o.catatan; tx.value = ''; tx.classList.remove('err'); $('rvwDlgErr').hidden = true;
+            var tx = $('rvwDlgTx'); tx.hidden = !o.catatan; tx.value = ''; tx.placeholder = o.label || (o.opsional ? 'Catatan (opsional)...' : 'Catatan revisi...'); tx.classList.remove('err'); $('rvwDlgErr').hidden = true;
             $('rvwDlg').hidden = false;
             requestAnimationFrame(function () { $('rvwDlg').classList.add('show'); });
             setTimeout(function () { (o.catatan ? tx : $('rvwDlgYes')).focus(); }, 30);
@@ -608,96 +629,160 @@ var BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Ags', 'Sep', 'Okt
         toastTimer = setTimeout(function () { t.classList.remove('show'); }, galat ? 6000 : 3500);
     }
 
-    /* ---------- Status PO (sama dengan slide OPTI) ---------- */
+    /* ---------- Status PO (alur sama dengan PO OPTI / Pengujian: Ketua Tim -> Tim Mitra -> PPK BLU -> Kepala Balai -> PO Aktif) ---------- */
     var STATUS = {
         draft: { label: 'Draft', cls: 'slate', ic: 'bi-pencil-square' },
-        menunggu: { label: 'Menunggu review', cls: 'blue', ic: 'bi-hourglass-split' },
+        katim: { label: 'Menunggu review', cls: 'blue', ic: 'bi-hourglass-split' },
         perlu_revisi: { label: 'Perlu revisi', cls: 'amber', ic: 'bi-pencil-square' },
-        direvisi: { label: 'Sudah direvisi', cls: 'indigo', ic: 'bi-arrow-repeat' },
-        disetujui: { label: 'Disetujui', cls: 'emerald', ic: 'bi-check-circle' }
+        ppk_minta: { label: 'Revisi PPK BLU', cls: 'amber', ic: 'bi-pencil-square' },
+        mitra: { label: 'Verifikasi Tim Mitra', cls: 'indigo', ic: 'bi-patch-check' },
+        ppk: { label: 'Verifikasi PPK BLU', cls: 'indigo', ic: 'bi-patch-check' },
+        kabalai: { label: 'Verifikasi Kepala Balai', cls: 'indigo', ic: 'bi-patch-check' },
+        aktif: { label: 'PO Aktif', cls: 'emerald', ic: 'bi-check-circle' }
     };
-    if (BOLEH_REVIEW) { STATUS.perlu_revisi.label = 'Sedang dikerjakan'; }   // bagi Ketua Tim, PO ini sedang dikerjakan Tim Kerja
+    // keadaan alur bersama (mesin alur Pengujian / Kalibrasi / Sertifikasi). PO draf tidak punya state alur.
+    function K(p) {
+        if (!p) { return 'katim'; }
+        if (p.keadaan === 'draft') { return 'draft'; }
+        if (p.al && p.al.keadaan) { return p.al.keadaan; }
+        if (p.fase) { return p.fase; }
+        return p.keadaan === 'perlu_revisi' ? 'perlu_revisi' : (p.keadaan === 'disetujui' ? 'mitra' : 'katim');
+    }
+    function bisa(p, aksi) { return !!(p && p.al && (p.al.boleh || []).indexOf(aksi) !== -1); }
+    function bisaEdit(p) { return !!(p && p.al && p.al.bisa_edit); }
+    function pemegang(p) { var k = K(p); return (p && p.al && p.al.pemegang) || ({ draft: 'Tim Kerja', katim: 'Ketua Tim', perlu_revisi: 'Tim Kerja', ppk_minta: 'Ketua Tim', mitra: 'Tim Mitra', ppk: 'PPK BLU', kabalai: 'Kepala Balai', aktif: 'PO Aktif' }[k] || ''); }
+    function dariPihak(p) { var d = (p && p.al && p.al.minta_dari) || p.minta_dari || ''; return d === 'ppk' ? 'PPK BLU' : (d === 'kabalai' ? 'Kepala Balai' : (first(p.katim) || 'Ketua Tim')); }
     // Posisi PO saat ini (turunan dari kolom yang ada, tidak disimpan)
     function posisi(p) {
-        if (p.keadaan === 'draft') { return { di: 'Tim Kerja', teks: 'Draft, belum dikirim ke Ketua Tim' }; }
-        if (p.keadaan === 'perlu_revisi') { return { di: 'Tim Kerja', teks: 'Revisi dikerjakan Tim Kerja' }; }
-        if (p.keadaan === 'menunggu') { return { di: 'Ketua Tim', teks: 'Menunggu review Ketua Tim' }; }
-        if (p.keadaan === 'direvisi') { return { di: 'Ketua Tim', teks: 'Menunggu review ulang Ketua Tim' }; }
-        if (!p.humas_ver_at) { return { di: 'Humas', teks: 'Menunggu verifikasi Humas' }; }
-        if (!p.mitra_valid_at) { return { di: 'Tim Mitra', teks: 'Menunggu verifikasi Tim Mitra' }; }
-        if (!p.ppk_valid_at) { return { di: 'PPK BLU', teks: 'Menunggu verifikasi PPK BLU' }; }
-        return { di: 'PPK BLU', teks: 'Diverifikasi PPK BLU' };
+        var k = K(p);
+        if (k === 'draft') { return { di: 'Tim Kerja', teks: 'Draft, belum dikirim ke Ketua Tim' }; }
+        if (k === 'aktif') { return { di: 'Alur selesai', teks: 'PO Aktif, pengerjaan lab dapat dimulai' }; }
+        var teks = (p.al && p.al.stepper && p.al.stepper.note) || '';
+        return { di: pemegang(p), teks: teks };
     }
 
     /* ---------- Panel: kepala, stepper, tab, banner, dock ---------- */
     function renderChrome() {
         var p = curPo(); if (!p) { return; }
-        var s = STATUS[p.keadaan] || STATUS.menunggu;
+        var k = K(p), s = STATUS[k] || STATUS.katim;
         $('rvwShNo').textContent = p.nomor || '-';
-        $('rvwShPill').className = 'rvw-pill ' + s.cls; $('rvwShPill').innerHTML = '<i class="bi ' + s.ic + '"></i>' + s.label;
+        $('rvwShPill').className = 'rvw-pill ' + s.cls; $('rvwShPill').innerHTML = '<i class="bi ' + s.ic + '"></i>' + (k === 'perlu_revisi' && bisa(p, 'setujui') ? 'Sedang dikerjakan' : (p.al && p.al.label) || s.label);
         $('rvwShSub').textContent = (p.mitra || '-') + ' - ' + (p.judul || '-');
         var baca = '';
-        if (p.keadaan === 'menunggu' && p.katim_baca_at) { baca = ' &middot; Dibaca Ketua Tim ' + fmt(p.katim_baca_at); }
-        else if (p.keadaan === 'direvisi' && p.revisi_dibaca_at) { baca = ' &middot; Revisi dibaca Ketua Tim ' + fmt(p.revisi_dibaca_at); }
-        else if (p.keadaan === 'perlu_revisi' && p.minta_dibaca_at) { baca = ' &middot; Permintaan revisi dibaca Tim Kerja ' + fmt(p.minta_dibaca_at); }
-        $('rvwShMeta').innerHTML = 'Tim Kerja <b>' + esc(p.pembuat || 'Sertifikasi') + '</b> &middot; Ketua Tim <b>' + esc(p.katim || 'Sertifikasi') + '</b> &middot; ' + (p.keadaan === 'draft' ? 'Belum dikirim' : 'Dikirim ' + fmt(p.dikirim)) + baca;
+        if (k === 'katim' && p.keadaan === 'menunggu' && p.katim_baca_at) { baca = ' &middot; Dibaca Ketua Tim ' + fmt(p.katim_baca_at); }
+        else if (k === 'katim' && p.keadaan === 'direvisi' && p.revisi_dibaca_at) { baca = ' &middot; Revisi dibaca Ketua Tim ' + fmt(p.revisi_dibaca_at); }
+        else if (k === 'perlu_revisi' && p.minta_dibaca_at) { baca = ' &middot; Permintaan revisi dibaca ' + (p.al && p.al.katim_mengerjakan ? 'Ketua Tim' : 'Tim Kerja') + ' ' + fmt(p.minta_dibaca_at); }
+        $('rvwShMeta').innerHTML = 'Tim Kerja <b>' + esc(p.pembuat || 'Sertifikasi') + '</b> &middot; Ketua Tim <b>' + esc(p.katim || 'Sertifikasi') + '</b> &middot; ' + (k === 'draft' ? 'Belum dikirim' : 'Dikirim ' + fmt(p.dikirim)) + baca;
         renderStepper(p); renderShTabs(p); renderBanner(p); renderDock(p); renderPane();
     }
     function renderStepper(p) {
-        var steps = ['Dikirim', 'Review Ketua Tim', 'Revisi Tim Kerja', 'Disetujui'];
-        var c = p.keadaan === 'disetujui' ? 5 : (p.keadaan === 'perlu_revisi' ? 3 : (p.keadaan === 'draft' ? 1 : 2));
+        var k = K(p), st = (p.al && p.al.stepper) || null;
+        var steps = st ? st.langkah : ['Dikirim', 'Review Ketua Tim', 'Verifikasi Tim Mitra', 'Verifikasi PPK BLU', 'PO Aktif'];
+        var c = st ? Math.max(1, st.c) : 1;
         var h = '<div class="rvw-steps">';
         steps.forEach(function (s, i) {
             var n = i + 1, cls = n < c ? 'done' : (n === c ? 'cur' : '');
-            h += '<div class="rvw-step ' + cls + '"><span class="n">' + (n < c ? '<i class="bi bi-check-lg"></i>' : n) + '</span><span class="lb">' + s + '</span></div>';
-            if (i < steps.length - 1) { h += '<div class="rvw-sline' + (n < c - 1 || (n < c && c === 5) ? ' done' : '') + '"></div>'; }
+            h += '<div class="rvw-step ' + cls + '"><span class="n">' + (n < c ? '<i class="bi bi-check-lg"></i>' : n) + '</span><span class="lb">' + esc(s) + '</span></div>';
+            if (i < steps.length - 1) { h += '<div class="rvw-sline' + (n < c - 1 || (n < c && c > steps.length) ? ' done' : '') + '"></div>'; }
         });
-        h += '</div><div class="rvw-nextnote">' + (p.keadaan === 'draft' ? 'PO masih draft. Setelah dikirim, Ketua Tim mereview, lalu diteruskan ke Humas, Tim Mitra, dan PPK BLU.' : p.keadaan === 'disetujui' ? 'Sudah diteruskan ke Humas.' : 'Setelah disetujui Ketua Tim, PO diteruskan ke Humas, lalu Tim Mitra, lalu PPK BLU.') + (p.ronde ? ' Putaran revisi: ' + p.ronde + '.' : '') + '</div>';
+        var kb = !!(p.al && p.al.kabalai_berlaku);
+        var note = k === 'draft'
+            ? 'PO masih draft. Setelah dikirim, Ketua Tim mereview, lalu diteruskan ke Tim Mitra dan PPK BLU' + (kb ? ', kemudian Kepala Balai.' : '.')
+            : ((st && st.note) || '');
+        h += '</div><div class="rvw-nextnote">' + esc(note) + (p.ronde ? ' Putaran revisi: ' + p.ronde + '.' : '') + '</div>';
         $('rvwStepper').innerHTML = h;
     }
     function renderShTabs(p) {
+        var nn = (p && p.cat && p.cat.catatan_daftar) ? p.cat.catatan_daftar.length : 0;
         $('rvwShTabs').innerHTML =
-            '<button type="button" class="rvw-shtab' + (shTab === 'dok' ? ' on' : '') + '" data-shtab="dok">Dokumen PO</button>' +
+            '<button type="button" class="rvw-shtab' + (shTab === 'dok' ? ' on' : '') + '" data-shtab="dok">' + (p && p.keadaan === 'draft' ? 'Dokumen PO' : 'Dokumen dan catatan') + (nn ? ' <span class="rvw-cnt">' + nn + '</span>' : '') + '</button>' +
             '<button type="button" class="rvw-shtab' + (shTab === 'berkas' ? ' on' : '') + '" data-shtab="berkas">Berkas</button>' +
-            '<button type="button" class="rvw-shtab' + (shTab === 'alur' ? ' on' : '') + '" data-shtab="alur">Alur</button>';
+            '<button type="button" class="rvw-shtab' + (shTab === 'alur' ? ' on' : '') + '" data-shtab="alur">Alur</button>' +
+            (shTab === 'dok' ? '<button type="button" class="rvw-tabdl" id="rvwUnduhPo" data-unduh-po title="Unduh PO (PDF)" aria-label="Unduh PO"><i class="bi bi-download"></i><span class="tx">Unduh PO</span></button>' : '');
     }
     function catNote(judul, teks) { return '<div class="rvw-catmitra bawah"><i class="bi bi-chat-left-text"></i><div><div class="k">' + judul + '</div><div class="t">' + esc(teks) + '</div></div></div>'; }
     function renderBanner(p) {
-        var pm = first(p.pembuat) || 'Tim Kerja', km = first(p.katim) || 'Ketua Tim', h;
-        if (p.keadaan === 'draft') { h = ['info', 'bi-pencil-square', 'PO ini masih <b>draft</b> dan belum dikirim ke Ketua Tim. Lanjutkan lewat tombol <b>Edit PO</b>.']; }
-        else if (BOLEH_REVIEW) {
-            if (p.keadaan === 'menunggu') { h = ['info', 'bi-info-circle', 'Periksa isi PO di bawah. Jika sudah sesuai, tekan <b>Setujui</b>. Jika ada yang perlu diperbaiki, tekan <b>Minta revisi</b> dan tulis catatannya.']; }
-            else if (p.keadaan === 'direvisi') { h = ['info', 'bi-info-circle', '<b>' + esc(pm) + ' sudah mengirim revisi.</b> Cek ulang bagian yang dicatat. Kalau sudah sesuai, setujui. Kalau belum, minta revisi lagi dengan catatan baru.']; }
-            else if (p.keadaan === 'perlu_revisi') { h = ['warn', 'bi-hourglass-split', 'Menunggu <b>' + esc(pm) + '</b> memperbaiki PO sesuai catatan Anda.']; }
-            else { h = ['ok', 'bi-check-circle', 'PO ini sudah disetujui pada ' + fmt(p.disetujui_at) + '.']; }
-        } else if (p.keadaan === 'perlu_revisi') { h = ['warn', 'bi-pencil-square', '<b>' + esc(km) + ' meminta revisi.</b> Perbaiki PO lewat tombol Perbaiki PO, lalu kirim revisi.']; }
-        else if (p.keadaan === 'disetujui') { h = ['ok', 'bi-check-circle', 'Disetujui ' + esc(km) + ' pada ' + fmt(p.disetujui_at) + '.']; }
-        else { h = ['info', 'bi-hourglass-split', 'Menunggu review <b>' + esc(km) + '</b>' + (p.keadaan === 'direvisi' ? ' atas revisi yang sudah Anda kirim' : '') + '.']; }
-        $('rvwBanner').innerHTML = h[0] === 'ok' ? '' : '<div class="rvw-bn ' + h[0] + '"><i class="bi ' + h[1] + '"></i><div>' + h[2] + '</div></div>';
-        // catatan revisi Ketua Tim (kartu catatan gaya OPTI) + catatan Humas / Tim Mitra di bawah dokumen
-        var cat = '';
-        if (p.catatan && (p.keadaan === 'perlu_revisi' || p.keadaan === 'direvisi')) {
-            var terbuka = p.keadaan === 'perlu_revisi';
-            cat = '<div class="rvw-note st-' + (terbuka ? 'terbuka' : 'selesai') + '"><div class="rvw-note-top"><span class="rvw-av dark">' + esc(initials(p.katim || 'Ketua Tim')) + '</span><b>' + esc(p.katim || 'Ketua Tim') + '</b><span class="time">' + fmt(p.minta_at) + '</span><span class="rvw-tag ' + (terbuka ? 'terbuka' : 'selesai') + '">' + (terbuka ? 'Perlu diperbaiki' : 'Sudah diperbaiki') + '</span></div><div class="rvw-note-text">' + esc(p.catatan) + '</div></div>';
+        var k = K(p), pm = first(p.pembuat) || 'Tim Kerja', km = first(p.katim) || 'Ketua Tim', h, dari = dariPihak(p);
+        if (k === 'draft') { h = ['info', 'bi-pencil-square', 'PO ini masih <b>draft</b> dan belum dikirim ke Ketua Tim. Lanjutkan lewat tombol <b>Edit PO</b>.']; }
+        else if (k === 'katim') {
+            if (bisa(p, 'setujui')) {
+                h = p.keadaan === 'direvisi'
+                    ? ['info', 'bi-info-circle', '<b>' + esc(p.al && p.al.minta_dari === 'ppk' ? 'Revisi permintaan PPK BLU sudah dikirim.' : pm + ' sudah mengirim revisi.') + '</b> Cek ulang bagian yang dicatat. Kalau sudah sesuai, setujui. Kalau belum, buka kembali catatannya atau tambah catatan baru, lalu minta revisi lagi.']
+                    : ['info', 'bi-info-circle', 'Periksa isi PO di bawah. Jika ada yang perlu diperbaiki, tekan <b>+ Catatan</b> di bagian itu, lalu tekan <b>Minta revisi</b>. Anda juga dapat mengubah PO sendiri dengan menekan <b>Edit PO</b>. Jika sudah sesuai, tekan <b>Setujui</b>.'];
+            } else { h = ['info', 'bi-hourglass-split', 'Menunggu review <b>' + esc(km) + '</b>' + (p.keadaan === 'direvisi' ? ' atas revisi yang sudah dikirim' : '') + '.']; }
         }
-        $('rvwCatBawah').innerHTML = cat + (p.catatan_humas ? catNote('Catatan Humas', p.catatan_humas) : '') + (p.catatan_mitra ? catNote('Catatan Tim Mitra', p.catatan_mitra) : '');
+        else if (k === 'perlu_revisi') {
+            if (bisaEdit(p)) { h = ['warn', 'bi-pencil-square', '<b>' + esc(dari) + ' meminta revisi.</b> Perbaiki PO lewat tombol Edit PO, tandai tiap catatan yang sudah diperbaiki, lalu kirim revisi' + (p.al && p.al.katim_mengerjakan ? ' ke PPK BLU.' : '.')]; }
+            else { h = ['warn', 'bi-hourglass-split', 'Menunggu <b>' + esc(p.al && p.al.katim_mengerjakan ? km : pm) + '</b> memperbaiki PO sesuai catatan <b>' + esc(dari) + '</b>.']; }
+        }
+        else if (k === 'ppk_minta') {
+            h = bisa(p, 'disposisi_pembuat')
+                ? ['warn', 'bi-pencil-square', '<b>PPK BLU meminta revisi.</b> Putuskan: <b>Disposisikan</b> ke ' + esc((p.al && p.al.pembuat) || pm) + ' (pembuat PO), atau <b>Kerjakan sendiri</b>.']
+                : ['warn', 'bi-hourglass-split', 'PPK BLU meminta revisi. Menunggu keputusan <b>' + esc(km) + '</b>.'];
+        }
+        else if (k === 'mitra') {
+            h = bisa(p, 'validasi_mitra')
+                ? ['info', 'bi-info-circle', 'PO sudah disetujui Ketua Tim. Periksa isi PO dan berkasnya, lalu tekan <b>Verifikasi</b> untuk meneruskannya ke PPK BLU.']
+                : ['info', 'bi-hourglass-split', 'Disetujui Ketua Tim, menunggu verifikasi <b>Tim Mitra</b>.'];
+        }
+        else if (k === 'ppk') {
+            h = bisa(p, 'validasi_ppk')
+                ? ['info', 'bi-info-circle', 'Periksa isi PO. Jika ada yang perlu diperbaiki, tekan <b>+ Catatan</b> di bagian itu lalu <b>Minta revisi</b> (dikirim ke Ketua Tim). Jika sudah sesuai, tekan <b>Verifikasi</b>.']
+                : ['info', 'bi-hourglass-split', 'Menunggu verifikasi <b>PPK BLU</b>.'];
+        }
+        else if (k === 'kabalai') {
+            h = bisa(p, 'verifikasi_kabalai')
+                ? ['info', 'bi-info-circle', 'PO sudah diverifikasi PPK BLU. Periksa isi PO, lalu <b>Verifikasi</b>, atau <b>Kembalikan ke PPK BLU</b> / <b>Minta revisi</b> bila ada yang perlu diperbaiki.']
+                : ['info', 'bi-hourglass-split', 'Diverifikasi PPK BLU, menunggu verifikasi <b>Kepala Balai</b>.'];
+        }
+        else { h = ['ok', 'bi-check-circle', 'PO Aktif.']; }
+        $('rvwBanner').innerHTML = h[0] === 'ok' ? '' : '<div class="rvw-bn ' + h[0] + '"><i class="bi ' + h[1] + '"></i><div>' + h[2] + '</div></div>';
+        // catatan revisi (kartu catatan gaya OPTI) + catatan Tim Mitra / Kepala Balai di bawah dokumen
+        var cat = '', adaDaftar = !!(p.cat && p.cat.catatan_daftar && p.cat.catatan_daftar.length), al = p.al || {};
+        if (p.catatan && !adaDaftar && k === 'perlu_revisi' && (al.minta_dari || 'katim') === 'katim') {   // catatan lama (satu kotak teks) hanya ditampilkan bila PO ini belum punya catatan per bagian
+            cat = '<div class="rvw-note st-terbuka"><div class="rvw-note-top"><span class="rvw-av dark">' + esc(initials(p.katim || 'Ketua Tim')) + '</span><b>' + esc(p.katim || 'Ketua Tim') + '</b><span class="time">' + fmt(p.minta_at) + '</span><span class="rvw-tag terbuka">Perlu diperbaiki</span></div><div class="rvw-note-text">' + esc(p.catatan) + '</div></div>';
+        }
+        if (al.catatan && al.catatan.teks && !adaDaftar && (k === 'ppk_minta' || k === 'perlu_revisi' || (k === 'ppk' && al.catatan.tahap === 'kabalai'))) {
+            cat += catNote('Catatan ' + (al.catatan.oleh || dari), al.catatan.teks);
+        }
+        $('rvwCatBawah').innerHTML = cat + (p.catatan_mitra ? catNote('Catatan Tim Mitra', p.catatan_mitra) : '');
     }
     function renderDock(p) {
-        var hint = '', btns = '';
-        if (p.keadaan === 'draft') {
+        var k = K(p), hint = '', btns = '', PC = window.PgCatatan, ada = !!(p.cat && PC), al = p.al || {};
+        var edit = '<a class="rvw-btn" target="_top" href="' + esc(p.url_edit) + '"><i class="bi bi-pencil"></i>Edit PO</a>';
+        function btn(ak, ikon, teks, pri, mati) { return '<button type="button" class="rvw-btn' + (pri ? ' pri' : '') + '" data-act="' + ak + '"' + (mati ? ' disabled' : '') + '><i class="bi ' + ikon + '"></i>' + teks + '</button>'; }
+        if (k === 'draft') {
             hint = 'Belum dikirim ke Ketua Tim.';
             if (BOLEH_EDIT) { btns = '<a class="rvw-btn pri" target="_top" href="' + esc(p.url_edit) + '"><i class="bi bi-pencil"></i>Edit PO</a>'; }
-        } else if (BOLEH_REVIEW && (p.keadaan === 'menunggu' || p.keadaan === 'direvisi')) {
-            hint = p.keadaan === 'direvisi' ? 'Revisi sudah dikirim ulang.' : 'Belum ada keputusan.';
-            btns = '<button type="button" class="rvw-btn" data-act="minta"><i class="bi bi-send"></i>Minta revisi</button>' +
-                   '<button type="button" class="rvw-btn pri" data-act="setujui"><i class="bi bi-check2-circle"></i>Setujui</button>';
-        } else if (p.keadaan === 'perlu_revisi') {
-            hint = BOLEH_REVIEW ? 'Menunggu ' + (first(p.pembuat) || 'Tim Kerja') + ' memperbaiki PO.' : 'Perbaiki PO sesuai catatan Ketua Tim, lalu kirim revisi.';
-            if (BOLEH_EDIT) { btns = '<a class="rvw-btn pri" target="_top" href="' + esc(p.url_edit) + '"><i class="bi bi-pencil"></i>Perbaiki PO</a>'; }
-        } else if (p.keadaan === 'disetujui') {
-            hint = 'PO terkunci. Tidak ada tindakan yang diperlukan.';
+        } else if (k === 'katim' && bisa(p, 'setujui')) {
+            // sama dengan Pengujian / Kalibrasi: Minta revisi (N) aktif bila ada catatan; Setujui terkunci selama masih ada catatan yang dibuka lagi
+            var nKirim = ada ? PC.jmlKirim() : 0, nBuka = ada ? PC.jmlTerbuka() : 0;
+            hint = ada ? PC.hint() : (p.keadaan === 'direvisi' ? 'Revisi sudah dikirim ulang.' : 'Belum ada keputusan.');
+            btns = edit + btn('minta_revisi', 'bi-send', 'Minta revisi' + (nKirim ? ' (' + nKirim + ')' : ''), false, !nKirim) + btn('setujui', 'bi-check2-circle', 'Setujui', true, nBuka > 0);
+        } else if (k === 'perlu_revisi' && bisaEdit(p)) {
+            var op = ada ? PC.jmlTerbuka() : 0, sendiri = !!al.katim_mengerjakan;
+            hint = (ada && PC.hintPembuat()) || ('Perbaiki PO sesuai catatan ' + dariPihak(p) + ', lalu kirim revisi.');
+            btns = '<a class="rvw-btn" target="_top" href="' + esc(p.url_edit) + '"><i class="bi bi-pencil-square"></i>Edit PO</a>' +
+                   btn('kirim', 'bi-send', 'Kirim revisi ke ' + (sendiri ? 'PPK BLU' : esc(first(p.katim) || 'Ketua Tim')), true, op > 0);
+        } else if (k === 'perlu_revisi') {
+            hint = 'Menunggu ' + (al.katim_mengerjakan ? (first(p.katim) || 'Ketua Tim') : (first(p.pembuat) || 'Tim Kerja')) + ' memperbaiki PO.';
+        } else if (k === 'ppk_minta' && bisa(p, 'disposisi_pembuat')) {
+            hint = 'PPK BLU meminta revisi. Pilih siapa yang mengerjakan.';
+            btns = btn('kerjakan_sendiri', 'bi-pencil', 'Kerjakan sendiri', false, false) + btn('disposisi_pembuat', 'bi-person-up', 'Disposisikan ke ' + esc(al.pembuat || first(p.pembuat) || 'pembuat PO'), true, false);
+        } else if (k === 'mitra' && bisa(p, 'validasi_mitra')) {
+            hint = 'Periksa PO, lalu verifikasi untuk meneruskannya ke PPK BLU.';
+            btns = btn('validasi_mitra', 'bi-patch-check', 'Verifikasi', true, false);
+        } else if (k === 'ppk' && bisa(p, 'validasi_ppk')) {
+            var nk = ada ? PC.jmlKirim() : 0;
+            hint = ada ? PC.hint() : 'Belum ada keputusan.';
+            btns = btn('minta_revisi', 'bi-send', 'Minta revisi' + (nk ? ' (' + nk + ')' : ''), false, !nk) + btn('validasi_ppk', 'bi-patch-check', 'Verifikasi', true, false);
+        } else if (k === 'kabalai' && (bisa(p, 'kembalikan_ppk') || bisa(p, 'verifikasi_kabalai'))) {
+            hint = bisa(p, 'kembalikan_ppk') ? 'Verifikasi PO ini, kembalikan ke PPK BLU, atau minta revisi.' : 'Verifikasi Kepala Balai dinonaktifkan. PPK BLU dapat menuntaskan PO ini.';
+            btns = (bisa(p, 'minta_revisi') ? btn('minta_revisi', 'bi-pencil-square', 'Minta revisi', false, false) : '') + (bisa(p, 'kembalikan_ppk') ? btn('kembalikan_ppk', 'bi-arrow-return-left', 'Kembalikan ke PPK BLU', false, false) : '') + btn('verifikasi_kabalai', 'bi-patch-check', 'Verifikasi', true, false);
+        } else if (k === 'aktif') {
+            hint = 'PO Aktif dan terkunci. Tidak ada tindakan yang diperlukan.';
         } else {
-            hint = 'Menunggu review ' + (first(p.katim) || 'Ketua Tim') + '.';
+            hint = 'Menunggu ' + (pemegang(p) || 'tahap berikutnya') + '.';
         }
         $('rvwDock').innerHTML = '<div class="hintline">' + esc(hint) + '</div><div class="acts">' + btns + '</div>';
     }
@@ -721,6 +806,7 @@ var BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Ags', 'Sep', 'Okt
             st.textContent = '@media screen { html.pp-embed:not(#rvwx), html.pp-embed:not(#rvwx) body { background: #fff !important; }' +
                 ' html.pp-embed:not(#rvwx) .po-live-card { background: #fff !important; }' +
                 ' html.pp-embed:not(#rvwx) .po-live-card .pp-modal-bar { display: none !important; }' +
+                ' html.pp-embed:not(#rvwx) .pp-page { box-shadow: none !important; }' +
                 ' html.pp-embed:not(#rvwx) .pp-pv-box { overflow: hidden !important; padding: 0 !important; background: #fff !important; border-radius: 0 !important; } }';
             d.head.appendChild(st);
             d.defaultView.dispatchEvent(new Event('resize'));
@@ -734,6 +820,51 @@ var BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Ags', 'Sep', 'Okt
             if (b) { b.click(); } else { fr.contentWindow.focus(); fr.contentWindow.print(); }
         } catch (e) { toast('Dokumen belum siap dicetak.', true); }
     }
+    /* ---------- Catatan revisi per bagian di dalam dokumen (modul PgCatatan yang sama dengan Pengujian / Kalibrasi) ---------- */
+    var fitDok = function () {}, tampilDok = function () {};
+    function pasangCatatan(fr, tiket, coba) {
+        var p = curPo(); if (!p || !p.cat || !window.PgCatatan || tiket !== openTicket) { return; }
+        var d; try { d = fr.contentDocument; } catch (e) { return; }
+        if (!d || !d.body) { return; }
+        if (!d.querySelector('.pp-sec')) { if (coba < 25) { setTimeout(function () { pasangCatatan(fr, tiket, coba + 1); }, 160); } return; }   // dokumen belum selesai digambar
+        if (!d.getElementById('rvwCatCss')) {
+            // CSS modul catatan dipinjam dari halaman ini (terikat #kalSheet di Daftar PO) lalu dipasang ke dokumen
+            var css = '';
+            Array.prototype.forEach.call(document.querySelectorAll('style'), function (s) { if (s.textContent.indexOf('.pgc-notes') > -1 && s.textContent.indexOf('#kalSheet') > -1) { css += s.textContent; } });
+            css = css.replace(/#kalSheet #kalFragDok /g, '').replace(/#kalSheet /g, '')
+                + ' .pgc-umum { width: auto !important; max-width: 794px; }'
+                + ' @media print { .pgc-notes, .pgc-tools, .pgc-umum { display: none !important; } .pp-sec.pgc-h { display: block !important; } }';   // unduh / cetak PO tidak membawa catatan
+            var st = d.createElement('style'); st.id = 'rvwCatCss'; st.textContent = css; d.head.appendChild(st);
+            // Esc saat menulis catatan tidak menutup slide
+            d.addEventListener('keydown', function (e) { if (e.key === 'Escape' && e.target && e.target.tagName === 'TEXTAREA') { e.stopImmediatePropagation(); } }, true);
+        }
+        var siap = function () {
+            var lama = d.querySelector('.pgc-umum'); if (lama && lama.parentNode) { lama.parentNode.removeChild(lama); }
+            PgCatatan.reset(); PgCatatan.pasangDokumen();
+            var um = d.querySelector('.pgc-umum'), sc = d.getElementById('pvScale');
+            if (um && sc && sc.parentNode) { sc.parentNode.insertBefore(um, sc.nextSibling); }   // Catatan umum di bawah halaman terakhir
+            fitDok(); tampilDok(450);   // tampilkan dokumen setelah tidak ada penggambaran ulang
+        };
+        if (!d.__rvwCat) {
+            d.__rvwCat = true;
+            // balasan: po-balasan.js memasang pendengar klik di dokumen tempat ia dimuat, jadi pakai salinan milik dokumen PO (iframe) supaya tombol Balas bekerja
+            try { if (d.defaultView && d.defaultView.PoBalasan) { window.PoBalasan = d.defaultView.PoBalasan; } } catch (e) {}
+            PgCatatan.init({
+                base: BASE, layanan: 'sertifikasi', esc: esc, dok: d.body,
+                aksi: function () { var c = curPo(); return { st: c ? c.cat : null, poid: c ? c.id : 0 }; },
+                pasang: function (s) { var c = curPo(); if (c) { c.cat = s; if (s && s.stepper) { c.al = s; } renderDock(c); renderShTabs(c); } PgCatatan.segarkan(); fitDok(); },
+                gambar: function () { var c = curPo(); if (c) { renderDock(c); renderShTabs(c); } PgCatatan.segarkan(); fitDok(); },
+                galat: function (tx) { toast(tx, true); }
+            });
+            renderDock(p);   // jumlah catatan baru dikenal setelah modul dipasang
+            var pv = d.getElementById('pvPages');
+            if (pv && window.MutationObserver) {
+                var tmr = 0;
+                new MutationObserver(function () { clearTimeout(tmr); tmr = setTimeout(function () { if (tiket === openTicket && !d.querySelector('.pp-page .pgc-notes')) { siap(); } }, 150); }).observe(pv, { childList: true });
+            }
+        }
+        siap();
+    }
     function pasangDokumenSertifikasi(p, tiket) {
         var host = $('rvwDocHost');
         var fr = document.createElement('iframe');
@@ -745,15 +876,24 @@ var BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Ags', 'Sep', 'Okt
                 var d = fr.contentDocument;
                 var ps = d.getElementById('pvScale');
                 var h = ps ? Math.ceil(ps.getBoundingClientRect().height) + 16 : Math.max(d.documentElement.scrollHeight, d.body ? d.body.scrollHeight : 0);
+                var um = d.querySelector('.pgc-umum');   // blok "Catatan umum" ada di bawah halaman dokumen
+                if (um && !um.hidden) { h += um.offsetHeight + 28; }
                 if (h > 200) { fr.style.height = (h + 8) + 'px'; }
             } catch (e) { /* beda origin: pakai tinggi bawaan */ }
         }
+        fitDok = function () { try { fr.contentWindow.dispatchEvent(new Event('resize')); } catch (e) {} sesuaikan(); };
         fr.addEventListener('load', function () {
             if (tiket !== openTicket) { return; }
-            var lbl = host.querySelector('.rvw-loading'); if (lbl) { lbl.parentNode.removeChild(lbl); }
             polosKanDokumen(fr);
             sesuaikan(); setTimeout(sesuaikan, 400); setTimeout(sesuaikan, 1500); setTimeout(sesuaikan, 4000);
+            pasangCatatan(fr, tiket, 0);
+            tampilDok(p.cat ? 900 : 350);
         });
+        // dokumen tetap tersembunyi (pemuat berputar) sampai halaman selesai digambar dan catatan terpasang, lalu memudar masuk; batas tunggu 4,5 detik
+        host.classList.remove('siap');
+        var tTampil = 0;
+        tampilDok = function (ms) { clearTimeout(tTampil); tTampil = setTimeout(function () { if (tiket === openTicket) { sesuaikan(); host.classList.add('siap'); } }, ms); };
+        setTimeout(function () { if (tiket === openTicket) { host.classList.add('siap'); } }, 4500);
         host.innerHTML = '<div class="rvw-loading">Memuat dokumen PO...</div>';
         host.appendChild(fr);
     }
@@ -764,15 +904,16 @@ var BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Ags', 'Sep', 'Okt
         if (!p) { return; }
         var tiket = ++openTicket;
         current = p.id; shTab = 'dok'; dokBuka = {};
+        if (window.PgCatatan) { PgCatatan.reset(); }
         berkas = { nilai: p.nilai || 0, total_terbayar: p.terbayar || 0, lunas: (p.nilai || 0) > 0 && (p.terbayar || 0) >= (p.nilai || 0) };
-        $('rvwDocHost').innerHTML = '<div class="rvw-loading">Memuat dokumen PO...</div>';
+        $('rvwDocHost').classList.remove('siap'); $('rvwDocHost').innerHTML = '<div class="rvw-loading">Memuat dokumen PO...</div>';
         renderChrome();
         $('rvwScrim').classList.add('open'); $('rvwSheet').classList.add('open'); $('rvwSheet').setAttribute('aria-hidden', 'false');
         $('rvwShBody').scrollTop = 0;
         setTimeout(function () { $('rvwShClose').focus(); }, 60);
         pasangDokumenSertifikasi(p, tiket);
         // catat waktu baca penerima (penanda "Belum dibuka" / "Dibuka ..." di kolom Posisi PO); gagal mencatat tidak mengganggu
-        if (p.keadaan !== 'draft') { post(BASE + '/petunjuk-operasional/sertifikasi/' + p.id + '/baca', {}).catch(function () {}); }
+        if (p.keadaan !== 'draft') { api(BASE + '/petunjuk-operasional/sertifikasi/' + p.id + '/alur/state').catch(function () {}); }
     }
     function closeSheet() {
         openTicket++; current = null;
@@ -841,40 +982,13 @@ var BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Ags', 'Sep', 'Okt
         function mapBaris(kelas, tinggi, no, label, tgl, kunci) {
             return '<tr class="' + kelas + '" style="height:calc(' + tinggi + ' * var(--u, 1px))"><td class="no">' + no + '</td><td>' + label + '</td><td class="tgl">' + mapSel(tgl, kunci) + '</td><td></td><td class="tgl"></td><td></td><td></td></tr>';
         }
-        function htmlMap(p) {
-            var mp = p.map || {};
-            return '<div class="mk-paper">' +
-                '<div class="mk-top"><div class="mk-logo"><img src="' + BASE + '/public/img/bbspjis-logo.png" alt="BBSPJIS"></div><div class="mk-title">MAP Kendali</div><div class="mk-kode">F.PJT-12-03/1</div></div>' +
-                '<div class="mk-meta">' +
-                    '<div><span class="k">Nomor</span><span>: ' + esc(p.nomor) + '</span></div>' +
-                    '<div><span class="k">Judul Kegiatan</span><span>: ' + esc(p.judul) + '</span></div>' +
-                    '<div><span class="k">Disiapkan Oleh</span><span>: ' + esc(p.disiapkan) + '</span></div>' +
-                '</div>' +
-                '<table class="mk-table"><colgroup><col style="width:7.4%"><col style="width:31%"><col style="width:11.9%"><col style="width:12.7%"><col style="width:12.8%"><col style="width:12.7%"><col style="width:11.5%"></colgroup><thead>' +
-                    '<tr><th rowspan="2">No.</th><th rowspan="2" style="font-size:calc(16 * var(--u, 1px));">Tahap Proses</th><th colspan="2">Verifikasi</th><th colspan="2">Validasi</th><th rowspan="2">Ket</th></tr>' +
-                    '<tr><th>Tanggal</th><th>Tanda Tangan</th><th>Tanggal</th><th>Tanda Tangan</th></tr>' +
-                '</thead><tbody>' +
-                    mapBaris('head', 64, 1, 'PROPOSAL', mp.proposal) +
-                    mapBaris('head', 96, 2, 'KONTRAK', '') +
-                    mapBaris('head', 32, 3, 'PETUNJUK OPERASIONAL', '') +
-                    mapBaris('sub', 31, '', 'Adm KS &amp; Humas', mp.humas) +
-                    mapBaris('sub', 31, '', 'Tim Mitra Industri', mp.mitra) +
-                    mapBaris('sub', 31, '', 'PPK BLU', mp.keuangan) +
-                    mapBaris('sub', 64, '', 'Ka. BBSPJIS', '') +
-                    mapBaris('head', 32, 4, 'DISTRIBUSI', '') +
-                    mapBaris('sub', 31, '', 'Bag. TU', '') +
-                    mapBaris('sub', 62, '', 'Tim Kepeg, Organisasi &amp;<br>Tata Laksana', '') +
-                    mapBaris('sub', 62, '', 'Tim Keuangan &amp;<br>Penatausahaan BMN', '') +
-                    mapBaris('sub', 84, '', 'Tim :', '') +
-                '</tbody></table>' +
-            '</div>';
-        }
+        function htmlMap(p) { return window.MapKendali ? MapKendali.kerangka(p) : ''; }
         function mapKartu(p) {
             if (!p) { return ''; }
             return dokKartu({ kunci: 'mapkendali', ikon: 'bi-diagram-3-fill', warna: 'indigo', label: 'Map Kendali', sub: 'Form F.PJT-12-03/1: lembar kendali tahap proses (verifikasi dan validasi) untuk PO ini',
                 ada: true, badge: 'Terisi Otomatis',
                 aksi: '<button type="button" class="rvw-btn pri" data-mk-lihat><i class="bi bi-eye"></i>Lihat Pratinjau</button><button type="button" class="rvw-btn" data-mk-cetak><i class="bi bi-printer"></i>Cetak</button>',
-                isi: '<div class="rvw-dk" style="border-left-color:#1e293b"><i class="bi bi-info-circle"></i> Tanggal terisi otomatis dari sistem (jam tidak ditampilkan). Ikon gembok = tahap belum dilalui.</div><div class="mk-inline">' + htmlMap(p) + '</div>' });
+                isi: '<div class="rvw-dk" style="border-left-color:#1e293b"><i class="bi bi-info-circle"></i> Verifikasi terisi otomatis dari sistem. Validasi diklik oleh pemegang tahapnya (hanya catatan, tidak menahan alur PO).</div><div class="mk-inline">' + htmlMap(p) + '</div>' });
         }
         function bukaMapFv() {
             var p = curPo(); if (!p) { return; }
@@ -890,7 +1004,9 @@ var BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Ags', 'Sep', 'Okt
         function cetakMap(p) {
             var area = $('mkPrintArea');
             if (area.parentNode !== document.body) { document.body.appendChild(area); }
-            area.innerHTML = htmlMap(p);
+            MapKendali.cetak(p, area, function () { cetakMapLanjut(); });
+        return;
+        function cetakMapLanjut() {
             var imgs = Array.prototype.slice.call(area.querySelectorAll('img')), selesai = false;
             function cetak() { if (selesai) { return; } selesai = true; window.print(); }
             var tunggu = imgs.filter(function (im) { return !im.complete; });
@@ -899,6 +1015,7 @@ var BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Ags', 'Sep', 'Okt
             tunggu.forEach(function (im) { var f = function () { if (--sisa <= 0) { cetak(); } }; im.addEventListener('load', f); im.addEventListener('error', f); });
             setTimeout(cetak, 2000);
         }
+    }
 
         function bukaFv(url, judul) {
             $('rvwFvUnduh').hidden = false; $('rvwFvTab').hidden = false; $('rvwFvCetak').hidden = true;
@@ -924,11 +1041,18 @@ var BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Ags', 'Sep', 'Okt
 
     /* ---------- Tab Alur (sama dengan slide OPTI) ---------- */
     function alurItems(p) {
-        var a = [], idxMinta = -1;
+        var a = [], idxMinta = -1, k = K(p);
         function it(t, teks, oleh, ic, cat, catJudul) { if (t) { a.push({ t: String(t), teks: teks, oleh: oleh, ic: ic, cat: cat || '', catJudul: catJudul || '' }); } }
+        var adaLog = (p.riwayat || []).some(function (m) { return !!m.aksi; });
         (p.riwayat || []).forEach(function (m) {
             var tk = m.pesan || '';
+            if (m.aksi) {   // jejak dari mesin alur bersama (po_alur_log)
+                if (m.aksi === 'kirim') { return; }   // diganti item "dikirim" dari tanggal PO di bawah
+                it(m.waktu, tk, m.oleh || 'Tim Kerja', m.ic || 'bi-send', m.cat, m.aksi === 'minta_revisi' ? 'Catatan ' + (m.oleh || 'revisi') : (m.aksi === 'kembalikan_ppk' ? 'Alasan' : (m.aksi === 'validasi_mitra' ? 'Catatan Tim Mitra' : '')));
+                return;
+            }
             if (/dikirim untuk direview/.test(tk) && !/Revisi/.test(tk)) { return; }   // diganti item "dikirim" dari tanggal PO di bawah
+            if (/Humas/.test(tk)) { return; }   // alur lama lewat Humas: tidak dipakai lagi
             var minta = /meminta revisi/.test(tk), katim = /menyetujui|meminta|membuka kembali/.test(tk);
             if (minta) { idxMinta = a.length; }
             it(m.waktu, tk, katim ? 'Ketua Tim' : 'Tim Kerja', /menyetujui/.test(tk) ? 'bi-check2-circle' : (minta ? 'bi-pencil-square' : 'bi-send'));
@@ -941,59 +1065,117 @@ var BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Ags', 'Sep', 'Okt
             it(p.dikirim, 'PO dikirim ke Ketua Tim', 'Tim Kerja', 'bi-send');
         }
         it(p.katim_baca_at, 'PO dibaca', 'Ketua Tim', 'bi-eye');
-        it(p.minta_dibaca_at, 'Permintaan revisi dibaca', 'Tim Kerja', 'bi-eye');
+        it(p.minta_dibaca_at, 'Permintaan revisi dibaca', p.al && p.al.katim_mengerjakan ? 'Ketua Tim' : 'Tim Kerja', 'bi-eye');
         it(p.revisi_dibaca_at, 'Revisi dibaca', 'Ketua Tim', 'bi-eye');
-        if (p.keadaan === 'disetujui') {
-            it(p.humas_baca_at, 'PO dibuka', 'Humas', 'bi-eye');
-            it(p.humas_ver_at, 'Diverifikasi', 'Humas', 'bi-patch-check');
-            it(p.mitra_valid_at, 'Diverifikasi', 'Tim Mitra', 'bi-patch-check', p.catatan_mitra, 'Catatan Tim Mitra');
-            it(p.ppk_valid_at, 'Diverifikasi', 'PPK BLU', 'bi-patch-check');
-        }
+        // tahap verifikasi: bila jejaknya belum tercatat di po_alur_log (PO lama), tampilkan dari tanggal di kolom PO
+        function belumDiLog(aksi) { return !(p.riwayat || []).some(function (m) { return m.aksi === aksi; }); }
+        if (belumDiLog('validasi_mitra')) { it(p.mitra_valid_at, 'Diverifikasi', 'Tim Mitra', 'bi-patch-check', p.catatan_mitra, 'Catatan Tim Mitra'); }
+        if (belumDiLog('validasi_ppk')) { it(p.ppk_valid_at, 'Diverifikasi', 'PPK BLU', 'bi-patch-check'); }
+        if (belumDiLog('verifikasi_kabalai')) { it(p.kabalai_valid_at, 'Diverifikasi', 'Kepala Balai', 'bi-patch-check'); }
+        if (k === 'aktif') { it(p.aktif_at || p.kabalai_valid_at || p.ppk_valid_at, 'PO Aktif, pengerjaan lab dimulai', 'Sistem', 'bi-flag-fill'); }
         a.sort(function (x, y) { return x.t < y.t ? -1 : (x.t > y.t ? 1 : 0); });
         return a;
     }
     function alurHtml(p) {
-        var ps = posisi(p), items = alurItems(p), h = '';
+        var k = K(p), ps = posisi(p), items = alurItems(p), h = '', kb = !!(p.al && p.al.kabalai_berlaku) || k === 'kabalai' || !!p.kabalai_valid_at;
         h += '<div class="rvw-al-now"><div class="k">PO ini sedang berada di</div><div class="v">' + esc(ps.di) + '</div><div class="s">' + esc(ps.teks) + '</div></div>';
-        var tahap = [['Humas', 'Verifikasi', p.humas_ver_at], ['Tim Mitra', 'Verifikasi', p.mitra_valid_at], ['PPK BLU', 'Verifikasi', p.ppk_valid_at]];
         h += '<ol class="rvw-tl">' + items.map(function (x) {
-            return '<li class="done"><span class="ic"><i class="bi ' + x.ic + '"></i></span><div class="tx"><div class="a">' + esc(x.teks) + '</div><div class="b">' + esc(x.oleh) + ' &middot; ' + fmt(x.t) + '</div>' + (x.cat ? '<div class="cat"><b>' + esc(x.catJudul) + '</b>' + esc(x.cat) + '</div>' : '') + '</div></li>';
+            return '<li class="done"><span class="ic"><i class="bi ' + x.ic + '"></i></span><div class="tx"><div class="a">' + esc(x.teks) + '</div><div class="b">' + esc(x.oleh) + ' &middot; ' + fmt(x.t) + '</div>' + (x.cat ? '<div class="cat"><b>' + esc(x.catJudul || 'Catatan') + '</b>' + esc(x.cat) + '</div>' : '') + '</div></li>';
         }).join('');
+        // tahap yang belum dilalui (urut sesuai alur)
         var nxt = [];
-        if (p.keadaan === 'draft') { nxt.push(['Kirim PO ke Ketua Tim', 'Tim Kerja']); nxt.push(['Review dan keputusan', 'Ketua Tim']); }
-        if (p.keadaan === 'menunggu' || p.keadaan === 'direvisi') { nxt.push(['Review dan keputusan', 'Ketua Tim']); }
-        if (p.keadaan === 'perlu_revisi') { nxt.push(['Perbaikan dan kirim revisi', 'Tim Kerja']); nxt.push(['Review ulang', 'Ketua Tim']); }
-        tahap.forEach(function (x) { if (p.keadaan !== 'disetujui' || !x[2]) { nxt.push([x[1], x[0]]); } });
+        if (k === 'draft') { nxt.push(['Kirim PO ke Ketua Tim', 'Tim Kerja']); }
+        if (k === 'draft' || k === 'katim') { nxt.push(['Review dan keputusan', 'Ketua Tim']); }
+        if (k === 'perlu_revisi') { nxt.push(['Perbaikan dan kirim revisi', p.al && p.al.katim_mengerjakan ? 'Ketua Tim' : 'Tim Kerja']); if (!(p.al && p.al.katim_mengerjakan)) { nxt.push(['Review ulang', 'Ketua Tim']); } }
+        if (k === 'ppk_minta') { nxt.push(['Keputusan: disposisikan atau kerjakan sendiri', 'Ketua Tim']); }
+        if (!p.mitra_valid_at) { nxt.push(['Verifikasi', 'Tim Mitra']); }
+        if (k !== 'aktif' && !(p.ppk_valid_at && k !== 'ppk' && k !== 'ppk_minta' && k !== 'mitra' && k !== 'katim' && k !== 'perlu_revisi' && k !== 'draft')) { nxt.push(['Verifikasi', 'PPK BLU']); }
+        if (kb && k !== 'aktif' && !p.kabalai_valid_at) { nxt.push(['Verifikasi', 'Kepala Balai']); }
+        if (k !== 'aktif') { nxt.push(['PO Aktif', 'Pengerjaan lab dimulai']); }
         h += nxt.map(function (x, i) { return '<li class="' + (i === 0 ? 'now' : 'todo') + '"><span class="ic"><i class="bi ' + (i === 0 ? 'bi-record-circle' : 'bi-circle') + '"></i></span><div class="tx"><div class="a">' + esc(x[0]) + '</div><div class="b">' + esc(x[1]) + (i === 0 ? ' &middot; sedang di sini' : ' &middot; menunggu') + '</div></div></li>'; }).join('');
-        if (p.keadaan === 'disetujui' && p.ppk_valid_at) { h += '<li class="done fin"><span class="ic"><i class="bi bi-flag-fill"></i></span><div class="tx"><div class="a">Diverifikasi PPK BLU</div><div class="b">Tahap berikutnya menyusul</div></div></li>'; }
         return h + '</ol>';
     }
 
-    /* ---------- Aksi Ketua Tim ---------- */
+    /* ---------- Aksi alur (satu pintu: POST .../alur/aksi, sama dengan Pengujian / Kalibrasi) ---------- */
     function kunciTombol(a) { Array.prototype.forEach.call(document.querySelectorAll('#rvwDock [data-act]'), function (b) { b.disabled = a; }); }
     function tambahRiwayat(p, pesan) { p.riwayat = (p.riwayat || []).concat([{ pesan: pesan, waktu: nowStr() }]); }
-    function doSetujui() {
-        var p = curPo(); if (!p) { return; }
-        dialog({ judul: 'Setujui PO ini?', pesan: 'PO terkunci dan diteruskan ke Daftar PO Humas untuk diverifikasi.', ya: 'Ya, setujui', ikon: 'bi-check2-circle', warna: 'ok' }).then(function (r) {
+    function terapkanState(p, st) {   // state alur terbaru dari server -> disegarkan di panel
+        if (!st) { return; }
+        p.al = st; p.cat = st;
+        var k = st.keadaan;
+        p.keadaan = k === 'draft' ? 'draft' : (k === 'katim' ? 'menunggu' : (k === 'perlu_revisi' ? 'perlu_revisi' : 'disetujui'));
+        p.fase = k; p.minta_dari = st.minta_dari || '';
+    }
+    var AKSI = {
+        setujui: function (p, nd) {
+            var kb = !!(p.al && p.al.kabalai_berlaku), tujuan = 'Tim Mitra, lalu PPK BLU' + (kb ? ' dan Kepala Balai' : '');
+            return nd > 0
+                ? { judul: 'Setujui PO dan buang catatan draf?', pesan: 'Ada ' + nd + ' catatan draf yang belum dikirim ke Tim Kerja. Kalau PO disetujui sekarang, catatan draf itu dibuang. PO terkunci dan diteruskan ke ' + tujuan + '.', ya: 'Buang catatan & setujui', ikon: 'bi-exclamation-triangle', riwayat: 'Ketua Tim menyetujui PO. PO terkunci dan diteruskan ke ' + tujuan + '.' }
+                : { judul: 'Setujui PO ini?', pesan: 'PO terkunci dan diteruskan ke ' + tujuan + ' untuk diverifikasi.', ya: 'Ya, setujui', ikon: 'bi-check2-circle', warna: 'ok' };
+        },
+        minta_revisi: function (p) {
+            var k = K(p), n = (p.cat && window.PgCatatan) ? PgCatatan.jmlKirim() : 0;
+            if (k === 'kabalai') { return { judul: 'Minta revisi PO?', pesan: 'PO dikembalikan ke Tim Kerja untuk diperbaiki. Tuliskan catatan revisinya.', ya: 'Kirim', ikon: 'bi-send', catatan: true, label: 'Catatan revisi...' }; }
+            if (!n) { return null; }
+            return { judul: 'Kirim permintaan revisi?', pesan: n + ' catatan akan dikirim ke ' + (k === 'ppk' ? 'Ketua Tim, yang memutuskan siapa yang memperbaiki' : 'Tim Kerja') + '. ' + (k === 'ppk' ? 'PO menunggu keputusan Ketua Tim.' : 'PO berstatus perlu revisi sampai dikirim ulang.'), ya: 'Kirim', ikon: 'bi-send' };
+        },
+        validasi_mitra: function () { return { judul: 'Verifikasi PO ini?', pesan: 'PO diteruskan ke PPK BLU. Catatan untuk PPK BLU (opsional):', ya: 'Ya, verifikasi', ikon: 'bi-patch-check', warna: 'ok', catatan: true, opsional: true }; },
+        validasi_ppk: function (p, nd) {
+            var kb = !!(p.al && p.al.kabalai_berlaku);
+            return { judul: nd > 0 ? 'Verifikasi PO dan buang catatan draf?' : 'Verifikasi PO ini?', pesan: (nd > 0 ? 'Ada ' + nd + ' catatan draf yang belum dikirim. Kalau PO diverifikasi, catatan draf itu dibuang. ' : '') + (kb ? 'PO diteruskan ke Kepala Balai untuk diverifikasi.' : 'PO menjadi Aktif dan pengerjaan lab dapat dimulai.'), ya: 'Ya, verifikasi', ikon: nd > 0 ? 'bi-exclamation-triangle' : 'bi-patch-check', warna: nd > 0 ? '' : 'ok' };
+        },
+        verifikasi_kabalai: function () { return { judul: 'Verifikasi PO ini?', pesan: 'PO menjadi Aktif dan pengerjaan lab dapat dimulai.', ya: 'Ya, verifikasi', ikon: 'bi-patch-check', warna: 'ok' }; },
+        kembalikan_ppk: function () { return { judul: 'Kembalikan PO ke PPK BLU?', pesan: 'PO dikembalikan ke PPK BLU. Tuliskan alasan pengembaliannya.', ya: 'Kembalikan', ikon: 'bi-arrow-return-left', catatan: true, label: 'Alasan pengembalian...' }; },
+        disposisi_pembuat: function (p) { return { judul: 'Disposisikan revisi?', pesan: 'Revisi permintaan PPK BLU dikerjakan ' + ((p.al && p.al.pembuat) || 'pembuat PO') + '. Setelah selesai, hasilnya Anda review dulu.', ya: 'Disposisikan', ikon: 'bi-person-up' }; },
+        kerjakan_sendiri: function () { return { judul: 'Kerjakan revisi sendiri?', pesan: 'Anda memperbaiki PO ini sendiri lewat Edit PO, lalu mengirimnya langsung ke PPK BLU.', ya: 'Kerjakan sendiri', ikon: 'bi-pencil' }; }
+    };
+    var RIWAYAT = {
+        setujui: 'Ketua Tim menyetujui PO.', minta_revisi: 'Revisi diminta.', validasi_mitra: 'Diverifikasi Tim Mitra.', validasi_ppk: 'Diverifikasi PPK BLU.',
+        verifikasi_kabalai: 'Diverifikasi Kepala Balai. PO Aktif.', kembalikan_ppk: 'Dikembalikan Kepala Balai ke PPK BLU.',
+        disposisi_pembuat: 'Revisi PPK BLU didisposisikan ke pembuat PO.', kerjakan_sendiri: 'Revisi PPK BLU dikerjakan Ketua Tim sendiri.'
+    };
+    function doAksi(aksi) {
+        var p = curPo(); if (!p || !AKSI[aksi]) { return; }
+        var nd = (p.cat && window.PgCatatan) ? PgCatatan.jmlDraf() : 0;
+        var o = AKSI[aksi](p, nd); if (!o) { return; }
+        dialog(o).then(function (r) {
             if (!r) { return; }
-            kunciTombol(true);
-            post(BASE + '/petunjuk-operasional/sertifikasi/' + p.id + '/setujui', {}).then(function (j) {
-                berubah = true; p.keadaan = 'disetujui'; p.disetujui_at = nowStr();
-                tambahRiwayat(p, 'Ketua Tim menyetujui PO. PO terkunci dan diteruskan ke Humas untuk diverifikasi.');
-                renderChrome(); toast(j.pesan || 'PO disetujui dan diteruskan ke Humas.');
-                setTimeout(closeSheet, 500);
-            }).catch(function (e) { toast(e.message, true); kunciTombol(false); });
+            kirimAksi(p, aksi, r.catatan || '', nd > 0 ? '1' : '', o);
         });
     }
-    function doMinta() {
+    function kirimAksi(p, aksi, catatan, buang, o) {
+        kunciTombol(true);
+        var data = { aksi: aksi };
+        if (catatan) { data.catatan = catatan; }
+        if (buang) { data.buang_draf = '1'; }
+        post(BASE + '/petunjuk-operasional/sertifikasi/' + p.id + '/alur/aksi', data).then(function (j) {
+            berubah = true;
+            terapkanState(p, j.state);
+            if (j.status) { p.status_po = j.status; }
+            tambahRiwayat(p, (o && o.riwayat) || RIWAYAT[aksi] || 'PO diproses.');
+            if (aksi === 'kerjakan_sendiri') { p.minta_at = p.minta_at || nowStr(); }
+            renderChrome(); toast(j.pesan || 'Tersimpan.');
+            if (aksi !== 'kerjakan_sendiri') { setTimeout(closeSheet, 500); }
+        }).catch(function (e) {
+            var d = e && e.data;
+            if (d && d.perlu_konfirmasi_draf) {   // ada catatan draf yang belum dikirim: tanyakan, lalu ulangi dengan membuang drafnya
+                kunciTombol(false);
+                dialog({ judul: 'Buang catatan draf?', pesan: d.pesan || 'Ada catatan draf yang belum dikirim. Jika dilanjutkan, draf itu dibuang.', ya: 'Buang & lanjutkan', ikon: 'bi-exclamation-triangle' }).then(function (r) { if (r) { kirimAksi(p, aksi, catatan, '1', o); } });
+                return;
+            }
+            toast(e.message, true); kunciTombol(false);
+        });
+    }
+    function doKirimRevisi() {
         var p = curPo(); if (!p) { return; }
-        dialog({ judul: 'Minta revisi PO ini?', pesan: 'PO dikembalikan ke Tim Kerja Sertifikasi. Tulis bagian yang perlu diperbaiki.', ya: 'Kirim revisi', ikon: 'bi-send', catatan: true }).then(function (r) {
+        var sendiri = !!(p.al && p.al.katim_mengerjakan), tujuan = sendiri ? 'PPK BLU' : (p.katim || 'Ketua Tim');
+        dialog({ judul: 'Kirim revisi ke ' + tujuan + '?', pesan: sendiri ? 'Revisi dikirim langsung ke PPK BLU untuk diverifikasi ulang.' : 'Ketua Tim akan mereview hasil revisi sebelum PO diteruskan ke tahap berikutnya.', ya: 'Kirim', ikon: 'bi-send', warna: 'ok' }).then(function (r) {
             if (!r) { return; }
             kunciTombol(true);
-            post(BASE + '/petunjuk-operasional/sertifikasi/' + p.id + '/minta-revisi', { catatan: r.catatan }).then(function (j) {
-                berubah = true; p.keadaan = 'perlu_revisi'; p.minta_at = nowStr(); p.catatan = r.catatan; p.ronde = (p.ronde || 0) + 1;
-                tambahRiwayat(p, 'Ketua Tim meminta revisi.');
-                renderChrome(); toast(j.pesan || 'Permintaan revisi dikirim ke Tim Kerja.');
+            post(BASE + '/petunjuk-operasional/sertifikasi/' + p.id + '/alur/aksi', { aksi: 'kirim_revisi' }).then(function (j) {
+                berubah = true; terapkanState(p, j.state); p.revisi_at = nowStr();
+                tambahRiwayat(p, sendiri ? 'Revisi PO dikirim ke PPK BLU.' : 'Revisi PO dikirim ulang untuk direview.');
+                renderChrome(); toast(j.pesan || 'Revisi PO terkirim.');
                 setTimeout(closeSheet, 500);
             }).catch(function (e) { toast(e.message, true); kunciTombol(false); });
         });
@@ -1018,12 +1200,12 @@ var BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Ags', 'Sep', 'Okt
         if (t.closest('[data-mk-lihat]')) { bukaMapFv(); return; }
         if (t.closest('[data-mk-cetak]')) { var p1 = curPo(); if (p1) { cetakMap(p1); } return; }
         var act = t.closest('#rvwDock [data-act]');
-        if (act) { if (act.getAttribute('data-act') === 'setujui') { doSetujui(); } else if (act.getAttribute('data-act') === 'minta') { doMinta(); } }
+        if (act && !act.disabled) { var ak = act.getAttribute('data-act'); if (ak === 'kirim') { doKirimRevisi(); } else { doAksi(ak); } }
     });
     $('rvwShClose').addEventListener('click', closeSheet);
     /* ---------- Tampilan panel: sembunyikan info/alur dan lebarkan panel (pilihan diingat di browser, berlaku di semua halaman panel) ---------- */
         var shCmp = false, shWide = false;
-        try { shCmp = localStorage.getItem('siloptiShCmp') === '1'; shWide = localStorage.getItem('siloptiShWide2') === '1'; } catch (e) {}
+        try { var svCmp = localStorage.getItem('siloptiShCmp'); shCmp = svCmp === null ? window.innerWidth <= 768 : svCmp === '1'; shWide = localStorage.getItem('siloptiShWide2') === '1'; } catch (e) { shCmp = window.innerWidth <= 768; }   // di layar HP, info & alur tersembunyi dulu (bisa dibuka lewat tombol panah di kepala slide); pilihan pengguna tetap diingat
         function simpanTampilanSheet() { try { localStorage.setItem('siloptiShCmp', shCmp ? '1' : '0'); localStorage.setItem('siloptiShWide2', shWide ? '1' : '0'); } catch (e) {} }
         function terapkanTampilanSheet() {
             $('rvwSheet').classList.toggle('cmp', shCmp);
