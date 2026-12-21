@@ -23,6 +23,8 @@
     .po-idx-table td:nth-child(2) .po-no-wrap { white-space: normal; overflow-wrap: anywhere; }
     .po-idx-table td:nth-child(3) .fw-bold { word-break: normal !important; overflow-wrap: normal; white-space: nowrap; }
     .po-idx-table td:nth-child(4), .po-idx-table th:nth-child(4) { min-width: 240px; }
+    /* Kolom No. & Tgl Order jangan sampai terjepit (nomor order jadi patah-patah) saat layar lebar / font cadangan lebih lebar: tabel boleh digeser ke samping, kolom ini tidak boleh menyempit */
+    .po-idx-table td:nth-child(2), .po-idx-table th:nth-child(2) { min-width: 150px; }
     .po-idx-table td:last-child .btn, .po-idx-table td:last-child a { white-space: nowrap; }
     tr.po-unread td { font-weight: 700; background: #f8fafc; }
     .po-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #2563eb; margin-right: 6px; vertical-align: middle; }
@@ -792,9 +794,18 @@
 </script>
 <!-- Daftar PO di layar HP (< 768px): tabel diganti daftar padat + lembar detail dari bawah layar. Data dibaca dari baris tabel yang sama; tombol aksi di lembar meneruskan klik ke tombol aslinya. -->
 <style>
+    /* Bar "Menampilkan x dari y data" + nomor halaman dibuat JS (layout.html) lalu disisipkan di ATAS tabel setelah halaman tampil, sehingga tabel turun ~64px (CLS).
+       Ruangnya dipesan dari awal (margin atas tabel), lalu margin dilepas begitu bar terpasang; tinggi bar dikunci supaya persis sama. Hanya layar lebar: di HP bar disembunyikan. */
+    @media (min-width: 768px) {
+        #poTable > .table-responsive { margin-top: 64px; }
+        #poTable > .table-pagination-nav-top { box-sizing: border-box; height: 64px; }
+        #poTable > .table-pagination-nav-top + .table-responsive { margin-top: 0; }
+    }
     @media (max-width: 767.98px) {
-        #poTable.pm-on .table-responsive { height: 0; overflow: hidden; visibility: hidden; border: 0; }
-        #poTable.pm-on .table-pagination-nav { display: none !important; }
+        /* Tabel disembunyikan sejak render pertama (bukan menunggu JS menandai pm-on), supaya tabel panjang tidak sempat tampil lalu menciut jadi daftar HP (CLS).
+           pm-off dipasang JS kalau daftar HP tidak dipakai, sehingga tabel asli tetap tampil. */
+        #poTable:not(.pm-off) .table-responsive { height: 0; overflow: hidden; visibility: hidden; border: 0; }
+        #poTable:not(.pm-off) .table-pagination-nav { display: none !important; }
     }
     .pm-wrap { padding: 10px 12px 18px; }
     .pm-cnt { font-size: .74rem; color: #64748b; margin: 2px 2px 8px; }
@@ -924,8 +935,9 @@
         var tbl = h.querySelector('table.po-idx-table');
         if (!MQ.matches || !tbl || !ambil(tbl)) {
             if (lama) { lama.parentNode.removeChild(lama); }
-            h.classList.remove('pm-on'); tutup(); return;
+            h.classList.remove('pm-on'); h.classList.add('pm-off'); tutup(); return;
         }
+        h.classList.remove('pm-off');
         if (lama && lama.__tbl === tbl) { return; }
         tampil = BATCH;
         pasang(h, tbl);

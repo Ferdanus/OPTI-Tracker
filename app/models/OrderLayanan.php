@@ -103,7 +103,9 @@ class OrderLayanan extends \DB\SQL\Mapper {
                 'laporan_akhir_ttd_file' => 'VARCHAR(255) NULL',
                 'laporan_akhir_ttd_nama' => 'VARCHAR(255) NULL',
                 'laporan_akhir_ttd_at' => 'DATETIME NULL',
-                'laporan_akhir_ttd_oleh' => 'VARCHAR(150) NULL'
+                'laporan_akhir_ttd_oleh' => 'VARCHAR(150) NULL',
+                // alamat klien per order (dipakai query Daftar Order); dibuat otomatis supaya halaman tidak 500 di database yang belum punya kolomnya
+                'alamat_klien' => 'TEXT NULL'
             ];
             foreach ($cols as $col => $def) {
                 try {
