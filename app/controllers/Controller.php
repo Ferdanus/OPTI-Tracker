@@ -191,6 +191,8 @@ class Controller {
         $this->f3->set('is_ketua_mitra', $role === 'ketua_tim_mitra');
         // Ketua Tim Sertifikasi (role 'ketua_tim' + layanan 'sertifikasi') memakai menu layanan Sertifikasi, bukan menu Ketua Tim OPTI
         $this->f3->set('is_ketua_tim', $role === 'ketua_tim' && !$this->isKetuaSertifikasi());
+        // Ketua Tim layanan non-OPTI (Pengujian, Sertifikasi, Kalibrasi, Pendampingan, Uji Profisiensi, Inspeksi): sidebar tanpa Daftar Order, Daftar Proposal, dan PKS
+        $this->f3->set('is_ketua_non_opti', $this->isKetuaNonOpti());
         $this->f3->set('is_ketua_selulosa', $role === 'ketua_tim' && $layanan === 'selulosa');
         $this->f3->set('is_ketua_lingkungan', $role === 'ketua_tim' && $layanan === 'lingkungan');
         $isKeuangan = ($role === 'keuangan' || $role === 'ketua_tim_keuangan');
@@ -530,7 +532,7 @@ try {
     $notifPo = array('lingkungan' => 0, 'selulosa' => 0);
 }
 // Ketua Tim Pengujian hanya memegang PO Pengujian (Daftar PO-nya terkunci ke Pengujian): PO OPTI (Lingkungan / Selulosa) tidak ikut dihitung di badge-nya
-if ($role === 'ketua_tim' && in_array(strtolower(trim((string) $layanan)), array('pengujian', 'kalibrasi'), true)) { $notifPo = array('lingkungan' => 0, 'selulosa' => 0); }
+if ($role === 'ketua_tim' && in_array(strtolower(trim((string) $layanan)), array('pengujian', 'kalibrasi', 'pendampingan', 'pendampingan_teknis'), true)) { $notifPo = array('lingkungan' => 0, 'selulosa' => 0); }
 $this->f3->set('jumlah_notif_po_lingkungan', $notifPo['lingkungan']);
 $this->f3->set('jumlah_notif_po_selulosa', $notifPo['selulosa']);
 // [BARU] Badge Daftar PO Ketua Tim Pengujian = PO Pengujian yang menunggu reviewnya + revisi PPK BLU yang menunggu keputusannya / dikerjakannya sendiri (sama dengan isi tab "Perlu Tindakan" di Daftar PO)
@@ -559,6 +561,26 @@ try {
         \petunjuk_operasional\PoAlurLayananController::siapkanSkema($this->db);
         $rKt = $this->db->exec("SELECT COUNT(*) AS c FROM po_kegiatan p WHERE " . \petunjuk_operasional\PoDaftarKalibrasi::kondisiPerlu('tim', (int) ($this->getUserId() ?? 0)));
         $notifPoPengujian = (int) ($rKt[0]['c'] ?? 0);
+    } elseif ($role === 'ketua_tim' && in_array(strtolower(trim((string) $layanan)), array('pendampingan', 'pendampingan_teknis'), true)) {
+        // Ketua Tim Pendampingan: badge Daftar PO = PO Pendampingan yang menunggu review / keputusannya (sama dengan isi tab Perlu Tindakan di Daftar PO)
+        \petunjuk_operasional\PoAlurLayananController::siapkanSkema($this->db);
+        $rKp = $this->db->exec("SELECT COUNT(*) AS c FROM po_kegiatan p WHERE " . \petunjuk_operasional\PoDaftarPendampingan::kondisiPerlu('katim'));
+        $notifPoPengujian = (int) ($rKp[0]['c'] ?? 0);
+    } elseif ($role === 'tim_kerja_pendampingan') {
+        // Tim PO Pendampingan: badge Daftar PO = PO Pendampingan buatannya yang diminta direvisi (sama dengan tab Perlu Tindakan)
+        \petunjuk_operasional\PoAlurLayananController::siapkanSkema($this->db);
+        $rTp = $this->db->exec("SELECT COUNT(*) AS c FROM po_kegiatan p WHERE " . \petunjuk_operasional\PoDaftarPendampingan::kondisiPerlu('tim', (int) ($this->getUserId() ?? 0)));
+        $notifPoPengujian = (int) ($rTp[0]['c'] ?? 0);
+    } elseif ($role === 'ketua_tim_profisiensi' || ($role === 'ketua_tim' && in_array(strtolower(trim((string) $layanan)), array('profisiensi', 'uji_profesiensi', 'profesiensi'), true))) {
+        // Ketua Tim Uji Profisiensi: badge Daftar PO = PO Uji Profisiensi yang menunggu review / keputusannya (sama dengan isi tab Perlu Tindakan di Daftar PO)
+        \petunjuk_operasional\PoAlurLayananController::siapkanSkema($this->db);
+        $rKu = $this->db->exec("SELECT COUNT(*) AS c FROM po_kegiatan p WHERE " . \petunjuk_operasional\PoDaftarProfisiensi::kondisiPerlu('katim'));
+        $notifPoPengujian = (int) ($rKu[0]['c'] ?? 0);
+    } elseif ($role === 'tim_kerja_profisiensi') {
+        // Tim PO Uji Profisiensi: badge Daftar PO = PO Uji Profisiensi buatannya yang diminta direvisi (sama dengan tab Perlu Tindakan)
+        \petunjuk_operasional\PoAlurLayananController::siapkanSkema($this->db);
+        $rTu = $this->db->exec("SELECT COUNT(*) AS c FROM po_kegiatan p WHERE " . \petunjuk_operasional\PoDaftarProfisiensi::kondisiPerlu('tim', (int) ($this->getUserId() ?? 0)));
+        $notifPoPengujian = (int) ($rTu[0]['c'] ?? 0);
     } elseif ($role === 'ketua_tim' && strtolower(trim((string) $layanan)) === 'sertifikasi') {
         // Ketua Tim Sertifikasi: badge Daftar PO = angka tab Perlu Tindakan (PO menunggu review Ketua Tim + revisi PPK BLU yang menunggu keputusannya / dikerjakannya sendiri); sama dengan Pengujian
         \petunjuk_operasional\PoAlurLayananController::siapkanSkema($this->db);
@@ -574,6 +596,14 @@ try {
         // Tim Kerja Pengujian: badge Daftar PO = angka tombol "Perlu Tindakan" di Daftar PO (PO yang diminta direvisi Ketua Tim / Tim Mitra / PPK BLU / Kepala Balai)
         $rPg = $this->db->exec("SELECT COUNT(*) AS c FROM po_kegiatan p WHERE p.layanan = 'pengujian' AND p.validasi_keuangan_at IS NULL AND p.status IN ('terkirim', 'disetujui_mitra') AND COALESCE(p.status_review, '') = 'perlu_revisi'");
         $notifPoPengujian = (int) ($rPg[0]['c'] ?? 0);
+    }
+    // Ketua Tim yang memegang LEBIH DARI SATU layanan (dibaca dari data pengguna, lihat PoPeranKatim): badge = jumlah yang menunggu keputusannya di semua layanan itu
+    if ($role === 'ketua_tim' || strpos((string) $role, 'ketua_tim_') === 0) {
+        $dipegang = \petunjuk_operasional\PoPeranKatim::layananDipegang($this->db, $role, $layanan, (int) ($this->getUserId() ?? 0));
+        if (count($dipegang) > 1) {
+            $notifPoPengujian = 0;
+            foreach ($dipegang as $slugKt) { $notifPoPengujian += \petunjuk_operasional\PoPeranKatim::hitungPerlu($this->db, $slugKt); }
+        }
     }
 } catch (\Throwable $ePg) {
     $notifPoPengujian = 0;
@@ -656,6 +686,11 @@ $this->f3->set('jumlah_notif_po_pengujian', $notifPoPengujian);
                     $resValSert = $this->db->exec("SELECT COUNT(*) AS c FROM po_kegiatan p WHERE " . \petunjuk_operasional\PoDaftarSertifikasi::kondisiPerlu('mitra'));
                     $notifValidasiPo += (int) ($resValSert[0]['c'] ?? 0);
                 } catch (\Throwable $eVs) { /* badge Sertifikasi dilewati */ }
+                // PO Pendampingan Teknis: alur sama (Ketua Tim -> Tim Mitra), tanpa Humas
+                try {
+                    $resValPn = $this->db->exec("SELECT COUNT(*) AS c FROM po_kegiatan p WHERE p.layanan = 'pendampingan_teknis' AND p.status = 'terkirim' AND p.validasi_keuangan_at IS NULL AND COALESCE(p.status_review, '') = 'disetujui' AND p.tervalidasi_mitra_at IS NULL");
+                    $notifValidasiPo += (int) ($resValPn[0]['c'] ?? 0);
+                } catch (\Throwable $ePn) { /* badge Pendampingan dilewati */ }
             } catch (\Exception $eValidasi) {
                 $notifValidasiPo = 0;
             }
@@ -1190,6 +1225,14 @@ $this->f3->set('jumlah_notif_po_pengujian', $notifPoPengujian);
      * Daftar Order hanya untuk OPTI. Untuk sementara disembunyikan dari layanan Kalibrasi & Pendampingan Teknis
      * (Tim PO dan Ketua Tim-nya). Layanan lain belum diubah.
      */
+    public function isKetuaNonOpti(): bool {
+        $role = $this->getUserRole();
+        if (in_array($role, ['ketua_tim_pengujian', 'ketua_tim_kalibrasi', 'ketua_tim_sertifikasi', 'ketua_tim_pendampingan', 'ketua_tim_profisiensi', 'ketua_tim_inspeksi'], true)) { return true; }
+        if ($role !== 'ketua_tim') { return false; }
+        $lay = strtolower(trim((string) $this->getUserLayanan()));
+        return !in_array($lay, ['', 'semua', 'selulosa', 'lingkungan'], true);
+    }
+
     public function bolehDaftarOrder(): bool {
         if ($this->isTimKalibrasi() || $this->isTimPendampingan() || $this->isTimProfisiensi() || $this->isTimInspeksi() || $this->getUserRole() === 'tim_kerja_pengujian') {
             return false;

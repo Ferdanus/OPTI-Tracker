@@ -1,9 +1,45 @@
                                 <tr class="{{ @p.belum_dibaca && @tab_aktif != 'berjalan' ? 'po-unread' : '' }}">
                                     <td class="text-center text-muted small">{{ @p.no_urut }}</td>
                                     <td>
+                                        <check if="{{ @p.order_jml > 1 }}">
+                                        <true>
+                                            <!-- PO Pendampingan Teknis dengan 2 order atau lebih: 2 order tampil langsung, 3 order atau lebih = order pertama + lencana "N order" (popup daftar, cocok pencarian ditandai) -->
+                                            <check if="{{ @p.order_jml > 2 }}">
+                                            <true>
+                                                <div class="fw-bold text-primary small font-monospace po-no-wrap">{{ @p.order_pertama }}</div>
+                                                <check if="{{ @p.order_pertama_tgl }}"><div class="text-muted" style="font-size: 0.75rem;"><i class="bi bi-calendar3 me-1"></i>{{ @p.order_pertama_tgl }}</div></check>
+                                                <div class="po-og-pop mt-1" data-hit="{{ @p.order_cocok_sembunyi ? 1 : 0 }}">
+                                                    <button type="button" class="btn btn-sm rounded-pill py-0 px-2 fw-semibold po-og-btn {{ @p.order_cocok_sembunyi ? 'btn-dark' : 'btn-outline-dark' }}" style="font-size: 0.75rem;" aria-haspopup="true" aria-expanded="false">{{ @p.order_jml }} order<check if="{{ @p.order_cocok_sembunyi }}"> &middot; {{ @p.order_cocok_sembunyi }} cocok</check></button>
+                                                    <div class="po-og-box shadow" role="dialog" aria-label="Daftar order PO ini">
+                                                        <div class="d-flex justify-content-between align-items-center fw-bold small mb-2"><span>{{ @p.order_jml }} order di PO ini</span><button type="button" class="btn btn-sm btn-outline-dark py-0 px-2 po-og-tutup" style="font-size: 0.7rem;">Tutup</button></div>
+                                                        <check if="{{ @p.order_jml > 6 }}"><input type="search" class="form-control form-control-sm mb-2 po-og-cari" placeholder="Cari nomor order di PO ini" autocomplete="off"></check>
+                                                        <div class="po-og-lst">
+                                                            <repeat group="{{ @p.order_list }}" value="{{ @ol }}">
+                                                                <div class="po-og-it {{ @ol.cocok ? 'po-og-cocok' : '' }}">
+                                                                    <span class="fw-bold font-monospace small po-og-no">{{ @ol.no }}</span><check if="{{ @ol.cocok }}"><span class="badge text-bg-dark ms-1" style="font-size: 0.62rem;">cocok</span></check>
+                                                                    <check if="{{ @ol.tgl }}"><div class="text-muted" style="font-size: 0.72rem;"><i class="bi bi-calendar3 me-1"></i>{{ @ol.tgl }}</div></check>
+                                                                </div>
+                                                            </repeat>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </true>
+                                            <false>
+                                                <repeat group="{{ @p.order_list }}" value="{{ @ol }}">
+                                                    <div class="mb-1 {{ @ol.cocok ? 'po-og-cocok' : '' }}">
+                                                        <div class="fw-bold text-primary small font-monospace po-no-wrap">{{ @ol.no }}</div>
+                                                        <check if="{{ @ol.tgl }}"><div class="text-muted" style="font-size: 0.75rem;"><i class="bi bi-calendar3 me-1"></i>{{ @ol.tgl }}</div></check>
+                                                    </div>
+                                                </repeat>
+                                            </false>
+                                            </check>
+                                        </true>
+                                        <false>
                                         <div class="fw-bold text-primary small font-monospace po-no-wrap">{{ @p.nomor_order ?: '-' }}</div>
                                         <check if="{{ @p.nomor_permintaan }}"><div class="text-muted font-monospace po-no-wrap" style="font-size: 0.72rem;">{{ @p.nomor_permintaan }}</div></check>
                                         <check if="{{ @p.tanggal_order }}"><div class="text-muted" style="font-size: 0.75rem;"><i class="bi bi-calendar3 me-1"></i>{{ @p.tanggal_order }}</div></check>
+                                        </false>
+                                        </check>
                                         
                                         <check if="{{ @p.punya_info_order }}">
                                             <div class="mt-1" style="font-size: 0.72rem;">

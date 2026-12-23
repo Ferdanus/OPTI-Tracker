@@ -31,7 +31,7 @@ namespace petunjuk_operasional;
 class PoAlurLayananController extends \Controller {
 
     /** slug rute => nilai po_kegiatan.layanan */
-    const PETA = ['pengujian' => 'pengujian', 'kalibrasi' => 'kalibrasi', 'sertifikasi' => 'sertifikasi'];   // Sertifikasi: sama dengan OPTI (Ketua Tim -> Tim Mitra -> PPK BLU -> [Kepala Balai] -> PO Aktif), tanpa Humas
+    const PETA = ['pengujian' => 'pengujian', 'kalibrasi' => 'kalibrasi', 'sertifikasi' => 'sertifikasi', 'pendampingan' => 'pendampingan_teknis', 'pendampingan_teknis' => 'pendampingan_teknis', 'uji-profisiensi' => 'uji_profesiensi', 'uji_profesiensi' => 'uji_profesiensi'];   // Uji Profisiensi: slug rute 'uji-profisiensi', nilai po_kegiatan.layanan 'uji_profesiensi'. // Pendampingan Teknis: slug rute 'pendampingan' (halaman PO) atau 'pendampingan_teknis' (slide Daftar PO); nilai po_kegiatan.layanan 'pendampingan_teknis'   // Sertifikasi: sama dengan OPTI (Ketua Tim -> Tim Mitra -> PPK BLU -> [Kepala Balai] -> PO Aktif), tanpa Humas
     const CATATAN_MAKS = 500;
     const ROLE_PPK = ['ppk_blu', 'ppk', 'pejabat'];
     const ROLE_MITRA = ['tim_mitra_industri', 'admin_order', 'tim_mitra', 'ketua_tim_mitra'];
@@ -76,6 +76,8 @@ class PoAlurLayananController extends \Controller {
             'kabalai_validasi_by'  => 'INT(11) NULL',
             'kabalai_alasan'       => 'TEXT NULL',
             'kabalai_alasan_at'    => 'DATETIME NULL',
+            'katim_asli'           => 'LONGTEXT NULL',       // isi_form sebelum Ketua Tim pertama kali mengedit saat review (dasar highlight untuk PIC)
+            'katim_ubah_at'        => 'DATETIME NULL',
         ];
         try {
             $ada = [];
@@ -415,13 +417,33 @@ class PoAlurLayananController extends \Controller {
     }
 
     /** Ketua Tim layanan itu: role 'ketua_tim' dengan jenis_layanan = layanan, atau role 'ketua_tim_<layanan>'. */
+    /** Nama-nama yang dipakai akun untuk layanan itu (Pendampingan Teknis tercatat 'pendampingan', slug PO-nya 'pendampingan_teknis'). */
+    public static function namaLayananAkun($layanan) {
+        $l = strtolower(trim((string) $layanan));
+        if ($l === 'uji_profesiensi' || $l === 'uji-profisiensi' || $l === 'profisiensi' || $l === 'profesiensi') { return ['profisiensi', 'uji_profesiensi', 'profesiensi']; }   // Uji Profisiensi: akun tercatat 'profisiensi'
+        return $l === 'pendampingan_teknis' || $l === 'pendampingan' ? ['pendampingan', 'pendampingan_teknis'] : [$l];
+    }
+
+    /** Slug rute /petunjuk-operasional/@layanan/... untuk nilai po_kegiatan.layanan. */
+    public static function slugRute($layanan) {
+        if ((string) $layanan === 'uji_profesiensi') { return 'uji-profisiensi'; }
+        return (string) $layanan === 'pendampingan_teknis' ? 'pendampingan' : (string) $layanan;
+    }
+
     public static function idKatim($db, $layanan) {
         $hasil = [];
         try {
+            $nama = self::namaLayananAkun($layanan);
+            $srcSem = PoPeranKatim::sumberSementara($db, $layanan);   // cadangan sementara (hanya kalau layanan ini belum punya Ketua Tim sendiri di Data Pengguna)
+            if ($srcSem !== '') { foreach (self::namaLayananAkun($srcSem) as $nSem) { if (!in_array($nSem, $nama, true)) { $nama[] = $nSem; } } }
+            $in = implode(',', array_fill(0, count($nama), '?'));
+            $params = []; $i = 1;
+            foreach ($nama as $n) { $params[$i++] = $n; }
+            foreach ($nama as $n) { $params[$i++] = 'ketua_tim_' . $n; }
             $rows = $db->exec(
                 "SELECT id_user FROM opti_user_map WHERE is_active = 1 AND status_tampil = 'show'
-                    AND ((role = 'ketua_tim' AND jenis_layanan = ?) OR role = ?)",
-                [1 => (string) $layanan, 2 => 'ketua_tim_' . $layanan]
+                    AND ((role = 'ketua_tim' AND jenis_layanan IN ($in)) OR role IN ($in))",
+                $params
             );
             foreach ($rows as $r) { $hasil[] = (int) $r['id_user']; }
         } catch (\Throwable $e) {}
@@ -449,12 +471,19 @@ class PoAlurLayananController extends \Controller {
 
     protected function peranKatim($layanan) {
         $r = $this->getUserRole();
-        if ($r === 'ketua_tim_' . $layanan) { return true; }
-        return $r === 'ketua_tim' && strtolower((string) $this->getUserLayanan()) === $layanan;
+        // Layanan yang dipegang Ketua Tim ini dibaca dari data pengguna (bisa lebih dari satu), lihat PoPeranKatim
+        if (PoPeranKatim::memegang($this->db, $r, $this->getUserLayanan(), (int) $this->getUserId(), $layanan)) { return true; }
+        foreach (self::namaLayananAkun($layanan) as $n) {
+            if ($r === 'ketua_tim_' . $n) { return true; }
+            if ($r === 'ketua_tim' && strtolower((string) $this->getUserLayanan()) === $n) { return true; }
+        }
+        return false;
     }
 
     protected function peranPembuat($layanan = 'pengujian') {
         if ($layanan === 'sertifikasi') { return $this->isTimSertifikasi(); }   // tim_kerja_sertifikasi / tk_sertifikasi
+        if ($layanan === 'pendampingan_teknis') { return $this->isTimPendampingan() || $this->peranKatim($layanan); }   // Ketua Tim Pendampingan boleh menyusun PO sendiri (hanya POnya sendiri, lihat pembuatAsli)
+        if ($layanan === 'uji_profesiensi') { return $this->isTimProfisiensi() || $this->peranKatim($layanan); }   // Ketua Tim UP boleh menyusun PO sendiri (hanya POnya sendiri, lihat pembuatAsli)
         return $this->getUserRole() === ($layanan === 'kalibrasi' ? 'tim_kerja_kalibrasi' : 'tim_kerja_pengujian');
     }
 
@@ -488,7 +517,7 @@ class PoAlurLayananController extends \Controller {
 
     /** PO Kalibrasi: hanya yang MEMBUAT PO yang memegang perannya sebagai pembuat (revisi tidak masuk ke semua Tim Kerja). PO lama tanpa pembuat tercatat: terbuka. Layanan lain: aturan lama. */
     protected function pembuatAsli($layanan, $po) {
-        if (!in_array($layanan, ['kalibrasi', 'sertifikasi'], true) || !is_array($po)) { return true; }   // Sertifikasi sama dengan Kalibrasi: revisi hanya kembali ke pembuat PO-nya
+        if (!in_array($layanan, ['kalibrasi', 'sertifikasi', 'pendampingan_teknis', 'uji_profesiensi'], true) || !is_array($po)) { return true; }   // Sertifikasi sama dengan Kalibrasi: revisi hanya kembali ke pembuat PO-nya
         $cb = (int) ($po['created_by'] ?? 0);
         return $cb <= 0 || $cb === (int) $this->getUserId();
     }
@@ -562,6 +591,8 @@ class PoAlurLayananController extends \Controller {
         $kb = \PoRevisiPpkController::kabalaiBerlaku($this->db);
         $k = self::keadaan($po);
         $peran = $this->peranSaya($layanan, $po);
+        // Catatan revisi hanya untuk yang dituju: Tim Kerja yang BUKAN pembuat PO ini (anggota tim lain) tidak melihat catatan revisinya sama sekali
+        $bukanTujuan = !$peran['katim'] && !$peran['mitra'] && !$peran['ppk'] && !$peran['kabalai'] && !$peran['pembuat'] && in_array($layanan, ['kalibrasi', 'sertifikasi', 'pendampingan_teknis', 'uji_profesiensi'], true);
         $mintaDari = (string) ($po['minta_dari'] ?? '');
         $boleh = [];
         $pemegang = '';
@@ -624,7 +655,7 @@ class PoAlurLayananController extends \Controller {
         foreach ($log as $r) {
             $t = isset($teksAksi[$r['aksi']]) ? $teksAksi[$r['aksi']] : (string) $r['aksi'];
             if ($r['aksi'] === 'minta_revisi') { $t = 'Diminta revisi oleh ' . (isset($tahapNama[$r['tahap']]) ? $tahapNama[$r['tahap']] : $r['tahap']); }
-            $riwayat[] = ['pesan' => $t . ($r['nama'] !== '' && $r['nama'] !== null ? ' (' . $r['nama'] . ')' : '') . ((string) $r['catatan'] !== '' ? ': ' . $r['catatan'] : ''), 'waktu' => (string) $r['created_at']];
+            $riwayat[] = ['pesan' => $t . ($r['nama'] !== '' && $r['nama'] !== null ? ' (' . $r['nama'] . ')' : '') . ((string) $r['catatan'] !== '' && !$bukanTujuan ? ': ' . $r['catatan'] : ''), 'waktu' => (string) $r['created_at']];
         }
 
         $sah = function ($v) { return self::ada($v) ? date('Y-m-d H:i:s', strtotime((string) $v)) : ''; };
@@ -634,14 +665,14 @@ class PoAlurLayananController extends \Controller {
         $langkah[] = ['a' => $k === 'draft' ? 'Kirim PO' : 'PO dikirim', 'b' => 'Tim Kerja', 't' => $k === 'draft' ? '' : $sah(!empty($po['dikirim_at']) ? $po['dikirim_at'] : ($po['tanggal_dikirim'] ?? '')), 'done' => $k !== 'draft'];
         if ($k === 'perlu_revisi') {
             $ct = self::catatanRevisiTerakhir($this->db, (int) $po['id']);
-            $langkah[] = ['a' => 'Diminta revisi' . ($ronde ? ' (putaran ' . $ronde . ')' : ''), 'b' => $mintaDari === 'ppk' ? 'PPK BLU' : ($mintaDari === 'kabalai' ? 'Kepala Balai' : 'Ketua Tim'), 't' => $sah($po['minta_at'] ?? ''), 'done' => true, 'rev' => true, 'cat' => $ct ? $ct['teks'] : ''];
+            $langkah[] = ['a' => 'Diminta revisi' . ($ronde ? ' (putaran ' . $ronde . ')' : ''), 'b' => $mintaDari === 'ppk' ? 'PPK BLU' : ($mintaDari === 'kabalai' ? 'Kepala Balai' : 'Ketua Tim'), 't' => $sah($po['minta_at'] ?? ''), 'done' => true, 'rev' => true, 'cat' => ($ct && !$bukanTujuan) ? $ct['teks'] : ''];
             $langkah[] = ['a' => 'Perbaikan dan kirim revisi', 'b' => self::katimMengerjakan($po) ? 'Ketua Tim' : 'Tim Kerja', 't' => '', 'done' => false];
         }
         $doneKatim = in_array($k, ['mitra', 'ppk', 'ppk_minta', 'kabalai', 'aktif'], true) || ($k === 'perlu_revisi' && in_array($mintaDari, ['ppk', 'kabalai'], true));
         $langkah[] = ['a' => 'Review dan keputusan', 'b' => 'Ketua Tim', 't' => $sah($po['disetujui_at'] ?? ''), 'done' => $doneKatim];
         $langkah[] = ['a' => 'Verifikasi', 'b' => 'Tim Mitra', 't' => $sah($po['tervalidasi_mitra_at'] ?? ''), 'done' => self::ada($po['tervalidasi_mitra_at'] ?? '')];
         if ($k === 'ppk_minta') {
-            $langkah[] = ['a' => 'Diminta revisi' . ((int) ($po['ronde_ppk'] ?? 0) ? ' (putaran ' . (int) $po['ronde_ppk'] . ')' : ''), 'b' => 'PPK BLU', 't' => $sah($po['ppk_minta_at'] ?? ''), 'done' => true, 'rev' => true, 'cat' => (string) ($po['ppk_alasan'] ?? '')];
+            $langkah[] = ['a' => 'Diminta revisi' . ((int) ($po['ronde_ppk'] ?? 0) ? ' (putaran ' . (int) $po['ronde_ppk'] . ')' : ''), 'b' => 'PPK BLU', 't' => $sah($po['ppk_minta_at'] ?? ''), 'done' => true, 'rev' => true, 'cat' => $bukanTujuan ? '' : (string) ($po['ppk_alasan'] ?? '')];
             $langkah[] = ['a' => 'Keputusan: disposisikan ke pembuat PO atau kerjakan sendiri', 'b' => 'Ketua Tim', 't' => '', 'done' => false];
         }
         $langkah[] = ['a' => 'Verifikasi', 'b' => 'PPK BLU', 't' => $sah($po['ppk_validasi_at'] ?? ''), 'done' => self::ada($po['ppk_validasi_at'] ?? '') && in_array($k, ['kabalai', 'aktif'], true)];
@@ -675,6 +706,11 @@ class PoAlurLayananController extends \Controller {
         if ($layanan === 'sertifikasi' && in_array($k, ['mitra', 'kabalai', 'aktif'], true)) {
             $daftarCat = [];
             $hitCat = ['draf' => 0, 'terbuka' => 0, 'selesai' => 0, 'total' => 0];
+        }
+        if ($bukanTujuan) {
+            $daftarCat = [];
+            $hitCat = ['draf' => 0, 'terbuka' => 0, 'selesai' => 0, 'total' => 0];
+            $catatan = null;
         }
         $statusRev = (string) ($po['status_review'] ?? '');
         $ronde = self::rondeCatatan($po, $tahapCat);
@@ -717,7 +753,8 @@ class PoAlurLayananController extends \Controller {
             'kabalai_berlaku' => $kb,
             'boleh'     => $boleh,
             'bisa_edit' => $bisaEdit,
-            'url_edit'  => \Base::instance()->get('BASE') . '/petunjuk-operasional/' . $layanan . '/' . (int) $po['id'] . '/edit',
+            'katim_edit' => ($layanan === 'pendampingan_teknis' && $k === 'katim' && $peran['katim']),   // Ketua Tim boleh mengedit PO Pendampingan langsung saat review (tombol Edit PO di samping Minta revisi / Setujui)
+            'url_edit'  => \Base::instance()->get('BASE') . '/petunjuk-operasional/' . self::slugRute($layanan) . '/' . (int) $po['id'] . '/edit',
             'catatan'   => $catatan,
             'stepper'   => ['langkah' => $nama, 'c' => $c, 'note' => $notes[$k]],
             'p'         => [

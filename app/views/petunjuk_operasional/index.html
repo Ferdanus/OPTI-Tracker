@@ -164,10 +164,10 @@
                                 <tr>
                                     <td class="text-center text-muted small fw-semibold">{{ @p.no_urut }}</td>
                                     <td>
-                                        <check if="{{ @p.url_lihat && @p.layanan == 'kalibrasi' }}">
+                                        <check if="{{ @p.url_lihat && (@p.layanan == 'kalibrasi' || @p.layanan == 'pendampingan_teknis') }}">
                                             <a href="{{ @p.url_lihat }}" data-po-sertifikasi="{{ @p.po_id }}" data-lihat="{{ @p.url_lihat }}" class="fw-bold text-primary text-decoration-none d-block text-truncate" style="max-width: 200px;" title="{{ @p.nomor_po }}">{{ @p.nomor_po ?: '(belum bernomor)' }}</a>
                                         </check>
-                                        <check if="{{ @p.url_lihat && @p.layanan != 'kalibrasi' }}">
+                                        <check if="{{ @p.url_lihat && @p.layanan != 'kalibrasi' && @p.layanan != 'pendampingan_teknis' }}">
                                             <a href="{{ @p.url_lihat }}" class="fw-bold text-primary text-decoration-none d-block text-truncate" style="max-width: 200px;" title="{{ @p.nomor_po }}">{{ @p.nomor_po ?: '(belum bernomor)' }}</a>
                                         </check>
                                         <check if="{{ !@p.url_lihat }}">
@@ -178,7 +178,36 @@
                                             <div class="text-muted small d-flex align-items-center gap-1" style="font-size: 0.73rem;"><i class="bi bi-pencil-square"></i><span>{{ @p.dibuat_beda }}</span></div>
                                         </check>
                                     </td>
-                                    <td><span class="fw-semibold text-dark">{{ @p.nomor_order ?: '-' }}</span></td>
+                                    <td>
+                                        <check if="{{ @p.order_jml > 1 && @p.layanan == 'pendampingan_teknis' }}">
+                                            <true>
+                                                <check if="{{ @p.order_jml > 2 }}">
+                                                    <true>
+                                                        <div class="fw-semibold text-dark">{{ @p.order_pertama }}</div>
+                                                        <check if="{{ @p.order_pertama_tgl }}"><div class="text-muted" style="font-size: 0.75rem;"><i class="bi bi-calendar3 me-1"></i>{{ @p.order_pertama_tgl }}</div></check>
+                                                        <details class="po-ogd mt-1">
+                                                            <summary class="po-ogd-b">{{ @p.order_jml }} order</summary>
+                                                            <div class="po-ogd-box shadow">
+                                                                <div class="fw-bold small mb-2">{{ @p.order_jml }} order di PO ini</div>
+                                                                <repeat group="{{ @p.order_list }}" value="{{ @ol }}">
+                                                                    <div class="po-ogd-it"><span class="fw-semibold small">{{ @ol.no }}</span><check if="{{ @ol.tgl }}"><div class="text-muted" style="font-size: 0.72rem;"><i class="bi bi-calendar3 me-1"></i>{{ @ol.tgl }}</div></check></div>
+                                                                </repeat>
+                                                            </div>
+                                                        </details>
+                                                    </true>
+                                                    <false>
+                                                        <repeat group="{{ @p.order_list }}" value="{{ @ol }}">
+                                                            <div class="mb-1"><div class="fw-semibold text-dark">{{ @ol.no }}</div><check if="{{ @ol.tgl }}"><div class="text-muted" style="font-size: 0.75rem;"><i class="bi bi-calendar3 me-1"></i>{{ @ol.tgl }}</div></check></div>
+                                                        </repeat>
+                                                    </false>
+                                                </check>
+                                            </true>
+                                            <false>
+                                                <span class="fw-semibold text-dark">{{ @p.nomor_order ?: '-' }}</span>
+                                                <check if="{{ @p.tanggal_order && @p.layanan == 'pendampingan_teknis' }}"><div class="text-muted" style="font-size: 0.75rem;"><i class="bi bi-calendar3 me-1"></i>{{ @p.tanggal_order }}</div></check>
+                                            </false>
+                                        </check>
+                                    </td>
                                     <td>
                                         <div class="fw-semibold text-dark" style="font-size: 0.84rem;">{{ @p.mitra ?: '-' }}</div>
                                         <check if="{{ @p.jenis }}">
@@ -199,10 +228,10 @@
                                             <check if="{{ @p.url_lihat && @p.layanan == 'pengujian' }}">
                                                 <button type="button" class="btn btn-sm btn-outline-primary py-1 px-2" title="Lihat Pratinjau PO" data-po-pengujian="{{ @p.po_id }}" data-status="{{ @p.status }}" data-edit="{{ @p.url_edit }}"><i class="bi bi-eye"></i></button>
                                             </check>
-                                            <check if="{{ @p.url_lihat && (@p.layanan == 'sertifikasi' || @p.layanan == 'kalibrasi') }}">
+                                            <check if="{{ @p.url_lihat && (@p.layanan == 'sertifikasi' || @p.layanan == 'kalibrasi' || @p.layanan == 'pendampingan_teknis') }}">
                                                 <button type="button" class="btn btn-sm btn-outline-primary py-1 px-2" title="Lihat Pratinjau PO" data-po-sertifikasi="{{ @p.po_id }}" data-lihat="{{ @p.url_lihat }}"><i class="bi bi-eye"></i></button>
                                             </check>
-                                            <check if="{{ @p.url_lihat && @p.layanan != 'pengujian' && @p.layanan != 'sertifikasi' && @p.layanan != 'kalibrasi' }}">
+                                            <check if="{{ @p.url_lihat && @p.layanan != 'pengujian' && @p.layanan != 'sertifikasi' && @p.layanan != 'kalibrasi' && @p.layanan != 'pendampingan_teknis' }}">
                                                 <a href="{{ @p.url_lihat }}" class="btn btn-sm btn-outline-primary py-1 px-2" title="Lihat Pratinjau PO"><i class="bi bi-eye"></i></a>
                                             </check>
                                             <check if="{{ @p.url_edit && @p.status == 'draft' }}">
@@ -304,6 +333,16 @@
 })();
 </script>
 
+<style>
+    /* Lencana "N order" PO Pendampingan Teknis (daftar order per PO) */
+    .po-ogd { position: relative; display: inline-block; }
+    .po-ogd > summary { list-style: none; cursor: pointer; border: 1.5px solid #0f172a; border-radius: 999px; padding: 0 10px; font-size: .75rem; font-weight: 700; color: #0f172a; background: #fff; }
+    .po-ogd > summary::-webkit-details-marker { display: none; }
+    .po-ogd[open] > summary, .po-ogd > summary:hover { background: #0f172a; color: #fff; }
+    .po-ogd-box { position: absolute; z-index: 30; left: 0; top: 28px; width: 270px; max-height: 280px; overflow: auto; background: #fff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 12px; }
+    .po-ogd-it { padding: 6px 0; border-top: 1px solid #eef2f7; }
+    .po-ogd-it:first-of-type { border-top: 0; }
+</style>
 <!-- Modal pratinjau PO Sertifikasi dan Kalibrasi (ikon mata di Daftar PO): memuat halaman "lihat" di dalam modal, tanpa pindah halaman -->
 <div class="modal fade" id="modalPreviewPoSertifikasi" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-xl modal-dialog-centered">
@@ -312,7 +351,9 @@
                 <h6 class="modal-title fw-bold"><i class="bi bi-clipboard2-data text-primary me-2"></i>Preview Petunjuk Operasional</h6>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
+            <div id="modalPoTabs" hidden><button type="button" class="on" data-pt="dok">Dokumen PO</button><button type="button" data-pt="berkas">Berkas</button></div>
             <div class="modal-body p-0" style="background:#e9ecef;position:relative;height:calc(100vh - 140px);min-height:420px;">
+                <div id="modalPoBerkas" hidden></div>
                 <div id="modalPoSertifikasiMuat" class="position-absolute top-50 start-50 translate-middle text-center">
                     <div class="spinner-border text-primary" role="status"></div>
                     <p class="small text-muted mt-2 mb-0">Memuat PO...</p>
@@ -322,6 +363,7 @@
         </div>
     </div>
 </div>
+<include href="petunjuk_operasional/_berkas_pendampingan.html" />
 <script>
 (function () {
     var el = document.getElementById('modalPreviewPoSertifikasi');
@@ -330,6 +372,13 @@
     if (!el || !frame) { return; }
     var timer = null;
     function tampil() { clearTimeout(timer); frame.style.visibility = 'visible'; muat.style.display = 'none'; }
+    var tabs = document.getElementById('modalPoTabs'), pnBerkas = document.getElementById('modalPoBerkas'), pgId = '';
+    function pilihTab(t) {
+        Array.prototype.forEach.call(tabs.querySelectorAll('button'), function (x) { x.classList.toggle('on', x.getAttribute('data-pt') === t); });
+        pnBerkas.hidden = t !== 'berkas';
+        if (t === 'berkas' && window.PoBerkasPg && pgId) { window.PoBerkasPg.buka(pgId); }
+    }
+    tabs.addEventListener('click', function (e) { var x = e.target.closest('[data-pt]'); if (x) { pilihTab(x.getAttribute('data-pt')); } });
     document.addEventListener('click', function (e) {
         var b = e.target.closest('[data-po-sertifikasi]');
         if (!b) { return; }
@@ -338,6 +387,8 @@
         e.preventDefault();   // nomor PO (tautan) ikut membuka modal ini, bukan pindah halaman
         frame.style.visibility = 'hidden';
         muat.style.display = '';
+        pgId = /\/petunjuk-operasional\/pendampingan\//.test(u) ? (b.getAttribute('data-po-sertifikasi') || '') : '';   // PO Pendampingan: ada tab Berkas (Map Kendali, PO TTD, Laporan Akhir)
+        tabs.hidden = !pgId; el.classList.toggle('pb-tab', !!pgId); pilihTab('dok');
         clearTimeout(timer);
         timer = setTimeout(tampil, 9000);   // cadangan bila halaman tidak memberi tanda siap
         frame.src = u + (u.indexOf('?') > -1 ? '&' : '?') + 'embed=1';
@@ -348,7 +399,7 @@
         if (e.data.poPreview === 'siap') { tampil(); }
         if (e.data.poPreview === 'tutup') { bootstrap.Modal.getOrCreateInstance(el).hide(); }
     });
-    el.addEventListener('hidden.bs.modal', function () { clearTimeout(timer); frame.src = 'about:blank'; });
+    el.addEventListener('hidden.bs.modal', function () { clearTimeout(timer); frame.src = 'about:blank'; if (window.PoBerkasPg) { window.PoBerkasPg.reset(); } pgId = ''; tabs.hidden = true; el.classList.remove('pb-tab'); });
 })();
 </script>
 

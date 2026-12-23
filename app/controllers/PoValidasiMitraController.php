@@ -69,6 +69,14 @@ class PoValidasiMitraController extends Controller {
         $errSt = null;
         $stPerlu = $this->ambilDaftarPengujian("p.status = 'terkirim' AND p.status_review = 'disetujui' AND p.tervalidasi_mitra_at IS NULL", $errSt, 'sertifikasi');
         if (!empty($stPerlu)) { $pgPerlu = array_merge($pgPerlu, $stPerlu); }
+        // PO Pendampingan Teknis: alur sama (Ketua Tim -> Tim Mitra -> PPK BLU -> Kepala Balai, tanpa Humas), dibuka di slide halaman ini
+        $errPn = null;
+        $pnPerlu = $this->ambilDaftarPengujian("p.status = 'terkirim' AND p.status_review = 'disetujui' AND p.tervalidasi_mitra_at IS NULL", $errPn, 'pendampingan_teknis');
+        if (!empty($pnPerlu)) { $pgPerlu = array_merge($pgPerlu, $pnPerlu); }
+        // PO Uji Profisiensi: alur sama (Ketua Tim -> Tim Mitra -> PPK BLU -> Kepala Balai, tanpa Humas), dibuka di slide halaman ini
+        $errUp = null;
+        $upPerlu = $this->ambilDaftarPengujian("p.status = 'terkirim' AND p.status_review = 'disetujui' AND p.tervalidasi_mitra_at IS NULL", $errUp, 'uji_profesiensi');
+        if (!empty($upPerlu)) { $pgPerlu = array_merge($pgPerlu, $upPerlu); }
         if (!empty($pgPerlu)) {
             $daftar = array_merge($daftar, $pgPerlu);
             usort($daftar, function ($a, $b) { return strcmp((string) ($b['dikirim'] ?? ''), (string) ($a['dikirim'] ?? '')); });
@@ -86,6 +94,12 @@ class PoValidasiMitraController extends Controller {
         );
         $errStS = null;
         $stSetuju = $this->ambilDaftarPengujian("p.status IN ('disetujui_mitra','disetujui') AND p.tervalidasi_mitra_at IS NOT NULL", $errStS, 'sertifikasi');
+        $errPnS = null;
+        $pnSetuju = $this->ambilDaftarPengujian("p.status IN ('disetujui_mitra','disetujui') AND p.tervalidasi_mitra_at IS NOT NULL", $errPnS, 'pendampingan_teknis');
+        if (!empty($pnSetuju)) { $stSetuju = array_merge((array) $stSetuju, $pnSetuju); }
+        $errUpS = null;
+        $upSetuju = $this->ambilDaftarPengujian("p.status IN ('disetujui_mitra','disetujui') AND p.tervalidasi_mitra_at IS NOT NULL", $errUpS, 'uji_profesiensi');
+        if (!empty($upSetuju)) { $stSetuju = array_merge((array) $stSetuju, $upSetuju); }
         if (!empty($stSetuju)) {
             $daftarDisetujui = array_merge($daftarDisetujui, $stSetuju);
             usort($daftarDisetujui, function ($a, $b) { return strcmp((string) ($b['tgl_validasi'] ?? ''), (string) ($a['tgl_validasi'] ?? '')); });
@@ -102,6 +116,12 @@ class PoValidasiMitraController extends Controller {
         $errStA = null;
         $stAwal = $this->ambilDaftarPengujian("p.status = 'terkirim' AND NOT (p.status_review = 'disetujui' AND p.tervalidasi_mitra_at IS NULL)", $errStA, 'sertifikasi');
         if (!empty($stAwal)) { $daftarAwal = array_merge($daftarAwal, $stAwal); }
+        $errPnA = null;
+        $pnAwal = $this->ambilDaftarPengujian("p.status = 'terkirim' AND NOT (p.status_review = 'disetujui' AND p.tervalidasi_mitra_at IS NULL)", $errPnA, 'pendampingan_teknis');
+        if (!empty($pnAwal)) { $daftarAwal = array_merge($daftarAwal, $pnAwal); }
+        $errUpA = null;
+        $upAwal = $this->ambilDaftarPengujian("p.status = 'terkirim' AND NOT (p.status_review = 'disetujui' AND p.tervalidasi_mitra_at IS NULL)", $errUpA, 'uji_profesiensi');
+        if (!empty($upAwal)) { $daftarAwal = array_merge($daftarAwal, $upAwal); }
 
         $f3->set('daftar_po_json', json_encode($daftar, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP));
         $f3->set('daftar_awal_json', json_encode($daftarAwal, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP));
@@ -190,11 +210,13 @@ class PoValidasiMitraController extends Controller {
         if (!$this->kolomTersedia('layanan')) { return []; }
         $sert = ($layanan === 'sertifikasi');   // PO Sertifikasi: order_id = id order di database SISERTIFIKASI (bukan order_layanan); tidak dipakai untuk JOIN
         $kal = ($layanan === 'kalibrasi');   // PO Kalibrasi: order_id berisi id order Kalibrasi (bukan order_layanan) dan id_arsip_surat berisi id surat keluar, jadi keduanya tidak dipakai untuk JOIN
-        $layanan = $kal ? 'kalibrasi' : ($sert ? 'sertifikasi' : 'pengujian');
-        $adaArsip = $this->kolomTersedia('id_arsip_surat') && !$kal && !$sert;
+        $pen = ($layanan === 'pendampingan_teknis');   // PO Pendampingan Teknis: order_id = id order di database Pendampingan (bukan order_layanan), nomor order di p.order_nomor
+        $upr = ($layanan === 'uji_profesiensi');   // PO Uji Profisiensi: order_id = id order di sil2020.tb_ujiprofisiensi (bukan order_layanan), nomor order di p.order_nomor
+        $layanan = $kal ? 'kalibrasi' : ($sert ? 'sertifikasi' : ($pen ? 'pendampingan_teknis' : ($upr ? 'uji_profesiensi' : 'pengujian')));
+        $adaArsip = $this->kolomTersedia('id_arsip_surat') && !$kal && !$sert && !$pen && !$upr;
         $nmPerusahaan = $this->kolomTersedia('nama_perusahaan') ? "NULLIF(TRIM(p.nama_perusahaan), '')" : 'NULL';
         $nomorOrder = $this->kolomTersedia('daftar_order') ? "COALESCE(p.daftar_order, '')" : "''";
-        if ($kal && $this->kolomTersedia('order_nomor')) { $nomorOrder = "COALESCE(p.order_nomor, '')"; }
+        if (($kal || $pen || $upr) && $this->kolomTersedia('order_nomor')) { $nomorOrder = "COALESCE(p.order_nomor, '')"; }
         if ($sert) {
             $dbS = (string) \Base::instance()->get('db_sertifikasi_name');
             if (!preg_match('/^[A-Za-z0-9_]+$/', $dbS)) { $dbS = 'sisertifikasi2026'; }
@@ -241,7 +263,7 @@ class PoValidasiMitraController extends Controller {
                  FROM po_kegiatan p
                  " . ($adaArsip ? "LEFT JOIN tb_arsipsurat s ON s.id_arsip = p.id_arsip_surat
                  LEFT JOIN tb_customer c ON c.id_customer = s.id_customer" : '') . "
-                 WHERE p.layanan = '{$layanan}' AND (" . $syaratStatus . ")" . (($kal || $sert) ? '' : "
+                 WHERE p.layanan = '{$layanan}' AND (" . $syaratStatus . ")" . (($kal || $sert || $pen || $upr) ? '' : "
                    AND NOT EXISTS (SELECT 1 FROM order_layanan o2 JOIN tb_customer c2 ON c2.id_customer = o2.id_customer WHERE o2.id = p.order_id)") . "
                  ORDER BY p.created_at DESC"
             );
@@ -261,7 +283,7 @@ class PoValidasiMitraController extends Controller {
                 $r['total_terbayar'] = $by['bayar'];   // struktural_bayar_kerjasama: dipakai petakan() untuk status lunas / bisa_validasi
                 $r['order_id'] = 0;   // supaya perkayaInfoOrder() tidak mencocokkan id order Kalibrasi dengan order_layanan yang kebetulan bernomor sama
             }
-            if ($sert) { $r['order_id'] = 0; }   // idem untuk id order Sertifikasi (database lain)
+            if ($sert || $pen || $upr) { $r['order_id'] = 0; }   // idem untuk id order Sertifikasi / Pendampingan / Uji Profisiensi (database lain)
             if (!$kal && !$sert) {   // Pengujian tanpa order_layanan: Estimasi Biaya dari RAB / biaya struktural, sama dengan Daftar PO
                 $bp = \PoBiayaTanpaOrder::hitung($this->db, (int) $r['id']);
                 if ($bp['biaya'] > 0) { $r['estimasi_biaya'] = $bp['biaya']; }
@@ -319,7 +341,24 @@ class PoValidasiMitraController extends Controller {
             'whatsapp' => ['WhatsApp', 'bi-chat-dots'], 'telepon' => ['Telepon', 'bi-telephone'], 'email' => ['E-mail', 'bi-envelope-at'],
             'fax' => ['Fax', 'bi-printer'], 'datang_langsung' => ['Datang Langsung', 'bi-building'], 'website' => ['Website', 'bi-laptop'],
         ];
+        $ordListPp = [];   // PO Pendampingan Teknis: daftar order (nomor + tanggal) per PO
+        try {
+            $idPpOrd = [];
+            foreach ($hasil as $h) { if (!empty($h['pendampingan']) && empty($h['uji_profisiensi'])) { $idPpOrd[] = (int) $h['id']; } }
+            if ($idPpOrd) { $ordListPp = \PoPendampingan::ordersPerPo($this->db, $idPpOrd); }
+        } catch (\Throwable $e) { $ordListPp = []; }
+        $ordListUp = [];   // PO Uji Profisiensi: daftar order (nomor, tanggal, mitra) per PO, sama tampilannya dengan Pendampingan Teknis
+        try {
+            $idUpOrd = [];
+            foreach ($hasil as $h) { if (!empty($h['uji_profisiensi'])) { $idUpOrd[] = (int) $h['id']; } }
+            if ($idUpOrd) { $ordListUp = \PoUjiProfisiensi::ordersPerPo($this->db, $idUpOrd); }
+        } catch (\Throwable $e) { $ordListUp = []; }
         foreach ($hasil as &$h) {
+            if (!empty($h['uji_profisiensi'])) {   // Uji Profisiensi: Estimasi Biaya / Terbayar = jumlah semua order di PO (sama dengan Daftar PO)
+                $sTu = 0.0; $sBu = 0.0;
+                foreach (($ordListUp[(int) $h['id']] ?? []) as $itU) { $sTu += (float) $itU['t']; $sBu += (float) $itU['b']; }
+                if ($sTu > 0 || $sBu > 0) { $h['nilai'] = $sTu; $h['terbayar'] = $sBu; $h['lunas'] = ($sTu > 0 && $sBu >= $sTu); }
+            }
             $ro = isset($info[(int) ($h['order_id'] ?? 0)]) ? $info[(int) $h['order_id']] : null;
             $pm = $petaMedia[$ro ? (string) ($ro['media_permohonan'] ?? '') : ''] ?? ['Surat', 'bi-envelope-paper'];
             $acuan = $ro ? (float) (($ro['estimasi_biaya'] ?? 0) ?: ($ro['biaya_po'] ?? 0)) : (float) ($h['nilai'] ?? 0);
@@ -328,6 +367,9 @@ class PoValidasiMitraController extends Controller {
             $h['punya_info_order'] = $ro !== null;
             $h['nomor_permintaan'] = $ro ? (string) ($ro['nomor_permintaan'] ?? '') : '';
             $h['tanggal_order']    = ($ro && !empty($ro['tanggal_masuk'])) ? date('d/m/Y', strtotime($ro['tanggal_masuk'])) : '';
+            $h['order_list']       = !empty($h['uji_profisiensi']) ? ($ordListUp[(int) $h['id']] ?? []) : (!empty($h['pendampingan']) ? ($ordListPp[(int) $h['id']] ?? []) : []);
+            $h['mitra_list']       = !empty($h['uji_profisiensi']) ? \PoUjiProfisiensi::daftarMitra($h['order_list'], (string) $h['mitra']) : [];
+            $h['up_rinci']         = !empty($h['uji_profisiensi']) ? \PoUjiProfisiensi::rincianBiaya($h['order_list']) : [];
             $h['media_label']      = $pm[0];
             $h['media_icon']       = $pm[1];
             $h['durasi_ditentukan'] = $ro ? !empty($ro['durasi_ditentukan']) : false;
@@ -338,6 +380,7 @@ class PoValidasiMitraController extends Controller {
             $h['eb_terbayar']      = $bayar > 0 ? number_format($bayar, 0, ',', '.') : '';
             $h['eb_lunas']         = $lunas;
             $h['eb_sisa']          = (!$lunas && $bayar > 0 && $ro) ? number_format((float) ($ro['sisa_tagihan_order'] ?? 0), 0, ',', '.') : '';
+            if (!empty($h['uji_profisiensi']) && !$lunas && $bayar > 0 && $acuan > $bayar) { $h['eb_sisa'] = number_format($acuan - $bayar, 0, ',', '.'); }
         }
         unset($h);
         return $hasil;
@@ -368,7 +411,10 @@ class PoValidasiMitraController extends Controller {
         $pengujian = strtolower(trim((string) ($r['layanan_po'] ?? ''))) === 'pengujian';
         $kalibrasi = strtolower(trim((string) ($r['layanan_po'] ?? ''))) === 'kalibrasi';   // PO Kalibrasi: alur sama dengan Pengujian (tanpa Humas), dibuka di Daftar PO layanan Kalibrasi
         $sertifikasi = strtolower(trim((string) ($r['layanan_po'] ?? ''))) === 'sertifikasi';   // PO Sertifikasi: alur sama dengan Pengujian (tanpa Humas), dibuka di Daftar PO layanan Sertifikasi
-        $awal = ((string) $r['status']) === 'terkirim' && !($sr === 'disetujui' && ($verif !== '' || $pengujian || $kalibrasi || $sertifikasi));
+        $pendampingan = strtolower(trim((string) ($r['layanan_po'] ?? ''))) === 'pendampingan_teknis';   // PO Pendampingan Teknis: alur sama (tanpa Humas), dibuka di slide halaman ini
+        $ujiProf = strtolower(trim((string) ($r['layanan_po'] ?? ''))) === 'uji_profesiensi';   // PO Uji Profisiensi: alur sama dengan Pendampingan (tanpa Humas), dibuka di slide halaman ini
+        $pendampingan = $pendampingan || $ujiProf;   // Uji Profisiensi memakai slide yang sama dengan Pendampingan (bedanya hanya alamat rute: 'pg_slug')
+        $awal = ((string) $r['status']) === 'terkirim' && !($sr === 'disetujui' && ($verif !== '' || $pengujian || $kalibrasi || $sertifikasi || $pendampingan));
         $awalKey = ''; $awalTeks = ''; $awalOleh = '';
         if ($awal) {
             if ($sr === 'perlu_revisi')      { $awalKey = 'revisi_po'; $awalTeks = 'Revisi PO dikerjakan';          $awalOleh = 'Ketua Pelaksana'; }
@@ -389,14 +435,17 @@ class PoValidasiMitraController extends Controller {
             'terbayar'           => $terbayar,
             'lunas'              => $lunas,
             'punya_kesanggupan'  => $punyaKesanggupan,
-            'bisa_validasi'      => !$awal && ($lunas || $terbayar > 0 || $punyaKesanggupan),
+            'bisa_validasi'      => !$awal && ($lunas || $terbayar > 0 || $punyaKesanggupan || $pendampingan),   // Pendampingan Teknis: tanpa syarat pembayaran order
             'tanggal_bayar'      => $r['tanggal_bayar_terakhir'],
             // waktu PO masuk ke Tim Mitra = saat Humas memverifikasi (cadangan: waktu terakhir PO diubah)
-            'dikirim'            => $verif !== '' ? $verif : (($pengujian || $kalibrasi || $sertifikasi) && self::tanggalJam((string) ($r['disetujui_at'] ?? '')) !== '' ? self::tanggalJam((string) $r['disetujui_at']) : (($awal && $tglKirim !== '') ? $tglKirim : self::tanggalJam((string) ($r['updated_at'] ?: $r['created_at'])))),
+            'dikirim'            => $verif !== '' ? $verif : (($pengujian || $kalibrasi || $sertifikasi || $pendampingan) && self::tanggalJam((string) ($r['disetujui_at'] ?? '')) !== '' ? self::tanggalJam((string) $r['disetujui_at']) : (($awal && $tglKirim !== '') ? $tglKirim : self::tanggalJam((string) ($r['updated_at'] ?: $r['created_at'])))),
             // PO Pengujian dikerjakan di Daftar PO layanan Pengujian (panel alurnya sendiri); baris di daftar gabungan ini hanya mengantar ke sana
             'pengujian'          => $pengujian,
             'kalibrasi'          => $kalibrasi,
             'sertifikasi'        => $sertifikasi,
+            'pendampingan'       => $pendampingan,
+            'uji_profisiensi'    => $ujiProf,
+            'pg_slug'            => $ujiProf ? 'uji-profisiensi' : 'pendampingan',
             'awal'               => $awal,
             'awal_key'           => $awalKey,
             'awal_teks'          => $awalTeks,

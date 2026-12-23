@@ -2173,7 +2173,7 @@
 
                 <!-- 1. ALUR PELAYANAN / KEMITRAAN -->
                 <!-- Label hanya tampil kalau ada menu di bawahnya: Tim PO Kalibrasi/Pendampingan tidak punya Daftar Order maupun Daftar Proposal -->
-                <check if="{{ !@is_ppk && (@boleh_daftar_order || @is_ketua_tim) }}"><li class="sidebar-section-label">Alur Pelayanan</li></check>
+                <check if="{{ !@is_ppk && ((@boleh_daftar_order && !@is_ketua_non_opti) || (@is_ketua_tim && !@is_ketua_non_opti)) }}"><li class="sidebar-section-label">Alur Pelayanan</li></check>
                 
                 <!-- Surat Masuk (Admin Order, Tim Mitra, Sekretaris, Superadmin) -->
                 <check if="{{ @is_superadmin || @is_admin_order || @is_sekretaris }}">
@@ -2191,7 +2191,7 @@
 
                 <!-- Daftar Order (Dapat diakses semua user login sebagai read-only, aksi edit tetap sesuai hak akses) -->
                 <!-- PPK BLU & Keuangan tidak memakai menu Daftar Order (permintaan Kaa) -->
-                <check if="{{ !@is_ppk && !@is_keuangan && @boleh_daftar_order }}">
+                <check if="{{ !@is_ppk && !@is_keuangan && @boleh_daftar_order && !@is_ketua_non_opti }}">
                 <li>
                     <a class="sidebar-link {{ @active_menu == 'order' || @active_menu == 'disposisi_masuk' ? 'active' : '' }}" href="{{ @BASE }}/order" title="Daftar Order Layanan">
                         <i class="bi bi-inbox"></i> <span>Daftar Order</span>
@@ -2228,7 +2228,7 @@
                 </check>
 
                 <!-- 3. Daftar Proposal (Tahap 4 Terpadu OPTI Selulosa & OPTI Lingkungan) -->
-                <check if="{{ @is_superadmin || @is_tim_kerja || @is_ketua_tim || @is_pjt_lingkungan || @is_kepala_lab_lingkungan }}">
+                <check if="{{ @is_superadmin || @is_tim_kerja || (@is_ketua_tim && !@is_ketua_non_opti) || @is_pjt_lingkungan || @is_kepala_lab_lingkungan }}">
                     <li>
                         <a class="sidebar-link {{ @active_menu == 'proposal' ? 'active' : '' }}" href="{{ @BASE }}/proposal" title="Daftar Proposal Teknis (Tahap 4)">
                             <i class="bi bi-journal-code"></i> <span>Daftar Proposal</span>
@@ -2353,6 +2353,9 @@
                         <li>
                             <a class="sidebar-link {{ @active_menu == 'po_layanan' || @active_menu == 'po_pendampingan' ? 'active' : '' }}" href="{{ @BASE }}/petunjuk-operasional" title="Daftar PO Pendampingan Teknis">
                                 <i class="bi bi-clipboard-check"></i> <span>Daftar PO</span>
+                                <check if="{{ @jumlah_notif_po_pengujian > 0 }}">
+                                    <span class="badge rounded-pill ms-auto sidebar-notif-badge" style="font-size: 0.68rem; padding: 0.25em 0.6em; background-color: #e11d48; color: #ffffff;">{{ @jumlah_notif_po_pengujian }}</span>
+                                </check>
                             </a>
                         </li>
                         <li>
@@ -2518,7 +2521,7 @@
                 </check>
 
                 <!-- Perjanjian Kerja Sama untuk Ketua Tim: hanya lihat (PKS yang sudah dibuat Humas untuk divisinya) -->
-                <check if="{{ @is_ketua_tim && !@is_superadmin && @user_layanan != 'sertifikasi' }}">
+                <check if="{{ @is_ketua_tim && !@is_superadmin && !@is_ketua_non_opti && @user_layanan != 'sertifikasi' }}">
                     <li class="sidebar-section-label">Perjanjian Kerja Sama</li>
                     <li>
                         <a class="sidebar-link {{ @active_menu == 'kontrak' ? 'active' : '' }}" href="{{ @BASE }}/pks" title="Perjanjian Kerja Sama (PKS), hanya lihat">

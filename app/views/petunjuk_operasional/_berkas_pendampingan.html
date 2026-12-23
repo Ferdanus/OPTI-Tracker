@@ -1,0 +1,259 @@
+<!-- Tab Berkas PO Pendampingan di pratinjau Daftar PO (Tim PO): Map Kendali, PO bertanda tangan, Laporan Akhir. Sama isinya dengan tab Berkas di slide Ketua Tim / Tim Mitra / PPK BLU / Kepala Balai. -->
+<style>
+    #modalPoTabs { display: flex; gap: 4px; padding: 0 16px; border-bottom: 1px solid #e2e8f0; background: #fff; }
+    #modalPoTabs[hidden] { display: none; }
+    #modalPoTabs button { border: 0; background: none; padding: 10px 14px; font-size: .84rem; font-weight: 700; color: #64748b; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+    #modalPoTabs button.on { color: #0f172a; border-bottom-color: #0f172a; }
+    #modalPreviewPoSertifikasi.pb-tab .modal-body { height: calc(100vh - 185px) !important; }
+    #modalPoBerkas { position: absolute; inset: 0; overflow: auto; background: #f1f5f9; padding: 16px; }
+    #modalPoBerkas[hidden] { display: none; }
+    #modalPoBerkas .pb-wrap { max-width: 860px; margin: 0 auto; }
+    #modalPoBerkas .pb-btn { border: 1.5px solid #e2e8f0; background: #fff; color: #334155; border-radius: 9px; padding: 6px 13px; font-size: .78rem; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; text-decoration: none; cursor: pointer; }
+    #modalPoBerkas .pb-btn:hover { border-color: #334155; color: #334155; }
+    #modalPoBerkas .pb-btn.pri { background: #334155; border-color: #334155; color: #fff; }
+    #modalPoBerkas .pb-btn.pri:hover { background: #1e293b; color: #fff; }
+    #modalPoBerkas .pb-box { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; }
+    #modalPoBerkas .pb-box h6 { font-size: .86rem; font-weight: 800; margin: 0 0 8px; display: flex; align-items: center; gap: 7px; flex-wrap: wrap; color: #0f172a; }
+    #modalPoBerkas .pb-sub { font-size: .76rem; color: #64748b; margin: 0 0 10px; }
+    #modalPoBerkas .pb-tag { font-size: .62rem; letter-spacing: .05em; text-transform: uppercase; padding: 1px 8px; border-radius: 99px; border: 1px solid #cbd5e1; background: #f1f5f9; color: #475569; font-weight: 700; }
+    #modalPoBerkas .pb-drop, #modalPoBerkas .pb-pick { border-radius: 10px; padding: 10px 12px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    #modalPoBerkas .pb-drop { border: 1.5px dashed #94a3b8; background: #fafbfd; }
+    #modalPoBerkas .pb-drop.pb-drag { border-color: #0f172a; background: #f1f5f9; }
+    #modalPoBerkas .pb-pick { border: 1px solid #cbd5e1; background: #f8fafc; }
+    #modalPoBerkas .pb-t1 { flex: 1 1 150px; min-width: 0; font-size: .78rem; color: #475569; word-break: break-word; }
+    #modalPoBerkas .pb-t1 b { display: block; color: #0f172a; font-size: .82rem; }
+    #modalPoBerkas .pb-t1 span { color: #64748b; font-size: .74rem; }
+    #modalPoBerkas .pb-done { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    #modalPoBerkas .pb-ok { width: 20px; height: 20px; border-radius: 50%; background: #0f172a; color: #fff; display: grid; place-items: center; font-size: .7rem; flex: none; }
+    #modalPoBerkas .pb-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+    #modalPoBerkas .pb-hint { font-size: .78rem; color: #64748b; }
+    #modalPoBerkas .pb-err { margin-top: 8px; font-size: .78rem; color: #b91c1c; background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 6px 10px; }
+    #modalPoBerkas .pb-info { font-size: .78rem; color: #0f172a; background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 6px 10px; margin-bottom: 10px; }
+    #modalPoBerkas .pb-stp { display: grid; grid-template-columns: repeat(4, 1fr); margin: 2px 0 14px; }
+    #modalPoBerkas .pb-st { text-align: center; position: relative; font-size: .72rem; color: #64748b; padding: 0 2px; line-height: 1.25; }
+    #modalPoBerkas .pb-st small { font-weight: 400; font-size: .66rem; }
+    #modalPoBerkas .pb-st::before { content: ''; position: absolute; top: 13px; left: -50%; width: 100%; height: 2px; background: #cbd5e1; }
+    #modalPoBerkas .pb-st:first-child::before { display: none; }
+    #modalPoBerkas .pb-st.on::before, #modalPoBerkas .pb-st.cur::before, #modalPoBerkas .pb-st.skip::before { background: #0f172a; }
+    #modalPoBerkas .pb-dot { position: relative; z-index: 1; width: 28px; height: 28px; border-radius: 50%; margin: 0 auto 5px; display: grid; place-items: center; background: #fff; border: 2px solid #cbd5e1; color: #94a3b8; font-weight: 700; font-size: .78rem; }
+    #modalPoBerkas .pb-st.on .pb-dot { background: #0f172a; border-color: #0f172a; color: #fff; }
+    #modalPoBerkas .pb-st.cur .pb-dot { border-color: #0f172a; color: #0f172a; box-shadow: 0 0 0 4px rgba(15,23,42,.12); }
+    #modalPoBerkas .pb-st.on, #modalPoBerkas .pb-st.cur, #modalPoBerkas .pb-st.skip { color: #0f172a; font-weight: 700; }
+    #modalPoBerkas .pb-mapbody { display: none; margin-top: 10px; }
+    #modalPoBerkas .pb-map.open .pb-mapbody { display: block; }
+    #modalPoBerkas .pb-map.open .pb-mapch { transform: rotate(180deg); }
+    #modalPoBerkas .pb-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    /* ---------- Map Kendali (F.PJT-12-03/1) ---------- */
+    .mk-paper { background: #fff; border: 1px solid #cbd5e1; border-radius: 4px; padding: 30px 32px 38px; color: #111; font-family: Cambria, 'Times New Roman', Times, serif; max-width: 760px; margin: 0 auto; }
+    .mk-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+    .mk-logo { width: 185px; flex-shrink: 0; }
+    .mk-logo img { width: 100%; display: block; }
+    .mk-title { flex: 1; text-align: center; font-size: 1.7rem; font-weight: 500; padding-top: 6px; }
+    .mk-kode { width: 130px; text-align: right; font-size: .85rem; white-space: nowrap; flex-shrink: 0; }
+    .mk-meta { margin: 20px 0 16px 6px; font-size: .98rem; }
+    .mk-meta div { display: flex; gap: 4px; line-height: 1.7; }
+    .mk-meta .k { width: 140px; flex-shrink: 0; }
+    table.mk-table { width: 100%; border-collapse: collapse; font-size: .95rem; border: 1.5px solid #111; table-layout: fixed; }
+    .mk-table th { border: 1px solid #111; padding: 3px 4px; text-align: center; font-weight: 700; line-height: 1.2; }
+    .mk-table td { border-left: 1px solid #111; border-right: 1px solid #111; padding: 3px 7px 0; vertical-align: top; line-height: 1.3; }
+    .mk-table td.no { text-align: center; }
+    .mk-table td.tgl { text-align: center; font-family: Arial, Helvetica, sans-serif; font-size: .8rem; padding-top: 5px; }
+    .mk-table .head td:nth-child(2) { font-weight: 700; text-decoration: underline; }
+    .mk-table .sub td:nth-child(2) { padding-left: 7px; }
+    .mk-lock { color: #94a3b8; font-size: .85rem; }
+    /* Pratinjau Map Kendali di dalam kartu: diskalakan mengikuti lebar kartu (satuan --u), paling besar 0,85 dari ukuran asli */
+    .mk-inline { container-type: inline-size; margin-top: 4px; }
+    .mk-inline .mk-paper { --u: min(calc(100cqw / 760), 0.85px); width: calc(760 * var(--u)); max-width: none; margin: 0 auto; padding: calc(26 * var(--u)) calc(28 * var(--u)) calc(32 * var(--u)); font-size: calc(16 * var(--u)); }
+    .mk-inline .mk-top { gap: calc(10 * var(--u)); }
+    .mk-inline .mk-logo { width: calc(185 * var(--u)); }
+    .mk-inline .mk-title { font-size: calc(27 * var(--u)); padding-top: calc(6 * var(--u)); }
+    .mk-inline .mk-kode { width: calc(130 * var(--u)); font-size: calc(13.6 * var(--u)); }
+    .mk-inline .mk-meta { margin: calc(20 * var(--u)) 0 calc(16 * var(--u)) calc(6 * var(--u)); font-size: calc(15.7 * var(--u)); }
+    .mk-inline .mk-meta div { gap: calc(4 * var(--u)); }
+    .mk-inline .mk-meta .k { width: calc(140 * var(--u)); }
+    .mk-inline table.mk-table { font-size: calc(15.2 * var(--u)); }
+    .mk-inline .mk-table th { padding: calc(3 * var(--u)) calc(4 * var(--u)); }
+    .mk-inline .mk-table td { padding: calc(3 * var(--u)) calc(7 * var(--u)) 0; }
+    .mk-inline .mk-table td.tgl { font-size: calc(12.8 * var(--u)); padding-top: calc(5 * var(--u)); }
+    .mk-note { font-family: system-ui, sans-serif; font-size: .72rem; color: #64748b; margin: 10px 4px 0; }
+    #mkPrintArea { display: none; }
+    @media print {
+        body.mk-cetak > * { visibility: hidden; }
+        body.mk-cetak #mkPrintArea, body.mk-cetak #mkPrintArea * { visibility: visible !important; }
+        html:has(body.mk-cetak), body.mk-cetak { background: #fff !important; margin: 0 !important; padding: 0 !important; height: auto !important; overflow: visible !important; }
+        body.mk-cetak > *:not(#mkPrintArea) { display: none !important; }
+        body.mk-cetak #mkPrintArea { display: block !important; width: 100%; padding: 0; container-type: inline-size; position: static !important; }
+        #mkPrintArea, #mkPrintArea * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        #mkPrintArea .mk-paper { --u: min(calc(100cqw / 760), calc(100vh / 900)); width: calc(760 * var(--u)); max-width: none; margin: 0 auto; border: 0; border-radius: 0; padding: 0; font-size: calc(16 * var(--u)); page-break-inside: avoid; break-inside: avoid; }
+        #mkPrintArea .mk-top { gap: calc(10 * var(--u)); }
+        #mkPrintArea .mk-logo { width: calc(185 * var(--u)); }
+        #mkPrintArea .mk-title { font-size: calc(27 * var(--u)); padding-top: calc(6 * var(--u)); }
+        #mkPrintArea .mk-kode { width: calc(130 * var(--u)); font-size: calc(13.6 * var(--u)); }
+        #mkPrintArea .mk-meta { margin: calc(20 * var(--u)) 0 calc(16 * var(--u)) calc(6 * var(--u)); font-size: calc(15.7 * var(--u)); }
+        #mkPrintArea .mk-meta div { gap: calc(4 * var(--u)); }
+        #mkPrintArea .mk-meta .k { width: calc(140 * var(--u)); }
+        #mkPrintArea table.mk-table { font-size: calc(15.2 * var(--u)); }
+        #mkPrintArea .mk-table th { padding: calc(3 * var(--u)) calc(4 * var(--u)); }
+        #mkPrintArea .mk-table td { padding: calc(3 * var(--u)) calc(7 * var(--u)) 0; }
+        #mkPrintArea .mk-table td.tgl { font-size: calc(12.8 * var(--u)); padding-top: calc(5 * var(--u)); }
+    }
+</style>
+<script src="{{ @BASE }}/public/js/map-kendali.js?v=1" data-base="{{ @BASE }}" data-csrf="{{ @csrf_token }}"></script>
+<div id="mkPrintArea"></div>
+<script>
+(function () {
+    var BASE = '{{ @BASE }}', CSRF = '{{ @csrf_token }}';
+    var wadah = document.getElementById('modalPoBerkas');
+    if (!wadah) { return; }
+    var PBID = '', J = null, pilih = { ttd: null, laporan: null }, err = { ttd: '', laporan: '' }, info = '', sibuk = '', tiket = 0, jenisAktif = '';
+    var inp = document.createElement('input');
+    inp.type = 'file'; inp.multiple = true; inp.accept = '.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png'; inp.style.display = 'none';
+    document.body.appendChild(inp);
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+    function ukuran(b) { return b >= 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
+    function waktu(t) {
+        if (!t) { return ''; }
+        var d = new Date(String(t).replace(' ', 'T'));
+        if (isNaN(d.getTime())) { return esc(t); }
+        var bln = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'], z = function (n) { return (n < 10 ? '0' : '') + n; };
+        return z(d.getDate()) + ' ' + bln[d.getMonth()] + ' ' + d.getFullYear() + ', ' + z(d.getHours()) + ':' + z(d.getMinutes());
+    }
+    function cek(files) {
+        if (!files.length) { return 'Pilih file terlebih dahulu.'; }
+        var pdf = 0, foto = 0, i;
+        for (i = 0; i < files.length; i++) {
+            var n = (files[i].name || '').toLowerCase(), e = n.slice(n.lastIndexOf('.') + 1);
+            if (e === 'pdf') { pdf++; } else if (e === 'jpg' || e === 'jpeg' || e === 'png') { foto++; } else { return 'Format file harus PDF, JPG, atau PNG.'; }
+            if (files[i].size > 31457280) { return 'Ukuran file maksimal 30 MB.'; }
+        }
+        if (pdf && foto) { return 'PDF tidak bisa dicampur dengan foto.'; }
+        if (pdf > 1) { return 'Upload satu file PDF saja, atau satu/beberapa foto.'; }
+        if (foto > 10) { return 'Maksimal 10 foto dalam satu kali upload.'; }
+        return '';
+    }
+    function stepper(j) {
+        var a = j.aktif, t = j.ttd.ada, l = j.laporan.ada, ck = '<i class="bi bi-check-lg"></i>';
+        var st = [['PO Aktif', a ? 'on' : 'cur', a ? ck : '1'], ['PO TTD<br><small>opsional</small>', t ? 'on' : (a ? 'skip' : ''), t ? ck : '2'], ['Laporan Akhir', l ? 'on' : (a ? 'cur' : ''), l ? ck : '3'], ['PO Selesai', l ? 'on' : '', l ? ck : '4']];
+        return '<div class="pb-stp">' + st.map(function (x) { return '<div class="pb-st ' + x[1] + '"><div class="pb-dot">' + x[2] + '</div>' + x[0] + '</div>'; }).join('') + '</div>';
+    }
+    function blok(jenis) {
+        var d = J[jenis], pil = pilih[jenis], lab = jenis === 'ttd' ? 'PO bertanda tangan' : 'Laporan Akhir', isi;
+        var judul = '<h6><i class="bi ' + (jenis === 'ttd' ? 'bi-pen' : 'bi-journal-check') + '"></i>' + (jenis === 'ttd' ? 'Berkas PO bertanda tangan <span class="pb-tag">Opsional</span>' : 'Laporan Akhir') + '</h6>';
+        if (d.ada) {
+            isi = '<div class="pb-done"><span class="pb-ok"><i class="bi bi-check-lg"></i></span><div class="pb-t1"><b>' + lab + ' sudah diunggah</b><span>' + esc(d.nama) + (d.at ? ' &middot; ' + waktu(d.at) : '') + (d.oleh ? ' oleh ' + esc(d.oleh) : '') + '</span></div>'
+                + '<div class="pb-btns"><a class="pb-btn pri" href="' + esc(d.url) + '" target="_blank" rel="noopener"><i class="bi bi-eye"></i>Lihat</a><a class="pb-btn" href="' + esc(d.url_unduh) + '"><i class="bi bi-download"></i>Unduh</a></div></div>';
+        } else if (!J.boleh_unggah) {
+            isi = '<div class="pb-hint">Belum diunggah.</div>';
+        } else if (sibuk === jenis) {
+            isi = '<div class="pb-pick"><div class="pb-t1"><b>Mengunggah...</b><span>Jangan tutup panel ini sampai selesai.</span></div></div>';
+        } else if (pil && pil.length) {
+            var tot = 0, k; for (k = 0; k < pil.length; k++) { tot += pil[k].size; }
+            isi = '<div class="pb-pick"><div class="pb-t1"><b>' + (pil.length === 1 ? esc(pil[0].name) : pil.length + ' foto') + '</b><span>' + ukuran(tot) + ' &middot; belum diunggah' + (pil.length > 1 ? ' &middot; foto digabung jadi satu PDF' : '') + '</span></div>'
+                + '<div class="pb-btns"><button type="button" class="pb-btn" data-pb="pilih" data-j="' + jenis + '">Pilih ulang</button><button type="button" class="pb-btn pri" data-pb="unggah" data-j="' + jenis + '"><i class="bi bi-cloud-arrow-up"></i>Upload</button></div></div>';
+        } else {
+            isi = '<div class="pb-drop" data-pb-drop="' + jenis + '"><div class="pb-t1">' + (jenis === 'ttd' ? 'Cetak PO, tandatangani, lalu unggah. Bisa kapan saja, tidak menghalangi alur.' : 'Setelah diunggah, PO ditandai selesai. PDF, atau foto JPG/PNG (maks. 10 foto), maks. 30 MB.')
+                + '</div><div class="pb-btns"><button type="button" class="pb-btn pri" data-pb="pilih" data-j="' + jenis + '"><i class="bi bi-upload"></i>Pilih file</button></div></div>';
+        }
+        return '<div class="pb-box">' + judul + isi + (err[jenis] ? '<div class="pb-err">' + esc(err[jenis]) + '</div>' : '') + '</div>';
+    }
+    function petaKartu() {
+        if (!window.MapKendali || !PBID) { return ''; }
+        return '<div class="pb-box pb-map open"><div class="pb-head"><h6 style="margin:0"><i class="bi bi-diagram-3-fill"></i>Map Kendali <span class="pb-tag">Terisi otomatis</span></h6>'
+            + '<div class="pb-btns"><button type="button" class="pb-btn pri" data-pb="cetakmap"><i class="bi bi-printer"></i>Cetak</button><button type="button" class="pb-btn" data-pb="togmap">Detail <i class="bi bi-chevron-down pb-mapch"></i></button></div></div>'
+            + '<p class="pb-sub" style="margin-top:6px">Form F.PJT-12-03/1: lembar kendali tahap proses (verifikasi dan validasi) untuk PO ini. Verifikasi terisi otomatis dari sistem; validasi diklik oleh pemegang tahapnya (hanya catatan, tidak menahan alur PO).</p>'
+            + '<div class="pb-mapbody"><div class="mk-inline">' + MapKendali.kerangka({ id: PBID }) + '</div></div></div>';
+    }
+    var petaHtml = '';
+    function gambar() {
+        var el = document.getElementById('pbIsi');
+        if (!el || !J) { return; }
+        var pn = '';
+        (J.penawaran || []).forEach(function (b) {
+            pn += '<div class="pb-box"><h6><i class="bi bi-envelope-paper-fill"></i>Surat Penawaran' + (J.penawaran.length > 1 && b.order_nomor ? ' - ' + esc(b.order_nomor) : '') + ' <span class="pb-tag">Diklaim</span></h6>'
+                + '<div class="pb-done"><div class="pb-t1"><b>' + esc(b.no_surat || '-') + (b.tanggal_fmt ? ' &middot; ' + esc(b.tanggal_fmt) : '') + '</b><span>' + esc(b.customer || '') + (b.perihal ? ' &middot; ' + esc(b.perihal) : '') + '</span></div>'
+                + '<div class="pb-btns"><a class="pb-btn pri" href="' + esc(b.url) + '" target="_blank" rel="noopener"><i class="bi bi-eye"></i>Lihat</a></div></div></div>';
+        });
+        if (J.penawaran && !J.penawaran.length) { pn = '<div class="pb-box"><h6><i class="bi bi-envelope-paper-fill"></i>Surat Penawaran</h6><div class="pb-hint">Belum ada surat penawaran yang diklaim untuk PO ini.</div></div>'; }
+        el.innerHTML = pn + stepper(J) + (info ? '<div class="pb-info">' + esc(info) + '</div>' : '')
+            + (J.aktif ? blok('laporan') + blok('ttd') : '<div class="pb-box"><div class="pb-hint">' + esc(J.kunci) + '</div></div>');
+    }
+    function ambil(tk) {
+        fetch(BASE + '/petunjuk-operasional/pendampingan/' + PBID + '/berkas-info', { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } })
+            .then(function (r) { return r.json(); })
+            .then(function (j) {
+                if (tk !== tiket) { return; }
+                if (!j || !j.ok) { throw new Error((j && j.pesan) || 'Berkas PO belum bisa dimuat.'); }
+                J = j; gambar();
+            })
+            .catch(function (e) { var el = document.getElementById('pbIsi'); if (tk === tiket && el) { el.innerHTML = '<div class="pb-box"><div class="pb-hint">' + esc(e.message || 'Berkas PO belum bisa dimuat.') + '</div></div>'; } });
+    }
+    function unggah(jenis) {
+        var f = pilih[jenis];
+        if (!f || !f.length || sibuk || !J) { return; }
+        var msg = cek(f);
+        if (msg) { err[jenis] = msg; gambar(); return; }
+        var fd = new FormData(), i, tk = tiket;
+        fd.append('csrf_token', CSRF);
+        for (i = 0; i < f.length; i++) { fd.append('file_po_ttd[]', f[i]); }
+        sibuk = jenis; err[jenis] = ''; gambar();
+        fetch(J.url_unggah + jenis, { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } })
+            .then(function (r) { return r.json().catch(function () { return { success: false, message: 'Upload gagal. Coba lagi.' }; }); })
+            .then(function (r) {
+                sibuk = '';
+                if (tk !== tiket) { return; }
+                if (r && r.success) { pilih[jenis] = null; info = r.message || ''; ambil(tk); }
+                else { err[jenis] = (r && r.message) || 'Upload gagal. Coba lagi.'; gambar(); }
+            })
+            .catch(function () { sibuk = ''; if (tk === tiket) { err[jenis] = 'Koneksi terputus. Coba lagi.'; gambar(); } });
+    }
+    function setPilih(jn, fl) {
+        var msg = cek(fl);
+        if (msg) { err[jn] = msg; pilih[jn] = null; } else { err[jn] = ''; pilih[jn] = fl; info = ''; }
+        gambar();
+    }
+    inp.addEventListener('change', function () { var fl = Array.prototype.slice.call(inp.files || []); if (jenisAktif && fl.length) { setPilih(jenisAktif, fl); } });
+    function cetakMap() {
+        var area = document.getElementById('mkPrintArea');
+        if (!area || !window.MapKendali) { return; }
+        if (area.parentNode !== document.body) { document.body.appendChild(area); }
+        MapKendali.cetak({ id: PBID }, area, function () {
+            var st = document.createElement('style'); st.textContent = '@page { margin: 12mm; }'; document.head.appendChild(st);
+            document.body.classList.add('mk-cetak');
+            var imgs = Array.prototype.slice.call(area.querySelectorAll('img')).filter(function (im) { return !im.complete; }), selesai = false;
+            function cetak() { if (selesai) { return; } selesai = true; window.print(); }
+            function beres() { document.body.classList.remove('mk-cetak'); if (st.parentNode) { st.parentNode.removeChild(st); } window.removeEventListener('afterprint', beres); }
+            window.addEventListener('afterprint', beres);
+            if (!imgs.length) { setTimeout(cetak, 50); return; }
+            var sisa = imgs.length;
+            imgs.forEach(function (im) { var g = function () { if (--sisa <= 0) { cetak(); } }; im.addEventListener('load', g); im.addEventListener('error', g); });
+            setTimeout(cetak, 2000);
+        });
+    }
+    wadah.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-pb]');
+        if (!b) { return; }
+        var a = b.getAttribute('data-pb'), jn = b.getAttribute('data-j');
+        if (a === 'pilih') { jenisAktif = jn; inp.value = ''; inp.click(); }
+        else if (a === 'unggah') { unggah(jn); }
+        else if (a === 'cetakmap') { cetakMap(); }
+        else if (a === 'togmap') { b.closest('.pb-map').classList.toggle('open'); }
+    });
+    wadah.addEventListener('dragover', function (e) { var z = e.target.closest('[data-pb-drop]'); if (z) { e.preventDefault(); z.classList.add('pb-drag'); } });
+    wadah.addEventListener('dragleave', function (e) { var z = e.target.closest('[data-pb-drop]'); if (z) { z.classList.remove('pb-drag'); } });
+    wadah.addEventListener('drop', function (e) {
+        var z = e.target.closest('[data-pb-drop]');
+        if (!z) { return; }
+        e.preventDefault(); z.classList.remove('pb-drag');
+        var fl = Array.prototype.slice.call((e.dataTransfer && e.dataTransfer.files) || []);
+        if (fl.length) { setPilih(z.getAttribute('data-pb-drop'), fl); }
+    });
+    window.PoBerkasPg = {
+        buka: function (id) {
+            PBID = String(id); J = null; pilih = { ttd: null, laporan: null }; err = { ttd: '', laporan: '' }; info = ''; sibuk = ''; tiket++;
+            wadah.innerHTML = '<div class="pb-wrap">' + petaKartu() + '<div id="pbIsi"><div class="pb-hint" style="padding:8px 2px">Memuat berkas...</div></div></div>';
+            ambil(tiket);
+        },
+        reset: function () { tiket++; PBID = ''; J = null; wadah.innerHTML = ''; }
+    };
+})();
+</script>

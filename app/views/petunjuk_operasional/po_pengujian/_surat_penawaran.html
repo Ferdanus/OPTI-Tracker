@@ -112,11 +112,11 @@
             return '<div class="sp-o"><div class="sp-o-h"><div style="min-width:0"><b>' + esc(namaOrderSp(o)) + '</b><small>No. Order ' + esc(o.nomor_surat || ('#' + o.id)) + '</small></div>'
                 + (lihat ? '' : '<button type="button" class="btn btn-sm btn-dark fw-semibold ms-auto" data-sp-ambil="' + i + '"><i class="bi ' + (k ? 'bi-arrow-repeat' : 'bi-box-arrow-in-down') + ' me-1"></i>' + (k ? 'Ganti surat' : 'Ambil dari arsip') + '</button>') + '</div>'
                 + '<div class="row g-2">'
-                + '<div class="col-sm-7"><label class="po-label">No. surat penawaran <span class="text-danger">*</span></label>'
+                + '<div class="col-sm-7"><label class="po-label">No. surat penawaran <span class="text-muted fw-normal">(opsional)</span></label>'
                 + '<input type="text" class="form-control po-control sp-no" data-spi="' + i + '" data-spf="noPenawaran" autocomplete="off"' + (lihat ? ' disabled' : '') + ' value="' + esc(o.noPenawaran) + '"><div class="sp-warn" data-spw="' + i + '"></div></div>'
-                + '<div class="col-sm-5"><label class="po-label">Tanggal surat penawaran <span class="text-danger">*</span></label>'
+                + '<div class="col-sm-5"><label class="po-label">Tanggal surat penawaran <span class="text-muted fw-normal">(opsional)</span></label>'
                 + '<input type="date" class="form-control po-control" data-spi="' + i + '" data-spf="tglPenawaran"' + (lihat ? ' disabled' : '') + ' value="' + esc(o.tglPenawaran) + '"></div>'
-                + '<div class="col-12"><div class="sp-st"><span class="sp-badge" data-spb="' + i + '">BELUM DIPILIH</span><span data-sph="' + i + '"></span></div></div>'
+                + '<div class="col-12"><div class="sp-st"><span class="sp-badge" data-spb="' + i + '">TIDAK DIISI</span><span data-sph="' + i + '"></span></div></div>'
                 + '<div class="col-12" data-spc="' + i + '" hidden><div class="sp-chip"><span class="sp-fi"><i class="bi bi-file-earmark-pdf"></i></span>'
                 + '<span class="sp-meta"><b data-spn="' + i + '"></b><small data-spu="' + i + '"></small></span>'
                 + '<span class="sp-act"><button type="button" class="btn btn-sm btn-outline-secondary" data-sp-lihat-o="' + i + '"><i class="bi bi-eye me-1"></i>Lihat</button>'
@@ -135,8 +135,8 @@
         if (!k) {
             var nK = noBelum(o.noPenawaran), tK = !o.tglPenawaran;
             if (!nK && !tK) { bd.className = 'sp-badge arsip'; bd.textContent = 'TERISI'; ht.textContent = 'Nomor dan tanggal sudah diisi langsung, tanpa surat dari arsip.'; }
-            else if (!nK || !tK) { bd.className = 'sp-badge'; bd.textContent = 'BELUM LENGKAP'; ht.textContent = 'Nomor dan tanggal surat penawaran harus terisi keduanya.'; }
-            else { bd.className = 'sp-badge'; bd.textContent = 'BELUM DIPILIH'; ht.textContent = 'Surat penawaran belum dipilih. Klik "Ambil dari arsip", atau isi nomor dan tanggalnya langsung.'; }
+            else if (spKosongSemua(o)) { bd.className = 'sp-badge'; bd.textContent = 'TIDAK DIISI'; ht.textContent = 'Opsional. Boleh dikosongkan, atau klik "Ambil dari arsip" / isi nomor dan tanggalnya langsung.'; }
+            else { bd.className = 'sp-badge ubah'; bd.textContent = 'BELUM LENGKAP'; ht.textContent = 'Kalau surat penawaran diisi, nomor dan tanggalnya harus terisi keduanya (atau kosongkan dua-duanya).'; }
             return;
         }
         q('data-spn').textContent = k.berkas || k.no_surat; q('data-spu').textContent = 'Terklaim dari arsip • ' + (k.customer || '');
@@ -310,8 +310,10 @@
     }
 
     window.spPengRender = render;
-    window.spPengKosong = function () {   // dipakai validasi: order yang nomor/tanggal penawarannya belum lengkap
-        return ORDERS.some(function (o) { return noBelum(o.noPenawaran) || !o.tglPenawaran; });
+    // surat penawaran opsional: kosong dua-duanya = tidak apa-apa; salah satu terisi (atau nomor masih bertitik-titik) = harus dilengkapi
+    function spKosongSemua(o) { var n = String(o.noPenawaran == null ? '' : o.noPenawaran).trim(); return (n === '' || n === NO_SP_TPL) && !o.tglPenawaran; }
+    window.spPengKosong = function () {   // dipakai validasi: ada order yang surat penawarannya terisi sebagian
+        return ORDERS.some(function (o) { return !spKosongSemua(o) && (noBelum(o.noPenawaran) || !o.tglPenawaran); });
     };
     window.spPengNoSp = NO_SP_TPL;
     if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', pasang); } else { pasang(); }

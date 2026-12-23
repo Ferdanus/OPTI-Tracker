@@ -25,6 +25,25 @@ class PoBiayaTanpaOrder {
                         $out['bayar'] = (float) ($a[0]['total_bayar_kontrak'] ?? 0);
                     }
                 }
+            } elseif ($lay === 'pendampingan_teknis') {
+                // Pendampingan Teknis: Estimasi Biaya = Total Penerimaan di RAB (po_kegiatan.rab -> masuk[]), hitungan sama dengan Daftar PO
+                $rab = json_decode((string) ($x['rab'] ?? ''), true);
+                $tot = 0.0;
+                if (is_array($rab) && !empty($rab['masuk']) && is_array($rab['masuk'])) {
+                    foreach ($rab['masuk'] as $m) {
+                        if (!is_array($m)) { continue; }
+                        $tarif = (float) ($m['tarif'] ?? 0);
+                        if ($tarif > 0) { $tot += round(((float) ($m['qty'] ?? 0) ?: 1) * ((float) ($m['hari'] ?? 0) ?: 1) * $tarif); }
+                        else { $tot += round((float) ($m['jumlah'] ?? 0)); }
+                    }
+                }
+                $out['biaya'] = $tot;
+            } elseif ($lay === 'uji_profesiensi') {
+                // Uji Profisiensi: Estimasi Biaya = jumlah total bayar semua order di PO, Terbayar = jumlah yang sudah dibayar (sama dengan Daftar PO)
+                if (class_exists('PoUjiProfisiensi')) {
+                    $lst = \PoUjiProfisiensi::ordersPerPo($db, [(int) $poId]);
+                    foreach ((isset($lst[(int) $poId]) ? $lst[(int) $poId] : []) as $it) { $out['biaya'] += (float) $it['t']; $out['bayar'] += (float) $it['b']; }
+                }
             } elseif ($lay === 'pengujian') {
                 $nilai = 0.0;
                 try {

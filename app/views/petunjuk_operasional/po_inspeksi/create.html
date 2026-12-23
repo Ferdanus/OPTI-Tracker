@@ -49,6 +49,16 @@
     .pp-sp-meta b { font-size: .82rem; word-break: break-all; }
     .pp-sp-meta small { color: #64748b; font-size: .74rem; }
     .pp-sp-act { display: flex; gap: 6px; flex-wrap: wrap; }
+    .pp-sp-ac { position: fixed; z-index: 1060; background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; box-shadow: 0 12px 32px rgba(15, 23, 42, .14); overflow-x: hidden; overflow-y: auto; max-height: min(320px, 45vh); }
+    .pp-sp-ac[hidden] { display: none; }
+    .pp-sp-ac .ac-hd { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 12px; font-size: .7rem; color: #64748b; background: #f8fafc; border-bottom: 1px solid #e2e8f0; }
+    .pp-sp-ac .ac-x { border: 0; background: transparent; color: #64748b; font-size: .8rem; line-height: 1; padding: 2px 4px; cursor: pointer; }
+    .pp-sp-ac .ac-x:hover { color: #0f172a; }
+    .pp-sp-ac .ac-it { padding: 9px 12px; cursor: pointer; display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; }
+    .pp-sp-ac .ac-it:hover, .pp-sp-ac .ac-it.act { background: #f1f5f9; }
+    .pp-sp-ac .ac-no { font-weight: 700; font-size: .84rem; }
+    .pp-sp-ac .ac-tg { font-size: .76rem; color: #475569; text-align: right; }
+    .pp-sp-ac .ac-pr { grid-column: 1 / -1; font-size: .76rem; color: #64748b; }
     .pp-spo { border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px; background: #fff; }
     .pp-spo-h { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
     .pp-spo-h b { display: block; font-size: .88rem; overflow-wrap: anywhere; }
@@ -694,6 +704,10 @@
                             <label class="form-label">Judul Kegiatan <span class="text-danger">*</span></label>
                             <input type="text" class="form-control form-control-sm" id="ppJudul" data-bind="judul" maxlength="255" placeholder="Isi judul kegiatan PO..." required>
                         </div>
+                        <div class="col-12">
+                            <label class="form-label">Jenis</label>
+                            <input type="text" class="form-control form-control-sm" id="ppJenis" data-bind="jenis" maxlength="100" placeholder="Inspeksi">
+                        </div>
                     </div>
                 </div>
             </section>
@@ -1028,7 +1042,7 @@ window.PO_URLS = {
 
     function blank0() {
         return {
-            urut: '', tanggal: todayMonth(), perusahaan: '', alamat: '', judul: '',
+            urut: '', tanggal: todayMonth(), perusahaan: '', alamat: '', judul: '', jenis: 'Inspeksi',
             noPenawaran: '', tglPenawaran: '', idSuratKeluar: '', tglBuktiBayar: '', tglPermintaan: '', kunci: { dasar: true },
             orders: [], _auto: {},   // orders: order-order PO ini (tiap order: surat penawaran sendiri); _auto: nilai terakhir yang diisi otomatis dari order
             dasar: DEF_DASAR, tujuan: DEF_TUJUAN, ruang: DEF_RUANG,
@@ -1369,7 +1383,8 @@ window.PO_URLS = {
             : '&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; /PO/BBSPJIS/' + bt.r + '/' + bt.y;
         return '<div class="pp-doc-title blk">PETUNJUK OPERASIONAL (PO)</div>' +
             '<div class="pp-doc-nomor blk">Nomor : ' + nomor + '</div>' +
-            '<div class="pp-judul blk">Judul : ' + ph(j, 'Judul kegiatan') + '</div>' +
+            '<div class="pp-judul blk" style="margin-bottom:4px !important">Judul : ' + ph(j, 'Judul kegiatan') + '</div>' +
+            '<div class="pp-judul blk">Jenis : ' + ph((S.jenis || '').trim(), 'Jenis') + '</div>' +
             sec(1, 'DASAR') + richBlock(S.dasar, 1) +
             sec(2, 'TUJUAN') + richBlock(S.tujuan, 2) +
             sec(3, 'RUANG LINGKUP') + richBlock(S.ruang, 3) +
@@ -3177,6 +3192,60 @@ window.PO_URLS = {
     $('ppSpList').addEventListener('focusin', function (e) { var t = spTitikEl(e); if (t) { spTitikFokus(t); } });
     $('ppSpList').addEventListener('keydown', function (e) { var t = spTitikEl(e); if (t) { spTitikTab(e, t); } });
     $('ppSpList').addEventListener('change', spInput);
+    /* Ketik nomor surat penawaran: kalau nomornya sudah lengkap (sampai tahun) dan ada di arsip, datanya ditawarkan untuk diklaim.
+       Pola B/..../BBSPJIS/MS/..../..... tetap ada di kolom sampai diketik; kotak usulan tidak mengubah isian. */
+    var SP_LENGKAP = /^B\/\d+\/BBSPJIS\/MS\/[IVXLC]+\/\d{4}$/i;
+    var spAcEl = document.createElement('div'), spAcSeq = 0, spAcData = [], spAcIdx = -1, spAcInp = null;
+    spAcEl.className = 'pp-sp-ac'; spAcEl.hidden = true; document.body.appendChild(spAcEl);   // di body supaya tidak terpotong kartu form
+    function spAcPosisi() {
+        if (!spAcInp) { return; }
+        var r = spAcInp.getBoundingClientRect();
+        spAcEl.style.left = r.left + 'px'; spAcEl.style.top = (r.bottom + 4) + 'px'; spAcEl.style.width = r.width + 'px';
+    }
+    window.addEventListener('scroll', function () { if (!spAcEl.hidden) { spAcPosisi(); } }, true);
+    window.addEventListener('resize', function () { if (!spAcEl.hidden) { spAcPosisi(); } });
+    function spAcTutup() { spAcSeq++; spAcData = []; spAcIdx = -1; spAcInp = null; spAcEl.hidden = true; spAcEl.innerHTML = ''; }
+    function spAcGambar() {
+        if (!spAcData.length) { spAcTutup(); return; }   // tidak ada di arsip: tidak ada kotak, nomor tetap bisa diketik manual
+        spAcEl.innerHTML = '<div class="ac-hd"><span>Ada di arsip, klik untuk mengambil</span><button type="button" class="ac-x" aria-label="Tutup">\u2715</button></div>' + spAcData.map(function (r, i) {
+            return '<div class="ac-it' + (i === 0 ? ' act' : '') + '" data-i="' + i + '"><span class="ac-no">' + esc(r.no_surat || '-') + (r.cocok ? ' <span class="badge text-bg-dark ms-1" style="font-size:.64rem">Sesuai Mitra</span>' : '') + '</span>'
+                + '<span class="ac-tg">' + esc(r.tanggal_fmt || '') + '</span><span class="ac-pr">' + esc(r.customer || '') + ' \u2022 ' + esc(r.perihal || '-') + '</span></div>';
+        }).join('');
+        spAcEl.hidden = false; spAcPosisi();
+    }
+    function spAcCek(t) {
+        var i = +t.dataset.spi, o = S.orders[i], no = String(t.value || '').trim();
+        // belum lengkap (masih ada titik-titik) / order sudah punya surat terklaim / order belum ada: tidak ada pencarian
+        if (!o || !o.id || KL[o.id] || !SP_LENGKAP.test(no)) { spAcTutup(); return; }
+        var seq = ++spAcSeq; spAcInp = t;
+        fetch(window.PO_URLS.sp.daftar + '?order=' + encodeURIComponent(o.id) + '&q=' + encodeURIComponent(no), { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } })
+            .then(function (r) { return r.json(); })
+            .then(function (j) {
+                if (seq !== spAcSeq) { return; }   // sudah ada ketikan baru
+                if (!j || !j.ok) { spAcTutup(); return; }
+                spAcData = (j.data || []).filter(function (r) { return String(r.no_surat || '').trim().toLowerCase() === no.toLowerCase(); });
+                spAcGambar();
+            })
+            .catch(function () { if (seq === spAcSeq) { spAcTutup(); } });
+    }
+    function spAcPilih(n) {
+        var r = spAcData[n], t = spAcInp; if (!r || !t) { return; }
+        var i = +t.dataset.spi, no = r.no_surat; spAcTutup();
+        spCur = i;
+        spKlaim(r.id, no, document.createElement('button'));   // alur klaim yang sama dengan tombol Klaim di daftar arsip (ada konfirmasi dulu)
+    }
+    $('ppSpList').addEventListener('input', function (e) { var t = spTitikEl(e); if (t) { spAcCek(t); } });
+    $('ppSpList').addEventListener('keydown', function (e) {
+        if (spAcEl.hidden || !spTitikEl(e)) { return; }
+        if (e.key === 'Enter' && spAcData.length) { e.preventDefault(); spAcPilih(0); }
+        else if (e.key === 'Escape') { spAcTutup(); }
+    });
+    $('ppSpList').addEventListener('focusout', function (e) { if (spTitikEl(e)) { setTimeout(function () { if (document.activeElement !== spAcInp) { spAcTutup(); } }, 150); } });
+    spAcEl.addEventListener('mousedown', function (e) {
+        if (e.target.closest('.ac-x')) { e.preventDefault(); spAcTutup(); return; }
+        var it = e.target.closest('.ac-it'); if (!it) { return; }
+        e.preventDefault(); spAcPilih(+it.dataset.i);
+    });
     $('ppSpSegar').addEventListener('click', spMuat);
     $('ppSpCari').addEventListener('input', function () { clearTimeout(spCari); spCari = setTimeout(spMuat, 350); });
     $('ppSpPvX').addEventListener('click', spTutupLihat);

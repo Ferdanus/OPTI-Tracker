@@ -488,16 +488,17 @@ class PoPengujianController extends \Controller {
         if (!$isi($d['jenis'] ?? '')) { $m[] = 'Jenis pengujian belum diisi'; }
         if (!$isi($d['perusahaan'] ?? '')) { $m[] = 'Nama perusahaan / mitra belum diisi'; }
         if (!$isi($d['lokasi'] ?? '')) { $m[] = 'Lokasi belum diisi'; }
-        // surat penawaran: tiap order wajib punya nomor (bukan pola titik-titik) dan tanggal
+        // surat penawaran OPSIONAL: boleh kosong (seluruh order, atau sebagian order). Kalau satu order mengisinya, nomor + tanggal harus lengkap
         $ord = (isset($d['orders']) && is_array($d['orders'])) ? array_values($d['orders']) : [];
-        if (!$ord) {
-            if (!\PoPengujian::noPenawaranIsi($d['noPenawaran'] ?? '')) { $m[] = 'No. surat penawaran belum diisi'; }
-        }
         foreach ($ord as $i => $o) {
             $nm = trim((string) ($o['mitra'] ?? ''));
             $lb = count($ord) > 1 ? ' ' . ($nm !== '' ? $nm : 'order ke-' . ($i + 1)) : '';
-            if (!\PoPengujian::noPenawaranIsi($o['noPenawaran'] ?? '')) { $m[] = 'Nomor surat penawaran' . $lb . ' belum diisi'; }
-            if (!$isi($o['tglPenawaran'] ?? '')) { $m[] = 'Tanggal surat penawaran' . $lb . ' belum diisi'; }
+            $noTxt = is_array($o['noPenawaran'] ?? '') ? '' : trim((string) ($o['noPenawaran'] ?? ''));
+            $noKosong = ($noTxt === '' || $noTxt === 'B/..../BBSPJIS/MS/..../.....');
+            $tglKosong = !$isi($o['tglPenawaran'] ?? '');
+            if ($noKosong && $tglKosong) { continue; }
+            if (!\PoPengujian::noPenawaranIsi($noTxt)) { $m[] = 'Nomor surat penawaran' . $lb . ' belum lengkap'; }
+            if ($tglKosong) { $m[] = 'Tanggal surat penawaran' . $lb . ' belum diisi'; }
         }
 
         foreach (['dasar' => 'Dasar', 'tujuan' => 'Tujuan Kegiatan', 'ruang' => 'Ruang Lingkup'] as $k => $lbl) {

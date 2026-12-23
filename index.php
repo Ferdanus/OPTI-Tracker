@@ -637,6 +637,7 @@ $f3->route('POST /petunjuk-operasional/@layanan/@id/alur/catatan/@nid/balas/@bid
 $f3->route('GET /petunjuk-operasional/@layanan/@id/berkas-info', 'petunjuk_operasional\PoBerkasController->info');   // tab Alur di slide Lihat PO: status PO bertanda tangan + Laporan Akhir (sertifikasi, pengujian, kalibrasi)
 $f3->route('POST /petunjuk-operasional/@layanan/@id/berkas-unggah/@jenis', 'petunjuk_operasional\PoBerkasController->unggah');   // jenis = ttd | laporan
 $f3->route('GET /petunjuk-operasional/@layanan/@id/berkas-file/@jenis', 'petunjuk_operasional\PoBerkasController->lihat');
+$f3->route('GET /petunjuk-operasional/@layanan/@id/berkas-penawaran/@sk', 'petunjuk_operasional\PoBerkasController->penawaran');   // surat penawaran yang diklaim PO Pendampingan (tab Berkas semua peran alur)
 $f3->route('GET /petunjuk-operasional/pengujian/create', 'petunjuk_operasional\PoPengujianController->create');
 $f3->route('GET /petunjuk-operasional/pengujian/order', 'petunjuk_operasional\PoPengujianController->daftarOrder');
 $f3->route('GET /petunjuk-operasional/pengujian/review', 'petunjuk_operasional\PoPengujianController->review');
@@ -676,6 +677,7 @@ $f3->route('POST /petunjuk-operasional/sertifikasi/surat-keluar/klaim', 'petunju
 $f3->route('POST /petunjuk-operasional/sertifikasi/surat-keluar/batal', 'petunjuk_operasional\PoSertifikasiController->batalKlaimSurat'); // batal klaim
 $f3->route('GET /petunjuk-operasional/pendampingan/create', 'petunjuk_operasional\PoPendampinganController->create');
 $f3->route('POST /petunjuk-operasional/pendampingan/simpan', 'petunjuk_operasional\PoPendampinganController->simpan');
+$f3->route('POST /petunjuk-operasional/pendampingan/cetak-pdf', 'petunjuk_operasional\PoPendampinganController->cetakPdf');   // unduh PDF PO Pendampingan Teknis langsung (Dompdf, watermark DRAFT sampai PO Aktif)
 $f3->route('GET /petunjuk-operasional/pendampingan/@id/edit', 'petunjuk_operasional\PoPendampinganController->edit');
 $f3->route('GET /petunjuk-operasional/pendampingan/@id/lihat', 'petunjuk_operasional\PoPendampinganController->lihat');
 $f3->route('POST /petunjuk-operasional/pendampingan/@id/update', 'petunjuk_operasional\PoPendampinganController->update');

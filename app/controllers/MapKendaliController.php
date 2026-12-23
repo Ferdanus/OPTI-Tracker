@@ -148,7 +148,7 @@ class MapKendaliController extends Controller {
         }
         $lay = strtolower(trim((string) ($po['layanan'] ?? '')));
         if ($lay === '' || $lay === 'opti') { $lay = strtolower(trim((string) ($po['ord_layanan'] ?? ''))); }
-        $disiapkan = ($lay === '' || in_array($lay, ['lingkungan', 'selulosa'], true)) ? ('Tim Kerja OPTI' . ($lay !== '' ? ' ' . ucfirst($lay) : '')) : ('Tim Kerja ' . ucfirst($lay));
+        $disiapkan = ($lay === '' || in_array($lay, ['lingkungan', 'selulosa'], true)) ? ('Tim Kerja OPTI' . ($lay !== '' ? ' ' . ucfirst($lay) : '')) : ('Tim Kerja ' . ucwords(str_replace('_', ' ', $lay)));
         return [
             'ok' => true, 'id' => $id, 'nomor' => (string) ($po['nomor_po'] ?? ''), 'judul' => (string) (trim((string) ($po['judul_kegiatan'] ?? '')) !== '' ? $po['judul_kegiatan'] : ($po['ord_judul'] ?? ($po['judul'] ?? ''))),
             'disiapkan' => $disiapkan, 'tabel' => $adaTabel, 'tabel_ket' => $adaKet, 'baris' => $baris,

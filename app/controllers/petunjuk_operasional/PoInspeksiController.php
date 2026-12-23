@@ -31,9 +31,10 @@ class PoInspeksiController extends \Controller {
     /** Batas baris daftar order di modal (sisanya dicari lewat kolom cari). */
     const BATAS_ORDER = 300;
 
-    /** Superadmin dan Tim PO Inspeksi (penyusun PO layanan ini). */
+    /** Superadmin, Tim PO Inspeksi, dan Ketua Tim Inspeksi (pemegang layanan ini menurut data pengguna) boleh menyusun PO layanan ini. */
     protected function izinInspeksi() {
-        return $this->isSuperadmin() || $this->isTimInspeksi();
+        return $this->isSuperadmin() || $this->isTimInspeksi()
+            || PoPeranKatim::memegang($this->db, $this->getUserRole(), $this->getUserLayanan(), (int) $this->getUserId(), 'inspeksi');
     }
 
     protected function json($data, $status = 200) {
@@ -53,7 +54,7 @@ class PoInspeksiController extends \Controller {
     public function daftarOrder($f3) {
         $this->requireAuth();
         if (!$this->izinInspeksi()) {
-            return $this->json(['ok' => false, 'message' => 'PO Inspeksi hanya bisa diakses Superadmin dan Tim PO Inspeksi.'], 403);
+            return $this->json(['ok' => false, 'message' => 'PO Inspeksi hanya bisa diakses Superadmin, Tim PO Inspeksi, dan Ketua Tim Inspeksi.'], 403);
         }
         $kendala = \PoInspeksi::kendala($this->db);
         if ($kendala !== '') {
@@ -118,7 +119,7 @@ class PoInspeksiController extends \Controller {
     public function create($f3) {
         $this->requireAuth();
         if (!$this->izinInspeksi()) {
-            $this->setFlashError('PO Inspeksi hanya bisa diakses Superadmin dan Tim PO Inspeksi.');
+            $this->setFlashError('PO Inspeksi hanya bisa diakses Superadmin, Tim PO Inspeksi, dan Ketua Tim Inspeksi.');
             $f3->reroute('/dashboard');
             return;
         }
@@ -486,6 +487,10 @@ class PoInspeksiController extends \Controller {
         $this->errKirim = array();
         $judul = trim((string) ($post['judul_kegiatan'] ?? ''));
         $d['judul'] = $judul;
+        $jenisIn = trim((string) ($d['jenis'] ?? ''));
+        if ($jenisIn === '') { $jenisIn = 'Inspeksi'; }
+        $jenisIn = function_exists('mb_substr') ? mb_substr($jenisIn, 0, 100) : substr($jenisIn, 0, 100);
+        $d['jenis'] = $jenisIn;
         if (((string) ($post['aksi'] ?? '')) === 'kirim') {
             $kurang = $this->kekuranganKirim($d);
             if ($kurang) {
@@ -516,6 +521,7 @@ class PoInspeksiController extends \Controller {
         $kolom = array(
             'isi_form'          => self::jsonKol($d),
             'nama_perusahaan'   => self::teksOrNull($d['perusahaan'] ?? '', 255),
+            'jenis'             => $jenisIn,
             'no_penawaran'      => self::teksOrNull($noGab, 150),
             'tanggal_penawaran' => self::tglOrNull($tglPertama),
             'dasar'             => self::teksOrNull($d['dasar'] ?? ''),
@@ -536,7 +542,7 @@ class PoInspeksiController extends \Controller {
     public function simpan($f3) {
         $this->requireAuth();
         if (!$this->izinInspeksi()) {
-            return $this->json(array('ok' => false, 'message' => 'PO Inspeksi hanya bisa diakses Superadmin dan Tim PO Inspeksi.'), 403);
+            return $this->json(array('ok' => false, 'message' => 'PO Inspeksi hanya bisa diakses Superadmin, Tim PO Inspeksi, dan Ketua Tim Inspeksi.'), 403);
         }
         $kendala = $this->kendalaSkema();
         if ($kendala !== '') { return $this->json(array('ok' => false, 'message' => $kendala), 500); }
@@ -569,7 +575,6 @@ class PoInspeksiController extends \Controller {
                     'order_id'           => $orderId,
                     'order_nomor'        => self::teksOrNull(self::nomorGabung($orders), 150),
                     'layanan'            => \PoInspeksi::LAYANAN,
-                    'jenis'              => '',
                     'nomor_po'           => $nomor['detail_nomor'],
                     'id_nomor_urut'      => $nomor['id'],
                     'tanggal_po'         => $in['tanggal_po'],
@@ -616,7 +621,7 @@ class PoInspeksiController extends \Controller {
     public function update($f3, $params) {
         $this->requireAuth();
         if (!$this->izinInspeksi()) {
-            return $this->json(array('ok' => false, 'message' => 'PO Inspeksi hanya bisa diakses Superadmin dan Tim PO Inspeksi.'), 403);
+            return $this->json(array('ok' => false, 'message' => 'PO Inspeksi hanya bisa diakses Superadmin, Tim PO Inspeksi, dan Ketua Tim Inspeksi.'), 403);
         }
         $kendala = $this->kendalaSkema();
         if ($kendala !== '') { return $this->json(array('ok' => false, 'message' => $kendala), 500); }
@@ -817,7 +822,7 @@ class PoInspeksiController extends \Controller {
     protected function cekAkses() {
         $this->requireAuth();
         if (!$this->izinInspeksi()) {
-            $this->json(array('ok' => false, 'message' => 'PO Inspeksi hanya bisa diakses Superadmin dan Tim PO Inspeksi.'), 403);
+            $this->json(array('ok' => false, 'message' => 'PO Inspeksi hanya bisa diakses Superadmin, Tim PO Inspeksi, dan Ketua Tim Inspeksi.'), 403);
             return false;
         }
         return true;
@@ -1018,7 +1023,7 @@ class PoInspeksiController extends \Controller {
         $this->requireAuth();
         // Humas / Admin PKS: boleh MELIHAT PO (halaman lihat saja), tidak boleh mengedit
         if (!$this->izinInspeksi() && !($lihat && in_array($this->getUserRole(), ['humas', 'admin_kontrak'], true))) {
-            $this->setFlashError('PO Inspeksi hanya bisa diakses Superadmin dan Tim PO Inspeksi.');
+            $this->setFlashError('PO Inspeksi hanya bisa diakses Superadmin, Tim PO Inspeksi, dan Ketua Tim Inspeksi.');
             $f3->reroute('/dashboard');
             return;
         }

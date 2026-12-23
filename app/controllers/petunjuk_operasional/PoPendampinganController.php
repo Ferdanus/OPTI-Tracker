@@ -36,9 +36,48 @@ class PoPendampinganController extends \Controller {
     /** Batas baris daftar order di modal (sisanya dicari lewat kolom cari). */
     const BATAS_ORDER = 300;
 
-    /** Superadmin dan Tim PO Pendampingan Teknis (penyusun PO layanan ini). */
+    /** Superadmin, Tim PO Pendampingan Teknis dan Ketua Tim Pendampingan (penyusun PO layanan ini). */
     protected function izinPendampingan() {
-        return $this->isSuperadmin() || $this->isTimPendampingan();
+        return $this->isSuperadmin() || $this->isTimPendampingan() || $this->isKatimPendamping();
+    }
+    protected function isKatimPendamping() {
+        $lay = strtolower(trim((string) $this->getUserLayanan()));
+        $role = $this->getUserRole();
+        return ($role === 'ketua_tim' && ($lay === 'pendampingan' || $lay === 'pendampingan_teknis')) || $role === 'ketua_tim_pendampingan';
+    }
+
+    /** Boleh MELIHAT PO Kalibrasi: penyusun, Ketua Tim Kalibrasi, pihak alur persetujuan (Tim Mitra, PPK BLU, Kepala Balai), Humas dan Admin PKS. */
+    protected function izinLihat() {
+        if ($this->izinPendampingan() || $this->isKatimPendamping()) { return true; }
+        $r = $this->getUserRole();
+        return in_array($r, array_merge(array('humas', 'admin_kontrak', 'kepala_balai'), PoAlurLayananController::ROLE_MITRA, PoAlurLayananController::ROLE_PPK), true);
+    }
+
+    /** Ketua Tim Pendampingan (atau Superadmin) yang sedang mereview PO ini: boleh mengedit isi PO langsung tanpa mengubah status / alur. */
+    protected function katimReview(array $po) {
+        return PoAlurLayananController::keadaan($po) === 'katim' && ($this->isSuperadmin() || $this->isKatimPendamping());
+    }
+
+    /** Isi PO sebelum Ketua Tim mengeditnya (array), hanya untuk Tim PO / Ketua Tim / Superadmin dan selama PO belum Aktif. Selain itu null. */
+    protected function isiAsliKatim(array $po) {
+        $raw = (string) ($po['katim_asli'] ?? '');
+        if ($raw === '' || PoAlurLayananController::keadaan($po) === 'aktif') { return null; }
+        if (!($this->isSuperadmin() || $this->isKatimPendamping() || $this->isTimPendampingan())) { return null; }
+        $d = json_decode($raw, true);
+        return is_array($d) ? $d : null;
+    }
+
+    protected function izinEditPo(array $po) {
+        if ($this->katimReview($po)) { return true; }
+        $draft = in_array((string) ($po['status'] ?? ''), array('', 'draft'), true);
+        $rev = PoAlurLayananController::sedangRevisi($po);
+        if (!$draft && !$rev) { return false; }
+        if ($this->isSuperadmin()) { return true; }
+        if ($rev && PoAlurLayananController::katimMengerjakan($po)) { return $this->isKatimPendamping(); }
+        if (!$this->isTimPendampingan() && !$this->isKatimPendamping()) { return false; }
+        // draf dan revisi: hanya yang MEMBUAT PO ini (PO lama tanpa pembuat tercatat: semua Tim / Ketua Tim Pendampingan)
+        $pembuat = (int) ($po['created_by'] ?? 0);
+        return $pembuat <= 0 || $pembuat === (int) $this->getUserId();
     }
 
     protected function json($data, $status = 200) {
@@ -58,7 +97,7 @@ class PoPendampinganController extends \Controller {
     public function daftarOrder($f3) {
         $this->requireAuth();
         if (!$this->izinPendampingan()) {
-            return $this->json(['ok' => false, 'message' => 'PO Pendampingan Teknis hanya bisa diakses Superadmin dan Tim PO Pendampingan Teknis.'], 403);
+            return $this->json(['ok' => false, 'message' => 'PO Pendampingan Teknis hanya bisa diakses Superadmin, Ketua Tim, dan Tim PO Pendampingan Teknis.'], 403);
         }
         $kendala = \PoPendampingan::kendala($this->db);
         if ($kendala !== '') {
@@ -71,7 +110,7 @@ class PoPendampinganController extends \Controller {
         $q = trim((string) $f3->get('GET.q'));
         $q = function_exists('mb_substr') ? mb_substr($q, 0, 100) : substr($q, 0, 100);
         try {
-            $rows = \PoPendampingan::daftar($this->db, $q, self::BATAS_ORDER);
+            $rows = \PoPendampingan::daftar($this->db, $q, self::BATAS_ORDER, ((int) $f3->get('GET.po')) > 0 ? (int) $f3->get('GET.po') : '');
             return $this->json([
                 'ok'        => true,
                 'data'      => $rows,
@@ -107,7 +146,7 @@ class PoPendampinganController extends \Controller {
     public function create($f3) {
         $this->requireAuth();
         if (!$this->izinPendampingan()) {
-            $this->setFlashError('PO Pendampingan Teknis hanya bisa diakses Superadmin dan Tim PO Pendampingan Teknis.');
+            $this->setFlashError('PO Pendampingan Teknis hanya bisa diakses Superadmin, Ketua Tim, dan Tim PO Pendampingan Teknis.');
             $f3->reroute('/dashboard');
             return;
         }
@@ -530,7 +569,7 @@ class PoPendampinganController extends \Controller {
     public function simpan($f3) {
         $this->requireAuth();
         if (!$this->izinPendampingan()) {
-            return $this->json(array('ok' => false, 'message' => 'PO Pendampingan Teknis hanya bisa diakses Superadmin dan Tim PO Pendampingan Teknis.'), 403);
+            return $this->json(array('ok' => false, 'message' => 'PO Pendampingan Teknis hanya bisa diakses Superadmin, Ketua Tim, dan Tim PO Pendampingan Teknis.'), 403);
         }
         $kendala = $this->kendalaSkema();
         if ($kendala !== '') { return $this->json(array('ok' => false, 'message' => $kendala), 500); }
@@ -588,6 +627,7 @@ class PoPendampinganController extends \Controller {
         }
 
         $kirim = ($status === 'terkirim');
+        if ($kirim) { PoAlurLayananController::masukReview($this->db, \PoPendampingan::LAYANAN, (int) $poId, false, (string) $nomor['detail_nomor']); }   // masuk antrean review Ketua Tim
         return $this->json(array(
             'ok'             => true,
             'message'        => $kirim ? 'PO berhasil dibuat dan dikirim.' : 'PO berhasil disimpan sebagai draft.',
@@ -610,7 +650,7 @@ class PoPendampinganController extends \Controller {
     public function update($f3, $params) {
         $this->requireAuth();
         if (!$this->izinPendampingan()) {
-            return $this->json(array('ok' => false, 'message' => 'PO Pendampingan Teknis hanya bisa diakses Superadmin dan Tim PO Pendampingan Teknis.'), 403);
+            return $this->json(array('ok' => false, 'message' => 'PO Pendampingan Teknis hanya bisa diakses Superadmin, Ketua Tim, dan Tim PO Pendampingan Teknis.'), 403);
         }
         $kendala = $this->kendalaSkema();
         if ($kendala !== '') { return $this->json(array('ok' => false, 'message' => $kendala), 500); }
@@ -618,12 +658,27 @@ class PoPendampinganController extends \Controller {
         try { $po = $this->ambilPo((int) $params['id']); } catch (\Throwable $e) { $po = null; }
         if (!$po) { return $this->json(array('ok' => false, 'message' => 'PO Pendampingan Teknis tidak ditemukan.'), 404); }
         $statusLama = (string) ($po['status'] ?? 'draft');
-        if (!in_array($statusLama, array('', 'draft'), true)) {
+        $revisi = PoAlurLayananController::sedangRevisi($po);   // diminta revisi (Ketua Tim / PPK BLU / Kepala Balai): isi boleh diubah lalu dikirim ulang
+        $katimReview = $this->katimReview($po);   // Ketua Tim mengedit saat review: isi disimpan, status dan alur tidak berubah
+        if (!in_array($statusLama, array('', 'draft'), true) && !$revisi && !$katimReview) {
             return $this->json(array('ok' => false, 'message' => $statusLama === 'terkirim'
-                ? 'PO ini sudah terkirim dan tidak bisa diedit lagi.'
+                ? 'PO ini sudah terkirim dan tidak bisa diedit lagi. Perubahan hanya bisa lewat permintaan revisi.'
                 : 'PO ini sudah berstatus "' . $statusLama . '" dan tidak bisa diubah lagi.'), 409);
         }
-        $status = $this->statusDariAksi($f3);
+        if (!$this->izinEditPo($po)) {
+            return $this->json(array('ok' => false, 'message' => 'Anda tidak berhak mengedit PO ini pada tahap saat ini.'), 403);
+        }
+        $status = ($revisi || $katimReview) ? $statusLama : $this->statusDariAksi($f3);   // revisi: status PO tidak berubah
+        $kirimRevisi = $revisi && ((string) $f3->get('POST.aksi') === 'kirim');
+        // revisi: semua catatan per bagian harus sudah ditandai diperbaiki sebelum dikirim ulang (perubahan tetap disimpan)
+        $catatanTertahan = 0;
+        $mintaDariPo = (string) ($po['minta_dari'] ?? '');
+        if ($kirimRevisi && $mintaDariPo !== 'kabalai') {
+            $catatanTertahan = $mintaDariPo === 'ppk'
+                ? PoAlurLayananController::catatanBelumSelesai($this->db, (int) $po['id'], (int) ($po['ronde_ppk'] ?? 0), 'ppk')
+                : PoAlurLayananController::catatanBelumSelesai($this->db, (int) $po['id'], (int) ($po['ronde_revisi'] ?? 0));
+            if ($catatanTertahan > 0) { $kirimRevisi = false; }
+        }
 
         $tglLama = (string) ($po['tanggal_po'] ?? '');
         $tglTetap = ($tglLama !== '' && strpos($tglLama, '0000') !== 0 && strtotime($tglLama)) ? date('Y-m-d', strtotime($tglLama)) : null;
@@ -636,6 +691,13 @@ class PoPendampinganController extends \Controller {
             if ($errO !== null) { return $this->json(array('ok' => false, 'message' => $errO), 422); }
             $baru = array(); foreach ($orders as $o) { $baru[] = (int) $o['id']; }
             foreach ($this->idOrderPo($po) as $lama) { if (!in_array((int) $lama, $baru, true)) { $dilepas[] = (int) $lama; } }
+        }
+
+        if ($katimReview) {   // salinan isi PO sebelum diedit Ketua Tim (sekali saja): dasar highlight "bagian yang diubah" untuk Tim PO / PIC
+            try {
+                PoAlurLayananController::siapkanSkema($this->db);
+                $this->db->exec("UPDATE po_kegiatan SET katim_asli = isi_form, katim_ubah_at = NOW() WHERE id = ? AND layanan = ? AND (katim_asli IS NULL OR katim_asli = '') AND isi_form IS NOT NULL", array(1 => (int) $po['id'], 2 => \PoPendampingan::LAYANAN));
+            } catch (\Throwable $e) { error_log('[PO Pendampingan] gagal menyimpan salinan isi asli: ' . $e->getMessage()); }
         }
 
         $sudahNomor = trim((string) ($po['nomor_po'] ?? '')) !== '';
@@ -688,7 +750,43 @@ class PoPendampinganController extends \Controller {
             return $this->json(array('ok' => false, 'message' => 'Gagal memperbarui PO: ' . $e->getMessage()), 500);
         }
         $nomorAkhir = $nomorBaru ? $nomorBaru['detail_nomor'] : (string) ($po['nomor_po'] ?? '');
+        if ($revisi) {
+            if ($kirimRevisi) {
+                if (PoAlurLayananController::katimMengerjakan($po)) { PoAlurLayananController::kirimKatimKePpk($this->db, $po, (int) $this->getUserId()); }   // Ketua Tim mengerjakan sendiri: langsung kembali ke PPK BLU
+                else { PoAlurLayananController::masukReview($this->db, \PoPendampingan::LAYANAN, (int) $po['id'], true, $nomorAkhir); }
+            }
+            return $this->json(array(
+                'ok'             => true,
+                'tertahan'       => $catatanTertahan > 0,
+                'message'        => $catatanTertahan > 0
+                    ? 'Perubahan tersimpan, tetapi revisi belum dikirim: masih ' . $catatanTertahan . ' catatan yang belum ditandai sudah diperbaiki.'
+                    : ($kirimRevisi ? 'Revisi PO berhasil dikirim.' : 'Perubahan PO berhasil disimpan.'),
+                'id'             => (int) $po['id'],
+                'nomor'          => $nomorAkhir,
+                'nomor_baru'     => false,
+                'tanggal_po'     => $in['tanggal_po'],
+                'dikirim'        => $this->tglDikirimTeks($po),
+                'status'         => $status,
+                'revisi'         => true,
+                'redirect_index' => $this->urlIndex('terkirim'),
+            ));
+        }
+        if ($katimReview) {
+            $jmlUbah = (int) $f3->get('POST.jml_ubah');
+            if ((string) $f3->get('POST.aksi') === 'kirim' && $jmlUbah > 0 && (int) ($po['created_by'] ?? 0) > 0) {   // Kirim & Setujui: pembuat PO (PIC) dikabari ada bagian yang dibenerin Ketua Tim
+                try {
+                    PoAlurLayananController::kabari($this->db, array((int) $po['created_by']), (int) $po['id'], 'Ketua Tim memperbaiki isi PO',
+                        'PO ' . $nomorAkhir . ': Ketua Tim memperbaiki ' . $jmlUbah . ' bagian isi PO. Bagian yang diubah ditandai kuning di dokumen.', \PoPendampingan::LAYANAN);
+                } catch (\Throwable $e) { error_log('[PO Pendampingan] gagal mengabari PIC: ' . $e->getMessage()); }
+            }
+            return $this->json(array(
+                'ok' => true, 'message' => 'Perubahan PO berhasil disimpan.', 'id' => (int) $po['id'], 'nomor' => $nomorAkhir, 'nomor_baru' => false,
+                'tanggal_po' => $in['tanggal_po'], 'dikirim' => $this->tglDikirimTeks($po), 'status' => $status, 'revisi' => false, 'katim_edit' => true,
+                'redirect_index' => \Base::instance()->get('BASE') . '/po-kegiatan',   // Ketua Tim kembali ke Daftar PO miliknya (halaman Daftar PO layanan hanya untuk Tim PO / Superadmin)
+            ));
+        }
         $kirim = ($status === 'terkirim');
+        if ($status === 'terkirim') { PoAlurLayananController::masukReview($this->db, \PoPendampingan::LAYANAN, (int) $po['id'], false, $nomorAkhir); }   // draft dikirim pertama kali: masuk antrean review Ketua Tim
         return $this->json(array(
             'ok'             => true,
             'message'        => $kirim ? 'PO berhasil diperbarui dan dikirim.' : 'PO berhasil diperbarui sebagai draft.',
@@ -809,7 +907,7 @@ class PoPendampinganController extends \Controller {
     protected function cekAkses() {
         $this->requireAuth();
         if (!$this->izinPendampingan()) {
-            $this->json(array('ok' => false, 'message' => 'PO Pendampingan Teknis hanya bisa diakses Superadmin dan Tim PO Pendampingan Teknis.'), 403);
+            $this->json(array('ok' => false, 'message' => 'PO Pendampingan Teknis hanya bisa diakses Superadmin, Ketua Tim, dan Tim PO Pendampingan Teknis.'), 403);
             return false;
         }
         return true;
@@ -970,11 +1068,168 @@ class PoPendampinganController extends \Controller {
         $f3->set('jabatan_pelaksana_json', $this->jsonHive(array_values($jabatan)));
     }
 
+    /**
+     * POST /petunjuk-operasional/pendampingan/cetak-pdf -- PDF dokumen PO Pendampingan Teknis, langsung terunduh (tanpa dialog cetak browser).
+     * Halaman A4 yang sudah dipaginasi di form (field html) dibuat PDF dengan Dompdf, seperti PO OPTI. Watermark DRAFT dipasang di tiap halaman
+     * sampai PO Aktif (diverifikasi PPK BLU dan Kepala Balai); PO yang belum tersimpan selalu DRAFT. Nama file: "PO <nomor PO> <Judul PO>.pdf".
+     */
+    public function cetakPdf($f3) {
+        $this->requireAuth();
+        if (!($this->izinLihat() || $this->izinPendampingan())) {
+            return $this->json(array('ok' => false, 'message' => 'Anda tidak berhak mengunduh PO ini.'), 403);
+        }
+        $html = isset($_POST['html']) ? (string) $_POST['html'] : '';
+        if (trim($html) === '') { return $this->json(array('ok' => false, 'message' => 'Isi dokumen kosong.'), 422); }
+        $poId = (int) (isset($_POST['po_id']) ? $_POST['po_id'] : 0);
+        $po = null;
+        if ($poId > 0) {
+            try { $po = $this->ambilPo($poId); } catch (\Throwable $e) { $po = null; }
+            if (!$po) { return $this->json(array('ok' => false, 'message' => 'PO tidak ditemukan.'), 404); }
+        }
+        $final = $po ? (PoAlurLayananController::keadaan($po) === 'aktif') : false;
+
+        try {
+            $options = new \Dompdf\Options();
+            $options->set('isRemoteEnabled', false);
+            $options->set('defaultFont', 'Times-Roman');
+            $dompdf = new \Dompdf\Dompdf($options);
+            $dompdf->loadHtml('<!DOCTYPE html><html><head><meta charset="utf-8"><style>' . $this->cssPdf() . '</style></head><body>' . $this->bersihkanHtmlPdf($html) . '</body></html>');
+            $dompdf->setPaper('A4', 'portrait');
+            $dompdf->render();
+            if (!$final) { $this->watermarkDraft($dompdf); }
+            $pdf = $dompdf->output();
+        } catch (\Throwable $e) {
+            error_log('[PO Pendampingan] cetakPdf: ' . $e->getMessage());
+            return $this->json(array('ok' => false, 'message' => 'PDF gagal dibuat: ' . $e->getMessage()), 500);
+        }
+
+        // nama file: PO <nomor PO> <Judul PO>.pdf
+        $bersih = function ($t, $maks) {
+            $t = preg_replace('/[\\\\\/:*?"<>|\x00-\x1f]+/u', '-', (string) $t);
+            $t = trim(preg_replace('/\s+/u', ' ', (string) $t));
+            $t = preg_replace('/(\s*-\s*){2,}/u', '-', (string) $t);
+            $t = trim((string) $t, " .-");
+            if (function_exists('mb_substr')) { $t = mb_substr($t, 0, $maks, 'UTF-8'); } else { $t = substr($t, 0, $maks); }
+            return rtrim($t, " .-");
+        };
+        $nomor = $bersih($po ? ($po['nomor_po'] ?? '') : '', 60);
+        $judul = $bersih(isset($_POST['judul']) ? $_POST['judul'] : '', 110);
+        if ($judul === '' && $po) { $judul = $bersih($po['judul_kegiatan'] ?? '', 110); }
+        $nama = trim('PO ' . ($nomor !== '' ? $nomor : 'Draft') . ($judul !== '' ? ' ' . $judul : '')) . '.pdf';
+
+        while (ob_get_level() > 0) { ob_end_clean(); }
+        header('Content-Type: application/pdf');
+        header('Content-Length: ' . strlen($pdf));
+        header('Content-Disposition: attachment; filename="' . str_replace('"', '', preg_replace('/[^\x20-\x7e]/', '_', $nama)) . '"; filename*=UTF-8\'\'' . rawurlencode($nama));
+        header('Cache-Control: no-store');
+        header('X-Nama-File: ' . rawurlencode($nama));
+        echo $pdf;
+        exit;
+    }
+
+    /** Buang tag / sumber berbahaya dari HTML kiriman form sebelum diberikan ke Dompdf (gambar hanya boleh data:image). */
+    protected function bersihkanHtmlPdf($html) {
+        $html = preg_replace('#<(script|style|link|iframe|object|embed|base|meta|form|input|button)\b[^>]*>.*?</\1\s*>#is', '', $html);
+        $html = preg_replace('#<(script|style|link|iframe|object|embed|base|meta|form|input|button)\b[^>]*/?>#is', '', $html);
+        $html = preg_replace('/\son[a-z]+\s*=\s*("[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $html);
+        $html = preg_replace_callback('/<img\b[^>]*>/i', function ($m) {
+            return preg_match('/\ssrc\s*=\s*["\']data:image\/(png|jpe?g|gif);base64,/i', $m[0]) ? $m[0] : '';
+        }, $html);
+        $html = preg_replace('/url\s*\(\s*["\']?(?!data:)[^)]*\)/i', 'none', $html);
+        return $html;
+    }
+
+    /** CSS dokumen untuk Dompdf: salinan gaya dokumen di form (create.html), tanpa flex / calc / counter yang tidak didukung Dompdf. */
+    protected function cssPdf() {
+        return '
+@page { margin: 92px 70px 90px 70px; }
+body { margin: 0; font-family: "Times-Roman", serif; font-size: 12pt; line-height: 1.35; color: #000; }
+.pp-page { font-family: "Times-Roman", serif; font-size: 12pt; line-height: 1.35; color: #000; page-break-after: always; }
+.pp-page.pg:last-child { page-break-after: auto; }
+.pp-page table { width: 100%; border-collapse: collapse; }
+.pp-page td, .pp-page th { border: 1px solid #000; padding: 4px 7px; vertical-align: middle; }
+.pp-page th { font-weight: 700; text-align: center; }
+.pp-page .blk { margin: 0 0 12px; }
+.pp-doc-title { text-align: center; font-weight: 700; text-decoration: underline; font-size: 12.5pt; margin-bottom: 0 !important; }
+.pp-doc-nomor { text-align: center; font-weight: 700; text-decoration: underline; font-size: 12.5pt; margin-bottom: 22px !important; }
+.pp-page table.pdf-row, .pp-page table.pdf-li { border: 0; border-collapse: collapse; }
+.pp-page table.pdf-row td, .pp-page table.pdf-li td { border: 0; padding: 0; vertical-align: top; text-align: left; font-weight: inherit; }
+.pp-page table.pdf-row { font-weight: 700; margin-bottom: 16px !important; }
+.pp-page table.pdf-li td.pdf-lb { white-space: nowrap; }
+.pp-sec { font-weight: 700; margin: 0 0 4px; }
+.pp-rich { margin-left: 44px; text-align: justify; margin-bottom: 0 !important; }
+.pp-rich.last { margin-bottom: 14px !important; }
+.pp-page .pp-rich.blk { margin-left: 24px; }
+.pp-rich p { margin: 0 0 3px; }
+.pp-rt { margin-left: 24px !important; font-size: 11pt; line-height: 1.3; }
+.pp-rt.last { margin-bottom: 14px !important; }
+.pp-rt th, .pp-rt td { text-align: left; vertical-align: top; }
+.pp-rt th { font-weight: 700; }
+.pp-tim { font-size: 11pt; line-height: 1.35; }
+.pp-tim td { padding: 5px 7px; vertical-align: middle; text-align: left; }
+.pp-tim th { font-size: 11pt; padding: 8px 5px; }
+.pp-c { text-align: center !important; }
+.pp-r { text-align: right !important; }
+.pp-l { text-align: left !important; }
+.pp-b { font-weight: 700; }
+.pp-rp { white-space: nowrap; }
+.pp-ph { color: #94a3b8; }
+.pp-cell { font-size: 11pt; line-height: 1.3; text-align: left; vertical-align: top !important; }
+.pp-cell p, .pp-cell div { margin: 0; }
+.pp-sil { font-size: 11pt; line-height: 1.3; }
+.pp-sil th { padding: 7px 5px; }
+.pp-sil td { vertical-align: top; }
+.pp-nb td { border: 0 !important; padding: 5px 0 0 0 !important; text-align: left !important; }
+.pp-blue th { background: #ddebf7; }
+.pp-renc { font-size: 11pt; line-height: 1.3; }
+.pp-renc th { padding: 7px 5px; }
+.pp-renc td { vertical-align: top; text-align: center; }
+.pp-renc td.pp-cell { text-align: left; }
+.pp-renc tr.hari td { background: #f2f2f2; font-weight: 700; text-align: left; }
+.pp-renc tr.brk td { background: #d9d9d9; font-weight: 700; text-align: center; vertical-align: middle; }
+.pp-rab td { text-align: left; padding: 3px 7px; }
+.pp-rab td.pp-c { text-align: center; }
+.pp-rab td.pp-r { text-align: right; }
+.pp-rab.pp-wide td { padding: 5px 8px; }
+.pp-rinc { font-size: 11pt; line-height: 1.3; }
+.pp-gantt { font-size: 10.5pt; }
+.pp-gantt th, .pp-gantt td { text-align: center; }
+.pp-gantt td.pp-l { text-align: left; }
+.pp-gray { background: #bfbfbf; }
+';
+    }
+
+    /** Watermark "DRAFT" besar miring di tengah setiap halaman + keterangan kecil di bawah (sama dengan PDF PO OPTI), dipasang setelah render. */
+    protected function watermarkDraft($dompdf) {
+        $canvas = $dompdf->getCanvas();
+        $ratio = (float) $dompdf->getOptions()->getFontHeightRatio();
+        if ($ratio <= 0) { $ratio = 1.0; }
+        $canvas->page_script(function ($no, $total, $c, $fm) use ($ratio) {
+            $tebal = $fm->getFont('Helvetica', 'bold');
+            $biasa = $fm->getFont('Helvetica', 'normal');
+            $w = $c->get_width();
+            $h = $c->get_height();
+            $teks = 'DRAFT';
+            $ukuran = 120;
+            $lebar = $c->get_text_width($teks, $tebal, $ukuran);
+            $tinggiMentah = $c->get_font_height($tebal, $ukuran) / $ratio;
+            $rad = deg2rad(45);
+            $tinggiHuruf = $ukuran * 0.72;
+            $sx = $w / 2 - ($lebar / 2) * cos($rad) + ($tinggiHuruf / 2) * sin($rad);
+            $sy = $h / 2 - ($lebar / 2) * sin($rad) - ($tinggiHuruf / 2) * cos($rad);
+            $c->set_opacity(0.16);
+            $c->text($sx, $h - $sy - $tinggiMentah, $teks, $tebal, $ukuran, array(0.39, 0.45, 0.55), 0.0, 0.0, -45);
+            $c->set_opacity(1.0);
+            $ket = 'DOKUMEN DRAFT - belum disetujui PPK BLU dan Kepala Balai';
+            $c->text(($w - $c->get_text_width($ket, $biasa, 7.5)) / 2, $h - 30, $ket, $biasa, 7.5, array(0.45, 0.5, 0.58));
+        });
+    }
+
     protected function tampilkan($f3, $params, $lihat) {
         $this->requireAuth();
         // Humas / Admin PKS: boleh MELIHAT PO (halaman lihat saja), tidak boleh mengedit
-        if (!$this->izinPendampingan() && !($lihat && in_array($this->getUserRole(), ['humas', 'admin_kontrak'], true))) {
-            $this->setFlashError('PO Pendampingan Teknis hanya bisa diakses Superadmin dan Tim PO Pendampingan Teknis.');
+        if (!($lihat ? ($this->izinLihat() || $this->izinPendampingan()) : $this->izinPendampingan())) {
+            $this->setFlashError('PO Pendampingan Teknis hanya bisa diakses Superadmin, Ketua Tim, dan Tim PO Pendampingan Teknis.');
             $f3->reroute('/dashboard');
             return;
         }
@@ -987,8 +1242,8 @@ class PoPendampinganController extends \Controller {
             $f3->reroute('/petunjuk-operasional?layanan=pendampingan_teknis');
             return;
         }
-        if (!$lihat && !in_array((string) ($po['status'] ?? ''), array('', 'draft'), true)) {
-            $this->setFlashWarning('PO yang sudah terkirim tidak bisa diedit lagi.');
+        if (!$lihat && !$this->izinEditPo($po)) {
+            $this->setFlashWarning(in_array((string) ($po['status'] ?? ''), array('', 'draft'), true) ? 'Anda tidak berhak mengedit PO ini.' : 'PO yang sudah terkirim tidak bisa diedit lagi. Perubahan hanya bisa lewat permintaan revisi.');
             $f3->reroute('/petunjuk-operasional/pendampingan/' . (int) $po['id'] . '/lihat');
             return;
         }
@@ -1008,7 +1263,14 @@ class PoPendampinganController extends \Controller {
             'dibuat'     => !empty($po['created_at']) && strtotime((string) $po['created_at']) ? date('d/m/Y', strtotime((string) $po['created_at'])) : '',
             'judul'      => (string) ($po['judul_kegiatan'] ?? ''),
             'status'     => (string) ($po['status'] ?? ''),
+            'aktif'      => PoAlurLayananController::keadaan($po) === 'aktif',   // PO Aktif (PPK BLU + Kepala Balai sudah verifikasi): watermark DRAFT hilang
             'data'       => is_array($data) ? $data : null,
+            'revisi'     => PoAlurLayananController::sedangRevisi($po),
+            'catatan_revisi' => (PoAlurLayananController::sedangRevisi($po) && ($this->isSuperadmin() || !$this->isTimPendampingan() || (int) ($po['created_by'] ?? 0) <= 0 || (int) $po['created_by'] === (int) $this->getUserId())) ? PoAlurLayananController::catatanRevisiTerakhir($this->db, (int) $po['id']) : null,   // catatan revisi hanya untuk pembuat PO (anggota Tim lain tidak melihatnya)
+            'katim_mengerjakan' => PoAlurLayananController::sedangRevisi($po) && PoAlurLayananController::katimMengerjakan($po),
+            'katim_edit' => $this->katimReview($po),   // Ketua Tim mengedit saat review: tombol Kembali / Simpan Draft / Kirim & Setujui
+            'url_daftar' => $this->katimReview($po) ? \Base::instance()->get('BASE') . '/po-kegiatan' : '',   // tujuan tombol Kembali / setelah simpan untuk Ketua Tim
+            'katim_asli' => $this->isiAsliKatim($po),   // isi PO sebelum diedit Ketua Tim: dasar highlight untuk PIC
         );
 
         $f3->set('order_json', $this->jsonHive($order));

@@ -300,6 +300,49 @@ class PoPendampingan
         return $out;
     }
 
+    /**
+     * Daftar order tiap PO Pendampingan Teknis untuk kolom "No. & Tgl Order": [po_id => [['no' => nomor order, 'tgl' => dd/mm/YYYY], ...]].
+     * Satu PO bisa memuat banyak order (tabel penghubung po_pendampingan_order); PO lama memakai po_kegiatan.order_id.
+     * Tanggal order = tanggal disimpan order (cadangan: tanggal mulai). Gagal membaca = daftar kosong (tampilan lama tetap jalan).
+     */
+    public static function ordersPerPo($db, array $poIds)
+    {
+        $out = array();
+        $ids = array();
+        foreach ($poIds as $v) { $v = (int) $v; if ($v > 0) { $ids[$v] = $v; } }
+        if (!$ids) { return $out; }
+        $peta = array();
+        try {
+            foreach ($db->exec('SELECT po_id, order_id, order_nomor FROM `po_pendampingan_order` WHERE po_id IN (' . implode(',', $ids) . ') ORDER BY po_id ASC, urut ASC, id ASC') as $x) {
+                $peta[(int) $x['po_id']][] = array((int) $x['order_id'], trim((string) $x['order_nomor']));
+            }
+        } catch (\Throwable $e) { /* tabel penghubung belum ada */ }
+        try {
+            foreach ($db->exec('SELECT id, order_id, order_nomor FROM po_kegiatan WHERE id IN (' . implode(',', $ids) . ')') as $x) {
+                if (empty($peta[(int) $x['id']]) && (int) $x['order_id'] > 0) { $peta[(int) $x['id']][] = array((int) $x['order_id'], trim((string) $x['order_nomor'])); }
+            }
+        } catch (\Throwable $e) { /* abaikan */ }
+        $cache = array();
+        foreach ($peta as $pid => $lst) {
+            foreach ($lst as $o) {
+                $oid = $o[0];
+                if (!array_key_exists($oid, $cache)) {
+                    $cache[$oid] = array('no' => '', 'tgl' => '');
+                    try {
+                        $d = self::satu($db, $oid);
+                        if ($d) {
+                            $t = (string) (!empty($d['tgl_simpan']) ? $d['tgl_simpan'] : (isset($d['tgl_mulai']) ? $d['tgl_mulai'] : ''));
+                            $cache[$oid] = array('no' => trim((string) ($d['nomor'] ?? '')), 'tgl' => ($t !== '' && strtotime($t)) ? date('d/m/Y', strtotime($t)) : '');
+                        }
+                    } catch (\Throwable $e) { /* order tidak terbaca */ }
+                }
+                $no = $o[1] !== '' ? $o[1] : $cache[$oid]['no'];
+                $out[$pid][] = array('no' => $no !== '' ? $no : '(belum ada No. Order)', 'tgl' => $cache[$oid]['tgl']);
+            }
+        }
+        return $out;
+    }
+
     /** Satu order, atau null. */
     public static function satu($db, $id)
     {

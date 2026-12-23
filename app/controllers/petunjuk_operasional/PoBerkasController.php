@@ -31,7 +31,25 @@ class PoBerkasController extends \Controller {
     }
 
     protected function layananSah($slug) {
-        return in_array((string) $slug, array('sertifikasi', 'pengujian', 'kalibrasi'), true);
+        return in_array((string) $slug, array('sertifikasi', 'pengujian', 'kalibrasi', 'pendampingan', 'uji-profisiensi'), true);
+    }
+
+    /** Alamat rute Pendampingan Teknis bisa 'pendampingan' atau 'pendampingan_teknis': disatukan jadi 'pendampingan'. */
+    protected function normSlug($slug) {
+        $slug = (string) $slug;
+        if ($slug === 'uji_profesiensi') { return 'uji-profisiensi'; }   // Uji Profisiensi: slug rute 'uji-profisiensi', nilai po_kegiatan.layanan 'uji_profesiensi'
+        return $slug === 'pendampingan_teknis' ? 'pendampingan' : $slug;
+    }
+
+    /** Nilai kolom po_kegiatan.layanan untuk alamat rute tersebut. */
+    protected function layananDb($slug) {
+        if ($slug === 'uji-profisiensi') { return 'uji_profesiensi'; }
+        return $slug === 'pendampingan' ? 'pendampingan_teknis' : (string) $slug;
+    }
+
+    /** Layanan yang PO-nya Aktif setelah diverifikasi PPK BLU (dan Kepala Balai). */
+    protected function verifikasiPpk($slug) {
+        return $slug === 'sertifikasi' || $slug === 'pendampingan' || $slug === 'uji-profisiensi';
     }
 
     /** Peta jenis berkas ke kolom po_kegiatan dan folder penyimpanan. */
@@ -60,6 +78,16 @@ class PoBerkasController extends \Controller {
         if ($this->isSuperadmin()) { return true; }
         if ($slug === 'sertifikasi') { return $this->isKetuaSertifikasi(); }
         if ($slug === 'pengujian') { return $this->getUserRole() === 'tim_kerja_pengujian'; }
+        if ($slug === 'pendampingan') {   // Tim PO dan Ketua Tim Pendampingan Teknis
+            $lay = strtolower(trim((string) $this->getUserLayanan()));
+            $role = $this->getUserRole();
+            return $role === 'tim_kerja_pendampingan' || $role === 'ketua_tim_pendampingan' || ($role === 'ketua_tim' && ($lay === 'pendampingan' || $lay === 'pendampingan_teknis'));
+        }
+        if ($slug === 'uji-profisiensi') {   // Tim PO dan Ketua Tim Uji Profisiensi
+            $lay = strtolower(trim((string) $this->getUserLayanan()));
+            $role = $this->getUserRole();
+            return $role === 'tim_kerja_profisiensi' || PoPeranKatim::memegang($this->db, $role, $lay, (int) $this->getUserId(), 'uji_profesiensi');
+        }
         return false;
     }
 
@@ -70,13 +98,13 @@ class PoBerkasController extends \Controller {
 
     protected function ambilPo($id, $slug) {
         try { \PoSchema::pastikan($this->db); } catch (\Throwable $e) {}
-        $r = $this->db->exec('SELECT * FROM po_kegiatan WHERE id = ? AND layanan = ? LIMIT 1', array(1 => (int) $id, 2 => (string) $slug));
+        $r = $this->db->exec('SELECT * FROM po_kegiatan WHERE id = ? AND layanan = ? LIMIT 1', array(1 => (int) $id, 2 => $this->layananDb($slug)));
         return $r ? $r[0] : null;
     }
 
     /** PO Aktif: Sertifikasi = sudah diverifikasi PPK BLU; Pengujian / Kalibrasi = sudah dikirim dan bernomor. */
     protected function poAktif($po, $slug) {
-        if ($slug === 'sertifikasi') { return $this->sah($po['validasi_keuangan_at'] ?? '') !== ''; }
+        if ($this->verifikasiPpk($slug)) { return $this->sah($po['validasi_keuangan_at'] ?? '') !== ''; }
         $st = (string) ($po['status'] ?? '');
         return $st !== '' && $st !== 'draft' && trim((string) ($po['nomor_po'] ?? '')) !== '';
     }
@@ -103,10 +131,101 @@ class PoBerkasController extends \Controller {
         );
     }
 
+    /**
+     * Pendampingan Teknis: surat penawaran yang DIKLAIM dari arsip surat keluar sekretariat (sil2020.tb_surat_keluar) untuk tiap order PO ini.
+     * Satu PO bisa memuat beberapa order, jadi hasilnya daftar. Dipakai tab Berkas (Ketua Tim, Tim PO, Tim Mitra, PPK BLU, Kepala Balai).
+     */
+    /** id order => nomor order untuk sebuah PO Pendampingan (tabel penghubung; cadangan order_id di po_kegiatan). */
+    protected function orderPoPendampingan($po) {
+        $nomor = array();
+        try {
+            foreach ($this->db->exec('SELECT order_id, order_nomor FROM `po_pendampingan_order` WHERE po_id = ? ORDER BY urut ASC, id ASC', array(1 => (int) $po['id'])) as $r) {
+                $nomor[(int) $r['order_id']] = (string) ($r['order_nomor'] ?? '');
+            }
+        } catch (\Throwable $e) { /* tabel penghubung belum ada: pakai order_id di po_kegiatan */ }
+        if (!$nomor && (int) ($po['order_id'] ?? 0) > 0) { $nomor[(int) $po['order_id']] = (string) ($po['order_nomor'] ?? ''); }
+        return $nomor;
+    }
+
+    /**
+     * GET /petunjuk-operasional/pendampingan/@id/berkas-penawaran/@sk
+     * Menampilkan file surat penawaran yang DIKLAIM PO ini. Hak akses mengikuti PO (bukan izin modul Penawaran), jadi Tim PO, Ketua Tim,
+     * Tim Mitra, PPK BLU dan Kepala Balai bisa membukanya; hanya surat yang memang diklaim untuk order PO ini yang bisa dibuka.
+     */
+    public function penawaran($f3, $params) {
+        $this->requireAuth();
+        $slug = $this->normSlug($params['layanan'] ?? '');
+        $id = (int) ($params['id'] ?? 0); $sk = (int) ($params['sk'] ?? 0);
+        if ($slug !== 'pendampingan' || $id <= 0 || $sk <= 0 || !$this->bolehLihat($slug)) { $f3->error(404, 'Surat penawaran tidak ditemukan.'); return; }
+        $po = $this->ambilPo($id, $slug);
+        if (!$po) { $f3->error(404, 'PO tidak ditemukan.'); return; }
+        $ids = array_keys($this->orderPoPendampingan($po));
+        $row = null;
+        try {
+            $r = $this->db->exec("SELECT id_surat_keluar, nama_berkas_surat_keluar, id_order_klaim_pendampingan FROM sil2020.tb_surat_keluar WHERE id_surat_keluar = ? AND dipilih_pendampingan = 'Y' LIMIT 1", array(1 => $sk));
+            if ($r) { $row = $r[0]; }
+        } catch (\Throwable $e) { error_log('[PO berkas] penawaran file: ' . $e->getMessage()); }
+        if (!$row || !in_array((int) $row['id_order_klaim_pendampingan'], $ids, true)) { $f3->error(404, 'Surat penawaran tidak ditemukan untuk PO ini.'); return; }
+        $berkas = trim((string) ($row['nama_berkas_surat_keluar'] ?? ''));
+        $root = dirname(__DIR__, 3);
+        $kandidat = array(
+            dirname($root) . '/teruploadDocs/suratkeluar/' . basename($berkas),
+            $root . '/' . ltrim($berkas, '/\\'),
+            $root . '/public/' . ltrim($berkas, '/\\'),
+            $root . '/storage/kesanggupan_bayar/' . basename($berkas),
+            $root . '/uploads/penawaran/' . basename($berkas),
+        );
+        $path = null;
+        if ($berkas !== '') { foreach ($kandidat as $kp) { if (is_file($kp)) { $path = $kp; break; } } }
+        if (!$path) { $f3->error(404, 'Berkas surat penawaran belum ada di arsip surat keluar.'); return; }
+        $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        $mime = array('pdf' => 'application/pdf', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png');
+        header('Content-Type: ' . ($mime[$ext] ?? 'application/pdf'));
+        header('Content-Disposition: inline; filename="' . basename($path) . '"');
+        header('X-Content-Type-Options: nosniff');
+        header('Content-Length: ' . filesize($path));
+        readfile($path);
+        exit;
+    }
+
+    protected function penawaranPendampingan($po) {
+        $nomor = $this->orderPoPendampingan($po);
+        $ids = array_keys($nomor);
+        $out = array();
+        $base = $this->f3->get('BASE') ?: '';
+        foreach ($ids as $oid) {
+            try {
+                $r = $this->db->exec(
+                    "SELECT sk.*, c.nmcustomer, c.pt_cv FROM sil2020.tb_surat_keluar sk
+                     LEFT JOIN sil2020.tb_customer c ON c.id_customer = sk.id_customer
+                     WHERE sk.dipilih_pendampingan = 'Y' AND sk.id_order_klaim_pendampingan = ? LIMIT 1",
+                    array(1 => $oid)
+                );
+            } catch (\Throwable $e) { error_log('[PO berkas] penawaran: ' . $e->getMessage()); continue; }
+            if (empty($r)) { continue; }
+            $s = $r[0];
+            $cust = '';
+            try { $cust = \Customer::formatNamaPerusahaan(isset($s['pt_cv']) ? $s['pt_cv'] : '', isset($s['nmcustomer']) ? $s['nmcustomer'] : ''); }
+            catch (\Throwable $e) { $cust = trim((string) ($s['nmcustomer'] ?? '')); }
+            $tgl = (string) ($s['tanggal_surat'] ?? '');
+            $tglOk = ($tgl !== '' && strpos($tgl, '0000') !== 0 && strtotime($tgl)) ? date('d M Y', strtotime($tgl)) : '';
+            $out[] = array(
+                'order_nomor' => $nomor[$oid] ?? '',
+                'no_surat'    => (string) ($s['no_surat'] ?? ''),
+                'tanggal_fmt' => $tglOk,
+                'perihal'     => (string) ($s['perihal_surat'] ?? ''),
+                'customer'    => $cust,
+                'berkas'      => basename((string) ($s['nama_berkas_surat_keluar'] ?? '')),
+                'url'         => $base . '/petunjuk-operasional/pendampingan/' . (int) $po['id'] . '/berkas-penawaran/' . (int) $s['id_surat_keluar'],
+            );
+        }
+        return $out;
+    }
+
     /** GET /petunjuk-operasional/@layanan/@id/berkas-info */
     public function info($f3, $params) {
         $this->requireAuth();
-        $slug = (string) ($params['layanan'] ?? '');
+        $slug = $this->normSlug($params['layanan'] ?? '');
         $id = (int) ($params['id'] ?? 0);
         if ($id <= 0 || !$this->layananSah($slug)) { $this->json(array('ok' => false, 'pesan' => 'Berkas PO tidak ditemukan.'), 404); return; }
         if (!$this->bolehLihat($slug)) { $this->json(array('ok' => false, 'pesan' => 'Tidak berhak melihat berkas PO ini.'), 403); return; }
@@ -122,8 +241,9 @@ class PoBerkasController extends \Controller {
                 'nomor_po'     => (string) ($po['nomor_po'] ?? ''),
                 'aktif'        => $aktif,
                 'boleh_unggah' => $aktif && $this->bolehUnggah($slug),
-                'kunci'        => $aktif ? '' : ($slug === 'sertifikasi' ? 'Berkas bisa diunggah setelah PO diverifikasi PPK BLU.' : 'Berkas bisa diunggah setelah PO dikirim.'),
+                'kunci'        => $aktif ? '' : ($this->verifikasiPpk($slug) ? 'Berkas bisa diunggah setelah PO Aktif (diverifikasi PPK BLU dan Kepala Balai).' : 'Berkas bisa diunggah setelah PO dikirim.'),
                 'selesai'      => $lap['ada'],
+                'penawaran'    => $slug === 'pendampingan' ? $this->penawaranPendampingan($po) : null,
                 'ttd'          => $ttd,
                 'laporan'      => $lap,
                 'url_unggah'   => $f3->get('BASE') . '/petunjuk-operasional/' . $slug . '/' . $id . '/berkas-unggah/',
@@ -160,7 +280,7 @@ class PoBerkasController extends \Controller {
     /** POST /petunjuk-operasional/@layanan/@id/berkas-unggah/@jenis */
     public function unggah($f3, $params) {
         $this->requireAuth();
-        $slug = (string) ($params['layanan'] ?? '');
+        $slug = $this->normSlug($params['layanan'] ?? '');
         $id = (int) ($params['id'] ?? 0);
         $jenis = (string) ($params['jenis'] ?? '');
         $m = $this->petaJenis($jenis);
@@ -169,7 +289,7 @@ class PoBerkasController extends \Controller {
         $po = $this->ambilPo($id, $slug);
         if (!$po) { $this->balas(false, 'PO tidak ditemukan.', 404); return; }
         if (!$this->poAktif($po, $slug)) {
-            $this->balas(false, $slug === 'sertifikasi' ? 'PO belum aktif. Berkas baru bisa diunggah setelah PPK BLU memverifikasi PO.' : 'PO belum dikirim. Berkas baru bisa diunggah setelah PO dikirim.', 422);
+            $this->balas(false, $this->verifikasiPpk($slug) ? 'PO belum aktif. Berkas baru bisa diunggah setelah PPK BLU memverifikasi PO.' : 'PO belum dikirim. Berkas baru bisa diunggah setelah PO dikirim.', 422);
             return;
         }
         if (!empty($po[$m['file']])) { $this->balas(false, $m['label'] . ' sudah diunggah. File tidak bisa diganti.', 422); return; }
@@ -246,7 +366,7 @@ class PoBerkasController extends \Controller {
         try {
             $this->db->exec(
                 'UPDATE po_kegiatan SET `' . $m['file'] . '` = ?, `' . $m['nama'] . '` = ?, `' . $m['asal'] . '` = ?, `' . $m['at'] . '` = NOW(), `' . $m['oleh_id'] . '` = ?, `' . $m['oleh_nama'] . '` = ? WHERE id = ? AND layanan = ?',
-                array(1 => $disimpan, 2 => $namaTampil, 3 => $asal, 4 => $uid, 5 => $unama, 6 => (int) $po['id'], 7 => $slug)
+                array(1 => $disimpan, 2 => $namaTampil, 3 => $asal, 4 => $uid, 5 => $unama, 6 => (int) $po['id'], 7 => $this->layananDb($slug))
             );
         } catch (\Throwable $e) {
             @unlink($dir . $disimpan);
@@ -261,7 +381,7 @@ class PoBerkasController extends \Controller {
     /** GET /petunjuk-operasional/@layanan/@id/berkas-file/@jenis (?unduh=1) */
     public function lihat($f3, $params) {
         $this->requireAuth();
-        $slug = (string) ($params['layanan'] ?? '');
+        $slug = $this->normSlug($params['layanan'] ?? '');
         $id = (int) ($params['id'] ?? 0);
         $jenis = (string) ($params['jenis'] ?? '');
         $m = $this->petaJenis($jenis);

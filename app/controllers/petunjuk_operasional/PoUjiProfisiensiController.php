@@ -36,6 +36,36 @@ class PoUjiProfisiensiController extends \Controller {
         return $this->isSuperadmin() || $this->isTimProfisiensi();
     }
 
+    /** Ketua Tim Uji Profisiensi (role ketua_tim_profisiensi, atau ketua_tim dengan layanan profisiensi). */
+    protected function isKatimProfisiensi() {
+        // dibaca dari data pengguna (PoPeranKatim): Ketua Tim yang memegang Uji Profisiensi, sendirian atau bersama layanan lain
+        return PoPeranKatim::memegang($this->db, $this->getUserRole(), $this->getUserLayanan(), (int) $this->getUserId(), 'uji_profesiensi');
+    }
+
+    /** Boleh MELIHAT PO UP: penyusun, Ketua Tim UP, pihak alur persetujuan (Tim Mitra, PPK BLU, Kepala Balai), Humas dan Admin PKS. */
+    protected function izinLihat() {
+        if ($this->izinProfisiensi() || $this->isKatimProfisiensi()) { return true; }
+        $r = $this->getUserRole();
+        return in_array($r, array_merge(array('humas', 'admin_kontrak', 'kepala_balai'), PoAlurLayananController::ROLE_MITRA, PoAlurLayananController::ROLE_PPK), true);
+    }
+
+    /**
+     * Boleh MENGEDIT PO ini sekarang: draft -> penyusun (Tim UP); PO yang diminta revisi -> pembuat PO, atau Ketua Tim bila revisi PPK BLU dikerjakannya sendiri.
+     * PO terkirim di luar revisi terkunci. Superadmin mengikuti aturan status yang sama.
+     */
+    protected function izinEditPo(array $po) {
+        $draft = in_array((string) ($po['status'] ?? ''), array('', 'draft'), true);
+        $rev = PoAlurLayananController::sedangRevisi($po);
+        if (!$draft && !$rev) { return false; }
+        if ($this->isSuperadmin()) { return true; }
+        if ($rev && PoAlurLayananController::katimMengerjakan($po)) { return $this->isKatimProfisiensi(); }
+        if ($rev && $this->isTimProfisiensi()) {   // revisi: hanya yang membuat PO ini (PO lama tanpa pembuat tercatat: semua Tim UP)
+            $pembuat = (int) ($po['created_by'] ?? 0);
+            return $pembuat <= 0 || $pembuat === (int) $this->getUserId();
+        }
+        return $this->isTimProfisiensi();
+    }
+
     protected function json($data, $status = 200) {
         http_response_code($status);
         header('Content-Type: application/json; charset=utf-8');
@@ -422,12 +452,20 @@ class PoUjiProfisiensiController extends \Controller {
             foreach ($d['orders'] as $i => $o) {
                 $nm = trim((string) (is_array($o) && isset($o['mitra']) ? $o['mitra'] : '')); $lb = $nm !== '' ? $nm : ('order ke-' . ($i + 1));
                 $no = is_array($o) && isset($o['noPenawaran']) ? (string) $o['noPenawaran'] : '';
-                if (!$isi($no) || preg_match('/\.{2,}/', $no)) { $m[] = 'Nomor surat penawaran ' . $lb . ' belum diisi'; }
-                if (!$isi(is_array($o) && isset($o['tglPenawaran']) ? $o['tglPenawaran'] : '')) { $m[] = 'Tanggal surat penawaran ' . $lb . ' belum diisi'; }
+                $noKosong = (!$isi($no) || preg_match('/\.{2,}/', $no));
+                $tglKosong = !$isi(is_array($o) && isset($o['tglPenawaran']) ? $o['tglPenawaran'] : '');
+                // surat penawaran opsional: kosong dua-duanya = boleh; terisi sebagian = kurang
+                if ($noKosong && $tglKosong) { continue; }
+                if ($noKosong) { $m[] = 'Nomor surat penawaran ' . $lb . ' belum lengkap'; }
+                if ($tglKosong) { $m[] = 'Tanggal surat penawaran ' . $lb . ' belum diisi'; }
             }
         } else {
-            if (!$isi($d['noPenawaran'] ?? '') || preg_match('/\.{2,}/', (string) $d['noPenawaran'])) { $m[] = 'Nomor surat penawaran belum diisi'; }
-            if (!$isi($d['tglPenawaran'] ?? '')) { $m[] = 'Tanggal surat penawaran belum diisi'; }
+            $noK = (!$isi($d['noPenawaran'] ?? '') || preg_match('/\.{2,}/', (string) $d['noPenawaran']));
+            $tglK = !$isi($d['tglPenawaran'] ?? '');
+            if (!($noK && $tglK)) {
+                if ($noK) { $m[] = 'Nomor surat penawaran belum lengkap'; }
+                if ($tglK) { $m[] = 'Tanggal surat penawaran belum diisi'; }
+            }
         }
         if (self::teksRte($d['dasar'] ?? '') === '') { $m[] = 'Dasar belum diisi'; }
         if (self::teksRte($d['tujuan'] ?? '') === '') { $m[] = 'Tujuan belum diisi'; }
@@ -599,6 +637,7 @@ class PoUjiProfisiensiController extends \Controller {
         }
 
         $kirim = ($status === 'terkirim');
+        if ($kirim) { PoAlurLayananController::masukReview($this->db, \PoUjiProfisiensi::LAYANAN, (int) $poId, false, (string) $nomor['detail_nomor']); }   // masuk antrean review Ketua Tim
         return $this->json(array(
             'ok'             => true,
             'message'        => $kirim ? 'PO berhasil dibuat dan dikirim.' : 'PO berhasil disimpan sebagai draft.',
@@ -620,7 +659,7 @@ class PoUjiProfisiensiController extends \Controller {
      */
     public function update($f3, $params) {
         $this->requireAuth();
-        if (!$this->izinProfisiensi()) {
+        if (!$this->izinProfisiensi() && !$this->isKatimProfisiensi()) {
             return $this->json(array('ok' => false, 'message' => 'PO Uji Profisiensi hanya bisa diakses Superadmin dan Tim PO Uji Profisiensi.'), 403);
         }
         $kendala = $this->kendalaSkema();
@@ -629,12 +668,26 @@ class PoUjiProfisiensiController extends \Controller {
         try { $po = $this->ambilPo((int) $params['id']); } catch (\Throwable $e) { $po = null; }
         if (!$po) { return $this->json(array('ok' => false, 'message' => 'PO Uji Profisiensi tidak ditemukan.'), 404); }
         $statusLama = (string) ($po['status'] ?? 'draft');
-        if (!in_array($statusLama, array('', 'draft'), true)) {
+        $revisi = PoAlurLayananController::sedangRevisi($po);   // diminta revisi (Ketua Tim / PPK BLU / Kepala Balai): isi boleh diubah lalu dikirim ulang
+        if (!in_array($statusLama, array('', 'draft'), true) && !$revisi) {
             return $this->json(array('ok' => false, 'message' => $statusLama === 'terkirim'
-                ? 'PO ini sudah terkirim dan tidak bisa diedit lagi.'
+                ? 'PO ini sudah terkirim dan tidak bisa diedit lagi. Perubahan hanya bisa lewat permintaan revisi.'
                 : 'PO ini sudah berstatus "' . $statusLama . '" dan tidak bisa diubah lagi.'), 409);
         }
-        $status = $this->statusDariAksi($f3);
+        if (!$this->izinEditPo($po)) {
+            return $this->json(array('ok' => false, 'message' => 'Anda tidak berhak mengedit PO ini pada tahap saat ini.'), 403);
+        }
+        $status = $revisi ? $statusLama : $this->statusDariAksi($f3);   // revisi: status PO tidak berubah
+        $kirimRevisi = $revisi && ((string) $f3->get('POST.aksi') === 'kirim');
+        // revisi: semua catatan per bagian harus sudah ditandai diperbaiki sebelum dikirim ulang (perubahan tetap disimpan)
+        $catatanTertahan = 0;
+        $mintaDariPo = (string) ($po['minta_dari'] ?? '');
+        if ($kirimRevisi && $mintaDariPo !== 'kabalai') {
+            $catatanTertahan = $mintaDariPo === 'ppk'
+                ? PoAlurLayananController::catatanBelumSelesai($this->db, (int) $po['id'], (int) ($po['ronde_ppk'] ?? 0), 'ppk')
+                : PoAlurLayananController::catatanBelumSelesai($this->db, (int) $po['id'], (int) ($po['ronde_revisi'] ?? 0));
+            if ($catatanTertahan > 0) { $kirimRevisi = false; }
+        }
 
         $tglLama = (string) ($po['tanggal_po'] ?? '');
         $tglTetap = ($tglLama !== '' && strpos($tglLama, '0000') !== 0 && strtotime($tglLama)) ? date('Y-m-d', strtotime($tglLama)) : null;
@@ -699,7 +752,30 @@ class PoUjiProfisiensiController extends \Controller {
             return $this->json(array('ok' => false, 'message' => 'Gagal memperbarui PO: ' . $e->getMessage()), 500);
         }
         $nomorAkhir = $nomorBaru ? $nomorBaru['detail_nomor'] : (string) ($po['nomor_po'] ?? '');
-        $kirim = ($status === 'terkirim');
+        $kirim = $revisi ? $kirimRevisi : ($status === 'terkirim');
+        if ($revisi && $kirimRevisi) {
+            if (PoAlurLayananController::katimMengerjakan($po)) { PoAlurLayananController::kirimKatimKePpk($this->db, $po, (int) $this->getUserId()); }   // Ketua Tim mengerjakan sendiri: langsung kembali ke PPK BLU
+            else { PoAlurLayananController::masukReview($this->db, \PoUjiProfisiensi::LAYANAN, (int) $po['id'], true, $nomorAkhir); }
+        } elseif (!$revisi && $status === 'terkirim') {
+            PoAlurLayananController::masukReview($this->db, \PoUjiProfisiensi::LAYANAN, (int) $po['id'], false, $nomorAkhir);   // draft dikirim pertama kali: masuk antrean review Ketua Tim
+        }
+        if ($revisi) {
+            return $this->json(array(
+                'ok'             => true,
+                'tertahan'       => $catatanTertahan > 0,
+                'message'        => $catatanTertahan > 0
+                    ? 'Perubahan tersimpan, tetapi revisi belum dikirim: masih ' . $catatanTertahan . ' catatan yang belum ditandai sudah diperbaiki. Buka PO lewat ikon Lihat di Daftar PO, tandai tiap catatan, lalu kirim lagi.'
+                    : ($kirimRevisi ? 'Revisi PO berhasil dikirim.' : 'Perubahan PO berhasil disimpan.'),
+                'id'             => (int) $po['id'],
+                'nomor'          => $nomorAkhir,
+                'nomor_baru'     => false,
+                'tanggal_po'     => $in['tanggal_po'],
+                'dikirim'        => $this->tglDikirimTeks($po),
+                'status'         => $status,
+                'revisi'         => true,
+                'redirect_index' => $this->urlIndex($kirimRevisi ? 'berjalan' : 'perlu'),   // revisi belum terkirim (hanya disimpan / masih ada catatan): PO tetap di Perlu Tindakan
+            ));
+        }
         return $this->json(array(
             'ok'             => true,
             'message'        => $kirim ? 'PO berhasil diperbarui dan dikirim.' : 'PO berhasil diperbarui sebagai draft.',
@@ -1022,7 +1098,7 @@ class PoUjiProfisiensiController extends \Controller {
     protected function tampilkan($f3, $params, $lihat) {
         $this->requireAuth();
         // Humas / Admin PKS: boleh MELIHAT PO (halaman lihat saja), tidak boleh mengedit
-        if (!$this->izinProfisiensi() && !($lihat && in_array($this->getUserRole(), ['humas', 'admin_kontrak'], true))) {
+        if (!($lihat ? $this->izinLihat() : ($this->izinProfisiensi() || $this->isKatimProfisiensi()))) {
             $this->setFlashError('PO Uji Profisiensi hanya bisa diakses Superadmin dan Tim PO Uji Profisiensi.');
             $f3->reroute('/dashboard');
             return;
@@ -1036,8 +1112,8 @@ class PoUjiProfisiensiController extends \Controller {
             $f3->reroute('/petunjuk-operasional?layanan=uji_profesiensi');
             return;
         }
-        if (!$lihat && !in_array((string) ($po['status'] ?? ''), array('', 'draft'), true)) {
-            $this->setFlashWarning('PO yang sudah terkirim tidak bisa diedit lagi.');
+        if (!$lihat && !$this->izinEditPo($po)) {
+            $this->setFlashWarning(in_array((string) ($po['status'] ?? ''), array('', 'draft'), true) ? 'Anda tidak berhak mengedit PO ini.' : 'PO yang sudah terkirim tidak bisa diedit lagi. Perubahan hanya bisa lewat permintaan revisi.');
             $f3->reroute('/petunjuk-operasional/uji-profisiensi/' . (int) $po['id'] . '/lihat');
             return;
         }
@@ -1059,6 +1135,9 @@ class PoUjiProfisiensiController extends \Controller {
             'dibuat'     => !empty($po['created_at']) && strtotime((string) $po['created_at']) ? date('d/m/Y', strtotime((string) $po['created_at'])) : '',
             'judul'      => (string) ($po['judul_kegiatan'] ?? ''),
             'status'     => (string) ($po['status'] ?? ''),
+            'revisi'     => PoAlurLayananController::sedangRevisi($po),
+            'catatan_revisi' => PoAlurLayananController::sedangRevisi($po) ? PoAlurLayananController::catatanRevisiTerakhir($this->db, (int) $po['id']) : null,
+            'katim_mengerjakan' => PoAlurLayananController::sedangRevisi($po) && PoAlurLayananController::katimMengerjakan($po),
             'data'       => is_array($data) ? $data : null,
         );
 

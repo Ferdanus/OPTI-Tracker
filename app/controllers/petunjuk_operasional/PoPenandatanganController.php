@@ -40,6 +40,24 @@ class PoPenandatanganController extends \Controller {
         if ($layanan === 'kalibrasi') {
             return $this->namaKetuaKalibrasi();
         }
+        if ($layanan === 'pengujian') {
+            return $this->namaKetuaPengujian();
+        }
+        if ($layanan === 'Pendampingan_teknis') {
+            return $this->namaKetuaPendampingan();
+        }
+        if ($layanan === 'sertifikasi') {
+            return $this->namaKetuaSertifikasi();
+        }
+        if ($layanan === 'inspeksi') {
+            return $this->namaKetuaInspeksi();
+        }
+        if ($layanan === 'uji_profisiensi') {
+            return $this->namaKetuaUjiProfisiensi();
+        }
+        if ($layanan === 'konsultansi') {
+            return $this->namaKetuaKonsultansi();
+        }
         if (!in_array($layanan, array('selulosa', 'lingkungan'), true)) {
             return array();
         }
@@ -85,6 +103,144 @@ class PoPenandatanganController extends \Controller {
             }
         } catch (\Throwable $e) {
             error_log('[PoPenandatangan] ketua tim kalibrasi: ' . $e->getMessage());
+        }
+        return $nama;
+    }
+
+    protected function namaKetuaPendampingan() {
+        $nama = array();
+        try {
+            $rows = $this->db->exec(
+                "SELECT DISTINCT u.nama_user FROM tb_arsipuser u
+                  WHERE (u.status = 1 OR u.status = '1' OR u.status = 'aktif')
+                    AND (u.id_struktural_tim = 150
+                         OR u.si_opti LIKE '%ketua_tim_pendampingan%' OR u.si_opti LIKE '%katim_pendampingan%'
+                         OR u.id_user IN (SELECT m.id_user FROM opti_user_map m
+                                           WHERE m.is_active = 1 AND m.status_tampil = 'show'
+                                             AND (m.role IN ('ketua_tim_pendampingan', 'katim_pendampingan')
+                                                  OR (m.role = 'ketua_tim' AND m.jenis_layanan = 'pendampingan'))))"
+            );
+            foreach ($rows as $r) {
+                $n = trim((string) $r['nama_user']);
+                if ($n !== '') { $nama[] = $n; }
+            }
+        } catch (\Throwable $e) {
+            error_log('[PoPenandatangan] ketua tim pendampingan: ' . $e->getMessage());
+        }
+        return $nama;
+    }
+
+    protected function namaKetuaPengujian() {
+        $nama = array();
+        try {
+            $rows = $this->db->exec(
+                "SELECT DISTINCT u.nama_user FROM tb_arsipuser u
+                  WHERE (u.status = 1 OR u.status = '1' OR u.status = 'aktif')
+                    AND (u.id_struktural_tim = 150
+                         OR u.si_opti LIKE '%ketua_tim_pengujian%' OR u.si_opti LIKE '%katim_pengujian%'
+                         OR u.id_user IN (SELECT m.id_user FROM opti_user_map m
+                                           WHERE m.is_active = 1 AND m.status_tampil = 'show'
+                                             AND (m.role IN ('ketua_tim_pengujian', 'katim_pengujian')
+                                                  OR (m.role = 'ketua_tim' AND m.jenis_layanan = 'pengujian'))))"
+            );
+            foreach ($rows as $r) {
+                $n = trim((string) $r['nama_user']);
+                if ($n !== '') { $nama[] = $n; }
+            }
+        } catch (\Throwable $e) {
+            error_log('[PoPenandatangan] ketua tim pengujian: ' . $e->getMessage());
+        }
+        return $nama;
+    }
+
+    protected function namaKetuaSertifikasi() {
+        $nama = array();
+        try {
+            $rows = $this->db->exec(
+                "SELECT DISTINCT u.nama_user FROM tb_arsipuser u
+                  WHERE (u.status = 1 OR u.status = '1' OR u.status = 'aktif')
+                    AND (u.id_struktural_tim = 150
+                         OR u.si_opti LIKE '%ketua_tim_sertifikasi%' OR u.si_opti LIKE '%katim_sertifikasi%'
+                         OR u.id_user IN (SELECT m.id_user FROM opti_user_map m
+                                           WHERE m.is_active = 1 AND m.status_tampil = 'show'
+                                             AND (m.role IN ('ketua_tim_sertifikasi', 'katim_sertifikasi')
+                                                  OR (m.role = 'ketua_tim' AND m.jenis_layanan = 'sertifikasi'))))"
+            );
+            foreach ($rows as $r) {
+                $n = trim((string) $r['nama_user']);
+                if ($n !== '') { $nama[] = $n; }
+            }
+        } catch (\Throwable $e) {
+            error_log('[PoPenandatangan] ketua tim sertifikasi: ' . $e->getMessage());
+        }
+        return $nama;
+    }
+
+    protected function namaKetuaInspeksi() {
+        $nama = array();
+        try {
+            $rows = $this->db->exec(
+                "SELECT DISTINCT u.nama_user FROM tb_arsipuser u
+                  WHERE (u.status = 1 OR u.status = '1' OR u.status = 'aktif')
+                    AND (u.id_struktural_tim = 150
+                         OR u.si_opti LIKE '%ketua_tim_inspeksi%' OR u.si_opti LIKE '%katim_inspeksi%'
+                         OR u.id_user IN (SELECT m.id_user FROM opti_user_map m
+                                           WHERE m.is_active = 1 AND m.status_tampil = 'show'
+                                             AND (m.role IN ('ketua_tim_inspeksi', 'katim_inspeksi')
+                                                  OR (m.role = 'ketua_tim' AND m.jenis_layanan = 'inspeksi'))))"
+            );
+            foreach ($rows as $r) {
+                $n = trim((string) $r['nama_user']);
+                if ($n !== '') { $nama[] = $n; }
+            }
+        } catch (\Throwable $e) {
+            error_log('[PoPenandatangan] ketua tim inspeksi: ' . $e->getMessage());
+        }
+        return $nama;
+    }
+
+    protected function namaKetuaUjiProfisiensi() {
+        $nama = array();
+        try {
+            $rows = $this->db->exec(
+                "SELECT DISTINCT u.nama_user FROM tb_arsipuser u
+                  WHERE (u.status = 1 OR u.status = '1' OR u.status = 'aktif')
+                    AND (u.id_struktural_tim = 150
+                         OR u.si_opti LIKE '%ketua_tim_profisiensi%' OR u.si_opti LIKE '%katim_profisiensi%'
+                         OR u.id_user IN (SELECT m.id_user FROM opti_user_map m
+                                           WHERE m.is_active = 1 AND m.status_tampil = 'show'
+                                             AND (m.role IN ('ketua_tim_profisiensi', 'katim_profisiensi')
+                                                  OR (m.role = 'ketua_tim' AND m.jenis_layanan = 'profisiensi'))))"
+            );
+            foreach ($rows as $r) {
+                $n = trim((string) $r['nama_user']);
+                if ($n !== '') { $nama[] = $n; }
+            }
+        } catch (\Throwable $e) {
+            error_log('[PoPenandatangan] ketua tim profisiensi: ' . $e->getMessage());
+        }
+        return $nama;
+    }
+
+    protected function namaKetuaKonsultansi() {
+        $nama = array();
+        try {
+            $rows = $this->db->exec(
+                "SELECT DISTINCT u.nama_user FROM tb_arsipuser u
+                  WHERE (u.status = 1 OR u.status = '1' OR u.status = 'aktif')
+                    AND (u.id_struktural_tim = 150
+                         OR u.si_opti LIKE '%ketua_tim_konsultansi%' OR u.si_opti LIKE '%katim_konsultansi%'
+                         OR u.id_user IN (SELECT m.id_user FROM opti_user_map m
+                                           WHERE m.is_active = 1 AND m.status_tampil = 'show'
+                                             AND (m.role IN ('ketua_tim_konsultansi', 'katim_konsultansi')
+                                                  OR (m.role = 'ketua_tim' AND m.jenis_layanan = 'konsultansi'))))"
+            );
+            foreach ($rows as $r) {
+                $n = trim((string) $r['nama_user']);
+                if ($n !== '') { $nama[] = $n; }
+            }
+        } catch (\Throwable $e) {
+            error_log('[PoPenandatangan] ketua tim konsultansi: ' . $e->getMessage());
         }
         return $nama;
     }

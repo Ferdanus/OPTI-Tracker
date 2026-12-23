@@ -1,0 +1,705 @@
+2026-12-22 10:43:10
+ROLE: superadmin
+DATA CONTEXT:
+Array
+(
+    [tab] => semua
+    [tabLain] => semua
+    [tabUi] => semua
+    [q] => 
+    [bulan] => 12
+    [tahun] => 2026
+    [tampilkanSemua] => 1
+    [limit] => 500
+    [semuaPerTab] => Array
+        (
+            [draft] => 1
+            [terkirim] => 
+            [disetujui_mitra] => 
+            [disetujui] => 
+            [semua] => 1
+        )
+
+    [semuaTabUi] => Array
+        (
+            [semua] => 1
+            [draft] => 1
+            [tindakan] => 1
+            [revisi] => 1
+            [berjalan] => 
+            [disetujui] => 
+        )
+
+    [sembunyiDraft] => 
+    [rentang] => 
+    [layananFilter] => 
+    [layananTerkunci] => 
+    [isSuperadmin] => 1
+    [role] => superadmin
+    [peranPg] => 
+    [katimSert] => 
+    [timSert] => 
+    [posisi] => 
+    [jenis] => 
+    [tindak] => 
+)
+
+-------------------------
+2026-12-22 10:43:15
+ROLE: superadmin
+DATA CONTEXT:
+Array
+(
+    [tab] => perlu
+    [tabLain] => perlu
+    [tabUi] => revisi
+    [q] => 
+    [bulan] => 12
+    [tahun] => 2026
+    [tampilkanSemua] => 1
+    [limit] => 500
+    [semuaPerTab] => Array
+        (
+            [draft] => 1
+            [terkirim] => 
+            [disetujui_mitra] => 
+            [disetujui] => 
+            [semua] => 1
+        )
+
+    [semuaTabUi] => Array
+        (
+            [semua] => 1
+            [draft] => 1
+            [tindakan] => 1
+            [revisi] => 1
+            [berjalan] => 
+            [disetujui] => 
+        )
+
+    [sembunyiDraft] => 
+    [rentang] => 
+    [layananFilter] => 
+    [layananTerkunci] => 
+    [isSuperadmin] => 1
+    [role] => superadmin
+    [peranPg] => 
+    [katimSert] => 
+    [timSert] => 
+    [posisi] => 
+    [jenis] => 
+    [tindak] => 
+)
+
+-------------------------
+2026-12-22 10:43:15
+ROLE: superadmin
+DATA CONTEXT:
+Array
+(
+    [tab] => draft
+    [tabLain] => draft
+    [tabUi] => draft
+    [q] => 
+    [bulan] => 12
+    [tahun] => 2026
+    [tampilkanSemua] => 1
+    [limit] => 500
+    [semuaPerTab] => Array
+        (
+            [draft] => 1
+            [terkirim] => 
+            [disetujui_mitra] => 
+            [disetujui] => 
+            [semua] => 1
+        )
+
+    [semuaTabUi] => Array
+        (
+            [semua] => 1
+            [draft] => 1
+            [tindakan] => 1
+            [revisi] => 1
+            [berjalan] => 
+            [disetujui] => 
+        )
+
+    [sembunyiDraft] => 
+    [rentang] => 
+    [layananFilter] => 
+    [layananTerkunci] => 
+    [isSuperadmin] => 1
+    [role] => superadmin
+    [peranPg] => 
+    [katimSert] => 
+    [timSert] => 
+    [posisi] => 
+    [jenis] => 
+    [tindak] => 
+)
+
+-------------------------
+2026-12-22 10:43:19
+ROLE: superadmin
+DATA CONTEXT:
+Array
+(
+    [tab] => berjalan
+    [tabLain] => berjalan
+    [tabUi] => berjalan
+    [q] => 
+    [bulan] => 12
+    [tahun] => 2026
+    [tampilkanSemua] => 
+    [limit] => 500
+    [semuaPerTab] => Array
+        (
+            [draft] => 1
+            [terkirim] => 
+            [disetujui_mitra] => 
+            [disetujui] => 
+            [semua] => 1
+        )
+
+    [semuaTabUi] => Array
+        (
+            [semua] => 1
+            [draft] => 1
+            [tindakan] => 1
+            [revisi] => 1
+            [berjalan] => 
+            [disetujui] => 
+        )
+
+    [sembunyiDraft] => 
+    [rentang] => 
+    [layananFilter] => 
+    [layananTerkunci] => 
+    [isSuperadmin] => 1
+    [role] => superadmin
+    [peranPg] => 
+    [katimSert] => 
+    [timSert] => 
+    [posisi] => 
+    [jenis] => 
+    [tindak] => 
+)
+
+-------------------------
+2026-12-22 10:43:21
+ROLE: superadmin
+DATA CONTEXT:
+Array
+(
+    [tab] => masuk
+    [tabLain] => masuk
+    [tabUi] => masuk
+    [q] => 
+    [bulan] => 12
+    [tahun] => 2026
+    [tampilkanSemua] => 1
+    [limit] => 500
+    [semuaPerTab] => Array
+        (
+            [draft] => 1
+            [terkirim] => 
+            [disetujui_mitra] => 
+            [disetujui] => 
+            [semua] => 1
+        )
+
+    [semuaTabUi] => Array
+        (
+            [semua] => 1
+            [draft] => 1
+            [tindakan] => 1
+            [revisi] => 1
+            [berjalan] => 
+            [disetujui] => 
+        )
+
+    [sembunyiDraft] => 
+    [rentang] => 
+    [layananFilter] => 
+    [layananTerkunci] => 
+    [isSuperadmin] => 1
+    [role] => superadmin
+    [peranPg] => 
+    [katimSert] => 
+    [timSert] => 
+    [posisi] => 
+    [jenis] => 
+    [tindak] => 
+)
+
+-------------------------
+2026-12-22 10:43:58
+ROLE: tim_kerja_pendampingan
+DATA CONTEXT:
+Array
+(
+    [tab] => draft
+    [tabLain] => draft
+    [tabUi] => draft
+    [q] => 
+    [bulan] => 12
+    [tahun] => 2026
+    [tampilkanSemua] => 1
+    [limit] => 500
+    [semuaPerTab] => Array
+        (
+            [draft] => 1
+            [terkirim] => 
+            [disetujui_mitra] => 
+            [disetujui] => 
+            [semua] => 1
+        )
+
+    [semuaTabUi] => Array
+        (
+            [semua] => 1
+            [draft] => 1
+            [tindakan] => 1
+            [revisi] => 1
+            [berjalan] => 
+            [disetujui] => 
+        )
+
+    [sembunyiDraft] => 
+    [rentang] => 
+    [layananFilter] => pendampingan_teknis
+    [layananTerkunci] => pendampingan_teknis
+    [isSuperadmin] => 
+    [role] => tim_kerja_pendampingan
+    [peranPg] => 
+    [katimSert] => 
+    [timSert] => 
+    [posisi] => 
+    [jenis] => 
+    [tindak] => 
+)
+
+-------------------------
+2026-12-22 10:43:58
+ROLE: tim_kerja_pendampingan
+DATA CONTEXT:
+Array
+(
+    [tab] => berjalan
+    [tabLain] => berjalan
+    [tabUi] => berjalan
+    [q] => 
+    [bulan] => 12
+    [tahun] => 2026
+    [tampilkanSemua] => 
+    [limit] => 500
+    [semuaPerTab] => Array
+        (
+            [draft] => 1
+            [terkirim] => 
+            [disetujui_mitra] => 
+            [disetujui] => 
+            [semua] => 1
+        )
+
+    [semuaTabUi] => Array
+        (
+            [semua] => 1
+            [draft] => 1
+            [tindakan] => 1
+            [revisi] => 1
+            [berjalan] => 
+            [disetujui] => 
+        )
+
+    [sembunyiDraft] => 
+    [rentang] => 
+    [layananFilter] => pendampingan_teknis
+    [layananTerkunci] => pendampingan_teknis
+    [isSuperadmin] => 
+    [role] => tim_kerja_pendampingan
+    [peranPg] => 
+    [katimSert] => 
+    [timSert] => 
+    [posisi] => 
+    [jenis] => 
+    [tindak] => 
+)
+
+-------------------------
+2026-12-22 10:44:01
+ROLE: tim_kerja_pendampingan
+DATA CONTEXT:
+Array
+(
+    [tab] => perlu
+    [tabLain] => perlu
+    [tabUi] => revisi
+    [q] => 
+    [bulan] => 12
+    [tahun] => 2026
+    [tampilkanSemua] => 1
+    [limit] => 500
+    [semuaPerTab] => Array
+        (
+            [draft] => 1
+            [terkirim] => 
+            [disetujui_mitra] => 
+            [disetujui] => 
+            [semua] => 1
+        )
+
+    [semuaTabUi] => Array
+        (
+            [semua] => 1
+            [draft] => 1
+            [tindakan] => 1
+            [revisi] => 1
+            [berjalan] => 
+            [disetujui] => 
+        )
+
+    [sembunyiDraft] => 
+    [rentang] => 
+    [layananFilter] => pendampingan_teknis
+    [layananTerkunci] => pendampingan_teknis
+    [isSuperadmin] => 
+    [role] => tim_kerja_pendampingan
+    [peranPg] => 
+    [katimSert] => 
+    [timSert] => 
+    [posisi] => 
+    [jenis] => 
+    [tindak] => 
+)
+
+-------------------------
+2026-12-22 10:44:01
+ROLE: tim_kerja_pendampingan
+DATA CONTEXT:
+Array
+(
+    [tab] => draft
+    [tabLain] => draft
+    [tabUi] => draft
+    [q] => 
+    [bulan] => 12
+    [tahun] => 2026
+    [tampilkanSemua] => 1
+    [limit] => 500
+    [semuaPerTab] => Array
+        (
+            [draft] => 1
+            [terkirim] => 
+            [disetujui_mitra] => 
+            [disetujui] => 
+            [semua] => 1
+        )
+
+    [semuaTabUi] => Array
+        (
+            [semua] => 1
+            [draft] => 1
+            [tindakan] => 1
+            [revisi] => 1
+            [berjalan] => 
+            [disetujui] => 
+        )
+
+    [sembunyiDraft] => 
+    [rentang] => 
+    [layananFilter] => pendampingan_teknis
+    [layananTerkunci] => pendampingan_teknis
+    [isSuperadmin] => 
+    [role] => tim_kerja_pendampingan
+    [peranPg] => 
+    [katimSert] => 
+    [timSert] => 
+    [posisi] => 
+    [jenis] => 
+    [tindak] => 
+)
+
+-------------------------
+2026-12-22 10:44:02
+ROLE: tim_kerja_pendampingan
+DATA CONTEXT:
+Array
+(
+    [tab] => draft
+    [tabLain] => draft
+    [tabUi] => draft
+    [q] => 
+    [bulan] => 12
+    [tahun] => 2026
+    [tampilkanSemua] => 1
+    [limit] => 500
+    [semuaPerTab] => Array
+        (
+            [draft] => 1
+            [terkirim] => 
+            [disetujui_mitra] => 
+            [disetujui] => 
+            [semua] => 1
+        )
+
+    [semuaTabUi] => Array
+        (
+            [semua] => 1
+            [draft] => 1
+            [tindakan] => 1
+            [revisi] => 1
+            [berjalan] => 
+            [disetujui] => 
+        )
+
+    [sembunyiDraft] => 
+    [rentang] => 
+    [layananFilter] => pendampingan_teknis
+    [layananTerkunci] => pendampingan_teknis
+    [isSuperadmin] => 
+    [role] => tim_kerja_pendampingan
+    [peranPg] => 
+    [katimSert] => 
+    [timSert] => 
+    [posisi] => 
+    [jenis] => 
+    [tindak] => 
+)
+
+-------------------------
+2026-12-22 10:44:03
+ROLE: tim_kerja_pendampingan
+DATA CONTEXT:
+Array
+(
+    [tab] => revisi
+    [tabLain] => revisi
+    [tabUi] => revisi
+    [q] => 
+    [bulan] => 12
+    [tahun] => 2026
+    [tampilkanSemua] => 1
+    [limit] => 500
+    [semuaPerTab] => Array
+        (
+            [draft] => 1
+            [terkirim] => 
+            [disetujui_mitra] => 
+            [disetujui] => 
+            [semua] => 1
+        )
+
+    [semuaTabUi] => Array
+        (
+            [semua] => 1
+            [draft] => 1
+            [tindakan] => 1
+            [revisi] => 1
+            [berjalan] => 
+            [disetujui] => 
+        )
+
+    [sembunyiDraft] => 
+    [rentang] => 
+    [layananFilter] => pendampingan_teknis
+    [layananTerkunci] => pendampingan_teknis
+    [isSuperadmin] => 
+    [role] => tim_kerja_pendampingan
+    [peranPg] => 
+    [katimSert] => 
+    [timSert] => 
+    [posisi] => 
+    [jenis] => 
+    [tindak] => 
+)
+
+-------------------------
+2026-12-22 10:50:05
+ROLE: tim_kerja_pendampingan
+DATA CONTEXT:
+Array
+(
+    [tab] => draft
+    [tabLain] => draft
+    [tabUi] => draft
+    [q] => 
+    [bulan] => 12
+    [tahun] => 2026
+    [tampilkanSemua] => 1
+    [limit] => 500
+    [semuaPerTab] => Array
+        (
+            [draft] => 1
+            [terkirim] => 
+            [disetujui_mitra] => 
+            [disetujui] => 
+            [semua] => 1
+        )
+
+    [semuaTabUi] => Array
+        (
+            [semua] => 1
+            [draft] => 1
+            [tindakan] => 1
+            [revisi] => 1
+            [berjalan] => 
+            [disetujui] => 
+        )
+
+    [sembunyiDraft] => 
+    [rentang] => 
+    [layananFilter] => pendampingan_teknis
+    [layananTerkunci] => pendampingan_teknis
+    [isSuperadmin] => 
+    [role] => tim_kerja_pendampingan
+    [peranPg] => 
+    [katimSert] => 
+    [timSert] => 
+    [posisi] => 
+    [jenis] => 
+    [tindak] => 
+)
+
+-------------------------
+2026-12-22 10:50:06
+ROLE: tim_kerja_pendampingan
+DATA CONTEXT:
+Array
+(
+    [tab] => berjalan
+    [tabLain] => berjalan
+    [tabUi] => berjalan
+    [q] => 
+    [bulan] => 12
+    [tahun] => 2026
+    [tampilkanSemua] => 
+    [limit] => 500
+    [semuaPerTab] => Array
+        (
+            [draft] => 1
+            [terkirim] => 
+            [disetujui_mitra] => 
+            [disetujui] => 
+            [semua] => 1
+        )
+
+    [semuaTabUi] => Array
+        (
+            [semua] => 1
+            [draft] => 1
+            [tindakan] => 1
+            [revisi] => 1
+            [berjalan] => 
+            [disetujui] => 
+        )
+
+    [sembunyiDraft] => 
+    [rentang] => 
+    [layananFilter] => pendampingan_teknis
+    [layananTerkunci] => pendampingan_teknis
+    [isSuperadmin] => 
+    [role] => tim_kerja_pendampingan
+    [peranPg] => 
+    [katimSert] => 
+    [timSert] => 
+    [posisi] => 
+    [jenis] => 
+    [tindak] => 
+)
+
+-------------------------
+2026-12-22 10:50:09
+ROLE: tim_kerja_pendampingan
+DATA CONTEXT:
+Array
+(
+    [tab] => perlu
+    [tabLain] => perlu
+    [tabUi] => revisi
+    [q] => 
+    [bulan] => 12
+    [tahun] => 2026
+    [tampilkanSemua] => 1
+    [limit] => 500
+    [semuaPerTab] => Array
+        (
+            [draft] => 1
+            [terkirim] => 
+            [disetujui_mitra] => 
+            [disetujui] => 
+            [semua] => 1
+        )
+
+    [semuaTabUi] => Array
+        (
+            [semua] => 1
+            [draft] => 1
+            [tindakan] => 1
+            [revisi] => 1
+            [berjalan] => 
+            [disetujui] => 
+        )
+
+    [sembunyiDraft] => 
+    [rentang] => 
+    [layananFilter] => pendampingan_teknis
+    [layananTerkunci] => pendampingan_teknis
+    [isSuperadmin] => 
+    [role] => tim_kerja_pendampingan
+    [peranPg] => 
+    [katimSert] => 
+    [timSert] => 
+    [posisi] => 
+    [jenis] => 
+    [tindak] => 
+)
+
+-------------------------
+2026-12-22 10:50:09
+ROLE: tim_kerja_pendampingan
+DATA CONTEXT:
+Array
+(
+    [tab] => draft
+    [tabLain] => draft
+    [tabUi] => draft
+    [q] => 
+    [bulan] => 12
+    [tahun] => 2026
+    [tampilkanSemua] => 1
+    [limit] => 500
+    [semuaPerTab] => Array
+        (
+            [draft] => 1
+            [terkirim] => 
+            [disetujui_mitra] => 
+            [disetujui] => 
+            [semua] => 1
+        )
+
+    [semuaTabUi] => Array
+        (
+            [semua] => 1
+            [draft] => 1
+            [tindakan] => 1
+            [revisi] => 1
+            [berjalan] => 
+            [disetujui] => 
+        )
+
+    [sembunyiDraft] => 
+    [rentang] => 
+    [layananFilter] => pendampingan_teknis
+    [layananTerkunci] => pendampingan_teknis
+    [isSuperadmin] => 
+    [role] => tim_kerja_pendampingan
+    [peranPg] => 
+    [katimSert] => 
+    [timSert] => 
+    [posisi] => 
+    [jenis] => 
+    [tindak] => 
+)
+
+-------------------------

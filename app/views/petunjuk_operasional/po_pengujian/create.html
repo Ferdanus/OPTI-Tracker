@@ -1070,7 +1070,7 @@ input[type=number] {
                 <span class="po-step-badge"><i class="bi bi-envelope-paper"></i></span>
                 <div>
                     <h6 class="m-0 fw-bold text-dark">Judul dan Surat Penawaran</h6>
-                    <span class="text-muted small">Judul kegiatan, dan satu surat penawaran untuk setiap order (ketik nomor dan tanggal, atau ambil dari arsip surat keluar)</span>
+                    <span class="text-muted small">Judul kegiatan, dan surat penawaran per order (opsional: boleh diisi sebagian saja, ketik nomor dan tanggal atau ambil dari arsip surat keluar)</span>
                 </div>
             </div>
         </div>
@@ -1084,7 +1084,7 @@ input[type=number] {
                 </div>
             <div class="mt-3">
                 <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
-                    <label class="po-label mb-0">Surat Penawaran <span class="text-danger">*</span> <span class="badge bg-secondary bg-opacity-10 text-secondary border rounded-pill ms-1" id="jmlOrderSp">0</span></label>
+                    <label class="po-label mb-0">Surat Penawaran <span class="text-muted fw-normal small">(opsional)</span> <span class="badge bg-secondary bg-opacity-10 text-secondary border rounded-pill ms-1" id="jmlOrderSp">0</span></label>
                     <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3" id="btnUbahOrder2"><i class="bi bi-list-check me-1"></i> Tambah / ubah order</button>
                 </div>
                 <div id="listSpPeng"></div>
@@ -2123,13 +2123,14 @@ function daerahOrder() {
 }
 function noPenawaranOrder1() {   // nomor surat penawaran order satu-satunya (dari kartu Surat Penawaran); belum lengkap = '...'
     var n = ORDERS.length ? String(ORDERS[0].noPenawaran || '').trim() : '';
-    return (n && !/\.{2,}/.test(n)) ? n : '...';
+    return (n && !/\.{2,}/.test(n)) ? n : '';
 }
 function dasarBawaan() {
     if (!ORDERS.length) { return ''; }
     var c = ORDERS.length > 1
         ? 'Permintaan pelaksanaan pengujian sampel ' + escHtmlDasar(jenisSampelOrder()) + ' dari perusahaan daerah ' + escHtmlDasar(daerahOrder()) + ' dsk, yang dilaksanakan rutin tiap bulan berdasarkan perjanjian kontrak.'
-        : 'Penawaran biaya pengujian No. ' + escHtmlDasar(noPenawaranOrder1());
+        : (noPenawaranOrder1() ? 'Penawaran biaya pengujian No. ' + escHtmlDasar(noPenawaranOrder1())
+            : 'Permintaan pelaksanaan pengujian dari ' + escHtmlDasar(ORDERS[0].mitra || '...'));
     return '<ol type="a" class="list-alpha"><li>Permenperin No. 1 Tahun 2022 tentang tugas dan fungsi Balai Besar di Lingkungan BSKJI</li>'
          + '<li>PermenLHK No. 23 Tahun 2020 tentang Laboratorium Lingkungan</li>'
          + '<li>' + c + '</li></ol>';
@@ -6250,7 +6251,7 @@ function validasiTambahan() {
     var bad = [];
     function cek(target, kosong, pesan) { var r = tandaiBagian(target, kosong, pesan); if (r) bad.push(r); }
 
-    cek(el('listSpPeng'), ORDERS.length === 0 || (typeof window.spPengKosong === 'function' && window.spPengKosong()), ORDERS.length === 0 ? 'Pilih minimal satu order dulu lewat tombol "Tambah / ubah order".' : 'Nomor dan tanggal surat penawaran setiap order harus terisi (nomor tidak boleh masih berupa titik-titik).');
+    cek(el('listSpPeng'), ORDERS.length === 0 || (typeof window.spPengKosong === 'function' && window.spPengKosong()), ORDERS.length === 0 ? 'Pilih minimal satu order dulu lewat tombol "Tambah / ubah order".' : 'Surat penawaran yang diisi harus lengkap: nomor dan tanggalnya terisi keduanya (nomor tidak boleh masih berupa titik-titik). Atau kosongkan saja karena opsional.');
     var xlRab = !!(el('rabExcelToken') && el('rabExcelToken').value);
     cek(el('kartuTotalBiaya'), rabEfektif() <= 0 && !xlRab, 'Total Biaya belum diisi.');   // RAB dari Excel: murni dari file, tanpa penerimaan
     var rabTanpaNama = !xlRab && RAB.rows.some(function (r) { return (r.nilai || 0) > 0 && !String(r.nama || '').trim(); });
