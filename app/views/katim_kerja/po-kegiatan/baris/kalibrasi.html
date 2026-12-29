@@ -5,6 +5,14 @@
                                         <check if="{{ @p.nomor_permintaan }}"><div class="text-muted font-monospace po-no-wrap" style="font-size: 0.72rem;">{{ @p.nomor_permintaan }}</div></check>
                                         <check if="{{ @p.tanggal_order }}"><div class="text-muted" style="font-size: 0.75rem;"><i class="bi bi-calendar3 me-1"></i>{{ @p.tanggal_order }}</div></check>
                                         
+                                        <check if="{{ !@p.punya_info_order }}">
+                                            <div class="mt-1" style="font-size: 0.72rem;">
+                                                <check if="{{ @p.jadwal_tampil }}">
+                                                    <true><span class="badge bg-success-subtle text-success border border-success-subtle px-1.5 py-0.5" title="{{ @p.jadwal_tip }}"><i class="bi bi-clock me-1"></i>{{ @p.jadwal_tampil }}</span></true>
+                                                    <false><span class="text-muted fst-italic">Belum ditentukan</span></false>
+                                                </check>
+                                            </div>
+                                        </check>
                                         <check if="{{ @p.punya_info_order }}">
                                             <div class="mt-1" style="font-size: 0.72rem;">
                                                 <check if="{{ @p.durasi_ditentukan }}">
@@ -16,7 +24,7 @@
                                     </td>
                                     <td>
                                         <check if="{{ @p.url_lihat }}">
-                                            <a href="{{ @p.url_lihat }}" data-po-kal="{{ @p.po_id }}" data-layanan="kalibrasi" data-lihat="{{ @p.url_lihat }}" data-nomor="{{ @p.nomor_po }}" data-order="{{ @p.nomor_order }}" data-mitra="{{ @p.nama_mitra }}" data-judul="{{ @p.judul_kegiatan }}" data-tgl="{{ @p.tanggal_po }}" data-status="{{ @p.po_status }}" data-edit="{{ @p.hanya_lihat ? '' : @p.url_edit }}" class="fw-bold text-primary small font-monospace text-decoration-none d-block" style="word-break: break-all;" title="{{ @p.nomor_po }}">{{ @p.nomor_po ?: '(belum bernomor)' }}</a>
+                                            <a href="#" role="button" data-po-kal="{{ @p.po_id }}" data-layanan="kalibrasi" data-lihat="{{ @p.url_lihat }}" data-nomor="{{ @p.nomor_po }}" data-order="{{ @p.nomor_order }}" data-mitra="{{ @p.nama_mitra }}" data-judul="{{ @p.judul_kegiatan }}" data-tgl="{{ @p.tanggal_po }}" data-status="{{ @p.po_status }}" data-edit="{{ @p.hanya_lihat ? '' : @p.url_edit }}" data-hl="{{ @p.hanya_lihat ? '1' : '' }}" class="fw-bold text-primary small font-monospace text-decoration-none d-block" style="word-break: break-all;" title="{{ @p.nomor_po }}">{{ @p.nomor_po ?: '(belum bernomor)' }}</a>
                                         </check>
                                         <check if="{{ !@p.url_lihat }}">
                                             <span class="fw-bold text-dark small font-monospace d-block" style="word-break: break-all;" title="{{ @p.nomor_po }}">{{ @p.nomor_po ?: '(belum bernomor)' }}</span>
@@ -47,9 +55,6 @@
                                             <span class="text-dark fw-bold" style="line-height: 1.35;">{{ @p.nama_mitra ?: '-' }}</span>
                                         </div>
                                         <div class="fw-normal text-secondary mb-1" style="font-size: 0.8rem; line-height: 1.4;" title="{{ @p.judul_kegiatan }}">{{ @p.judul_kegiatan ?: '-' }}</div>
-                                        <check if="{{ @p.jenis }}">
-                                            <div class="text-muted small d-flex align-items-center gap-1" style="font-size: 0.75rem;"><i class="bi bi-tag text-secondary"></i><span>Jenis: {{ @p.jenis }}</span></div>
-                                        </check>
                                     </td>
                                     <check if="{{ @kolom_status_po }}">
                                     <td class="text-center">
@@ -95,7 +100,7 @@
                                                 </check>
                                             </true>
                                             <false>
-                                        <check if="{{ @p.nama_pembuat && !@p.pic_sendiri }}"><div class="text-muted" style="font-size: 0.75rem;">Pelaksana: {{ @p.nama_pembuat }}</div></check>
+                                        <check if="{{ @p.nama_pembuat && !@p.pic_sendiri }}"><div class="text-muted" style="font-size: 0.75rem;">PIC PO: {{ @p.nama_pembuat }}</div></check>
                                             <div class="fw-semibold" style="font-size: 0.82rem;">{{ @p.alur_teks }}</div>
                                             <check if="{{ @p.alur_catatan }}"><div class="text-muted" style="font-size: 0.75rem;">{{ @p.alur_catatan }}</div></check>
                                             <check if="{{ @p.posisi_pemegang }}"><div class="text-muted" style="font-size: 0.75rem;"><i class="bi bi-person-fill me-1"></i>{{ @p.posisi_pemegang }}</div></check>
@@ -114,9 +119,9 @@
                                                 <a href="{{ @p.url_edit }}" class="btn btn-sm btn-primary btn-lihat-geser py-1 px-2" title="Edit PO" aria-label="Edit PO"><i class="bi bi-pencil-square"></i><span class="aksi-lbl">Edit</span></a>
                                             </check>
                                             <check if="{{ @p.url_lihat }}">
-                                                <button type="button" class="btn btn-sm {{ (!@p.hanya_lihat && @p.url_edit && @p.po_status == 'draft') ? 'btn-outline-secondary' : 'btn-primary' }} btn-lihat-geser py-1 px-2" title="Lihat PO (buka panel)" data-po-kal="{{ @p.po_id }}" data-layanan="kalibrasi" data-lihat="{{ @p.url_lihat }}" data-nomor="{{ @p.nomor_po }}" data-order="{{ @p.nomor_order }}" data-mitra="{{ @p.nama_mitra }}" data-judul="{{ @p.judul_kegiatan }}" data-tgl="{{ @p.tanggal_po }}" data-status="{{ @p.po_status }}" data-edit="{{ @p.hanya_lihat ? '' : @p.url_edit }}"><i class="bi bi-eye"></i><span class="lihat-lbl">Lihat</span></button>
+                                                <button type="button" class="btn btn-sm {{ (!@p.hanya_lihat && @p.url_edit && @p.po_status == 'draft') ? 'btn-outline-secondary' : 'btn-primary' }} btn-lihat-geser py-1 px-2" title="{{ @p.panel_label ?: 'Lihat' }} PO (buka panel)" data-po-kal="{{ @p.po_id }}" data-layanan="kalibrasi" data-aksi-langsung="{{ @p.aksi_langsung }}" data-lihat="{{ @p.url_lihat }}" data-nomor="{{ @p.nomor_po }}" data-order="{{ @p.nomor_order }}" data-mitra="{{ @p.nama_mitra }}" data-judul="{{ @p.judul_kegiatan }}" data-tgl="{{ @p.tanggal_po }}" data-status="{{ @p.po_status }}" data-edit="{{ @p.hanya_lihat ? '' : @p.url_edit }}" data-hl="{{ @p.hanya_lihat ? '1' : '' }}"><i class="bi bi-eye"></i><span class="lihat-lbl">{{ @p.panel_label ?: 'Lihat' }}</span></button>
                                             </check>
-                                            <check if="{{ @p.url_lihat }}">
+                                            <check if="{{ @p.url_lihat && !@p.aksi_ringkas }}">
                                                 <button type="button" class="btn btn-sm py-1 px-2 d-inline-flex align-items-center justify-content-center shadow-none btn-lampiran-clip btn-modal-lampiran-po" data-jenis="layanan" data-layanan="kalibrasi" data-nomor-order="{{ @p.nomor_order ?: '-' }}" data-nomor-po="{{ @p.nomor_po }}" data-judul="{{ @p.judul_kegiatan }}" data-url-po="{{ @p.url_lihat }}" title="Lihat Semua Lampiran &amp; Media (PO, Surat Kesanggupan Bayar, Bukti Bayar)"><i class="bi bi-paperclip fs-6"></i></button>
                                             </check>
                                             <check if="{{ !@p.url_lihat }}">

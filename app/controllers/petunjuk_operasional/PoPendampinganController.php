@@ -837,7 +837,7 @@ class PoPendampinganController extends \Controller {
             if ($kurang) {
                 return 'Kolom klaim Pendampingan di tb_surat_keluar belum berhasil dibuat otomatis. Cek hak ALTER TABLE user MySQL, atau jalankan manual: ALTER TABLE sil2020.tb_surat_keluar ' . implode(', ', $kurang) . ';';
             }
-            self::$kolomLain = array_values(array_intersect(array('dipilih_opti', 'dipilih_sis_opti', 'dipilih_sis_pengujian', 'dipilih_sis_sertifikasi', 'dipilih_kalibrasi'), $ada));
+            self::$kolomLain = array_values(array_intersect(array('dipilih_opti', 'dipilih_sis_opti', 'dipilih_sis_pengujian', 'dipilih_sis_sertifikasi', 'dipilih_kalibrasi', 'dipilih_profisiensi', 'dipilih_inspeksi', 'dipilih_po_pengujian', 'dipilih_po_sertifikasi', 'dipilih_konsultansi'), $ada));
             self::$kolomKlaimSiap = true;
         } catch (\Throwable $e) {
             error_log('[PO Pendampingan] ' . $e->getMessage());
@@ -1228,7 +1228,7 @@ body { margin: 0; font-family: "Times-Roman", serif; font-size: 12pt; line-heigh
     protected function tampilkan($f3, $params, $lihat) {
         $this->requireAuth();
         // Humas / Admin PKS: boleh MELIHAT PO (halaman lihat saja), tidak boleh mengedit
-        if (!($lihat ? ($this->izinLihat() || $this->izinPendampingan()) : $this->izinPendampingan())) {
+        if (!($lihat ? ($this->izinLihat() || $this->izinPendampingan() || PoPeranKatim::penggunaPo($this->getUserRole())) : $this->izinPendampingan())) {
             $this->setFlashError('PO Pendampingan Teknis hanya bisa diakses Superadmin, Ketua Tim, dan Tim PO Pendampingan Teknis.');
             $f3->reroute('/dashboard');
             return;
@@ -1287,5 +1287,22 @@ body { margin: 0; font-family: "Times-Roman", serif; font-size: 12pt; line-heigh
             $lihat ? 'Preview PO Pendampingan Teknis' : 'Edit PO Pendampingan Teknis',
             'po_pendampingan'
         );
+    }
+
+    /* ===== Master Tim / Jabatan Pelaksana PO: pegawai atau jabatan yang belum ada di master dicatat otomatis saat dipilih di form PO (logika bersama: PoMasterTim) ===== */
+    public function masterPegawai($f3) {
+        if (!$this->cekAkses()) { return; }
+        $r = \PoMasterTim::pegawai($this->db, 'pendampingan', (string) $f3->get('GET.q'));
+        return $this->json($r[1], $r[0]);
+    }
+    public function masterTimTambah($f3) {
+        if (!$this->cekAkses()) { return; }
+        $r = \PoMasterTim::timTambah($this->db, 'pendampingan', $f3->get('POST.id_user'), (int) $this->getUserId());
+        return $this->json($r[1], $r[0]);
+    }
+    public function masterJabatanTambah($f3) {
+        if (!$this->cekAkses()) { return; }
+        $r = \PoMasterTim::jabatanTambah($this->db, 'pendampingan', (string) $f3->get('POST.nama'));
+        return $this->json($r[1], $r[0]);
     }
 }

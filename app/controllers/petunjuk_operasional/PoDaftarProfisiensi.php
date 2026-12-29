@@ -58,6 +58,17 @@ class PoDaftarProfisiensi extends PoDaftarUmum {
         return $ids;
     }
 
+    /** id draf PO Uji Profisiensi buatan pengguna ini (untuk Ketua Tim yang ikut menyusun PO). */
+    protected function idDrafSaya() {
+        $ids = [];
+        $uid = (int) (isset($_SESSION['user_id']) ? $_SESSION['user_id'] : 0);
+        if ($uid <= 0) { return $ids; }
+        try {
+            foreach ($this->db->exec("SELECT p.id FROM po_kegiatan p WHERE p.layanan = 'uji_profesiensi' AND COALESCE(p.status, 'draft') IN ('draft', '') AND COALESCE(p.created_by, 0) = " . $uid) as $x) { $ids[(int) $x['id']] = true; }
+        } catch (\Throwable $e) { error_log('[PO] gagal membaca draf Ketua Tim: ' . $e->getMessage()); }
+        return $ids;
+    }
+
     public function ambil(array $c) {
         $peran = $this->peranAlur($c);
         if ($peran === '') { return parent::ambil($c); }
@@ -71,6 +82,14 @@ class PoDaftarProfisiensi extends PoDaftarUmum {
             $h2 = $this->ambilGabungan($stG, $layanan, $c['q'], $c['tampilkanSemua'], $c['bulan'], $c['tahun'], 500, $c['semuaPerTab'], $c['sembunyiDraft']);
             if ($hDasar === null) { $hDasar = $h2; }
             foreach ($h2['rows'] as $rr) { if (isset($ids[(int) (isset($rr['po_id']) ? $rr['po_id'] : 0)])) { $gabung[(int) $rr['po_id']] = $rr; } }
+        }
+        // Ketua Tim ikut menyusun PO: draf buatannya sendiri tampil di Perlu Tindakan (tab Draft tidak dipakai tampilan Ketua Tim)
+        if ($peran === 'katim') {
+            $idDraf = $this->idDrafSaya();
+            if ($idDraf) {
+                $hDr = $this->ambilGabungan('draft', $layanan, $c['q'], $c['tampilkanSemua'], $c['bulan'], $c['tahun'], 500, $c['semuaPerTab'], false);
+                foreach ($hDr['rows'] as $rr) { $pidD = (int) (isset($rr['po_id']) ? $rr['po_id'] : 0); if (isset($idDraf[$pidD])) { $gabung[$pidD] = $rr; } }
+            }
         }
         $tabIni = (string) $c['tab'];
         // Tampilan Ketua Tim memakai tab 'tindakan' (Perlu Tindakan); tampilan Tim PO memakai tab 'perlu'
@@ -140,6 +159,26 @@ class PoDaftarProfisiensi extends PoDaftarUmum {
                 if ($k === 'perlu_revisi' && $md === 'kabalai') { $teksPos = 'Revisi Kepala Balai dikerjakan'; }
                 $daftar[$i]['posisi_teks'] = $teksPos;
                 $daftar[$i]['posisi_pemegang'] = $posPemegang[$k];
+            }
+            // Kolom Aksi disamakan dengan Daftar PO Pengujian: baris yang menunggu tindakan peran ini hanya satu tombol (Review / Verifikasi / Buka), tanpa klip; tanda biru bila belum dibuka
+            $pemMap = ['katim' => 'katim', 'perlu_revisi' => (\petunjuk_operasional\PoAlurLayananController::katimMengerjakan($po) ? 'katim' : 'tim'), 'ppk_minta' => 'katim', 'mitra' => 'mitra', 'ppk' => 'ppk', 'kabalai' => 'kabalai'];
+            $lblPanel = ['katim' => 'Review', 'perlu_revisi' => 'Buka', 'ppk_minta' => 'Review', 'mitra' => 'Verifikasi', 'ppk' => 'Verifikasi', 'kabalai' => 'Verifikasi'];
+            $jejak = ['katim' => ($sr === 'direvisi' ? ['revisi_dibaca_at', ''] : ['reviewed_at', '']), 'perlu_revisi' => ['minta_dibaca_at', ''], 'mitra' => ['mitra_dibaca_at', 'disetujui_at'], 'ppk' => ['ppk_dibaca_at', 'tervalidasi_mitra_at']];
+            $peranUp = $this->peranAlur(['role' => (string) $this->getUserRole()]);
+            $bisaUp = isset($pemMap[$k]) && ($peranUp === 'superadmin' || $peranUp === $pemMap[$k]);
+            $daftar[$i]['aksi_mode'] = $bisaUp ? 'review' : 'modal';
+            $daftar[$i]['aksi_ringkas'] = $bisaUp ? 1 : 0;
+            $daftar[$i]['edit_langsung'] = ($bisaUp && $k === 'perlu_revisi') ? 1 : 0;
+            $daftar[$i]['panel_label'] = $bisaUp ? $lblPanel[$k] : '';
+            $daftar[$i]['panel_jenis'] = $bisaUp ? 'pg' : '';
+            $daftar[$i]['aksi_langsung'] = ($bisaUp && $k === 'mitra') ? 'validasi_mitra' : '';
+            $daftar[$i]['belum_dibaca'] = false;
+            if (isset($jejak[$k])) {
+                $adaW = function ($v) { $v = trim((string) $v); return $v !== '' && strpos($v, '0000') !== 0 && strtotime($v); };
+                $tb = trim((string) ($po[$jejak[$k][0]] ?? ''));
+                if ($tb !== '' && !$adaW($tb)) { $tb = ''; }
+                if ($tb !== '' && $jejak[$k][1] !== '' && $adaW($po[$jejak[$k][1]] ?? '') && strtotime($tb) < strtotime((string) $po[$jejak[$k][1]])) { $tb = ''; }
+                $daftar[$i]['belum_dibaca'] = $bisaUp && $peranUp !== 'superadmin' && $tb === '';
             }
         }
         return $daftar;

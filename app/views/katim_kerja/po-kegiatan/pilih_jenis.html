@@ -5,6 +5,26 @@
     </div>
 </div>
 
+<check if="{{ @is_superadmin }}">
+<div class="ks-strip" id="ksStrip">
+    <span class="ks-lbl">Konsultansi</span>
+    <span class="ks-mode {{ @konsultansi_mode == 'alone' ? 'alone' : '' }}">{{ @konsultansi_mode == 'alone' ? 'Berdiri sendiri' : 'Gabung dengan OPTI Lingkungan' }}</span>
+    <span class="ks-info">{{ @konsultansi_mode == 'alone' ? 'Surat dari penanda Konsultansi, akses memakai role Konsultansi.' : 'Surat dari penanda OPTI (dipilih_sis_opti), akses mengikuti role OPTI Lingkungan.' }}</span>
+    <button type="button" class="btn btn-sm ks-btn" id="ksAtur"><i class="bi bi-sliders me-1"></i>Atur Konsultansi</button>
+</div>
+<div class="modal fade" id="ksModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" style="max-width:640px">
+        <div class="modal-content border-0 shadow-lg rounded-3">
+            <div class="modal-header py-3 px-4">
+                <div><h6 class="modal-title fw-bold m-0">Atur Konsultansi</h6><small class="text-muted">Hanya terlihat oleh Superadmin. Perubahan langsung berlaku, tanpa edit kode.</small></div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+            </div>
+            <div class="modal-body px-4 pb-4" id="ksBody"><div class="text-center text-muted small py-4">Memuat...</div></div>
+        </div>
+    </div>
+</div>
+</check>
+
 <div class="card border-0 shadow-sm mb-4">
     <div class="card-body p-4">
         <label class="form-label fw-bold mb-3">1. Jenis PO</label>
@@ -59,6 +79,29 @@
 <include href="petunjuk_operasional/_modal_order_inspeksi.html" />
 
 <style>
+    .ks-strip { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: #fff; border: 1px solid #e2e8f0; border-left: 4px solid #0f172a; border-radius: 10px; padding: 8px 14px; margin-bottom: 16px; }
+    .ks-lbl { font-weight: 700; color: #0f172a; }
+    .ks-mode { display: inline-flex; border-radius: 999px; padding: 2px 12px; font-weight: 800; font-size: .76rem; border: 1.5px solid #0f172a; background: #fff; color: #0f172a; }
+    .ks-mode.alone { background: #0f172a; color: #fff; }
+    .ks-info { color: #64748b; font-size: .8rem; flex: 1; min-width: 180px; }
+    .ks-btn { border: 1.5px solid #0f172a; background: #0f172a; color: #fff; border-radius: 999px; font-weight: 700; padding: 4px 16px; }
+    .ks-btn:hover { background: #1e293b; color: #fff; }
+    .ks-btn.out { background: #fff; color: #0f172a; border-color: #cbd5e1; }
+    .ks-sec { font-size: .68rem; letter-spacing: .06em; text-transform: uppercase; color: #64748b; font-weight: 800; margin: 16px 0 6px; }
+    .ks-tbl { width: 100%; border-collapse: collapse; font-size: .8rem; }
+    .ks-tbl th { font-size: .66rem; text-transform: uppercase; color: #64748b; text-align: left; padding: 6px 8px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; }
+    .ks-tbl td { padding: 7px 8px; border-bottom: 1px solid #eef2f7; vertical-align: top; }
+    .ks-tbl td.k { font-weight: 700; width: 130px; }
+    .ks-tbl td.hi { background: #f1f5f9; }
+    .ks-tbl code, .ks-code { font-family: Consolas, monospace; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 5px; padding: 0 5px; font-size: .74rem; }
+    .ks-row { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid #e2e8f0; border-radius: 10px; margin-bottom: 6px; font-size: .82rem; }
+    .ks-ic { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: .68rem; font-weight: 800; flex: none; background: #e2e8f0; color: #334155; }
+    .ks-row.run .ks-ic { background: #334155; color: #fff; }
+    .ks-row.ok .ks-ic { background: #15803d; color: #fff; }
+    .ks-row.warn .ks-ic { background: #fff; border: 1.5px solid #dc2626; color: #dc2626; }
+    .ks-row .ks-t { flex: 1; min-width: 0; } .ks-row .ks-t span { display: block; color: #64748b; font-size: .75rem; }
+    .ks-tag { font-size: .62rem; font-weight: 800; border: 1px solid #cbd5e1; border-radius: 6px; padding: 0 6px; color: #334155; white-space: nowrap; }
+    .ks-sql { background: #0f172a; color: #e2e8f0; border-radius: 10px; padding: 10px 12px; font-family: Consolas, monospace; font-size: .74rem; margin-top: 8px; overflow-x: auto; white-space: pre; user-select: all; }
     .jenis-po-card {
         border: 1.5px solid var(--color-border, #e2e8f0); border-radius: 12px; padding: 18px 14px;
         text-align: center; cursor: pointer; transition: all .15s ease; color: var(--color-text-muted, #64748b);
@@ -109,6 +152,9 @@ document.addEventListener('DOMContentLoaded', function () {
                 cardPilihOrder.classList.add('d-none');
                 boxJenisLain.classList.add('d-none');
                 bukaModalInspeksi();
+            } else if (card.dataset.slug === 'konsultansi') {
+                // Konsultansi tidak punya order: langsung ke form PO, surat penawaran dipilih di dalam form
+                window.location.href = '{{ @BASE }}/petunjuk-operasional/konsultansi/create';
             } else {
                 cardPilihOrder.classList.add('d-none');
                 boxJenisLain.classList.remove('d-none');
@@ -119,7 +165,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Dari Daftar PO dengan filter Sertifikasi / Kalibrasi (?jenis=sertifikasi atau ?jenis=kalibrasi): langsung buka pilihan order layanan itu.
     // Pengujian sengaja TIDAK dibuka otomatis: kartu Pengujian ditekan dulu, baru muncul pilihan jenis (air, kertas, udara, dst).
     var jenisAwal = new URLSearchParams(window.location.search).get('jenis');
-    if (jenisAwal === 'sertifikasi' || jenisAwal === 'kalibrasi' || jenisAwal === 'uji_profesiensi' || jenisAwal === 'inspeksi') {
+    if (jenisAwal === 'sertifikasi' || jenisAwal === 'kalibrasi' || jenisAwal === 'uji_profesiensi' || jenisAwal === 'inspeksi' || jenisAwal === 'konsultansi') {
         var kartuAwal = document.querySelector('.jenis-po-card[data-slug="' + jenisAwal + '"]');
         if (kartuAwal) { kartuAwal.click(); }
     }
@@ -131,6 +177,72 @@ document.addEventListener('DOMContentLoaded', function () {
         var lblOrder = cardPilihOrder.querySelector('label');
         if (lblOrder) { lblOrder.textContent = 'Pilih Order'; }
         cardPilihOrder.classList.remove('d-none');
+    }
+
+    // ---- Superadmin: Atur Konsultansi (gabung / berdiri sendiri), lihat app/models/KonsultansiMode.php ----
+    var ksAtur = document.getElementById('ksAtur');
+    if (ksAtur) {
+        var KS_URL = '{{ @BASE }}/petunjuk-operasional/konsultansi/mode';
+        var ksBody = document.getElementById('ksBody');
+        var ksModal = null;
+        var ksEsc = function (v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
+        var ksRow = function (c, id, t, s, tag) { return '<div class="ks-row ' + c + '" id="' + id + '"><span class="ks-ic">' + (c === 'ok' ? '&#10003;' : (c === 'warn' ? '!' : '&bull;')) + '</span><div class="ks-t">' + t + '<span>' + ksEsc(s) + '</span></div><span class="ks-tag">' + tag + '</span></div>'; };
+        var ksCmp = function (alone) {
+            var hi = function (on) { return on ? ' class="hi"' : ''; };
+            return '<table class="ks-tbl"><thead><tr><th></th><th>Gabung</th><th>Berdiri sendiri</th></tr></thead><tbody>'
+                + '<tr><td class="k">Daftar surat</td><td' + hi(!alone) + '><code>dipilih_sis_opti</code> = Y</td><td' + hi(alone) + '>Surat penawaran yang belum diklaim layanan mana pun (seperti Inspeksi, Kalibrasi, dll)</td></tr>'
+                + '<tr><td class="k">Penyusun &amp; Ketua Tim</td><td' + hi(!alone) + '>Role OPTI Lingkungan</td><td' + hi(alone) + '>Role Konsultansi</td></tr>'
+                + '<tr><td class="k">Penanda surat dipakai</td><td' + hi(!alone) + '>Dicatat di <code>po_kegiatan</code></td><td' + hi(alone) + '>Kolom klaim di <code>tb_surat_keluar</code></td></tr></tbody></table>';
+        };
+        var ksPost = function (mode) {
+            var fd = new FormData(); fd.append('csrf_token', '{{ @csrf_token }}'); fd.append('mode', mode);
+            return fetch(KS_URL, { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } })
+                .then(function (r) { return r.json().then(function (j) { return j; }, function () { return { ok: false, message: 'Respons server tidak valid (HTTP ' + r.status + ').' }; }); })
+                .catch(function () { return { ok: false, message: 'Tidak bisa terhubung ke server.' }; });
+        };
+        var ksGambar = function (j) {
+            var alone = j.mode === 'alone', h = ksCmp(alone);
+            var cek = {}; (j.pemeriksaan || []).forEach(function (p) { cek[p.id] = p; });
+            if (!alone) {
+                h += '<div class="ks-sec">Dikerjakan otomatis saat tombol ditekan</div>'
+                   + ksRow('', 'ksA2', 'Pindahkan akses ke role Konsultansi', cek.akses ? cek.akses.hasil : '', 'OTOMATIS')
+                   + '<div class="ks-sec">Dikerjakan Superadmin (manual)</div>'
+                   + ksRow(cek.kolom && cek.kolom.status === 'ok' ? 'ok' : 'warn', 'ksM1', 'Tambah 4 kolom klaim di <span class="ks-code">tb_surat_keluar</span>', cek.kolom ? cek.kolom.hasil : '', 'MANUAL')
+                   + (cek.kolom && cek.kolom.sql ? '<div class="ks-sql" id="ksSql">' + ksEsc(cek.kolom.sql) + '</div><div class="mt-1"><button type="button" class="btn btn-sm ks-btn out" id="ksSalin"><i class="bi bi-clipboard me-1"></i>Salin SQL</button> <button type="button" class="btn btn-sm ks-btn out" id="ksCek"><i class="bi bi-arrow-repeat me-1"></i>Periksa lagi</button></div>' : '')
+                   + '<div class="ks-sec">Perlu diisi di data (tidak menghalangi tombol)</div>'
+                   + ksRow(cek.pengguna && cek.pengguna.status === 'ok' ? 'ok' : 'warn', 'ksD1', 'Pengguna role Konsultansi', cek.pengguna ? cek.pengguna.hasil : '', 'DATA')
+                   + '<div id="ksGalat"></div>'
+                   + '<div class="text-muted small mt-2">' + (j.jumlah_po || 0) + ' PO Konsultansi sudah ada dan tidak berubah.</div>'
+                   + '<div class="d-flex justify-content-end gap-2 mt-3"><button type="button" class="btn btn-sm ks-btn out" data-bs-dismiss="modal">Batal</button><button type="button" class="btn btn-sm ks-btn" id="ksGo"' + (cek.kolom && cek.kolom.status !== 'ok' ? ' disabled title="Jalankan SQL penambahan kolom dulu, lalu Periksa lagi"' : '') + '>Jadikan berdiri sendiri sekarang</button></div>';
+            } else {
+                h += '<div class="ks-sec">Kembali ke gabung</div><div class="text-muted small">Akses kembali ke role OPTI Lingkungan dan daftar surat memakai penanda OPTI. Kolom klaim Konsultansi dibiarkan, PO yang sudah dibuat tidak berubah.</div>'
+                   + '<div id="ksGalat"></div>'
+                   + '<div class="d-flex justify-content-end gap-2 mt-3"><button type="button" class="btn btn-sm ks-btn out" data-bs-dismiss="modal">Batal</button><button type="button" class="btn btn-sm ks-btn" id="ksGo">Kembalikan ke gabung</button></div>';
+            }
+            ksBody.innerHTML = h;
+            var bSalin = document.getElementById('ksSalin'), bCek = document.getElementById('ksCek');
+            if (bSalin) { bSalin.addEventListener('click', function () { var s = document.getElementById('ksSql'); try { navigator.clipboard.writeText(s.textContent).then(function () { bSalin.textContent = 'Tersalin'; }); } catch (x) { var r = document.createRange(); r.selectNodeContents(s); var se = window.getSelection(); se.removeAllRanges(); se.addRange(r); } }); }
+            if (bCek) { bCek.addEventListener('click', function () { ksAtur.click(); }); }
+            document.getElementById('ksGo').addEventListener('click', function () {
+                var btn = this; btn.disabled = true; btn.textContent = 'Menerapkan...';
+                if (!alone) { ['ksA1', 'ksA2'].forEach(function (id) { var e = document.getElementById(id); if (e) { e.className = 'ks-row run'; } }); }
+                ksPost(alone ? 'merge' : 'alone').then(function (r) {
+                    if (r && r.ok) { window.location.reload(); return; }
+                    btn.disabled = false; btn.textContent = alone ? 'Kembalikan ke gabung' : 'Jadikan berdiri sendiri sekarang';
+                    ['ksA1', 'ksA2'].forEach(function (id) { var e = document.getElementById(id); if (e) { e.className = 'ks-row'; } });
+                    document.getElementById('ksGalat').innerHTML = '<div class="alert alert-danger py-2 small mt-2 mb-0">' + ksEsc((r && r.message) || 'Gagal mengubah mode.') + (r && r.sql ? '<div class="ks-sql">' + ksEsc(r.sql) + '</div>' : '') + '</div>';
+                });
+            });
+        };
+        ksAtur.addEventListener('click', function () {
+            ksBody.innerHTML = '<div class="text-center text-muted small py-4">Memuat...</div>';
+            if (!ksModal) { ksModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('ksModal')); }
+            ksModal.show();
+            fetch(KS_URL, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } })
+                .then(function (r) { return r.json(); })
+                .then(function (j) { if (j && j.ok) { ksGambar(j); } else { ksBody.innerHTML = '<div class="alert alert-danger small">' + ksEsc((j && j.message) || 'Gagal memuat.') + '</div>'; } })
+                .catch(function () { ksBody.innerHTML = '<div class="alert alert-danger small">Tidak bisa terhubung ke server.</div>'; });
+        });
     }
 
     selectOrderPo.addEventListener('change', function () {

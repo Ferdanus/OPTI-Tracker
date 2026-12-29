@@ -8,6 +8,7 @@
     'use strict';
     if (window.RabXlDok) { return; }
     var D = window.RabXlDok = {};
+    var idKotak = 'rabXlPv';   // wadah pratinjau: laci langkah 3 (bawaan) atau layar penuh Edit tabel (rabXlPvFs)
     var st = { token: '', muat: false, opsi: {}, gayaAwal: {}, sel: [], sheet: '', ver: 0, tm: 0, drag: false };
 
     function $(id) { return document.getElementById(id); }
@@ -15,12 +16,16 @@
     function csrf() { return (typeof rabXlCsrf === 'function') ? rabXlCsrf() : ''; }
     function base() { return window.RAB_XL_BASE || ''; }
     function klon(o) { return JSON.parse(JSON.stringify(o === undefined ? null : o)); }
+    // pengaturan tampilan (miring, ukuran huruf, lebar kolom/tabel) dibandingkan dengan yang tersimpan; sheet tanpa isi diabaikan
+    function ringkas() { var o = {}; Object.keys(st.opsi || {}).forEach(function (s) { if (st.opsi[s] && Object.keys(st.opsi[s]).length) { o[s] = st.opsi[s]; } }); return JSON.stringify(o); }
+    D.berubah = function () { return st.muat && st.dasar !== undefined && ringkas() !== st.dasar; };
     function ops(sh) { if (!st.opsi[sh]) { st.opsi[sh] = {}; } return st.opsi[sh]; }
     function kunci(sh, a) { return sh + '|' + a; }
     function pecah(k) { var i = k.lastIndexOf('|'); return [k.slice(0, i), k.slice(i + 1)]; }
 
     var CSS = '' +
         '.dkv-info{background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:9px 12px;margin-bottom:10px;font-size:12.5px;color:#334155;display:flex;gap:12px;align-items:center;flex-wrap:wrap}' +
+        '.dkv-info.dkv-bawah{display:none}' +   /* strip bawah disembunyikan (elemen tetap ada agar status dan tombol reset tidak memutus skrip) */
         '.dkv-info .sp{margin-left:auto;display:flex;gap:10px;align-items:center}' +
         '.dkv-lk{border:0;background:none;color:#1d4ed8;font:inherit;font-weight:600;cursor:pointer;padding:0}.dkv-lk:disabled{color:#94a3b8;cursor:default}' +
         '.dkv-tb{display:flex;align-items:center;gap:6px;flex-wrap:wrap;border:1px solid #cbd5e1;border-radius:10px;padding:6px 10px;margin-bottom:12px;background:#fff}' +
@@ -54,7 +59,7 @@
         st = { token: tk, muat: false, opsi: {}, gayaAwal: {}, sel: [], sheet: '', ver: 0, tm: 0, drag: false };
         return fetch(base() + '/po-rab-excel/' + encodeURIComponent(tk) + '/tampilan', { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } })
             .then(function (r) { return r.text(); })
-            .then(function (t) { var j = null; try { j = JSON.parse(t); } catch (e) { j = null; } if (st.token === tk) { st.opsi = (j && j.ok && j.tampilan && typeof j.tampilan === 'object') ? j.tampilan : {}; st.muat = true; } })
+            .then(function (t) { var j = null; try { j = JSON.parse(t); } catch (e) { j = null; } if (st.token === tk) { st.opsi = (j && j.ok && j.tampilan && typeof j.tampilan === 'object') ? j.tampilan : {}; st.muat = true; st.dasar = ringkas(); } })
             .catch(function () { if (st.token === tk) { st.muat = true; } });
     }
     // dipanggil saat "Terapkan ke RAB": menyimpan pengaturan tampilan dokumen (juga sebagai penanda perataan mengikuti Excel)
@@ -67,7 +72,7 @@
             var fd = new FormData(); fd.append('token', tk); fd.append('tampilan', JSON.stringify(o)); fd.append('csrf_token', csrf());
             return fetch(base() + '/po-rab-excel/tampilan', { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } })
                 .then(function (r) { return r.text(); })
-                .then(function (t) { var j = null; try { j = JSON.parse(t); } catch (e) { j = null; } return !!(j && j.ok); })
+                .then(function (t) { var j = null; try { j = JSON.parse(t); } catch (e) { j = null; } if (j && j.ok) { st.dasar = ringkas(); } return !!(j && j.ok); })
                 .catch(function () { return false; });
         });
     };
@@ -77,7 +82,14 @@
         var y = { l: [[3, 12], [3, 8], [3, 12], [3, 8]], c: [[3, 15], [5, 13], [3, 15], [5, 13]], r: [[3, 15], [7, 15], [3, 15], [7, 15]] }[p];
         return '<svg width="16" height="14" viewBox="0 0 18 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">' + y.map(function (r, i) { return '<line x1="' + r[0] + '" y1="' + (2.5 + i * 3.7) + '" x2="' + r[1] + '" y2="' + (2.5 + i * 3.7) + '"/>'; }).join('') + '</svg>';
     }
+    // gayaPo (PO Konsultansi dan OPTI): kotak penjelasan di bawah, menempel di atas tombol Kembali / Terapkan; toolbar tetap di atas
     function rangka() {
+        var h = rangka0(), i = h.indexOf('<div class="dkv-tb"');
+        if (i > 0) {   // semua layanan: kotak penjelasan dipindah ke bawah lalu disembunyikan
+             h = h.slice(i) + h.slice(0, i).replace('class="dkv-info"', 'class="dkv-info dkv-bawah"').replace(/<span>Beginilah[\s\S]*?<\/span>/, ''); }   // teks penjelasan dihapus; tinggal status dan Kembalikan format
+        return h;
+    }
+    function rangka0() {
         return '<div class="dkv-info"><span>Beginilah tabel RAB akan tampil di dokumen PO. Perataan awal <b>mengikuti Excel</b>. Klik sel untuk mengubah isinya, atur perataan seperti di Word, dan tarik pembatas kolom di penggaris. Isi, perataan, dan tebal ikut berubah di Excel (langkah Periksa isi).</span>' +
             '<span class="sp"><span id="dkvSt"></span><button type="button" class="dkv-lk" id="dkvReset">Kembalikan format</button></span></div>' +
             '<div class="dkv-tb" id="dkvTb">' +
@@ -90,11 +102,16 @@
             '<div class="g"><span class="lb">Baris</span><button type="button" class="dkv-b t" data-s="ra" title="Sisipkan baris kosong di atas sel terpilih">+ Atas</button><button type="button" class="dkv-b t" data-s="rb" title="Sisipkan baris kosong di bawah sel terpilih">+ Bawah</button><button type="button" class="dkv-b t" data-s="dr" title="Hapus baris sel terpilih">Hapus</button></div>' +
             '<div class="g"><span class="lb">Kolom</span><button type="button" class="dkv-b t" data-s="kl" title="Sisipkan kolom kosong di kiri sel terpilih">+ Kiri</button><button type="button" class="dkv-b t" data-s="kr" title="Sisipkan kolom kosong di kanan sel terpilih">+ Kanan</button><button type="button" class="dkv-b t" data-s="dc" title="Hapus kolom sel terpilih">Hapus</button><button type="button" class="dkv-b t" data-s="un" title="Batalkan tambah / hapus baris atau kolom terakhir">Urungkan</button></div>' +
             '<div class="rt"><span id="dkvN">0 sel terpilih</span><button type="button" class="dkv-lk" data-all="1">Pilih semua</button></div></div>' +
-            '<div class="dkv-paper"><div class="sec">5.&nbsp;&nbsp;RENCANA ANGGARAN BIAYA</div><div id="dkvDok"><div class="dkv-ms">Memuat pratinjau...</div></div></div>';
+            // gayaPo (PO Konsultansi dan OPTI): kertas dan judul disamakan dengan dokumen PO (margin 20 mm kiri-kanan, judul "(RAB)"), supaya lebar tabel dan ukuran hurufnya sama dengan pratinjau dokumen
+            '<div class="dkv-paper"' + ((window.RabXlAdapter && window.RabXlAdapter.gayaPo) ? ' style="padding:28px 76px 28px"' : '') + '><div class="sec">' + ((window.RabXlAdapter && window.RabXlAdapter.nomorBagian) || '5') + '.&nbsp;&nbsp;RENCANA ANGGARAN BIAYA' + ((window.RabXlAdapter && window.RabXlAdapter.gayaPo) ? ' (RAB)' : '') + '</div><div id="dkvDok"><div class="dkv-ms">Memuat pratinjau...</div></div></div>';
     }
 
-    D.buka = function () {
-        var box = $('rabXlPv'); if (!box) { return; }
+    // dipanggil saat Edit tabel dibatalkan: pengaturan dimuat ulang dari server (yang tersimpan), riwayat urung dibuang
+    D.lepas = function () { st.muat = false; st.token = ''; undoSt.length = 0; };
+    D.buka = function (id) {
+        idKotak = (typeof id === 'string' && id) ? id : 'rabXlPv';
+        var box = $(idKotak); if (!box) { return; }
+        ['rabXlPv', 'rabXlPvFs'].forEach(function (n) { var o = $(n); if (o && o !== box) { o.innerHTML = ''; } });   // satu wadah saja agar id dkvDok tidak ganda
         pasangCss();
         if (!box.querySelector('#dkvTb')) { box.innerHTML = rangka(); pasangAcara(box); }
         muat().then(function () {
@@ -117,6 +134,7 @@
         var ver = ++st.ver, fd = new FormData();
         fd.append('token', rabXl.token); fd.append('data', JSON.stringify(XL.toGrid(rabXl.wb, pakai))); fd.append('pakai', JSON.stringify(pakai));
         fd.append('opsi', JSON.stringify(st.opsi)); fd.append('csrf_token', csrf());
+        var Ad = window.RabXlAdapter; if (Ad && Ad.ukuranHurufDok) { fd.append('fs', String(Ad.ukuranHurufDok)); }   // ukuran huruf tabel dokumen (PO Inspeksi: 12)
         $('dkvSt').textContent = 'Memuat...';
         fetch(base() + '/po-rab-excel/dokumen-grid', { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } })
             .then(function (r) { return r.text(); })
@@ -124,9 +142,9 @@
                 if (ver !== st.ver) { return; }
                 var j = null; try { j = JSON.parse(t); } catch (e) { j = null; }
                 if (!j || !j.ok) { dok.innerHTML = '<div class="dkv-ms">' + esc((j && j.pesan) || 'Pratinjau dokumen tidak bisa dimuat.') + '</div>'; $('dkvSt').textContent = ''; return; }
-                var sc = ($('rabXlPv').parentNode || {}).scrollTop;
+                var sc = ($(idKotak).parentNode || {}).scrollTop;
                 dok.innerHTML = j.html; pasangTabel(dok);
-                if ($('rabXlPv').parentNode && sc !== undefined) { $('rabXlPv').parentNode.scrollTop = sc; }
+                if ($(idKotak).parentNode && sc !== undefined) { $(idKotak).parentNode.scrollTop = sc; }
                 $('dkvSt').textContent = ''; segarToolbar();
                 if (st.pesan) { toastKecil(st.pesan); st.pesan = ''; }
                 if (tahanFokus) { var td = dok.querySelector('td[data-a="' + tahanFokus.a + '"]'); if (td && td.getAttribute('contenteditable') === 'true' && td.closest('table').getAttribute('data-sh') === tahanFokus.sh) { td.focus(); } }
@@ -356,7 +374,35 @@
         cat(); st.pesan = (op === 'ins' ? (ax === 'r' ? 'Baris kosong ditambahkan. Klik selnya untuk mengisi.' : 'Kolom kosong ditambahkan. Klik selnya untuk mengisi.') : (ax === 'r' ? 'Baris dihapus. Salah? klik Urungkan.' : 'Kolom dihapus. Salah? klik Urungkan.')); render();
     }
 
+    /* ---------- pilih blok (aktif untuk semua halaman yang memakai langkah ini; bisa dimatikan dengan RabXlAdapter.pilihBlok = false) ----------
+     * Tarik dari satu sel ke sel lain, atau klik satu sel lalu Shift+klik sel lain: semua sel di antaranya (baris dan kolom sekaligus) terpilih.
+     * Ctrl+klik tetap menambah / mengurangi satu sel. Layanan lain tidak memakai ini, jadi perilakunya tidak berubah. */
+    var jangkar = null, mouseTekan = false, tarikBlok = false, mouseupPasang = false;
+    function blokAktif() { var A = window.RabXlAdapter; return !!(A && A.pilihBlok !== false); }
+    function pilihBlok(t1, t2) {
+        var w = t1.closest('.dkv-tw'); if (!w || w !== t2.closest('.dkv-tw')) { return; }
+        var s = w.getAttribute('data-sh'), r1 = t1.getBoundingClientRect(), r2 = t2.getBoundingClientRect();
+        var L = Math.min(r1.left, r2.left), R = Math.max(r1.right, r2.right), T = Math.min(r1.top, r2.top), B = Math.max(r1.bottom, r2.bottom);
+        st.sel = [];
+        Array.prototype.forEach.call(w.querySelectorAll('td[data-a]'), function (t) {
+            var r = t.getBoundingClientRect(), cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;
+            if (cx >= L && cx <= R && cy >= T && cy <= B) { st.sel.push(kunci(s, t.getAttribute('data-a'))); }
+        });
+        st.sheet = s; lukisPilihan();
+    }
+
     function pasangAcara(box) {
+        if (!mouseupPasang) { mouseupPasang = true; document.addEventListener('mouseup', function () { mouseTekan = false; tarikBlok = false; }); }
+        box.addEventListener('mouseover', function (e) {
+            if (!mouseTekan || !blokAktif() || !jangkar) { return; }
+            var tdO = e.target.closest && e.target.closest('#dkvDok td[data-a]');
+            if (!tdO || tdO.closest('.dkv-tw') !== jangkar.closest('.dkv-tw')) { return; }
+            if (tdO === jangkar && !tarikBlok) { return; }
+            tarikBlok = true;
+            try { window.getSelection().removeAllRanges(); } catch (x) {}
+            var ae = document.activeElement; if (ae && ae.blur && ae.closest && ae.closest('#dkvDok')) { ae.blur(); }
+            pilihBlok(jangkar, tdO);
+        });
         box.addEventListener('mousedown', function (e) {
             var tb = e.target.closest && e.target.closest('.dkv-b, [data-all], #dkvReset');
             if (tb) {
@@ -379,8 +425,9 @@
             if (td) {
                 var w = td.closest('.dkv-tw'), s = w.getAttribute('data-sh'), k = kunci(s, td.getAttribute('data-a'));
                 st.sheet = s; td.setAttribute('data-lama', teksSel(td));
-                if (e.ctrlKey || e.metaKey || e.shiftKey) { e.preventDefault(); var ix = st.sel.indexOf(k); if (ix === -1) { st.sel.push(k); } else { st.sel.splice(ix, 1); } }
-                else { st.sel = [k]; }
+                if (blokAktif() && e.shiftKey && jangkar && jangkar.closest('.dkv-tw') === w) { e.preventDefault(); simpanKetik(); pilihBlok(jangkar, td); return; }
+                if (e.ctrlKey || e.metaKey || e.shiftKey) { e.preventDefault(); var ix = st.sel.indexOf(k); if (ix === -1) { st.sel.push(k); } else { st.sel.splice(ix, 1); } jangkar = td; }
+                else { st.sel = [k]; jangkar = td; mouseTekan = true; }
                 lukisPilihan();
             }
         });

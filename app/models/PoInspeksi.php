@@ -247,7 +247,12 @@ class PoInspeksi
         $transport = self::angka(self::ambil($r, array('biaya_transport')));
         $inspeksi  = $perProduk * ($volume > 0 ? $volume : 1);
         $kerjasama = self::angka(self::ambil($r, array('biaya_kerjasama')));
-        $total     = $kerjasama > 0 ? $kerjasama : ($inspeksi + $petugas + $transport);
+        $strukt    = self::angka(self::ambil($r, array('struktural_biaya_kerjasama')));
+        $total     = $kerjasama > 0 ? $kerjasama : ($strukt > 0 ? $strukt : ($inspeksi + $petugas + $transport));
+        // Biaya & pembayaran APA ADANYA di database (tanpa hitungan tebakan): biaya_kerjasama (cadangan struktural_biaya_kerjasama) dan struktural_bayar_kerjasama.
+        $biayaDb   = $kerjasama > 0 ? $kerjasama : $strukt;
+        $bayarDb   = self::angka(self::ambil($r, array('struktural_bayar_kerjasama')));
+        $bayarAda  = array_key_exists('struktural_bayar_kerjasama', $r) ? 1 : 0;
 
         $st = strtolower(self::ambil($r, array('status_selesai')));
         $selesai = ($st === '') ? null : in_array($st, array('1', 'y', 'ya', 'yes', 'true', 'selesai', 's'), true);
@@ -289,8 +294,11 @@ class PoInspeksi
             'biaya_petugas'  => $petugas,
             'biaya_transport'=> $transport,
             'total_bayar' => $total,
-            'terbayar'    => 0.0,
-            'sisa'        => $total,
+            'terbayar'    => $bayarDb,
+            'sisa'        => max(0.0, $total - $bayarDb),
+            'biaya_db'    => $biayaDb,    // 0 = order belum punya biaya di database
+            'bayar_db'    => $bayarDb,
+            'bayar_ada'   => $bayarAda,   // 1 = kolom struktural_bayar_kerjasama ada di tabel order
         );
     }
 
@@ -395,5 +403,104 @@ class PoInspeksi
             'kolom'    => self::kolom($db),
             'contoh_terpetakan' => self::daftar($db, '', 3),
         );
+    }
+
+    /** Pecah nomor order gabungan ("a, b, c") milik PO lama yang hanya menyimpan teks jadi daftar nomor. */
+    public static function pecahTeksOrder($teks)
+    {
+        $p = preg_split('/\s*[,;]\s*/', trim((string) $teks), -1, PREG_SPLIT_NO_EMPTY);
+        return $p ? array_values($p) : array();
+    }
+
+    /**
+     * Pecah nama perusahaan gabungan ("A, PT B, PT C dan PT D") jadi daftar mitra. Hanya memecah di depan awalan badan usaha yang dikenal
+     * (PT, CV, UD, dst.), jadi nama yang tidak dikenali tetap utuh (tidak salah potong).
+     */
+    public static function pecahTeksMitra($teks)
+    {
+        $t = trim((string) $teks);
+        if ($t === '' || $t === '-') { return array(); }
+        $p = preg_split('/\s*(?:,|\s+dan|\s+&)\s+(?=(?:PT|CV|UD|PD|Koperasi|Yayasan|Perum|Perusahaan|Balai|Universitas|Institut|Politeknik|Dinas|Badan)\b)/u', $t, -1, PREG_SPLIT_NO_EMPTY);
+        return $p ? array_values(array_map('trim', $p)) : array($t);
+    }
+
+    /** Rincian biaya per order (total, terbayar, sisa, lunas) untuk popup "Rincian N order"; kosong bila order kurang dari 2 atau tidak ada angkanya. */
+    public static function rincianBiaya(array $orderList)
+    {
+        $out = array();
+        $ada = false;
+        foreach ($orderList as $it) {
+            $t = (float) (isset($it['t']) ? $it['t'] : 0); $b = (float) (isset($it['b']) ? $it['b'] : 0);
+            if ($t > 0 || $b > 0) { $ada = true; }
+            $sisa = max(0.0, $t - $b);
+            $out[] = array('no' => (string) $it['no'], 'mitra' => (string) (isset($it['mitra']) ? $it['mitra'] : ''), 'total' => 'Rp ' . number_format($t, 0, ',', '.'), 'terbayar' => 'Rp ' . number_format($b, 0, ',', '.'),
+                           'sisa' => 'Rp ' . number_format($sisa, 0, ',', '.'), 'ada_terbayar' => $b > 0 ? 1 : 0, 'lunas' => ($t > 0 && $b >= $t) ? 1 : 0, 'ada_sisa' => $sisa > 0 ? 1 : 0);
+        }
+        return ($ada && count($out) > 1) ? $out : array();
+    }
+
+    /** Daftar mitra unik sebuah PO Inspeksi: dari order-ordernya; kalau kurang dari 2 dan teks nama perusahaan memuat beberapa mitra, teks itu dipecah. */
+    public static function daftarMitra(array $orderList, $teksMitra)
+    {
+        $m = array();
+        foreach ($orderList as $o) { $n = trim((string) (isset($o['mitra']) ? $o['mitra'] : '')); if ($n !== '' && !in_array($n, $m, true)) { $m[] = $n; } }
+        if (count($m) < 2) { $p = self::pecahTeksMitra($teksMitra); if (count($p) > 1) { $m = $p; } }
+        return $m;
+    }
+
+    /**
+     * Daftar order per PO Inspeksi: [po_id => [['no' =>, 'tgl' =>, 'mitra' =>], ...]] (urut seperti di PO).
+     * Sumber: tabel penghubung po_inspeksi_order; PO lama tanpa baris penghubung memakai po_kegiatan.order_id / order_nomor.
+     * Bila yang tersimpan hanya satu teks gabungan ("a, b, c"), dipecah jadi order terpisah supaya tampil sama seperti PO banyak order lainnya.
+     */
+    public static function ordersPerPo($db, array $poIds)
+    {
+        $out = array();
+        $ids = array();
+        foreach ($poIds as $v) { $v = (int) $v; if ($v > 0) { $ids[$v] = $v; } }
+        if (!$ids) { return $out; }
+        $peta = array();
+        try {
+            foreach ($db->exec('SELECT po_id, order_id, order_nomor FROM `po_inspeksi_order` WHERE po_id IN (' . implode(',', $ids) . ') ORDER BY po_id ASC, urut ASC, id ASC') as $x) {
+                $peta[(int) $x['po_id']][] = array((int) $x['order_id'], trim((string) $x['order_nomor']));
+            }
+        } catch (\Throwable $e) { /* tabel penghubung belum ada */ }
+        try {
+            foreach ($db->exec('SELECT id, order_id, order_nomor FROM po_kegiatan WHERE id IN (' . implode(',', $ids) . ')') as $x) {
+                if (empty($peta[(int) $x['id']]) && ((int) $x['order_id'] > 0 || trim((string) $x['order_nomor']) !== '')) { $peta[(int) $x['id']][] = array((int) $x['order_id'], trim((string) $x['order_nomor'])); }
+            }
+        } catch (\Throwable $e) { /* abaikan */ }
+        $cache = array();
+        foreach ($peta as $pid => $lst) {
+            $daftar = array();
+            foreach ($lst as $o) {
+                $oid = $o[0];
+                if (!array_key_exists($oid, $cache)) {
+                    $cache[$oid] = array('no' => '', 'tgl' => '', 'mitra' => '', 't' => 0.0, 'b' => 0.0, 'bd' => 0.0, 'ba' => 0);
+                    if ($oid > 0) {
+                        try {
+                            $d = self::satu($db, $oid);
+                            if ($d) {
+                                $t = (string) (!empty($d['tgl_order']) ? $d['tgl_order'] : (!empty($d['tgl_simpan']) ? $d['tgl_simpan'] : ''));
+                                $cache[$oid] = array('no' => trim((string) (isset($d['nomor']) ? $d['nomor'] : '')), 'tgl' => ($t !== '' && strtotime($t)) ? date('d/m/Y', strtotime($t)) : '', 'mitra' => trim((string) (isset($d['mitra']) ? $d['mitra'] : '')), 't' => (float) (isset($d['total_bayar']) ? $d['total_bayar'] : 0), 'b' => (float) (isset($d['terbayar']) ? $d['terbayar'] : 0), 'bd' => (float) (isset($d['biaya_db']) ? $d['biaya_db'] : 0), 'ba' => (int) (isset($d['bayar_ada']) ? $d['bayar_ada'] : 0));
+                            }
+                        } catch (\Throwable $e) { /* order tidak terbaca */ }
+                    }
+                }
+                $no = $o[1] !== '' ? $o[1] : $cache[$oid]['no'];
+                $daftar[] = array('no' => $no !== '' ? $no : '(belum ada No. Order)', 'tgl' => $cache[$oid]['tgl'], 'mitra' => $cache[$oid]['mitra'], 't' => $cache[$oid]['t'], 'b' => $cache[$oid]['b'], 'bd' => $cache[$oid]['bd'], 'ba' => $cache[$oid]['ba']);
+            }
+            if (count($daftar) === 1 && strpos($daftar[0]['no'], ',') !== false) {
+                $pec = self::pecahTeksOrder($daftar[0]['no']);
+                if (count($pec) > 1) {
+                    $tSatu = $daftar[0]['t']; $bSatu = $daftar[0]['b']; $bdSatu = $daftar[0]['bd']; $baSatu = $daftar[0]['ba'];   // nilai & terbayar hanya melekat di satu order asli: ditaruh di baris pertama (tidak dihitung ganda)
+                    $daftar = array();
+                    $ke = 0;
+                    foreach ($pec as $nn) { $daftar[] = array('no' => $nn, 'tgl' => '', 'mitra' => '', 't' => ($ke === 0 ? $tSatu : 0.0), 'b' => ($ke === 0 ? $bSatu : 0.0), 'bd' => ($ke === 0 ? $bdSatu : 0.0), 'ba' => $baSatu); $ke++; }
+                }
+            }
+            $out[$pid] = $daftar;
+        }
+        return $out;
     }
 }

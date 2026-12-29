@@ -345,7 +345,7 @@ class PoPengujianDokumen
      * @param string[] $libur daftar 'Y-m-d' hari libur nasional
      * @return array{mode:?string,kolom:array,bulan_header:array}
      */
-    public static function kolomJadwal($mulai, $selesai, array $libur = array())
+    public static function kolomJadwal($mulai, $selesai, array $libur = array(), $batasHarian = 31)
     {
         $kosong = array('mode' => null, 'kolom' => array(), 'bulan_header' => array());
         $mulai = self::tanggalValid($mulai);
@@ -366,7 +366,7 @@ class PoPengujianDokumen
         $hari = $d1->diff($d2)->days + 1;
         $liburSet = array_flip($libur);
         $kolom = array();
-        if ($hari > 31) {
+        if ($hari > (int) $batasHarian) {   // bawaan 31 (Sertifikasi); PO Pengujian memakai 25
             $mode = 'mingguan';
             $y = $y1; $m = (int) $d1->format('n');
             $ye = $y2; $me = (int) $d2->format('n');
@@ -420,6 +420,14 @@ class PoPengujianDokumen
             $a = $bh[0]['label']; $z = $bh[count($bh) - 1]['label'];
             return array('label' => $a === $z ? $a : $a . ' – ' . $z, 'kolom' => $cols, 'bulan' => $bh);
         };
+        // mode mingguan: tiap Bagian = 2 bulan (8 kolom), sama dengan form dan PO Kalibrasi / Inspeksi / Pendampingan
+        if (preg_match('/-w\d+$/', (string) $kolom[0]['key'])) {
+            $pb = array();
+            foreach ($kolom as $k) { $pb[$k['bulan_label']][] = $k; }
+            $pb = array_values($pb); $out = array();
+            for ($i = 0; $i < count($pb); $i += 2) { $out[] = $buat(array_merge($pb[$i], isset($pb[$i + 1]) ? $pb[$i + 1] : array())); }
+            return $out;
+        }
         if (count($kolom) <= $maks) { return array($buat($kolom)); }
         $peta = array();
         foreach ($kolom as $k) { $peta[$k['bulan_label']][] = $k; }
@@ -939,7 +947,10 @@ class PoPengujianDokumen
             for ($i = 0; $i < $span; $i++) { $w += isset($lebar[$kol + $i]) ? $lebar[$kol + $i] : (1 / max(1, count($lebar))); }
             $kol += $span;
             $gayaManual = (strpos($attr, 'data-fs=') !== false);   // tabel Excel bergaya manual: huruf 11pt seperti tabel RAB isi manual
-            $fs = preg_match('#data-fs="([0-9.]+)"#', $attr, $q) ? (float) $q[1] : (preg_match('#font-size:\s*([0-9.]+)pt#', $attr, $q) ? (float) $q[1] : 7.5);
+            // ukuran huruf sel: gaya dasar (7,5pt) lalu gaya per sel dari Pratinjau dokumen menimpanya di belakang, jadi yang dipakai kemunculan TERAKHIR
+            $fs = 7.5;
+            if (preg_match('#data-fs="([0-9.]+)"#', $attr, $q)) { $fs = (float) $q[1]; }
+            elseif (preg_match_all('#font-size:\s*([0-9.]+)pt#', $attr, $qq)) { $fs = (float) end($qq[1]); }
             $fpx = $fs * 4 / 3;
             if (preg_match('#height:\s*0#', $attr)) { continue; }   // baris pengatur lebar kolom (tinggi 0)
             $tebal = (strpos($attr, 'font-weight:bold') !== false) || (strpos($attr, 'pp-b') !== false);
@@ -948,7 +959,7 @@ class PoPengujianDokumen
             $cpl = max(1, (int) floor(($w * $lebarTabel - 8) / ($fpx * ($tebal ? 0.56 : 0.5))));
             $baris = 0;
             foreach (explode("\n", $teks) as $seg) { $baris += $nowrap ? 1 : max(1, (int) ceil(mb_strlen($seg, 'UTF-8') / $cpl)); }
-            $tinggi = max($tinggi, $gayaManual ? $baris * $fpx * 1.35 + 7 : $baris * $fpx * 1.25 + 3);
+            $tinggi = max($tinggi, $gayaManual ? $baris * $fpx * 1.35 + 7 : $baris * $fpx * 1.25 + 4);
         }
         return max(4.0, $tinggi);
     }
@@ -998,6 +1009,87 @@ class PoPengujianDokumen
         return $halaman;
     }
 
+    /**
+     * Kolom yang isinya tidak boleh dibungkus (angka, white-space:nowrap) tapi lebih lebar dari kolomnya (mis. ukuran huruf sel dinaikkan lewat
+     * Pratinjau dokumen) diperlebar; kelebihannya diambil dari kolom yang masih longgar. Supaya angka tidak menabrak garis kolom sebelahnya.
+     */
+    protected static function lebarkanKolomMuat($html, $lebarHalaman = 638.0)
+    {
+        return preg_replace_callback('#<table\b([^>]*)>(.*?)</table>#s', function ($tm) use ($lebarHalaman) {
+            $buka = $tm[1]; $isi = $tm[2];
+            if (!preg_match('#<colgroup>(.*?)</colgroup>#s', $isi, $cg)) { return $tm[0]; }
+            $lebar = array();
+            if (preg_match_all('#<col\b[^>]*width:\s*([0-9.]+)%#', $cg[1], $m)) { foreach ($m[1] as $x) { $lebar[] = (float) $x; } }
+            $n = count($lebar);
+            if ($n < 2) { return $tm[0]; }
+            $tw = preg_match('#width:\s*([0-9.]+)%#', $buka, $q) ? ((float) $q[1]) / 100 : 1.0;
+            $px = max(100.0, $lebarHalaman * $tw);
+            $perlu = array_fill(0, $n, 0.0);
+            $occ = array();   // kolom => sisa baris yang masih tertutup rowspan dari baris di atasnya
+            preg_match_all('#<tr\b[^>]*>.*?</tr>#s', $isi, $rows);
+            foreach ($rows[0] as $tr) {
+                if (preg_match('#height:\s*0#', $tr) && !preg_match('#data-a=#', $tr)) { continue; }   // baris pengatur lebar kolom
+                if (!preg_match_all('#<td\b([^>]*)>(.*?)</td>#s', $tr, $cells, PREG_SET_ORDER)) { continue; }
+                $kol = 0; $baru = array();
+                foreach ($cells as $c) {
+                    while (!empty($occ[$kol])) { $kol++; }
+                    $attr = $c[1];
+                    $span = preg_match('#colspan="(\d+)"#', $attr, $q) ? max(1, (int) $q[1]) : 1;
+                    $rs = preg_match('#rowspan="(\d+)"#', $attr, $q) ? max(1, (int) $q[1]) : 1;
+                    if ($rs > 1) { for ($i = 0; $i < $span; $i++) { $baru[$kol + $i] = $rs - 1; } }
+                    if ($span === 1 && $kol < $n && strpos($attr, 'nowrap') !== false) {
+                        $teks = trim(html_entity_decode(strip_tags($c[2]), ENT_QUOTES, 'UTF-8'));
+                        if ($teks !== '') {
+                            $fs = 7.5;
+                            if (preg_match('#data-fs="([0-9.]+)"#', $attr, $q)) { $fs = (float) $q[1]; }
+                            elseif (preg_match_all('#font-size:\s*([0-9.]+)pt#', $attr, $qq)) { $fs = (float) end($qq[1]); }   // yang paling akhir menang (gaya per sel menimpa gaya dasar)
+                            $fpx = $fs * 4 / 3;
+                            $em = 0.0;
+                            foreach (preg_split('//u', $teks, -1, PREG_SPLIT_NO_EMPTY) as $ch) {
+                                $em += ctype_digit($ch) ? 0.5 : (strpos('.,:; ', $ch) !== false ? 0.26 : 0.56);
+                            }
+                            $kebutuhan = ($em * $fpx + 11) / $px * 100;   // + padding kiri-kanan, garis, dan cadangan
+                            if ($kebutuhan > $perlu[$kol]) { $perlu[$kol] = $kebutuhan; }
+                        }
+                    }
+                    $kol += $span;
+                }
+                $next = array();
+                foreach ($occ as $k => $v) { if ($v > 1) { $next[$k] = $v - 1; } }
+                foreach ($baru as $k => $v) { $next[$k] = $v; }
+                $occ = $next;
+            }
+            $kurang = 0.0; $naik = array();
+            for ($k = 0; $k < $n; $k++) { if ($perlu[$k] > $lebar[$k] + 0.01) { $kurang += $perlu[$k] - $lebar[$k]; $naik[$k] = true; } }
+            if ($kurang <= 0) { return $tm[0]; }
+            $ruang = array(); $sisa = 0.0;
+            for ($k = 0; $k < $n; $k++) {
+                if (isset($naik[$k])) { continue; }
+                $r = $lebar[$k] - max($perlu[$k], 3.0);
+                if ($r > 0) { $ruang[$k] = $r; $sisa += $r; }
+            }
+            if ($sisa <= 0) { return $tm[0]; }
+            $ambil = min($kurang, $sisa);
+            $baruLebar = $lebar;
+            foreach ($naik as $k => $t) { $baruLebar[$k] = $lebar[$k] + ($perlu[$k] - $lebar[$k]) * ($ambil / $kurang); }
+            foreach ($ruang as $k => $r) { $baruLebar[$k] = $lebar[$k] - $r * ($ambil / $sisa); }
+            $i = 0;
+            $isi = preg_replace_callback('#(<col\b[^>]*width:\s*)[0-9.]+%#', function ($mm) use (&$i, $baruLebar) {
+                $w = isset($baruLebar[$i]) ? $baruLebar[$i] : 0; $i++;
+                return $mm[1] . number_format($w, 2, '.', '') . '%';
+            }, $isi);
+            // baris pengatur (tinggi 0) memuat lebar yang sama; ikut diperbarui supaya tidak bertentangan dengan <colgroup>
+            $isi = preg_replace_callback('#<tr\b[^>]*>(?:(?!</tr>).)*?height:\s*0(?:(?!</tr>).)*?</tr>#s', function ($mm) use ($baruLebar) {
+                $j = 0;
+                return preg_replace_callback('#(width:\s*)[0-9.]+%#', function ($m2) use (&$j, $baruLebar) {
+                    $w = isset($baruLebar[$j]) ? $baruLebar[$j] : 0; $j++;
+                    return $m2[1] . number_format($w, 2, '.', '') . '%';
+                }, $mm[0]);
+            }, $isi, 1);
+            return '<table' . $buka . '>' . $isi . '</table>';
+        }, $html);
+    }
+
     /** Halaman bagian 5 (isi Excel, bisa beberapa halaman) + halaman bagian 6 (Estimasi) bila RAB memakai file Excel; null bila tidak. */
     protected static function halRabExcel(array $S, array $c, array $v)
     {
@@ -1005,6 +1097,7 @@ class PoPengujianDokumen
         if ($sm === null) { return null; }
         $html = \RabExcelLayanan::html($sm);
         if (trim($html) === '') { return null; }
+        $html = self::lebarkanKolomMuat($html);
         $judul = '<div class="pp-sec" style="margin-top:0">' . self::noBagian($S, 5) . '.&nbsp;&nbsp; Rencana Anggaran dan Biaya</div>';
         // tinggi isi bingkai ~988px (layar) / 932px (PDF); dipakai 920 supaya aman, dikurangi tinggi judul pada halaman pertama
         $potong = self::potongTabelExcel($html, 920 - 30, 920);
@@ -1201,7 +1294,7 @@ class PoPengujianDokumen
             foreach ($jd['rows'] as $i => $r) {
                 $rows .= '<tr style="height:24px"><td class="pp-c">' . ($i + 1) . '.</td><td>' . self::h($r['nama']) . '</td>';
                 foreach ($cc['kolom'] as $k) {
-                    $cls = $k['libur'] ? 'pp-lib' : (in_array($k['key'], $r['tanda'], true) ? 'pp-dark' : '');
+                    $cls = in_array($k['key'], $r['tanda'], true) ? 'pp-dark' : ($k['libur'] ? 'pp-lib' : '');   // libur boleh dicentang: centang menang atas abu-abu libur
                     $rows .= '<td' . ($cls !== '' ? ' class="' . $cls . '"' : '') . '>&nbsp;</td>';
                 }
                 $rows .= '</tr>';
@@ -1402,14 +1495,14 @@ class PoPengujianDokumen
             $a[] = 'body{margin:0;padding:0;font-family:"Times New Roman",Times,serif;color:#000}';
             $a[] = '.pp-page{width:718px;height:1048px;padding:34px 38px;margin:0;font-size:11pt;line-height:1.35;page-break-after:always}';
             $a[] = '.pp-page.pp-last{page-break-after:auto}';
-            $a[] = '.pp-frame{border:6px double #000;padding:24px 34px;width:638px;height:992px;overflow:hidden}';
+            $a[] = '.pp-frame{border:2px solid #fff;padding:28px 38px;width:638px;height:992px;overflow:hidden}';   // garis bingkai tidak ditampilkan (putih di atas kertas putih); ukuran kotak tetap supaya pembagian halaman tidak bergeser
             $a[] = '#pv2 table{font-size:' . ((11 - (float) $v['d'])) . 'pt;line-height:' . $v['lh'] . '}';
             $a[] = '#pv2 table.pp-est{font-size:' . ((10 - (float) $v['d'])) . 'pt}';
             $a[] = '#pv2 td,#pv2 th{padding-top:' . $v['tp'] . 'px;padding-bottom:' . $v['tp'] . 'px}';
         } else {
             $a[] = '.pp-page{width:794px;height:1123px;overflow:hidden;background:#fff;margin:0 0 14px;padding:46px 52px;box-sizing:border-box;font-family:"Times New Roman",Times,serif;font-size:11pt;color:#000;line-height:1.35;box-shadow:0 10px 30px rgba(0,0,0,.35)}';
             $a[] = '.pp-page.framed{padding:34px 38px}';
-            $a[] = '.pp-frame{border:2.5px solid #000;box-shadow:inset 0 0 0 4px #fff,inset 0 0 0 5.5px #000;padding:24px 34px;height:1043px;box-sizing:border-box;overflow:hidden}';
+            $a[] = '.pp-frame{border:2.5px solid transparent;padding:24px 34px;height:1043px;box-sizing:border-box;overflow:hidden}';   // garis bingkai tidak ditampilkan; ukuran kotak tetap supaya pembagian halaman tidak bergeser
             $a[] = '.pp-lib,.pp-dark{-webkit-print-color-adjust:exact;print-color-adjust:exact}';
             $a[] = '#pv2 table{font-size:calc(11pt - var(--d,0pt));line-height:var(--lh,1.35)}';
             $a[] = '#pv2 table.pp-est{font-size:calc(10pt - var(--d,0pt))}';
@@ -1424,7 +1517,7 @@ class PoPengujianDokumen
     protected static function siapkan(array $S, array $opt)
     {
         $c = self::hitung($S);
-        $info = self::kolomJadwal($S['jadwal']['mulai'], $S['jadwal']['selesai'], isset($opt['libur']) ? $opt['libur'] : array());
+        $info = self::kolomJadwal($S['jadwal']['mulai'], $S['jadwal']['selesai'], isset($opt['libur']) ? $opt['libur'] : array(), isset($opt['batas_harian']) ? (int) $opt['batas_harian'] : 31);
         $v = isset($opt['k']) ? self::varKerapatan($opt['k']) : self::kerapatan($S, $c); // 'k' hanya untuk pengujian
         return array($c, $info['kolom'], $v);
     }

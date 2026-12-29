@@ -33,7 +33,7 @@ class PoUjiProfisiensiController extends \Controller {
 
     /** Superadmin dan Tim PO Uji Profisiensi (penyusun PO layanan ini). */
     protected function izinProfisiensi() {
-        return $this->isSuperadmin() || $this->isTimProfisiensi();
+        return $this->isSuperadmin() || $this->isTimProfisiensi() || $this->isKatimProfisiensi();   // Ketua Tim UP juga boleh membuat PO
     }
 
     /** Ketua Tim Uji Profisiensi (role ketua_tim_profisiensi, atau ketua_tim dengan layanan profisiensi). */
@@ -63,7 +63,9 @@ class PoUjiProfisiensiController extends \Controller {
             $pembuat = (int) ($po['created_by'] ?? 0);
             return $pembuat <= 0 || $pembuat === (int) $this->getUserId();
         }
-        return $this->isTimProfisiensi();
+        if ($this->isTimProfisiensi()) { return true; }
+        // Ketua Tim membuat PO sendiri: draf dan revisi hanya bisa diubah pembuatnya
+        return $this->isKatimProfisiensi() && (int) ($po['created_by'] ?? 0) === (int) $this->getUserId();
     }
 
     protected function json($data, $status = 200) {
@@ -83,7 +85,7 @@ class PoUjiProfisiensiController extends \Controller {
     public function daftarOrder($f3) {
         $this->requireAuth();
         if (!$this->izinProfisiensi()) {
-            return $this->json(['ok' => false, 'message' => 'PO Uji Profisiensi hanya bisa diakses Superadmin dan Tim PO Uji Profisiensi.'], 403);
+            return $this->json(['ok' => false, 'message' => 'PO Uji Profisiensi hanya bisa diakses Superadmin, Ketua Tim, dan Tim PO Uji Profisiensi.'], 403);
         }
         $kendala = \PoUjiProfisiensi::kendala($this->db);
         if ($kendala !== '') {
@@ -148,7 +150,7 @@ class PoUjiProfisiensiController extends \Controller {
     public function create($f3) {
         $this->requireAuth();
         if (!$this->izinProfisiensi()) {
-            $this->setFlashError('PO Uji Profisiensi hanya bisa diakses Superadmin dan Tim PO Uji Profisiensi.');
+            $this->setFlashError('PO Uji Profisiensi hanya bisa diakses Superadmin, Ketua Tim, dan Tim PO Uji Profisiensi.');
             $f3->reroute('/dashboard');
             return;
         }
@@ -579,7 +581,7 @@ class PoUjiProfisiensiController extends \Controller {
     public function simpan($f3) {
         $this->requireAuth();
         if (!$this->izinProfisiensi()) {
-            return $this->json(array('ok' => false, 'message' => 'PO Uji Profisiensi hanya bisa diakses Superadmin dan Tim PO Uji Profisiensi.'), 403);
+            return $this->json(array('ok' => false, 'message' => 'PO Uji Profisiensi hanya bisa diakses Superadmin, Ketua Tim, dan Tim PO Uji Profisiensi.'), 403);
         }
         $kendala = $this->kendalaSkema();
         if ($kendala !== '') { return $this->json(array('ok' => false, 'message' => $kendala), 500); }
@@ -660,7 +662,7 @@ class PoUjiProfisiensiController extends \Controller {
     public function update($f3, $params) {
         $this->requireAuth();
         if (!$this->izinProfisiensi() && !$this->isKatimProfisiensi()) {
-            return $this->json(array('ok' => false, 'message' => 'PO Uji Profisiensi hanya bisa diakses Superadmin dan Tim PO Uji Profisiensi.'), 403);
+            return $this->json(array('ok' => false, 'message' => 'PO Uji Profisiensi hanya bisa diakses Superadmin, Ketua Tim, dan Tim PO Uji Profisiensi.'), 403);
         }
         $kendala = $this->kendalaSkema();
         if ($kendala !== '') { return $this->json(array('ok' => false, 'message' => $kendala), 500); }
@@ -828,7 +830,7 @@ class PoUjiProfisiensiController extends \Controller {
             if ($kurang) {
                 return 'Kolom klaim Uji Profisiensi di tb_surat_keluar belum berhasil dibuat otomatis. Cek hak ALTER TABLE user MySQL, atau jalankan manual: ALTER TABLE sil2020.tb_surat_keluar ' . implode(', ', $kurang) . ';';
             }
-            self::$kolomLain = array_values(array_intersect(array('dipilih_opti', 'dipilih_sis_opti', 'dipilih_sis_pengujian', 'dipilih_sis_sertifikasi', 'dipilih_kalibrasi', 'dipilih_pendampingan'), $ada));
+            self::$kolomLain = array_values(array_intersect(array('dipilih_opti', 'dipilih_sis_opti', 'dipilih_sis_pengujian', 'dipilih_sis_sertifikasi', 'dipilih_kalibrasi', 'dipilih_pendampingan', 'dipilih_inspeksi', 'dipilih_po_pengujian', 'dipilih_po_sertifikasi', 'dipilih_konsultansi'), $ada));
             self::$kolomKlaimSiap = true;
         } catch (\Throwable $e) {
             error_log('[PO Uji Profisiensi] ' . $e->getMessage());
@@ -898,7 +900,7 @@ class PoUjiProfisiensiController extends \Controller {
     protected function cekAkses() {
         $this->requireAuth();
         if (!$this->izinProfisiensi()) {
-            $this->json(array('ok' => false, 'message' => 'PO Uji Profisiensi hanya bisa diakses Superadmin dan Tim PO Uji Profisiensi.'), 403);
+            $this->json(array('ok' => false, 'message' => 'PO Uji Profisiensi hanya bisa diakses Superadmin, Ketua Tim, dan Tim PO Uji Profisiensi.'), 403);
             return false;
         }
         return true;
@@ -1098,8 +1100,8 @@ class PoUjiProfisiensiController extends \Controller {
     protected function tampilkan($f3, $params, $lihat) {
         $this->requireAuth();
         // Humas / Admin PKS: boleh MELIHAT PO (halaman lihat saja), tidak boleh mengedit
-        if (!($lihat ? $this->izinLihat() : ($this->izinProfisiensi() || $this->isKatimProfisiensi()))) {
-            $this->setFlashError('PO Uji Profisiensi hanya bisa diakses Superadmin dan Tim PO Uji Profisiensi.');
+        if (!($lihat ? ($this->izinLihat() || PoPeranKatim::penggunaPo($this->getUserRole())) : ($this->izinProfisiensi() || $this->isKatimProfisiensi()))) {
+            $this->setFlashError('PO Uji Profisiensi hanya bisa diakses Superadmin, Ketua Tim, dan Tim PO Uji Profisiensi.');
             $f3->reroute('/dashboard');
             return;
         }
@@ -1155,5 +1157,22 @@ class PoUjiProfisiensiController extends \Controller {
             $lihat ? 'Preview PO Uji Profisiensi' : 'Edit PO Uji Profisiensi',
             'po_uji_profisiensi'
         );
+    }
+
+    /* ===== Master Tim / Jabatan Pelaksana PO: pegawai atau jabatan yang belum ada di master dicatat otomatis saat dipilih di form PO (logika bersama: PoMasterTim) ===== */
+    public function masterPegawai($f3) {
+        if (!$this->cekAkses()) { return; }
+        $r = \PoMasterTim::pegawai($this->db, 'profisiensi', (string) $f3->get('GET.q'));
+        return $this->json($r[1], $r[0]);
+    }
+    public function masterTimTambah($f3) {
+        if (!$this->cekAkses()) { return; }
+        $r = \PoMasterTim::timTambah($this->db, 'profisiensi', $f3->get('POST.id_user'), (int) $this->getUserId());
+        return $this->json($r[1], $r[0]);
+    }
+    public function masterJabatanTambah($f3) {
+        if (!$this->cekAkses()) { return; }
+        $r = \PoMasterTim::jabatanTambah($this->db, 'profisiensi', (string) $f3->get('POST.nama'));
+        return $this->json($r[1], $r[0]);
     }
 }

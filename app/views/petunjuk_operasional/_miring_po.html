@@ -1,0 +1,95 @@
+<style>
+.pp-mr-src { position: absolute !important; opacity: 0; pointer-events: none; width: 1px; height: 1px; padding: 0; border: 0; }
+.pp-mr { white-space: nowrap; overflow: hidden; height: auto; min-height: calc(1.5em + .5rem + 2px); cursor: text; }
+.pp-mr:empty::before { content: attr(data-placeholder); color: #94a3b8; pointer-events: none; }
+.pp-mr:focus { outline: 0; }
+.pp-mr-src.pp-bad + .pp-mr { border-color: #be123c !important; box-shadow: 0 0 0 .15rem rgba(190,18,60,.15); }
+</style>
+<script>
+/* Huruf miring di Judul Kegiatan PO: Ctrl+I membungkus pilihan dengan tanda * (mis. *Gap Analysis*), kata asing yang umum otomatis miring.
+   Kolom tampil sebagai editor satu baris: miringnya langsung terlihat; tanda * hanya dipakai di balik layar untuk menyimpan.
+   Di database judul tetap teks polos (tanda * dibuang); miringnya hanya tampil di dokumen PO. */
+window.PoMiring = (function () {
+    // Kata asing (Inggris / Latin) yang otomatis dimiringkan di judul. Tambah kata baru di sini (huruf kecil, boleh pakai tanda hubung).
+    var KATA = ['online', 'offline', 'workshop', 'training', 'monitoring', 'assessment', 'gap', 'analysis', 'benchmarking', 'coaching', 'mentoring',
+        'review', 'survey', 'onsite', 'on-site', 'feedback', 'checklist', 'follow-up', 'hands-on', 'software', 'hardware', 'preparation',
+        'implementation', 'management', 'quality', 'assurance', 'control', 'standard', 'inspection', 'proficiency',
+        'testing', 'laboratory', 'calibration', 'in-house', 'in', 'situ', 'ad', 'hoc', 'on', 'the', 'job', 'of', 'and', 'for', 'with', 'system'];
+    var SET = {}; KATA.forEach(function (k) { SET[k] = 1; });
+    function esc(v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+    function strip(s) { return String(s == null ? '' : s).replace(/\*/g, ''); }
+    // teks biasa (di luar tanda *): kata asing dibungkus <i>
+    function otomatis(t) {
+        return t.split(/([A-Za-z][A-Za-z\-]*)/).map(function (p, i) {
+            return (i % 2 === 1 && SET[p.toLowerCase()]) ? '<i>' + esc(p) + '</i>' : esc(p);
+        }).join('');
+    }
+    // s (dengan tanda *) -> HTML aman: *...* miring manual, kata asing miring otomatis
+    function html(s) {
+        s = String(s == null ? '' : s);
+        var out = '', pos = 0, re = /\*([^*]+)\*/g, m;
+        while ((m = re.exec(s)) !== null) {
+            out += otomatis(s.slice(pos, m.index)) + '<i>' + esc(m[1]) + '</i>';
+            pos = m.index + m[0].length;
+        }
+        return out + otomatis(s.slice(pos).replace(/\*/g, ''));
+    }
+    // isi kolom (dengan tanda *) -> HTML editor: yang di antara * tampil miring langsung
+    function htmlEdit(s) {
+        s = String(s == null ? '' : s);
+        var out = '', pos = 0, re = /\*([^*]+)\*/g, m;
+        while ((m = re.exec(s)) !== null) { out += esc(s.slice(pos, m.index)) + '<i>' + esc(m[1]) + '</i>'; pos = m.index + m[0].length; }
+        return out + esc(s.slice(pos).replace(/\*/g, ''));
+    }
+    // isi editor (DOM) -> teks dengan tanda *
+    function dariDom(node) {
+        var o = '';
+        Array.prototype.forEach.call(node.childNodes, function (n) {
+            if (n.nodeType === 3) { o += n.nodeValue.replace(/\*/g, ''); return; }
+            if (n.nodeType !== 1 || n.nodeName === 'BR') { return; }
+            var d = dariDom(n), miring = n.nodeName === 'I' || n.nodeName === 'EM' || /italic/i.test(n.style && n.style.fontStyle || '');
+            o += (miring && d) ? '*' + d + '*' : d;
+        });
+        return o;
+    }
+    function nilai(ed) { return dariDom(ed).replace(/[\n\u00a0]/g, ' ').replace(/\*\*/g, ''); }
+    // Kolom teks asli disembunyikan (tetap menyimpan nilai untuk data-bind); yang diketik di editor satu baris yang miringnya langsung terlihat
+    function pasang(el) {
+        if (!el) { return; }
+        var ed = el.nextElementSibling && el.nextElementSibling.classList.contains('pp-mr') ? el.nextElementSibling : null;
+        if (!ed) {
+            ed = document.createElement('div');
+            ed.className = 'form-control form-control-sm pp-mr';
+            ed.setAttribute('contenteditable', 'true'); ed.setAttribute('spellcheck', 'true'); ed.setAttribute('role', 'textbox');
+            ed.setAttribute('data-placeholder', el.getAttribute('placeholder') || '');
+            el.parentNode.insertBefore(ed, el.nextSibling);
+            el.classList.add('pp-mr-src'); el.setAttribute('tabindex', '-1');
+            var batas = parseInt(el.getAttribute('maxlength'), 10) || 255;
+            el.addEventListener('focus', function () { ed.focus(); });
+            var sinkron = function () {
+                el.value = nilai(ed);
+                el.dispatchEvent(new Event('input', { bubbles: true }));
+            };
+            ed.addEventListener('input', sinkron);
+            ed.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter') { e.preventDefault(); return; }
+                if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && String(e.key).toLowerCase() === 'i') {
+                    e.preventDefault(); document.execCommand('italic', false, null); sinkron();
+                }
+            });
+            ed.addEventListener('beforeinput', function (e) {
+                if (e.inputType && e.inputType.indexOf('insert') === 0 && e.inputType !== 'insertFromPaste' && strip(nilai(ed)).length >= batas && !(window.getSelection && String(window.getSelection()))) { e.preventDefault(); }
+            });
+            ed.addEventListener('paste', function (e) {   // tempel sebagai teks polos satu baris
+                e.preventDefault();
+                var tx = ((e.clipboardData || window.clipboardData).getData('text') || '').replace(/\s+/g, ' ');
+                document.execCommand('insertText', false, tx.slice(0, Math.max(0, batas - strip(nilai(ed)).length)));
+            });
+            ed.addEventListener('drop', function (e) { e.preventDefault(); });
+        }
+        ed.innerHTML = htmlEdit(el.value);
+        ed.setAttribute('contenteditable', el.disabled || el.readOnly ? 'false' : 'true');
+    }
+    return { strip: strip, html: html, pasang: pasang };
+})();
+</script>

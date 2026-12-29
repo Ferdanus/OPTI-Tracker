@@ -641,7 +641,7 @@ class PoSertifikasiController extends \Controller {
             if ($kurang) {
                 return 'Kolom klaim PO Sertifikasi di tb_surat_keluar belum berhasil dibuat otomatis. Cek hak ALTER TABLE user MySQL, atau jalankan manual: ALTER TABLE sil2020.tb_surat_keluar ' . implode(', ', $kurang) . ';';
             }
-            self::$kolomLain = array_values(array_intersect(array('dipilih_opti', 'dipilih_sis_opti', 'dipilih_sis_pengujian', 'dipilih_sis_sertifikasi', 'dipilih_kalibrasi', 'dipilih_pendampingan', 'dipilih_profisiensi', 'dipilih_inspeksi'), $ada));
+            self::$kolomLain = array_values(array_intersect(array('dipilih_opti', 'dipilih_sis_opti', 'dipilih_sis_pengujian', 'dipilih_sis_sertifikasi', 'dipilih_kalibrasi', 'dipilih_pendampingan', 'dipilih_profisiensi', 'dipilih_inspeksi', 'dipilih_po_pengujian', 'dipilih_konsultansi'), $ada));
             self::$kolomKlaimSiap = true;
         } catch (\Throwable $e) {
             error_log('[PO Sertifikasi] ' . $e->getMessage());
@@ -882,7 +882,7 @@ class PoSertifikasiController extends \Controller {
 
     protected function tampilkan($f3, $params, $lihat) {
         $this->requireAuth();
-        if ($this->terlarangRoleLayananLain()) {
+        if ($this->terlarangRoleLayananLain() && !($lihat && \petunjuk_operasional\PoPeranKatim::penggunaPo($this->getUserRole()))) {   // Tim Kerja Pengujian tetap boleh MELIHAT dokumen PO Sertifikasi
             $this->setFlashError('PO Sertifikasi tidak tersedia untuk role Anda.');
             $f3->reroute('/petunjuk-operasional');
             return;
@@ -1890,9 +1890,20 @@ class PoSertifikasiController extends \Controller {
         return ['teks' => $teks, 'oleh' => 'Ketua Tim', 'tahap' => 'review', 'daftar' => $daftar];
     }
 
-
-
-
-
-
+    /* ===== Master Tim / Jabatan Pelaksana PO: pegawai atau jabatan yang belum ada di master dicatat otomatis saat dipilih di form PO (logika bersama: PoMasterTim) ===== */
+    public function masterPegawai($f3) {
+        if (!$this->cekAksesSurat()) { return; }
+        $r = \PoMasterTim::pegawai($this->db, 'sertifikasi', (string) $f3->get('GET.q'));
+        return $this->json($r[1], $r[0]);
+    }
+    public function masterTimTambah($f3) {
+        if (!$this->cekAksesSurat()) { return; }
+        $r = \PoMasterTim::timTambah($this->db, 'sertifikasi', $f3->get('POST.id_user'), (int) $this->getUserId());
+        return $this->json($r[1], $r[0]);
+    }
+    public function masterJabatanTambah($f3) {
+        if (!$this->cekAksesSurat()) { return; }
+        $r = \PoMasterTim::jabatanTambah($this->db, 'sertifikasi', (string) $f3->get('POST.nama'));
+        return $this->json($r[1], $r[0]);
+    }
 }

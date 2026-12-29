@@ -473,6 +473,10 @@
 .tim-menu button.it:hover, .tim-menu button.it.hl { background: #f1f5f9; }
 .tim-menu button .d { width: 9px; height: 9px; border-radius: 50%; flex: none; }
 .tim-menu .sep { height: 1px; background: #e2e8f0; margin: 4px 2px; }
+.tim-menu .tim-q { width: 100%; border: 1px solid #cbd5e1; border-radius: 8px; padding: 6px 9px; font-size: .84rem; margin: 2px 0 5px; }
+.tim-menu .tim-q:focus { outline: none; border-color: #334e8f; box-shadow: 0 0 0 3px #dbe5fb; }
+.tim-menu .tim-sh { font-size: .74rem; color: #64748b; margin: 0 2px 6px; line-height: 1.45; }
+.pkx-sh { font-size: .78rem; color: #64748b; margin: -2px 2px 10px; line-height: 1.5; }
 .tim-menu .hapus { color: #64748b !important; }
 .tim-menu .info { padding: 8px 9px; color: #64748b; font-size: .8rem; }
 .po-table thead th {
@@ -2423,6 +2427,7 @@ table.rabxl-doctbl tr[data-r] { cursor: pointer; } table.rabxl-doctbl tr[data-r]
 </div>
 </div><!-- /#poSplitWrapper -->
 
+<script src="{{ @BASE }}/public/js/rab-xl-dok.js?v=11"></script>
 <script>
 /* ============================================================ */
 /* HELPER UMUM                                                  */
@@ -5313,14 +5318,26 @@ function timLebarkan(on) {
 }
 
 /* Jabatan Tim Pelaksana: badge + menu mini (sama seperti form PO Pengujian). Nilai tetap disimpan di input tersembunyi tp_tugas[]. */
+/* Master Tim / Jabatan Pelaksana dari form PO OPTI: pegawai / jabatan yang belum ada di master dicatat otomatis saat dipilih (sama dengan form PO layanan lain) */
+var URL_MASTER = { pegawai: '{{ @BASE }}/po-kegiatan/master/pegawai', tim: '{{ @BASE }}/po-kegiatan/master/tim', jabatan: '{{ @BASE }}/po-kegiatan/master/jabatan' };
+function masterPost(url, data) {
+    var tk = document.querySelector('#formPo [name="csrf_token"]') || document.querySelector('[name="csrf_token"]');
+    var fd = new FormData(); fd.append('csrf_token', tk ? tk.value : ''); fd.append('divisi', divisiOrder || '');
+    Object.keys(data).forEach(function (k) { fd.append(k, data[k]); });
+    return fetch(url, { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } })
+        .then(function (r) { return r.json().then(function (j) { return j; }, function () { return { ok: false, message: 'Respons server tidak valid (HTTP ' + r.status + ').' }; }); })
+        .catch(function () { return { ok: false, message: 'Tidak bisa terhubung ke server. Periksa koneksi lalu coba lagi.' }; });
+}
+function masterToast(teks, galat) {
+    if (!galat) { return; }   // pencatatan ke master berjalan diam-diam; hanya kegagalan yang diberi tahu
+    if (window.Swal && Swal.fire) { Swal.fire({ toast: true, position: 'top-end', icon: galat ? 'error' : 'success', title: teks, showConfirmButton: false, timer: 3200, timerProgressBar: true }); }
+}
 var tugasMenuEl = null;
 function tugasEsc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 function tugasDot(n) { var k = (daftarJabatanPelaksana || []).indexOf(n); return 'tim-d' + (k < 0 ? 5 : k % 6); }
 function tugasBadgeHtml(v) {
-    var ada = (daftarJabatanPelaksana || []).length > 0;
-    if (!v) {
-        return ada ? '<button type="button" class="tim-badge kosongb"><span class="d"></span>Atur jabatan<em>&#9662;</em></button>'
-            : '<button type="button" class="tim-badge kosongb" disabled title="Isi dulu di menu Jabatan Pelaksana PO"><span class="d"></span>Belum ada di Master Jabatan</button>';
+    if (!v) {   // jabatan yang belum ada di master bisa diketik langsung di menunya, jadi tombol selalu aktif
+        return '<button type="button" class="tim-badge kosongb"><span class="d"></span>Atur jabatan<em>&#9662;</em></button>';
     }
     return '<button type="button" class="tim-badge"><span class="d ' + tugasDot(v) + '"></span>' + tugasEsc(v) + '<em>&#9662;</em></button>';
 }
@@ -5336,21 +5353,47 @@ function tugasMenuPos() {
 }
 function tugasMenuBuka(anchor, current, onPick) {
     tugasMenuTutup();
-    var jab = (daftarJabatanPelaksana || []).slice(); if (current && jab.indexOf(current) < 0) { jab.unshift(current); }
     var m = document.createElement('div'); m.className = 'tim-menu'; m.tabIndex = 0;
-    m.innerHTML = (jab.length ? jab.map(function (j) { return '<button type="button" class="it" data-j="' + tugasEsc(j) + '"><span class="d ' + tugasDot(j) + '"></span><span>' + tugasEsc(j) + '</span>' + (current === j ? '<span style="margin-left:auto">&#10003;</span>' : '') + '</button>'; }).join('')
-            : '<div class="info">Belum ada jabatan di Master Jabatan Pelaksana PO.</div>') +
-        '<div class="sep"></div><button type="button" class="it hapus" data-j="">Kosongkan jabatan</button>';
+    m.innerHTML = '<input type="search" class="tim-q" placeholder="Cari / ketik jabatan..." autocomplete="off">' +
+        '<div class="tim-sh">Ketik nama jabatan. Kalau belum ada di master, otomatis tercatat ke master saat dipilih.</div>' +
+        '<div class="tim-lst"></div><div class="sep"></div><button type="button" class="it hapus" data-j="">Kosongkan jabatan</button>';
     document.body.appendChild(m); tugasMenuEl = m;
-    m._anchor = anchor; tugasMenuPos();
-    var L = Array.prototype.slice.call(m.querySelectorAll('button.it')), hl = -1;
-    m.addEventListener('click', function (e) { var x = e.target.closest('button.it'); if (!x) { return; } e.stopPropagation(); tugasMenuTutup(); onPick(x.getAttribute('data-j') || ''); });
+    m._anchor = anchor;
+    var inp = m.querySelector('.tim-q'), lst = m.querySelector('.tim-lst'), hl = -1;
+    function isi() {
+        var q = inp.value.trim(), ql = q.toLowerCase(), jab = (daftarJabatanPelaksana || []).slice(); if (current && jab.indexOf(current) < 0) { jab.unshift(current); }
+        var L = jab.filter(function (j) { return !ql || j.toLowerCase().indexOf(ql) > -1; });
+        var h = L.map(function (j) { return '<button type="button" class="it" data-j="' + tugasEsc(j) + '"><span class="d ' + tugasDot(j) + '"></span><span>' + tugasEsc(j) + '</span>' + (current === j ? '<span style="margin-left:auto">&#10003;</span>' : '') + '</button>'; }).join('');
+        if (q && !L.length) {   // belum ada di master jabatan: langsung tampil sebagai pilihan, tercatat ke Master Jabatan Pelaksana PO saat dipilih
+            h = '<button type="button" class="it" data-baru="' + tugasEsc(q) + '"><span class="d tim-d5"></span><span>' + tugasEsc(q) + '</span><span style="margin-left:auto">+</span></button>';
+        } else if (!L.length) { h = '<div class="info">Belum ada jabatan di Master Jabatan Pelaksana PO. Ketik nama jabatan untuk menambahkannya.</div>'; }
+        lst.innerHTML = h; hl = -1; tugasMenuPos();
+    }
+    function tombol() { return Array.prototype.slice.call(m.querySelectorAll('button.it')); }
+    isi(); tugasMenuPos();
+    inp.addEventListener('input', isi);
+    m.addEventListener('click', function (e) {
+        var x = e.target.closest('button.it'); if (!x) { return; } e.stopPropagation();
+        if (x.hasAttribute('data-baru')) {
+            var nm = x.getAttribute('data-baru'); x.disabled = true;
+            masterPost(URL_MASTER.jabatan, { nama: nm }).then(function (j) {
+                if (j && j.ok) {
+                    var nama = j.nama || nm; if ((daftarJabatanPelaksana || []).indexOf(nama) < 0) { daftarJabatanPelaksana.push(nama); }
+                    tugasMenuTutup(); onPick(nama);
+                    masterToast(j.dibuat ? 'Jabatan ' + nama + ' tercatat ke Master Jabatan Pelaksana PO' : 'Jabatan ' + nama + ' sudah ada di master');
+                } else { x.disabled = false; masterToast((j && j.message) || 'Jabatan belum bisa dicatat ke master', true); }
+            });
+            return;
+        }
+        tugasMenuTutup(); onPick(x.getAttribute('data-j') || '');
+    });
     m.addEventListener('keydown', function (e) {
-        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); hl = (hl + (e.key === 'ArrowDown' ? 1 : -1) + L.length) % L.length; L.forEach(function (o, k) { o.classList.toggle('hl', k === hl); }); }
-        else if (e.key === 'Enter' && L[hl]) { e.preventDefault(); L[hl].click(); }
+        var L = tombol();
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!L.length) { return; } hl = (hl + (e.key === 'ArrowDown' ? 1 : -1) + L.length) % L.length; L.forEach(function (o, k) { o.classList.toggle('hl', k === hl); }); }
+        else if (e.key === 'Enter') { e.preventDefault(); var tgt = L[hl] || lst.querySelector('button.it'); if (tgt) { tgt.click(); } }
         else if (e.key === 'Escape') { tugasMenuTutup(); anchor.focus(); }
     });
-    m.focus();
+    setTimeout(function () { inp.focus(); }, 0);
 }
 document.addEventListener('mousedown', function (e) { if (tugasMenuEl && !e.target.closest('.tim-menu') && !e.target.closest('.tim-badge')) { tugasMenuTutup(); } });
 window.addEventListener('scroll', function () { tugasMenuPos(); }, true);
@@ -5435,7 +5478,7 @@ function tambahBarisTim(data) {
 
 /* Jendela pilih pegawai (dua panel): kiri daftar pegawai dari Master Tim Pelaksana divisi ini (klik = tambah, "Tambah semua"),
    kanan urutan di PO (seret / panah / x). Urutan di kanan = urutan baris di tabel Tim Pelaksana. */
-var timPkSel = [], timPkEl = null, timPkFl = '';
+var timPkSel = [], timPkEl = null, timPkFl = '', timPkBaru = {}, timPkHintT = null, timPkHintSeq = 0, timPkHintCache = null;
 function timPkEsc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 function timPkBuat() {
     if (timPkEl) return timPkEl;
@@ -5444,6 +5487,7 @@ function timPkBuat() {
     d.innerHTML = '<div class="tim-pk-box pkx-box" role="dialog" aria-modal="true" aria-labelledby="timPkTtl">' +
         '<div class="tim-pk-hd"><b id="timPkTtl">Pilih anggota tim</b><div class="small text-muted">Klik pegawai untuk menambahkan. Urutan di kanan = urutan di tabel Tim Pelaksana pada PO.</div></div>' +
         '<div class="tim-pk-bd"><input type="search" class="form-control mb-2" id="timPkCari" placeholder="Cari nama pegawai..." autocomplete="off">' +
+        '<div class="pkx-sh">Ketik nama pegawai. Kalau belum ada di master, otomatis dicari dari data pengguna dan tercatat ke master saat ditambahkan.</div>' +
         '<div class="pkx-cols">' +
         '<div class="pkx-pane"><div class="pkx-h"><span>Daftar pegawai</span><button type="button" id="timPkSemua">Tambah semua</button></div><div class="pkx-lst" id="timPkList"></div></div>' +
         '<div class="pkx-pane"><div class="pkx-h"><span>Urutan di PO</span><button type="button" id="timPkKosong" disabled>Kosongkan</button></div><div class="pkx-lst" id="timPkUrut"></div></div>' +
@@ -5455,7 +5499,7 @@ function timPkBuat() {
     $('timPkCari').addEventListener('input', timPkGambar);
     $('timPkList').addEventListener('click', function (e) {
         var o = e.target.closest ? e.target.closest('.tim-pk-opt[data-n]') : null; if (!o) return;
-        var n = o.getAttribute('data-n');
+        var n = o.getAttribute('data-n'); if (o.hasAttribute('data-u')) { timPkBaru[n] = +o.getAttribute('data-u'); }
         if (timPkSel.indexOf(n) < 0) { timPkSel.push(n); timPkFl = n; timPkGambar(); timPkTurun(); }
     });
     $('timPkSemua').addEventListener('click', function () {
@@ -5508,15 +5552,46 @@ function timPkGambar() {
     $('timPkKosong').disabled = !timPkSel.length;
     $('timPkN').textContent = timPkSel.length + ' orang dipilih';
     var ok = $('timPkOk'); ok.disabled = !timPkSel.length; ok.textContent = timPkSel.length ? 'Tambahkan ' + timPkSel.length + ' orang' : 'Tambahkan';
+    timPkHint(q, L.length);
+}
+function timPkHintReset() { timPkHintSeq++; clearTimeout(timPkHintT); }
+function timPkPesan(s) { document.getElementById('timPkList').innerHTML = '<div class="text-center text-muted small py-4">' + s + '</div>'; }
+function timPkHintTampil(q, data) {   // pegawai dari data pengguna tampil langsung di daftar kiri, seperti pegawai master
+    var tk = namaTimTerpakai();
+    if (!data.length) { timPkPesan('Tidak ditemukan.'); return; }
+    document.getElementById('timPkList').innerHTML = data.map(function (u) {
+        var off = tk.indexOf(u.nama) > -1, sdh = timPkSel.indexOf(u.nama) > -1;
+        return '<div class="tim-pk-opt' + (off ? ' off' : '') + (sdh ? ' sdh' : '') + '"' + (off || sdh ? '' : ' data-u="' + u.id + '" data-n="' + timPkEsc(u.nama) + '"') + '>' + avatarTim(u.nama).outerHTML + '<span class="pkx-nm">' + timPkEsc(u.nama) + '</span>' +
+            (off ? '<small>sudah di tim</small>' : '<span class="pkx-add">' + (sdh ? '&#10003;' : '+') + '</span>') + '</div>';
+    }).join('');
+}
+/* pegawai yang belum ada di master: dicari di data pengguna dan, kalau dipilih, otomatis tercatat ke master saat "Tambahkan". Yang sudah ada di master tidak pernah dibuat ulang. */
+function timPkHint(q, nMaster) {
+    if (!q || nMaster > 0) { timPkHintReset(); return; }
+    if (timPkHintCache && timPkHintCache.q === q) { timPkHintTampil(q, timPkHintCache.data); return; }
+    clearTimeout(timPkHintT); var seq = ++timPkHintSeq;
+    if (q.length < 2) { timPkPesan('Ketik minimal 2 huruf.'); return; }
+    timPkPesan('Mencari...');
+    timPkHintT = setTimeout(function () {
+        fetch(URL_MASTER.pegawai + '?divisi=' + encodeURIComponent(divisiOrder || '') + '&q=' + encodeURIComponent(q), { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } })
+            .then(function (r) { return r.json(); })
+            .then(function (j) {
+                if (seq !== timPkHintSeq) { return; }
+                if (!j || !j.ok) { timPkPesan((j && j.message) || 'Data pengguna belum bisa dibaca.'); return; }
+                timPkHintCache = { q: q, data: j.data || [] }; timPkHintTampil(q, timPkHintCache.data);
+            })
+            .catch(function () { if (seq === timPkHintSeq) { timPkPesan('Tidak bisa terhubung ke server.'); } });
+    }, 250);
 }
 function bukaPilihTim() {
     var d = timPkBuat();
-    timPkSel = []; document.getElementById('timPkCari').value = ''; timPkGambar();
+    timPkSel = []; timPkBaru = {}; timPkHintCache = null; document.getElementById('timPkCari').value = ''; timPkGambar();
     d.classList.add('open'); d.setAttribute('aria-hidden', 'false');
     setTimeout(function () { var c = document.getElementById('timPkCari'); if (c) c.focus(); }, 30);
 }
 function tutupPilihTim() { if (!timPkEl) return; timPkEl.classList.remove('open'); timPkEl.setAttribute('aria-hidden', 'true'); }
 function tambahkanPilihanTim() {
+    var idBaru = timPkSel.filter(function (n) { return timPkBaru[n]; }).map(function (n) { return { n: n, id: timPkBaru[n] }; });
     timPkSel.forEach(function (n) {
         var kosong = null;
         Array.prototype.some.call(document.querySelectorAll('#bodyTim tr:not(.tim-kosong)'), function (r) {
@@ -5527,6 +5602,16 @@ function tambahkanPilihanTim() {
         if (kosong && kosong._isiNama) { kosong._isiNama(n); } else { tambahBarisTim({ nama: n }); }
     });
     tutupPilihTim(); segarkanKosongTim(); segarkanPratinjauTim();
+    if (!idBaru.length) { return; }
+    // pegawai dari data pengguna langsung dicatat ke Master Tim Pelaksana PO (yang sudah ada di master tidak dibuat ulang oleh server)
+    Promise.all(idBaru.map(function (x) {
+        return masterPost(URL_MASTER.tim, { id_user: x.id }).then(function (j) { return { n: x.n, j: j }; });
+    })).then(function (hs) {
+        var ok = hs.filter(function (h) { return h.j && h.j.ok; }), gagal = hs.length - ok.length;
+        ok.forEach(function (h) { if (!(daftarMasterPelaksana || []).some(function (p) { return p && p.nama === h.n; })) { (daftarMasterPelaksana = daftarMasterPelaksana || []).push({ nama: h.n }); } });
+        if (ok.length) { masterToast(ok.length === 1 ? ok[0].n + ' tercatat ke Master Tim Pelaksana PO' : ok.length + ' orang tercatat ke Master Tim Pelaksana PO'); }
+        if (gagal) { setTimeout(function () { masterToast(gagal + ' orang belum bisa dicatat ke master (tetap ada di PO ini)', true); }, ok.length ? 3600 : 0); }
+    });
 }
 
 /* ============================================================ */
@@ -7007,6 +7092,12 @@ function hitungRabLive() {
 /* dipetakan ke kategori RAB yang sama persis dengan isian manual (tambahKategori), jadi tetap bisa diedit.          */
 /* ============================================================ */
 var RAB_XL_BASE = '{{ @BASE }}';
+/* Langkah "Pratinjau dokumen" (public/js/rab-xl-dok.js) menggantikan langkah "Terapkan", sama seperti PO Inspeksi: 3 langkah, tombol Terapkan ke RAB ada di Pratinjau dokumen */
+function rabXlCsrf() { var tk = document.querySelector('#formPo [name="csrf_token"]') || document.querySelector('[name="csrf_token"]'); return tk ? tk.value : ''; }
+function rabXlAdapter() { return window.RabXlAdapter || null; }
+function rabXlDok() { return !!window.RabXlDok; }
+function rabXlIdPanel(i) { return i === 3 ? 'rabXlPv' : 'rabXlP' + i; }
+window.RabXlAdapter = { pratinjauDokumen: true, tanpaLangkahTerapkan: true, reviewGayaOpti: true, gayaPo: true, nomorBagian: '{{ @nomor_rab ?: 5 }}' };
 var rabXl = { mode: '', tahap: 'kosong', busy: false, galat: '', token: '', nama: '', ukuran: 0, waktu: '', hasil: null, pilih: {}, dipakai: [], koreksi: [], masalah: [],
               payload: null, wb: null, xg: null, laci: null, edited: {}, sheetNama: '', pustaka: null, manual: false, tab: 'ring', memuat: false, simpanBusy: false, ulang: false, berubah: false, kembali: false, ver: 0, timer: null, hitungBusy: false, status: '', statusGalat: false, terapBusy: false, edit: false, fs: false, fsPrev: false, snap: null };
 
@@ -7310,7 +7401,7 @@ function rabXlSegar() {
     if (kosong) kosong.hidden = pk.length > 0; if (gr) gr.hidden = pk.length === 0;
     if (rabXl.laci) rabXl.laci.set(rabXlCatatan());
     rabXlFootGambar();
-    if (rabXl.drawer && rabXl.langkah === 3) { rabXlRingkasIsi(); }
+    if (rabXl.drawer && rabXl.langkah === 3 && !rabXlDok()) { rabXlRingkasIsi(); }
     if (rabXl.tahap === 'terapkan') { rabXlTerapIsi(); }
 }
 function rabXlLompat(sheet, baris) {
@@ -7388,7 +7479,7 @@ function rabXlFootGambar() {
             + '<button type="button" class="btn btn-sm btn-dark rounded-pill px-3" id="rabXlLanjut"' + (nKat === 0 ? ' disabled' : '') + '>Lanjut: Periksa isi &rsaquo;</button>';
     } else if (st === 2) {
         tombol = '<button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" id="rabXlKembaliLg">&lsaquo; Kembali</button>'
-            + '<button type="button" class="btn btn-sm btn-dark rounded-pill px-3" id="rabXlLanjut"' + (nKat === 0 ? ' disabled' : '') + '>Lanjut: Terapkan &rsaquo;</button>';
+            + '<button type="button" class="btn btn-sm btn-dark rounded-pill px-3" id="rabXlLanjut"' + (nKat === 0 ? ' disabled' : '') + '>Lanjut: Pratinjau dokumen &rsaquo;</button>';
     } else {
         tombol = '<button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" id="rabXlKembaliLg">&lsaquo; Kembali</button>'
             + '<button type="button" class="btn btn-sm btn-dark rounded-pill px-3" id="rabXlTerapkan"' + ((nKat === 0 || rabXl.terapBusy) ? ' disabled' : '') + '>' + (rabXl.terapBusy ? 'Menyimpan...' : 'Terapkan ke RAB') + '</button>';
@@ -7401,7 +7492,7 @@ function rabXlFootGambar() {
     var tp = foot.querySelector('#rabXlTerapkan'); if (tp) tp.addEventListener('click', rabXlTerapkanKlik);
 }
 /* ---------- Slide kanan "Tinjau Excel RAB": 3 langkah (Pilih sheet, Periksa isi, Terapkan) ---------- */
-var RABXL_LANGKAH = ['Pilih sheet', 'Periksa isi', 'Terapkan'];
+var RABXL_LANGKAH = ['Pilih sheet', 'Periksa isi', 'Pratinjau dokumen'];
 function rabXlKiri() {
     var d = document.getElementById('rabXlDrawer'), sb = document.getElementById('sidebar'); if (!d) return;
     var x = 0; if (sb) { var r = sb.getBoundingClientRect(); if (r.width > 0 && r.right > 0 && getComputedStyle(sb).display !== 'none') x = Math.round(r.right); }
@@ -7442,7 +7533,7 @@ function rabXlLangkahTanda() {
         b.className = n === st ? 'on' : (n < st ? 'done' : '');
         b.querySelector('em').textContent = n < st ? '✓' : String(n);
     });
-    for (var i = 1; i <= 3; i++) { var p = document.getElementById('rabXlP' + i); if (p) p.hidden = (i !== st); }
+    for (var i = 1; i <= 3; i++) { var p = document.getElementById(rabXlIdPanel(i)); if (p) p.hidden = (i !== st); }
     var pan = d.querySelector('.rabxl-dw-pan'); if (pan) { pan.classList.remove('st1', 'st2', 'st3'); pan.classList.add('st' + st); }
 }
 function rabXlLangkah(n) {
@@ -7450,7 +7541,7 @@ function rabXlLangkah(n) {
     if (n === 3 && !(((rabXl.hasil && rabXl.hasil.kategori) || []).length)) return;
     rabXl.langkah = n; rabXlLangkahTanda();
     if (n === 2 && rabXl.xg) { try { rabXl.xg.render(); } catch (e) { /* tabel dibangun ulang saat digambar */ } }
-    if (n === 3) { rabXlRingkasIsi(); }
+    if (n === 3 && rabXlDok()) { window.RabXlDok.buka(); }
     rabXlFootGambar();
     var bd = document.querySelector('#rabXlDrawer .rabxl-dw-bd'); if (bd) bd.scrollTop = 0;
 }
@@ -7500,7 +7591,7 @@ function rabXlDrawerGambar() {
         + '<div id="rabXlP2"' + (st === 2 ? '' : ' hidden') + '><div class="rabxl-xtop">'
         + '<div class="rabxl-legend" id="rabXlLegend" title="Hijau: item biaya. Biru: kegiatan / lokasi / kategori. Abu-abu: dilewati / pembanding. Merah: perlu dicek. Klik sel untuk melihat rumus, ketik untuk mengubah."><span><i style="background:#16a34a"></i>Item biaya</span><span><i style="background:#2563eb"></i>Kegiatan / kategori</span><span><i style="background:#cbd5e1"></i>Dilewati</span><span><i style="background:#dc2626"></i>Perlu dicek</span></div></div>'
         + '<div class="xg-wrap" id="rabXlWrap"><div id="rabXlGrid"></div><div id="rabXlKosong" class="rabxl-galat" hidden style="margin:0">Belum ada sheet yang dicentang.</div></div></div>'
-        + '<div id="rabXlP3"' + (st === 3 ? '' : ' hidden') + '></div></div>'
+        + '<div id="rabXlPv"' + (st === 3 ? '' : ' hidden') + '></div><div id="rabXlP3" hidden></div></div>'
         + '<div class="rabxl-dw-ft"><div class="rabxl-ftl" id="rabXlFtL"><span class="rabxl-st" id="rabXlStatus"></span><button type="button" class="xg-pill ok" id="rabXlPill">Memeriksa...</button></div><div class="rabxl-ftr" id="rabXlFoot"></div></div></div>';
     d.classList.add('on'); document.body.classList.add('rabxl-lock'); document.documentElement.classList.add('rabxl-lock');
     if (sudahBuka) { d.classList.add('go'); } else { void d.offsetWidth; clearTimeout(d._go); d._go = setTimeout(function () { d.classList.add('go'); }, 30); }
@@ -7508,10 +7599,23 @@ function rabXlDrawerGambar() {
     d.querySelector('#rabXlDwX').addEventListener('click', rabXlDrawerTutup);
     d.querySelectorAll('.rabxl-stp button').forEach(function (b) { b.addEventListener('click', function () { rabXlLangkah(parseInt(b.dataset.lg, 10)); }); });
     rabXlFootGambar(); rabXlBangun();
-    if (st === 3) { rabXlRingkasIsi(); }
+    if (st === 3 && rabXlDok()) { window.RabXlDok.buka(); }
 }
 document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && rabXl.drawer && document.getElementById('rabXlDrawer') && document.getElementById('rabXlDrawer').classList.contains('on')) { rabXlDrawerTutup(); } });
 function rabXlTerapkanKlik() {
+    if (rabXl.terapBusy) return;
+    if (rabXlDok() && rabXl.token) {   // simpan dulu pengaturan tampilan dokumen (Pratinjau dokumen), supaya dokumen yang dimuat setelah diterapkan sudah memakainya
+        rabXl.terapBusy = true; rabXlFootGambar();
+        window.RabXlDok.simpan().then(function (ok) {
+            rabXl.terapBusy = false;
+            if (!ok) { rabXl.galat = 'Pengaturan tampilan dokumen belum tersimpan. Coba lagi.'; rabXlGambar(); return; }
+            rabXlTerapkanKlik0();
+        });
+        return;
+    }
+    rabXlTerapkanKlik0();
+}
+function rabXlTerapkanKlik0() {
     if (rabXl.terapBusy) return;
     if (!rabXl.hasil || !(rabXl.hasil.kategori || []).length) { rabXl.galat = 'Centang minimal satu sheet yang berisi tabel biaya.'; rabXlGambar(); return; }
     // ada perubahan di tabel: simpan dulu hasil editnya ke berkas Excel di server, baru diterapkan
@@ -9698,7 +9802,8 @@ function kirimAjaxPo() {
 function rabStatus() {
     if (typeof window.rabSelisihTerakhir === 'undefined') { try { hitungRabLive(); } catch (e) { return { ok: true, selisih: 0 }; } }
     var sel = window.rabSelisihTerakhir || 0;
-    return { ok: Math.abs(sel) < 1, selisih: sel };
+    // RAB yang selisih tidak lagi menghalangi pengiriman (hitungan sistem bisa meleset dari Excel yang sudah pas); selisih tetap dihitung untuk kartu Selisih
+    return { ok: true, selisih: sel };
 }
 function teksRabBelumSesuai() {
     var st = rabStatus();

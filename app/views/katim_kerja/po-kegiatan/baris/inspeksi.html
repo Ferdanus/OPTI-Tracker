@@ -1,10 +1,57 @@
                                 <tr class="{{ @p.belum_dibaca && @tab_aktif != 'berjalan' ? 'po-unread' : '' }}">
                                     <td class="text-center text-muted small">{{ @p.no_urut }}</td>
                                     <td>
+                                        <check if="{{ @p.order_jml > 1 }}">
+                                        <true>
+                                                                                        <check if="{{ @p.order_jml > 1 }}">
+                                            <true>
+                                                <div class="fw-bold text-primary small font-monospace po-no-wrap">{{ @p.order_pertama }}</div>
+                                                <check if="{{ @p.order_pertama_tgl }}"><div class="text-muted" style="font-size: 0.75rem;"><i class="bi bi-calendar3 me-1"></i>{{ @p.order_pertama_tgl }}</div></check>
+                                                <div class="po-og-pop mt-1" data-hit="{{ @p.order_cocok_sembunyi ? 1 : 0 }}">
+                                                    <button type="button" class="btn btn-sm rounded-pill py-0 px-2 fw-semibold po-og-btn {{ @p.order_cocok_sembunyi ? 'btn-dark' : 'btn-outline-dark' }}" style="font-size: 0.75rem;" aria-haspopup="true" aria-expanded="false">{{ @p.order_jml }} order<check if="{{ @p.order_cocok_sembunyi }}"> &middot; {{ @p.order_cocok_sembunyi }} cocok</check></button>
+                                                    <div class="po-og-box shadow" role="dialog" aria-label="Daftar order PO ini">
+                                                        <div class="d-flex justify-content-between align-items-center fw-bold small mb-2"><span>{{ @p.order_jml }} order di PO ini</span><button type="button" class="btn btn-sm btn-outline-dark py-0 px-2 po-og-tutup" style="font-size: 0.7rem;">Tutup</button></div>
+                                                        <check if="{{ @p.order_jml > 6 }}"><input type="search" class="form-control form-control-sm mb-2 po-og-cari" placeholder="Cari nomor order di PO ini" autocomplete="off"></check>
+                                                        <div class="po-og-lst">
+                                                            <repeat group="{{ @p.order_list }}" value="{{ @ol }}">
+                                                                <div class="po-og-it {{ @ol.cocok ? 'po-og-cocok' : '' }}">
+                                                                    <span class="fw-bold font-monospace small po-og-no">{{ @ol.no }}</span><check if="{{ @ol.cocok }}"><span class="badge text-bg-dark ms-1" style="font-size: 0.62rem;">cocok</span></check>
+                                                                    <check if="{{ @ol.tgl }}"><div class="text-muted" style="font-size: 0.72rem;"><i class="bi bi-calendar3 me-1"></i>{{ @ol.tgl }}</div></check>
+                                                                    <check if="{{ @ol.ada_biaya }}"><div style="font-size: 0.72rem;"><span class="fw-semibold">{{ @ol.biaya }}</span><check if="{{ @ol.ada_bayar }}"> &middot; <check if="{{ @ol.lunas }}"><true><span class="badge bg-success-subtle text-success border border-success-subtle">LUNAS</span></true><false><check if="{{ @ol.ada_terbayar }}"><span class="text-success">Terbayar {{ @ol.terbayar }}</span> &middot; </check><check if="{{ @ol.ada_sisa }}"><span class="text-danger fw-semibold">Sisa {{ @ol.sisa }}</span></check></false></check></check></div></check>
+                                                                    <check if="{{ @ol.biaya && !@ol.ada_biaya }}"><div class="text-muted fst-italic" style="font-size: 0.72rem;">Biaya belum terisi di sistem</div></check>
+                                                                </div>
+                                                            </repeat>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </true>
+                                            <false>
+                                                <repeat group="{{ @p.order_list }}" value="{{ @ol }}">
+                                                    <div class="mb-1 {{ @ol.cocok ? 'po-og-cocok' : '' }}">
+                                                        <div class="fw-bold text-primary small font-monospace po-no-wrap">{{ @ol.no }}</div>
+                                                        <check if="{{ @ol.tgl }}"><div class="text-muted" style="font-size: 0.75rem;"><i class="bi bi-calendar3 me-1"></i>{{ @ol.tgl }}</div></check>
+                                                        <check if="{{ @ol.ada_biaya }}"><div style="font-size: 0.72rem;"><span class="fw-semibold">{{ @ol.biaya }}</span><check if="{{ @ol.ada_bayar }}"> &middot; <check if="{{ @ol.lunas }}"><true><span class="badge bg-success-subtle text-success border border-success-subtle">LUNAS</span></true><false><check if="{{ @ol.ada_terbayar }}"><span class="text-success">Terbayar {{ @ol.terbayar }}</span> &middot; </check><check if="{{ @ol.ada_sisa }}"><span class="text-danger fw-semibold">Sisa {{ @ol.sisa }}</span></check></false></check></check></div></check>
+                                                        <check if="{{ @ol.biaya && !@ol.ada_biaya }}"><div class="text-muted fst-italic" style="font-size: 0.72rem;">Biaya belum terisi di sistem</div></check>
+                                                    </div>
+                                                </repeat>
+                                            </false>
+                                            </check>
+                                        </true>
+                                        <false>
                                         <div class="fw-bold text-primary small font-monospace po-no-wrap">{{ @p.nomor_order ?: '-' }}</div>
                                         <check if="{{ @p.nomor_permintaan }}"><div class="text-muted font-monospace po-no-wrap" style="font-size: 0.72rem;">{{ @p.nomor_permintaan }}</div></check>
                                         <check if="{{ @p.tanggal_order }}"><div class="text-muted" style="font-size: 0.75rem;"><i class="bi bi-calendar3 me-1"></i>{{ @p.tanggal_order }}</div></check>
+                                        </false>
+                                        </check>
                                         
+                                        <check if="{{ !@p.punya_info_order }}">
+                                            <div class="mt-1" style="font-size: 0.72rem;">
+                                                <check if="{{ @p.jadwal_tampil }}">
+                                                    <true><span class="badge bg-success-subtle text-success border border-success-subtle px-1.5 py-0.5" title="{{ @p.jadwal_tip }}"><i class="bi bi-clock me-1"></i>{{ @p.jadwal_tampil }}</span></true>
+                                                    <false><span class="text-muted fst-italic">Belum ditentukan</span></false>
+                                                </check>
+                                            </div>
+                                        </check>
                                         <check if="{{ @p.punya_info_order }}">
                                             <div class="mt-1" style="font-size: 0.72rem;">
                                                 <check if="{{ @p.durasi_ditentukan }}">
@@ -16,7 +63,7 @@
                                     </td>
                                     <td>
                                         <check if="{{ @p.url_lihat }}">
-                                            <a href="{{ @p.url_lihat }}" data-po-kal="{{ @p.po_id }}" data-layanan="inspeksi" data-lihat="{{ @p.url_lihat }}" data-nomor="{{ @p.nomor_po }}" data-order="{{ @p.nomor_order }}" data-mitra="{{ @p.nama_mitra }}" data-judul="{{ @p.judul_kegiatan }}" data-tgl="{{ @p.tanggal_po }}" data-status="{{ @p.po_status }}" data-edit="{{ @p.hanya_lihat ? '' : @p.url_edit }}" class="fw-bold text-primary small font-monospace text-decoration-none d-block" style="word-break: break-all;" title="{{ @p.nomor_po }}">{{ @p.nomor_po ?: '(belum bernomor)' }}</a>
+                                            <a href="{{ @p.url_lihat }}" data-po-kal="{{ @p.po_id }}" data-layanan="inspeksi" data-lihat="{{ @p.url_lihat }}" data-nomor="{{ @p.nomor_po }}" data-order="{{ @p.nomor_order }}" data-mitra="{{ @p.nama_mitra }}" data-judul="{{ @p.judul_kegiatan }}" data-tgl="{{ @p.tanggal_po }}" data-status="{{ @p.po_status }}" data-edit="{{ @p.hanya_lihat ? '' : @p.url_edit }}" data-hl="{{ @p.hanya_lihat ? '1' : '' }}" class="fw-bold text-primary small font-monospace text-decoration-none d-block" style="word-break: break-all;" title="{{ @p.nomor_po }}">{{ @p.nomor_po ?: '(belum bernomor)' }}</a>
                                         </check>
                                         <check if="{{ !@p.url_lihat }}">
                                             <span class="fw-bold text-dark small font-monospace d-block" style="word-break: break-all;" title="{{ @p.nomor_po }}">{{ @p.nomor_po ?: '(belum bernomor)' }}</span>
@@ -47,9 +94,6 @@
                                             <span class="text-dark fw-bold" style="line-height: 1.35;">{{ @p.nama_mitra ?: '-' }}</span>
                                         </div>
                                         <div class="fw-normal text-secondary mb-1" style="font-size: 0.8rem; line-height: 1.4;" title="{{ @p.judul_kegiatan }}">{{ @p.judul_kegiatan ?: '-' }}</div>
-                                        <check if="{{ @p.jenis }}">
-                                            <div class="text-muted small d-flex align-items-center gap-1" style="font-size: 0.75rem;"><i class="bi bi-tag text-secondary"></i><span>Jenis: {{ @p.jenis }}</span></div>
-                                        </check>
                                     </td>
                                     <check if="{{ @kolom_status_po }}">
                                     <td class="text-center">
@@ -69,7 +113,7 @@
                                             </true>
                                             <false>
                                                 <check if="{{ @p.nilai_fmt && @p.nilai_fmt != '-' }}">
-                                                    <true><div class="fw-bold text-dark small">{{ @p.nilai_fmt }}</div><check if="{{ @p.terbayar_fmt && @p.terbayar_fmt != '-' }}"><div class="text-success" style="font-size: 0.725rem;">Terbayar {{ @p.terbayar_fmt }}</div></check></true>
+                                                    <true><div class="fw-bold text-dark small">{{ @p.nilai_fmt }}</div><check if="{{ @p.terbayar_fmt && @p.terbayar_fmt != '-' && @p.terbayar_fmt != 'Rp 0' }}"><div class="text-success" style="font-size: 0.725rem;"><check if="{{ @p.is_lunas }}"><i class="bi bi-check2 me-1"></i></check>Terbayar {{ @p.terbayar_fmt }}</div></check><check if="{{ @p.is_sisa_fmt }}"><div class="text-danger fw-semibold" style="font-size: 0.725rem;">Sisa {{ @p.is_sisa_fmt }}</div></check></true>
                                                     <false><span class="text-muted small">-</span></false>
                                                 </check>
                                             </false>
@@ -95,7 +139,7 @@
                                                 </check>
                                             </true>
                                             <false>
-                                        <check if="{{ @p.nama_pembuat && !@p.pic_sendiri }}"><div class="text-muted" style="font-size: 0.75rem;">Pelaksana: {{ @p.nama_pembuat }}</div></check>
+                                        <check if="{{ @p.nama_pembuat && !@p.pic_sendiri }}"><div class="text-muted" style="font-size: 0.75rem;">PIC PO: {{ @p.nama_pembuat }}</div></check>
                                             <div class="fw-semibold" style="font-size: 0.82rem;">{{ @p.alur_teks }}</div>
                                             <check if="{{ @p.alur_catatan }}"><div class="text-muted" style="font-size: 0.75rem;">{{ @p.alur_catatan }}</div></check>
                                             <check if="{{ @p.posisi_pemegang }}"><div class="text-muted" style="font-size: 0.75rem;"><i class="bi bi-person-fill me-1"></i>{{ @p.posisi_pemegang }}</div></check>
@@ -113,8 +157,9 @@
                                                 <!-- PO draft: tombol Edit di depan (langsung ke halaman Edit), tombol Lihat jadi ikon di belakangnya, sama dengan PO OPTI -->
                                                 <a href="{{ @p.url_edit }}" class="btn btn-sm btn-primary btn-lihat-geser py-1 px-2" title="Edit PO" aria-label="Edit PO"><i class="bi bi-pencil-square"></i><span class="aksi-lbl">Edit</span></a>
                                             </check>
+                                            <!-- Inspeksi: tombol mata (Lihat) disembunyikan di PO draft yang bisa diedit, tetapi tetap ada di baris supaya klik baris membuka panel PO -->
                                             <check if="{{ @p.url_lihat }}">
-                                                <button type="button" class="btn btn-sm {{ (!@p.hanya_lihat && @p.url_edit && @p.po_status == 'draft') ? 'btn-outline-secondary' : 'btn-primary' }} btn-lihat-geser py-1 px-2" title="Lihat PO (buka panel)" data-po-kal="{{ @p.po_id }}" data-layanan="inspeksi" data-lihat="{{ @p.url_lihat }}" data-nomor="{{ @p.nomor_po }}" data-order="{{ @p.nomor_order }}" data-mitra="{{ @p.nama_mitra }}" data-judul="{{ @p.judul_kegiatan }}" data-tgl="{{ @p.tanggal_po }}" data-status="{{ @p.po_status }}" data-edit="{{ @p.hanya_lihat ? '' : @p.url_edit }}"><i class="bi bi-eye"></i><span class="lihat-lbl">Lihat</span></button>
+                                                <button type="button" class="btn btn-sm btn-primary btn-lihat-geser py-1 px-2 {{ (!@p.hanya_lihat && @p.url_edit && @p.po_status == 'draft') ? 'd-none' : '' }}" title="Lihat PO (buka panel)" data-po-kal="{{ @p.po_id }}" data-layanan="inspeksi" data-lihat="{{ @p.url_lihat }}" data-nomor="{{ @p.nomor_po }}" data-order="{{ @p.order_ringkas ?: @p.nomor_order }}" data-mitra="{{ @p.mitra_ringkas ?: @p.nama_mitra }}" data-judul="{{ @p.judul_kegiatan }}" data-tgl="{{ @p.tanggal_po }}" data-status="{{ @p.po_status }}" data-edit="{{ @p.hanya_lihat ? '' : @p.url_edit }}" data-hl="{{ @p.hanya_lihat ? '1' : '' }}"><i class="bi bi-eye"></i><span class="lihat-lbl">Lihat</span></button>
                                             </check>
                                             <check if="{{ @p.url_lihat }}">
                                                 <button type="button" class="btn btn-sm py-1 px-2 d-inline-flex align-items-center justify-content-center shadow-none btn-lampiran-clip btn-modal-lampiran-po" data-jenis="layanan" data-layanan="inspeksi" data-nomor-order="{{ @p.nomor_order ?: '-' }}" data-nomor-po="{{ @p.nomor_po }}" data-judul="{{ @p.judul_kegiatan }}" data-url-po="{{ @p.url_lihat }}" title="Lihat Semua Lampiran &amp; Media (PO, Surat Kesanggupan Bayar, Bukti Bayar)"><i class="bi bi-paperclip fs-6"></i></button>

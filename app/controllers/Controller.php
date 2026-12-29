@@ -533,6 +533,23 @@ try {
 }
 // Ketua Tim Pengujian hanya memegang PO Pengujian (Daftar PO-nya terkunci ke Pengujian): PO OPTI (Lingkungan / Selulosa) tidak ikut dihitung di badge-nya
 if ($role === 'ketua_tim' && in_array(strtolower(trim((string) $layanan)), array('pengujian', 'kalibrasi', 'pendampingan', 'pendampingan_teknis'), true)) { $notifPo = array('lingkungan' => 0, 'selulosa' => 0); }
+// Ketua Tim OPTI Lingkungan juga Ketua Tim PO Konsultansi selama digabung: PO Konsultansi yang menunggu review / keputusannya ikut dihitung (sama dengan tab Perlu Tindakan)
+try {
+    if ($role === 'ketua_tim' && strtolower(trim((string) $layanan)) === 'lingkungan' && !\KonsultansiMode::berdiriSendiri()) {
+        \petunjuk_operasional\PoAlurLayananController::siapkanSkema($this->db);
+        $rKo = $this->db->exec("SELECT COUNT(*) AS c FROM po_kegiatan p WHERE " . \petunjuk_operasional\PoDaftarKonsultansi::kondisiPerlu('katim'));
+        $notifPo['lingkungan'] += (int) ($rKo[0]['c'] ?? 0);
+    }
+} catch (\Throwable $eKo) { /* badge pelengkap: abaikan */ }
+// PIC PO / Tim Kerja yang menyusun PO Konsultansi (digabung): draf buatannya + PO yang diminta revisi ikut dihitung, sama dengan isi tab Perlu Tindakan Konsultansi
+try {
+    if (in_array($role, array('tim_kerja', 'pic_po'), true) && (int) $userId > 0 && !\KonsultansiMode::berdiriSendiri() && \petunjuk_operasional\PoKonsultansiController::penyusunLingkungan($role, $layanan)) {
+        \petunjuk_operasional\PoAlurLayananController::siapkanSkema($this->db);
+        $rKt = $this->db->exec("SELECT COUNT(*) AS c FROM po_kegiatan p WHERE p.layanan = 'konsultansi' AND ((p.status = 'draft' AND COALESCE(p.created_by, 0) IN (0, " . (int) $userId . ")) OR (" . \petunjuk_operasional\PoDaftarKonsultansi::kondisiPerlu('tim', (int) $userId) . "))");
+        $kDivKt = (strtolower(trim((string) $layanan)) === 'selulosa') ? 'selulosa' : 'lingkungan';
+        $notifPo[$kDivKt] += (int) ($rKt[0]['c'] ?? 0);
+    }
+} catch (\Throwable $eKt) { /* badge pelengkap: abaikan */ }
 $this->f3->set('jumlah_notif_po_lingkungan', $notifPo['lingkungan']);
 $this->f3->set('jumlah_notif_po_selulosa', $notifPo['selulosa']);
 // [BARU] Badge Daftar PO Ketua Tim Pengujian = PO Pengujian yang menunggu reviewnya + revisi PPK BLU yang menunggu keputusannya / dikerjakannya sendiri (sama dengan isi tab "Perlu Tindakan" di Daftar PO)
@@ -581,6 +598,21 @@ try {
         \petunjuk_operasional\PoAlurLayananController::siapkanSkema($this->db);
         $rTu = $this->db->exec("SELECT COUNT(*) AS c FROM po_kegiatan p WHERE " . \petunjuk_operasional\PoDaftarProfisiensi::kondisiPerlu('tim', (int) ($this->getUserId() ?? 0)));
         $notifPoPengujian = (int) ($rTu[0]['c'] ?? 0);
+    } elseif (\KonsultansiMode::berdiriSendiri() && ($role === 'ketua_tim_konsultansi' || $role === 'katim_konsultansi' || ($role === 'ketua_tim' && strtolower(trim((string) $layanan)) === 'konsultansi'))) {
+        // Ketua Tim Konsultansi (mode berdiri sendiri): badge Daftar PO = PO Konsultansi yang menunggu review / keputusannya (isi tab Perlu Tindakan)
+        \petunjuk_operasional\PoAlurLayananController::siapkanSkema($this->db);
+        $rKq = $this->db->exec("SELECT COUNT(*) AS c FROM po_kegiatan p WHERE " . \petunjuk_operasional\PoDaftarKonsultansi::kondisiPerlu('katim'));
+        $notifPoPengujian = (int) ($rKq[0]['c'] ?? 0);
+    } elseif ($role === 'ketua_tim_inspeksi' || ($role === 'ketua_tim' && strtolower(trim((string) $layanan)) === 'inspeksi')) {
+        // Ketua Tim Inspeksi: badge Daftar PO = PO Inspeksi yang menunggu review / keputusannya (sama dengan isi tab Perlu Tindakan di Daftar PO)
+        \petunjuk_operasional\PoAlurLayananController::siapkanSkema($this->db);
+        $rKi = $this->db->exec("SELECT COUNT(*) AS c FROM po_kegiatan p WHERE " . \petunjuk_operasional\PoDaftarInspeksi::kondisiPerlu('katim'));
+        $notifPoPengujian = (int) ($rKi[0]['c'] ?? 0);
+    } elseif ($role === 'tim_kerja_inspeksi') {
+        // Tim PO Inspeksi: badge Daftar PO = PO Inspeksi buatannya yang diminta direvisi (sama dengan tab Perlu Tindakan)
+        \petunjuk_operasional\PoAlurLayananController::siapkanSkema($this->db);
+        $rTi = $this->db->exec("SELECT COUNT(*) AS c FROM po_kegiatan p WHERE " . \petunjuk_operasional\PoDaftarInspeksi::kondisiPerlu('tim', (int) ($this->getUserId() ?? 0)));
+        $notifPoPengujian = (int) ($rTi[0]['c'] ?? 0);
     } elseif ($role === 'ketua_tim' && strtolower(trim((string) $layanan)) === 'sertifikasi') {
         // Ketua Tim Sertifikasi: badge Daftar PO = angka tab Perlu Tindakan (PO menunggu review Ketua Tim + revisi PPK BLU yang menunggu keputusannya / dikerjakannya sendiri); sama dengan Pengujian
         \petunjuk_operasional\PoAlurLayananController::siapkanSkema($this->db);
@@ -691,6 +723,11 @@ $this->f3->set('jumlah_notif_po_pengujian', $notifPoPengujian);
                     $resValPn = $this->db->exec("SELECT COUNT(*) AS c FROM po_kegiatan p WHERE p.layanan = 'pendampingan_teknis' AND p.status = 'terkirim' AND p.validasi_keuangan_at IS NULL AND COALESCE(p.status_review, '') = 'disetujui' AND p.tervalidasi_mitra_at IS NULL");
                     $notifValidasiPo += (int) ($resValPn[0]['c'] ?? 0);
                 } catch (\Throwable $ePn) { /* badge Pendampingan dilewati */ }
+                // PO Kalibrasi, Uji Profisiensi, Inspeksi, Konsultansi: alur sama (Ketua Tim -> Tim Mitra). Sebelumnya tidak dihitung di sini, jadi badge hanya tampil di halaman Daftar PO Tim Mitra (dihitung ulang oleh halamannya) dan hilang di menu lain.
+                try {
+                    $resValLain = $this->db->exec("SELECT COUNT(*) AS c FROM po_kegiatan p WHERE p.layanan IN ('kalibrasi', 'uji_profesiensi', 'inspeksi', 'konsultansi') AND p.status = 'terkirim' AND p.validasi_keuangan_at IS NULL AND COALESCE(p.status_review, '') = 'disetujui' AND p.tervalidasi_mitra_at IS NULL");
+                    $notifValidasiPo += (int) ($resValLain[0]['c'] ?? 0);
+                } catch (\Throwable $eLn) { /* badge Kalibrasi / Profisiensi / Inspeksi dilewati */ }
             } catch (\Exception $eValidasi) {
                 $notifValidasiPo = 0;
             }

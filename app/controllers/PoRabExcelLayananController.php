@@ -30,7 +30,10 @@ class PoRabExcelLayananController extends Controller {
         if (!is_array($s)) { $s = []; }
         $sheets = [];
         foreach (array_slice($s, 0, 20) as $n) { if (is_string($n) && trim($n) !== '') { $sheets[] = mb_substr(trim($n), 0, 80); } }
-        $html = \RabExcelLayanan::html(['tipe' => 'excel', 'token' => (string) $params['token'], 'sheets' => $sheets, 'nama' => '']);
+        $fs = (float) ($f3->get('GET.fs') ?? 0);
+        $sumberDok = ['tipe' => 'excel', 'token' => (string) $params['token'], 'sheets' => $sheets, 'nama' => ''];
+        if ($fs >= 6 && $fs <= 20) { $sumberDok['fs'] = $fs; }
+        $html = \RabExcelLayanan::html($sumberDok);
         $this->json(['ok' => true, 'html' => $html]);
     }
 
@@ -44,7 +47,9 @@ class PoRabExcelLayananController extends Controller {
         $pakai = json_decode((string) ($_POST['pakai'] ?? ''), true);
         $sheets = [];
         foreach (array_slice(is_array($pakai) ? $pakai : [], 0, 20) as $n) { if (is_string($n) && trim($n) !== '') { $sheets[] = mb_substr(trim($n), 0, 80); } }
+        $fsP = (float) ($_POST['fs'] ?? 0);
         $opsi = ['tampilan' => 'kolom', 'rp' => true, 'ikutExcel' => true, 'doc' => \RabExcelLayanan::bersihTampilan(json_decode((string) ($_POST['opsi'] ?? ''), true))];
+        if ($fsP >= 6 && $fsP <= 20) { $opsi['fs'] = $fsP; }
         $html = \RabExcel::htmlDokumenData($data, $sheets, $opsi);
         if ($html === '') { $this->json(['ok' => false, 'pesan' => 'Pratinjau dokumen tidak bisa dibuat dari isi tabel ini.'], 422); }
         $this->json(['ok' => true, 'html' => $html]);

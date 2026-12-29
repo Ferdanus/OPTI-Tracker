@@ -575,6 +575,9 @@ $f3->route('GET /surat/@id/fragment', 'OrderController->showSuratFragment');
 $f3->route('GET /po-kegiatan', 'PoKegiatanController->index');
 $f3->route('GET /po-kegiatan/pilih', 'PoKegiatanController->pilihJenis');
 $f3->route('GET /po-kegiatan/buat', 'PoKegiatanController->create');
+$f3->route('GET /po-kegiatan/master/pegawai', 'PoKegiatanController->masterPegawai');          // form PO OPTI: cari pegawai yang belum ada di Master Tim Pelaksana
+$f3->route('POST /po-kegiatan/master/tim', 'PoKegiatanController->masterTimTambah');              // catat pegawai ke Master Tim Pelaksana
+$f3->route('POST /po-kegiatan/master/jabatan', 'PoKegiatanController->masterJabatanTambah');     // catat jabatan ke Master Jabatan Pelaksana
 $f3->route('POST /po-kegiatan/simpan', 'PoKegiatanController->store');
 // RAB dari file Excel: baca file (AJAX dari form PO) dan pratinjau/unduh berkas yang baru diunggah. Path sengaja tidak di bawah /po-kegiatan/@id/... supaya tidak bentrok.
 $f3->route('POST /po-rab-excel/baca', 'PoKegiatanController->rabExcelBaca');
@@ -626,6 +629,7 @@ $f3->route('POST /po-humas/@id/baca', 'PoHumasController->baca');
 // Controller: app/controllers/petunjuk_operasional/ (namespace petunjuk_operasional)
 // View      : app/views/petunjuk_operasional/<jenis_po>/
 $f3->route('GET /petunjuk-operasional', 'petunjuk_operasional\PoIndexController->index');
+$f3->route('GET /petunjuk-operasional/libur-nasional', 'petunjuk_operasional\PoLiburController->nasional');   // libur nasional (tb_tanggal_libur) untuk hitungan hari kerja di jadwal PO layanan
 $f3->route('GET /petunjuk-operasional/penandatangan', 'petunjuk_operasional\PoPenandatanganController->daftar');   // daftar pejabat penandatangan (semua jenis PO)
 $f3->route('GET /petunjuk-operasional/@layanan/@id/alur', 'petunjuk_operasional\PoIndexController->alur');   // tab Alur di slide Lihat PO (sertifikasi, pengujian, kalibrasi)
 // Alur persetujuan PO layanan non-OPTI (sekarang: pengujian): Ketua Tim -> Tim Mitra -> PPK BLU -> [Kepala Balai] -> PO Aktif
@@ -648,10 +652,14 @@ $f3->route('GET /petunjuk-operasional/pengujian/jadwal-kolom', 'petunjuk_operasi
 $f3->route('GET /petunjuk-operasional/pengujian/surat-keluar', 'petunjuk_operasional\PoPengujianController->daftarSurat');          // arsip surat keluar sekretariat yang belum diklaim (JSON)
 $f3->route('POST /petunjuk-operasional/pengujian/surat-keluar/klaim', 'petunjuk_operasional\PoPengujianController->klaimSurat');     // klaim surat penawaran untuk satu order pengujian
 $f3->route('POST /petunjuk-operasional/pengujian/surat-keluar/batal', 'petunjuk_operasional\PoPengujianController->batalKlaimSurat'); // batal klaim
+$f3->route('GET /petunjuk-operasional/pengujian/master/pegawai', 'petunjuk_operasional\PoPengujianController->masterPegawai');       // cari pegawai (tb_arsipuser) yang belum ada di Master Tim Pelaksana
+$f3->route('POST /petunjuk-operasional/pengujian/master/tim', 'petunjuk_operasional\PoPengujianController->masterTimTambah');         // catat pegawai ke Master Tim Pelaksana
+$f3->route('POST /petunjuk-operasional/pengujian/master/jabatan', 'petunjuk_operasional\PoPengujianController->masterJabatanTambah'); // catat jabatan ke Master Jabatan Pelaksana
 $f3->route('GET /petunjuk-operasional/pengujian/@id/edit', 'petunjuk_operasional\PoPengujianController->edit');
 $f3->route('GET /petunjuk-operasional/pengujian/@id/lihat', 'petunjuk_operasional\PoPengujianController->lihat');
 $f3->route('GET /petunjuk-operasional/pengujian/@id/preview', 'petunjuk_operasional\PoPengujianController->previewTersimpan');   // fragmen dokumen untuk modal pratinjau Daftar PO
 $f3->route('GET /petunjuk-operasional/pengujian/@id/cetak', 'petunjuk_operasional\PoPengujianController->cetakTersimpan');        // PDF PO tersimpan
+$f3->route('GET /petunjuk-operasional/pengujian/@id/berkas', 'petunjuk_operasional\PoPengujianController->berkas');   // tab Berkas di slide Lihat PO (JSON)
 $f3->route('POST /petunjuk-operasional/pengujian/@id/update', 'petunjuk_operasional\PoPengujianController->update');
 $f3->route('GET /petunjuk-operasional/kalibrasi/create', 'petunjuk_operasional\PoKalibrasiController->create');
 $f3->route('POST /petunjuk-operasional/kalibrasi/simpan', 'petunjuk_operasional\PoKalibrasiController->simpan');
@@ -662,6 +670,9 @@ $f3->route('POST /petunjuk-operasional/kalibrasi/@id/update', 'petunjuk_operasio
 $f3->route('GET /petunjuk-operasional/kalibrasi/surat-keluar', 'petunjuk_operasional\PoKalibrasiController->daftarSurat');          // arsip surat keluar sekretariat yang belum diklaim (JSON)
 $f3->route('POST /petunjuk-operasional/kalibrasi/surat-keluar/klaim', 'petunjuk_operasional\PoKalibrasiController->klaimSurat');     // klaim surat penawaran untuk satu order kalibrasi
 $f3->route('POST /petunjuk-operasional/kalibrasi/surat-keluar/batal', 'petunjuk_operasional\PoKalibrasiController->batalKlaimSurat'); // batal klaim
+$f3->route('GET /petunjuk-operasional/kalibrasi/master/pegawai', 'petunjuk_operasional\PoKalibrasiController->masterPegawai');       // cari pegawai (tb_arsipuser) yang belum ada di Master Tim Pelaksana
+$f3->route('POST /petunjuk-operasional/kalibrasi/master/tim', 'petunjuk_operasional\PoKalibrasiController->masterTimTambah');         // catat pegawai ke Master Tim Pelaksana
+$f3->route('POST /petunjuk-operasional/kalibrasi/master/jabatan', 'petunjuk_operasional\PoKalibrasiController->masterJabatanTambah'); // catat jabatan ke Master Jabatan Pelaksana
 $f3->route('GET /petunjuk-operasional/kalibrasi/order', 'petunjuk_operasional\PoKalibrasiController->daftarOrder');   // daftar order kalibrasi untuk modal pilih order (JSON)
 $f3->route('GET /petunjuk-operasional/sertifikasi/create', 'petunjuk_operasional\PoSertifikasiController->create');
 $f3->route('GET /petunjuk-operasional/sertifikasi/order', 'petunjuk_operasional\PoSertifikasiController->daftarOrder');
@@ -675,6 +686,9 @@ $f3->route('POST /petunjuk-operasional/sertifikasi/@id/update', 'petunjuk_operas
 $f3->route('GET /petunjuk-operasional/sertifikasi/surat-keluar', 'petunjuk_operasional\PoSertifikasiController->daftarSurat');          // arsip surat keluar sekretariat yang belum diklaim (surat penawaran)
 $f3->route('POST /petunjuk-operasional/sertifikasi/surat-keluar/klaim', 'petunjuk_operasional\PoSertifikasiController->klaimSurat');     // klaim surat penawaran untuk satu order sertifikasi
 $f3->route('POST /petunjuk-operasional/sertifikasi/surat-keluar/batal', 'petunjuk_operasional\PoSertifikasiController->batalKlaimSurat'); // batal klaim
+$f3->route('GET /petunjuk-operasional/sertifikasi/master/pegawai', 'petunjuk_operasional\PoSertifikasiController->masterPegawai');       // cari pegawai (tb_arsipuser) yang belum ada di Master Tim Pelaksana
+$f3->route('POST /petunjuk-operasional/sertifikasi/master/tim', 'petunjuk_operasional\PoSertifikasiController->masterTimTambah');         // catat pegawai ke Master Tim Pelaksana
+$f3->route('POST /petunjuk-operasional/sertifikasi/master/jabatan', 'petunjuk_operasional\PoSertifikasiController->masterJabatanTambah'); // catat jabatan ke Master Jabatan Pelaksana
 $f3->route('GET /petunjuk-operasional/pendampingan/create', 'petunjuk_operasional\PoPendampinganController->create');
 $f3->route('POST /petunjuk-operasional/pendampingan/simpan', 'petunjuk_operasional\PoPendampinganController->simpan');
 $f3->route('POST /petunjuk-operasional/pendampingan/cetak-pdf', 'petunjuk_operasional\PoPendampinganController->cetakPdf');   // unduh PDF PO Pendampingan Teknis langsung (Dompdf, watermark DRAFT sampai PO Aktif)
@@ -684,6 +698,9 @@ $f3->route('POST /petunjuk-operasional/pendampingan/@id/update', 'petunjuk_opera
 $f3->route('GET /petunjuk-operasional/pendampingan/surat-keluar', 'petunjuk_operasional\PoPendampinganController->daftarSurat');          // arsip surat keluar sekretariat yang belum diklaim (JSON)
 $f3->route('POST /petunjuk-operasional/pendampingan/surat-keluar/klaim', 'petunjuk_operasional\PoPendampinganController->klaimSurat');     // klaim surat penawaran untuk satu order pendampingan
 $f3->route('POST /petunjuk-operasional/pendampingan/surat-keluar/batal', 'petunjuk_operasional\PoPendampinganController->batalKlaimSurat'); // batal klaim
+$f3->route('GET /petunjuk-operasional/pendampingan/master/pegawai', 'petunjuk_operasional\PoPendampinganController->masterPegawai');       // cari pegawai (tb_arsipuser) yang belum ada di Master Tim Pelaksana
+$f3->route('POST /petunjuk-operasional/pendampingan/master/tim', 'petunjuk_operasional\PoPendampinganController->masterTimTambah');         // catat pegawai ke Master Tim Pelaksana
+$f3->route('POST /petunjuk-operasional/pendampingan/master/jabatan', 'petunjuk_operasional\PoPendampinganController->masterJabatanTambah'); // catat jabatan ke Master Jabatan Pelaksana
 $f3->route('GET /petunjuk-operasional/pendampingan/order', 'petunjuk_operasional\PoPendampinganController->daftarOrder');   // daftar order pendampingan (tb_arsip_pelatihan) untuk modal pilih order (JSON)
 $f3->route('GET /petunjuk-operasional/konsultasi/create', 'petunjuk_operasional\PoKonsultasiController->create');
 $f3->route('GET /petunjuk-operasional/inspeksi/create', 'petunjuk_operasional\PoInspeksiController->create');
@@ -695,7 +712,26 @@ $f3->route('POST /petunjuk-operasional/inspeksi/@id/update', 'petunjuk_operasion
 $f3->route('GET /petunjuk-operasional/inspeksi/surat-keluar', 'petunjuk_operasional\PoInspeksiController->daftarSurat');          // arsip surat keluar sekretariat yang belum diklaim (JSON)
 $f3->route('POST /petunjuk-operasional/inspeksi/surat-keluar/klaim', 'petunjuk_operasional\PoInspeksiController->klaimSurat');     // klaim surat penawaran untuk satu order inspeksi
 $f3->route('POST /petunjuk-operasional/inspeksi/surat-keluar/batal', 'petunjuk_operasional\PoInspeksiController->batalKlaimSurat'); // batal klaim
+$f3->route('GET /petunjuk-operasional/inspeksi/master/pegawai', 'petunjuk_operasional\PoInspeksiController->masterPegawai');          // cari pegawai (tb_arsipuser) yang belum ada di Master Tim Pelaksana Inspeksi
+$f3->route('POST /petunjuk-operasional/inspeksi/master/tim', 'petunjuk_operasional\PoInspeksiController->masterTimTambah');            // catat pegawai ke Master Tim Pelaksana Inspeksi
+$f3->route('POST /petunjuk-operasional/inspeksi/master/jabatan', 'petunjuk_operasional\PoInspeksiController->masterJabatanTambah');   // catat jabatan ke Master Jabatan Pelaksana Inspeksi
 $f3->route('GET /petunjuk-operasional/inspeksi/order', 'petunjuk_operasional\PoInspeksiController->daftarOrder');   // daftar order inspeksi (sil2020.tb_inspeksi_arsip) untuk modal pilih order (JSON)
+// ---- PO KONSULTANSI (dari satu surat penawaran; tanpa tabel baru; mode gabung / berdiri sendiri: lihat app/models/KonsultansiMode.php) ----
+$f3->route('GET /petunjuk-operasional/konsultansi/create', 'petunjuk_operasional\PoKonsultansiController->create');
+$f3->route('POST /petunjuk-operasional/konsultansi/simpan', 'petunjuk_operasional\PoKonsultansiController->simpan');
+$f3->route('POST /petunjuk-operasional/konsultansi/preview-live', 'petunjuk_operasional\PoKonsultansiController->previewLive');   // pratinjau dokumen dari isian form
+$f3->route('POST /petunjuk-operasional/konsultansi/cetak-live', 'petunjuk_operasional\PoKonsultansiController->cetakLive');         // PDF dari isian form
+$f3->route('GET /petunjuk-operasional/konsultansi/surat-keluar', 'petunjuk_operasional\PoKonsultansiController->daftarSurat');   // surat penawaran yang boleh dipilih (JSON)
+$f3->route('GET /petunjuk-operasional/konsultansi/mode', 'petunjuk_operasional\PoKonsultansiController->modeStatus');             // Superadmin: status mode + pemeriksaan (JSON)
+$f3->route('POST /petunjuk-operasional/konsultansi/mode', 'petunjuk_operasional\PoKonsultansiController->modeUbah');              // Superadmin: ganti mode gabung / berdiri sendiri
+$f3->route('GET /petunjuk-operasional/konsultansi/master/pegawai', 'petunjuk_operasional\PoKonsultansiController->masterPegawai');
+$f3->route('POST /petunjuk-operasional/konsultansi/master/tim', 'petunjuk_operasional\PoKonsultansiController->masterTimTambah');
+$f3->route('POST /petunjuk-operasional/konsultansi/master/jabatan', 'petunjuk_operasional\PoKonsultansiController->masterJabatanTambah');
+$f3->route('GET /petunjuk-operasional/konsultansi/@id/edit', 'petunjuk_operasional\PoKonsultansiController->edit');
+$f3->route('GET /petunjuk-operasional/konsultansi/@id/lihat', 'petunjuk_operasional\PoKonsultansiController->lihat');
+$f3->route('GET /petunjuk-operasional/konsultansi/@id/pdf', 'petunjuk_operasional\PoKonsultansiController->pdf');   // PDF dokumen PO tersimpan
+$f3->route('GET /petunjuk-operasional/konsultansi/@id/berkas', 'petunjuk_operasional\PoKonsultansiController->berkas');
+$f3->route('POST /petunjuk-operasional/konsultansi/@id/update', 'petunjuk_operasional\PoKonsultansiController->update');
 $f3->route('GET /petunjuk-operasional/uji-profisiensi/create', 'petunjuk_operasional\PoUjiProfisiensiController->create');
 $f3->route('POST /petunjuk-operasional/uji-profisiensi/simpan', 'petunjuk_operasional\PoUjiProfisiensiController->simpan');
 $f3->route('GET /petunjuk-operasional/uji-profisiensi/@id/edit', 'petunjuk_operasional\PoUjiProfisiensiController->edit');
@@ -705,6 +741,9 @@ $f3->route('POST /petunjuk-operasional/uji-profisiensi/@id/update', 'petunjuk_op
 $f3->route('GET /petunjuk-operasional/uji-profisiensi/surat-keluar', 'petunjuk_operasional\PoUjiProfisiensiController->daftarSurat');          // arsip surat keluar sekretariat yang belum diklaim (JSON)
 $f3->route('POST /petunjuk-operasional/uji-profisiensi/surat-keluar/klaim', 'petunjuk_operasional\PoUjiProfisiensiController->klaimSurat');     // klaim surat penawaran untuk satu order uji profisiensi
 $f3->route('POST /petunjuk-operasional/uji-profisiensi/surat-keluar/batal', 'petunjuk_operasional\PoUjiProfisiensiController->batalKlaimSurat'); // batal klaim
+$f3->route('GET /petunjuk-operasional/uji-profisiensi/master/pegawai', 'petunjuk_operasional\PoUjiProfisiensiController->masterPegawai');       // cari pegawai (tb_arsipuser) yang belum ada di Master Tim Pelaksana
+$f3->route('POST /petunjuk-operasional/uji-profisiensi/master/tim', 'petunjuk_operasional\PoUjiProfisiensiController->masterTimTambah');         // catat pegawai ke Master Tim Pelaksana
+$f3->route('POST /petunjuk-operasional/uji-profisiensi/master/jabatan', 'petunjuk_operasional\PoUjiProfisiensiController->masterJabatanTambah'); // catat jabatan ke Master Jabatan Pelaksana
 $f3->route('GET /petunjuk-operasional/uji-profisiensi/order', 'petunjuk_operasional\PoUjiProfisiensiController->daftarOrder');   // daftar order uji profisiensi (sil2020.tb_ujiprofisiensi) untuk modal pilih order (JSON)
 
 // ==========================================

@@ -1,0 +1,177 @@
+<!-- Layar HP (< 768px): kolom pencarian + dropdown status + tombol filter dalam satu baris, filter lain di panel dari atas, tombol Tambah PO Baru jadi tombol + mengambang. Desktop tidak berubah. -->
+<style>
+    .po-mf-btn, .po-ms, .po-fl-scrim, .po-fl-sheet, .po-ms-menu { display: none; }
+    @media (max-width: 767.98px) {
+        .po-fab-tambah { position: fixed; right: 16px; bottom: calc(18px + env(safe-area-inset-bottom)); width: 54px; height: 54px; padding: 0 !important; border-radius: 50% !important; display: inline-flex !important; align-items: center; justify-content: center; z-index: 1040; box-shadow: 0 8px 20px rgba(15,23,42,.32); background: #1e293b; border-color: #1e293b; }
+        .po-fab-tambah i { margin: 0 !important; font-size: 1.5rem; }
+        .po-fab-lbl { display: none; }
+        .pm-wrap { padding-bottom: 92px; }
+        .dpo-root > .d-flex.mb-4 { margin-bottom: .6rem !important; }
+        .po-mob-on .filter-tabs-wrapper { display: none; }
+        .po-mob-on .po-mf-card { padding: .5rem !important; }
+        .po-mob-on .po-mf-cardwrap { margin-bottom: .5rem !important; }
+        .po-mob-on .po-mf-bar { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; position: relative; }
+        .po-mob-on .po-mf-bar .input-group { flex: 1 1 auto; min-width: 0; width: auto; }
+        .po-mob-on .po-mf-btn { display: inline-flex; position: relative; align-items: center; justify-content: center; height: 38px; border: 1px solid #e2e8f0; background: #fff; color: #1e293b; border-radius: 10px; padding: 0; cursor: pointer; font-size: 1.05rem; flex: none; }
+        .po-mob-on .po-mf-filter { width: 40px; }
+        .po-mob-on .po-mf-dot { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 99px; background: #1e293b; color: #fff; font-size: .68rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+        .po-mob-on .po-ms { display: block; flex: 0 1 132px; min-width: 0; }
+        .po-mob-on .po-ms-btn { width: 100%; gap: 6px; padding: 0 9px; font-size: .8rem; font-weight: 700; }
+        .po-mob-on .po-ms-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .po-mob-on .po-ms-n, .po-ms-it .count-chip { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; font-size: .72rem; font-weight: 700; background: #f1f5f9; color: #334155; flex: none; }
+        .po-mob-on .po-ms-btn i.bi-chevron-down { font-size: .7rem; color: #64748b; flex: none; transition: transform .18s; }
+        .po-mob-on .po-ms.open .po-ms-btn i.bi-chevron-down { transform: rotate(180deg); }
+        .po-mob-on .po-ms.open .po-ms-menu { display: block; }
+        .po-mob-on .po-ms-menu { position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 1060; background: #fff; border: 1px solid #cbd5e1; border-radius: 12px; box-shadow: 0 14px 32px rgba(15,23,42,.18); padding: 6px; max-height: 62vh; overflow-y: auto; }
+        .po-ms-grp { padding: 8px 10px 3px; font-size: .66rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #64748b; }
+        .po-ms-it { display: flex; align-items: center; gap: .5rem; padding: .55rem .7rem; border-radius: 8px; font-size: .84rem; font-weight: 600; color: #0f172a; text-decoration: none; }
+        .po-ms-it > i.bi:first-child { width: 1.15em; text-align: center; opacity: .7; }
+        .po-ms-it .count-chip { margin-left: auto; }
+        .po-ms-it.on { background: #1e293b; color: #fff; }
+        .po-ms-it.on .count-chip { background: rgba(255,255,255,.2); color: #fff; }
+        .po-mob-on .po-fl-scrim { display: block; position: fixed; inset: 0; background: rgba(15,23,42,.45); opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 2090; }
+        .po-mob-on .po-fl-sheet { display: block; position: fixed; left: 0; right: 0; top: 0; overflow: visible; background: #fff; border-radius: 0 0 18px 18px; padding: calc(14px + env(safe-area-inset-top)) 16px 12px; transform: translateY(-105%); visibility: hidden; transition: transform .25s, visibility 0s linear .25s; z-index: 2100; box-shadow: 0 14px 30px rgba(15,23,42,.25); }
+        #formFilterPo.po-fl-open .po-fl-scrim { opacity: 1; pointer-events: auto; }
+        #formFilterPo.po-fl-open .po-fl-sheet { transform: none; visibility: visible; transition-delay: 0s; }
+        .po-fl-grab { width: 40px; height: 4px; border-radius: 9px; background: #cbd5e1; margin: 12px auto 0; }
+        .po-fl-h { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; font-size: 1rem; }
+        .po-fl-x { border: 0; background: #f1f5f9; width: 32px; height: 32px; border-radius: 50%; color: #334155; }
+        .po-fl-body { display: grid; gap: 10px; }
+        .po-fl-body > [class*="col-"] { width: 100%; max-width: 100%; flex: none; padding: 0; margin: 0; }
+        .po-fl-body .sel-a, .po-fl-body .po-btn-periode { width: 100%; }
+        .po-fl-body .sel-a-select { width: 100%; min-width: 0; }
+        .po-fl-body .po-periode-panel { position: static; width: auto; max-width: none; box-shadow: none; margin-top: 8px; }
+        .po-fl-body .po-ttdf-menu { position: static; left: auto !important; right: auto; top: auto; width: 100%; max-width: none; min-width: 0; margin-top: 6px; box-shadow: none; }
+        .po-fl-body .sel-a-select { pointer-events: none; }
+        .po-fl-pickview { display: none; }
+        .po-fl-pk .po-fl-body, .po-fl-pk .po-fl-ok { display: none; }
+        .po-fl-pk .po-fl-pickview { display: block; }
+        .po-fl-ph { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-weight: 700; font-size: .95rem; }
+        .po-fl-pb { border: 0; background: #f1f5f9; width: 32px; height: 32px; border-radius: 50%; color: #334155; flex: none; }
+        .po-fl-plist { display: grid; gap: 6px; max-height: 62vh; overflow-y: auto; }
+        .po-fl-plist.dua { grid-template-columns: 1fr 1fr; }
+        .po-fl-opt { border: 1px solid #e2e8f0; background: #fff; border-radius: 10px; padding: 9px 10px; font-size: .85rem; font-weight: 600; text-align: left; color: #0f172a; }
+        .po-fl-opt.on { background: #1e293b; border-color: #1e293b; color: #fff; }
+        .po-fl-ok { width: 100%; margin-top: 14px; border: 0; background: #1e293b; color: #fff; border-radius: 10px; padding: 11px; font-weight: 700; font-size: .9rem; }
+    }
+</style>
+<script>
+(function () {
+    var root = document.getElementById('dpoRoot'), form = document.getElementById('formFilterPo'), tabs = document.getElementById('poTabs');
+    if (!root || !form || !tabs || !window.matchMedia) return;
+    var row = form.querySelector('.row'), kolCari = row ? row.firstElementChild : null;
+    if (!kolCari) return;
+    var mq = window.matchMedia('(max-width: 767.98px)');
+    var jadi = false, sheet, body, bStatus, menu, bFilter, dot, wrapSt, origs = [], kolLain = [];
+    var cari = document.getElementById('poSearch'), phAsli = cari ? cari.getAttribute('placeholder') : '';
+
+    function bacaTab(a) {
+        var chip = a.querySelector('.count-chip'), n = chip ? chip.textContent.trim() : '';
+        var t = (a.textContent || '').replace(/\s+/g, ' ').trim();
+        if (n && t.slice(-n.length) === n) { t = t.slice(0, -n.length).trim(); }
+        return { t: t, n: n };
+    }
+    function bangunMenu() {
+        menu.innerHTML = ''; origs = [];
+        function tambah(a) {
+            var i = origs.push(a) - 1, it = document.createElement('a');
+            it.href = '#'; it.className = 'po-ms-it' + (a.classList.contains('active') ? ' on' : ''); it.setAttribute('data-i', String(i)); it.innerHTML = a.innerHTML;
+            menu.appendChild(it);
+        }
+        Array.prototype.forEach.call(tabs.children, function (el) {
+            if (el.classList && el.classList.contains('po-dd')) {
+                var b = el.querySelector('.po-dd-btn');
+                if (b) { var h = document.createElement('div'); h.className = 'po-ms-grp'; h.textContent = bacaTab(b).t; menu.appendChild(h); }
+                Array.prototype.forEach.call(el.querySelectorAll('a.po-dd-item'), tambah);
+            } else if (el.matches && el.matches('a.po-tab')) { tambah(el); }
+        });
+        var cur = origs.filter(function (a) { return a.classList.contains('active'); })[0] || tabs.querySelector('.po-tab.active');
+        var d = cur ? bacaTab(cur) : { t: 'Status', n: '' };
+        wrapSt.querySelector('.po-ms-t').textContent = d.t || 'Status';
+        var nEl = wrapSt.querySelector('.po-ms-n'); nEl.textContent = d.n; nEl.hidden = !d.n;
+    }
+    var tSync = null;
+    function sinkronStatus() { clearTimeout(tSync); tSync = setTimeout(function () { if (jadi) { bangunMenu(); hitung(); } }, 30); }
+    function hitung() {
+        var n = 0, f = form.elements, dv = f.divisi, ad = form.getAttribute('data-divisi-default');
+        if (dv && dv.tagName === 'SELECT' && ad !== null && dv.value !== String(ad)) { n++; }
+        var ly = f.layanan; if (ly && ly.tagName === 'SELECT' && !ly.disabled && ly.value !== '') { n++; }
+        ['posisi', 'jenis', 'tindak', 'ttd'].forEach(function (k) { var e = f[k]; if (e && !e.disabled && e.value !== '') { n++; } });
+        var cs = document.getElementById('chkSemuaPo'); if (cs && cs.checked) { n++; }
+        var md = f.mode ? f.mode.value : 'bulan', ab = form.getAttribute('data-bulan-default'), at = form.getAttribute('data-tahun-default');
+        if (md !== 'bulan' || (ab !== null && f.bulan && String(f.bulan.value) !== String(ab)) || (at !== null && f.tahun && String(f.tahun.value) !== String(at))) { n++; }
+        if (dot) { dot.textContent = String(n); dot.hidden = !n; }
+    }
+    function tutupMenu() { if (wrapSt) { wrapSt.classList.remove('open'); } }
+    function tutupPick() { if (sheet) { sheet.classList.remove('po-fl-pk'); } }
+    function bukaSheet(on) { form.classList.toggle('po-fl-open', !!on); if (on) { tutupMenu(); } else { tutupPick(); } }
+    // Daftar pilihan bawaan browser (select) sering keluar dari layar HP: di panel filter diganti tampilan pilihan sendiri di dalam panel
+    function bukaPick(sel) {
+        var opts = Array.prototype.slice.call(sel.options), list = sheet.querySelector('.po-fl-plist');
+        sheet.querySelector('.po-fl-pt').textContent = sel.getAttribute('aria-label') || 'Pilih';
+        list.className = 'po-fl-plist' + (opts.length > 8 ? ' dua' : ''); list.innerHTML = '';
+        opts.forEach(function (o, i) {
+            var b = document.createElement('button'); b.type = 'button'; b.className = 'po-fl-opt' + (o.selected ? ' on' : ''); b.textContent = (o.textContent || '').replace(/\s+/g, ' ').trim();
+            b.addEventListener('click', function () { var ubah = sel.selectedIndex !== i; sel.selectedIndex = i; tutupPick(); if (ubah) { sel.dispatchEvent(new Event('change', { bubbles: true })); } });
+            list.appendChild(b);
+        });
+        sheet.classList.add('po-fl-pk');
+    }
+
+    function bangun() {
+        wrapSt = document.createElement('div'); wrapSt.className = 'po-ms';
+        wrapSt.innerHTML = '<button type="button" class="po-mf-btn po-ms-btn" aria-haspopup="true" aria-label="Pilih status PO"><span class="po-ms-t">Status</span><span class="po-ms-n" hidden></span><i class="bi bi-chevron-down"></i></button><div class="po-ms-menu" role="menu"></div>';
+        menu = wrapSt.querySelector('.po-ms-menu'); bStatus = wrapSt.querySelector('.po-ms-btn');
+        bFilter = document.createElement('button'); bFilter.type = 'button'; bFilter.className = 'po-mf-btn po-mf-filter'; bFilter.setAttribute('aria-label', 'Filter');
+        bFilter.innerHTML = '<i class="bi bi-sliders"></i><span class="po-mf-dot" hidden></span>'; dot = bFilter.querySelector('.po-mf-dot');
+        kolCari.appendChild(wrapSt); kolCari.appendChild(bFilter);
+        var scrim = document.createElement('div'); scrim.className = 'po-fl-scrim';
+        sheet = document.createElement('div'); sheet.className = 'po-fl-sheet'; sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-label', 'Filter');
+        sheet.innerHTML = '<div class="po-fl-h"><b>Filter</b><button type="button" class="po-fl-x" aria-label="Tutup"><i class="bi bi-x-lg"></i></button></div><div class="po-fl-body"></div><div class="po-fl-pickview"><div class="po-fl-ph"><button type="button" class="po-fl-pb" aria-label="Kembali"><i class="bi bi-arrow-left"></i></button><span class="po-fl-pt"></span></div><div class="po-fl-plist"></div></div><button type="button" class="po-fl-ok">Selesai</button><div class="po-fl-grab"></div>';
+        body = sheet.querySelector('.po-fl-body');
+        form.appendChild(scrim); form.appendChild(sheet);
+        scrim.addEventListener('click', function () { bukaSheet(false); });
+        sheet.querySelector('.po-fl-x').addEventListener('click', function () { bukaSheet(false); });
+        sheet.querySelector('.po-fl-pb').addEventListener('click', tutupPick);
+        body.addEventListener('click', function (e) {
+            var w = e.target.closest('.sel-a'); if (!w) return;
+            var s = w.querySelector('select.sel-a-select'); if (!s || s.disabled) return;
+            e.preventDefault(); bukaPick(s);
+        });
+        sheet.querySelector('.po-fl-ok').addEventListener('click', function () { bukaSheet(false); });
+        bFilter.addEventListener('click', function (e) { e.stopPropagation(); bukaSheet(true); });
+        bStatus.addEventListener('click', function (e) { e.stopPropagation(); var b = !wrapSt.classList.contains('open'); wrapSt.classList.toggle('open', b); });
+        menu.addEventListener('click', function (e) {
+            var it = e.target.closest('.po-ms-it'); if (!it) return;
+            e.preventDefault(); e.stopPropagation();
+            var a = origs[+it.getAttribute('data-i')]; tutupMenu();
+            if (a) { a.click(); }
+        });
+        document.addEventListener('click', function (e) { if (wrapSt && !wrapSt.contains(e.target)) { tutupMenu(); } });
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { tutupMenu(); if (sheet && sheet.classList.contains('po-fl-pk')) { tutupPick(); } else { bukaSheet(false); } } });
+        form.addEventListener('change', function () { setTimeout(hitung, 0); });
+        new MutationObserver(sinkronStatus).observe(tabs, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+        setInterval(function () { if (mq.matches) { hitung(); } }, 1500);
+        jadi = true;
+    }
+    function aktif(on) {
+        if (on && !jadi) { bangun(); }
+        root.classList.toggle('po-mob-on', on);
+        kolCari.classList.toggle('po-mf-bar', on);
+        form.parentNode.classList.toggle('po-mf-card', on);
+        var cw = form.closest('.card'); if (cw) { cw.classList.toggle('po-mf-cardwrap', on); }
+        if (on) {
+            kolLain = Array.prototype.slice.call(row.children, 1);
+            kolLain.forEach(function (c) { body.appendChild(c); });
+            if (cari) { cari.setAttribute('placeholder', 'Cari PO…'); }
+            bangunMenu(); hitung();
+        } else {
+            if (jadi) { kolLain.forEach(function (c) { row.appendChild(c); }); kolLain = []; bukaSheet(false); tutupMenu(); }
+            if (cari) { cari.setAttribute('placeholder', phAsli || ''); }
+        }
+    }
+    aktif(mq.matches);
+    var onMq = function (e) { aktif(e.matches); };
+    if (mq.addEventListener) { mq.addEventListener('change', onMq); } else if (mq.addListener) { mq.addListener(onMq); }
+})();
+</script>

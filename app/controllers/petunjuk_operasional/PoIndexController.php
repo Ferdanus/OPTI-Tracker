@@ -300,14 +300,51 @@ class PoIndexController extends PoSertifikasiController {
         $this->render('petunjuk_operasional/index.html', 'Daftar PO Layanan', 'po_layanan');
     }
 
+    /** Lama jadwal dari JSON jadwal PO: [label "N Bulan" / "N Hari", tooltip]. Kosong bila tanggal mulai / selesai belum diisi. */
+    protected static function ringkasJadwal($raw) {
+        $jd = json_decode((string) $raw, true);
+        if (!is_array($jd)) { return ['', '']; }
+        $blok = [$jd];
+        if (isset($jd['extra']) && is_array($jd['extra'])) { foreach ($jd['extra'] as $ex) { if (is_array($ex)) { $blok[] = $ex; } } }
+        $ok = function ($v) { $v = (string) $v; return preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) && strtotime($v) !== false; };
+        $mulai = ''; $selesai = '';
+        foreach ($blok as $b) {
+            $m = isset($b['mulai']) ? (string) $b['mulai'] : ''; $s = isset($b['selesai']) ? (string) $b['selesai'] : '';
+            if ($ok($m) && ($mulai === '' || $m < $mulai)) { $mulai = $m; }
+            if ($ok($s) && ($selesai === '' || $s > $selesai)) { $selesai = $s; }
+        }
+        if ($mulai !== '' && $selesai !== '' && $selesai >= $mulai) {
+            try {
+                $a = new \DateTime($mulai); $z = new \DateTime($selesai); $z->modify('+1 day');
+                $d = $a->diff($z);
+                $bln = ($d->y * 12) + $d->m; $hr = (int) $d->d;
+                $label = $bln > 0 ? ($bln . ' Bulan' . ($hr > 0 ? ' ' . $hr . ' Hari' : '')) : ($hr . ' Hari');
+                return [$label, 'Jadwal pelaksanaan ' . date('d/m/Y', strtotime($mulai)) . ' s.d. ' . date('d/m/Y', strtotime($selesai)) . ' (' . (int) $d->days . ' hari)'];
+            } catch (\Throwable $e) { return ['', '']; }
+        }
+        $bk = isset($jd['bulanKerja']) ? (float) $jd['bulanKerja'] : 0; $hh = isset($jd['hari']) ? (int) $jd['hari'] : 0;
+        if ($bk > 0) { return [rtrim(rtrim(number_format($bk, 1, '.', ''), '0'), '.') . ' Bulan', 'Lama jadwal pelaksanaan']; }
+        if ($hh > 0) { return [$hh . ' Hari', 'Lama jadwal pelaksanaan']; }
+        return ['', ''];
+    }
+
     /** Susun baris hasil query daftar PO layanan menjadi baris tampilan (dipakai index() dan ambilGabungan()). */
     protected function petakanBarisDaftar(array $rows, $noAwal, array $semuaLayanan, $f3) {
         $daftar = [];
         $no = (int) $noAwal;
+        // Lama jadwal PO (po_kegiatan.jadwal: mulai/selesai) untuk lencana "N Bulan" di kolom No. & Tgl Order, sama seperti baris OPTI
+        $jadwalRingkas = [];
+        $idJd = [];
+        foreach ($rows as $r) { $idJd[] = (int) $r['id']; }
+        if ($idJd) {
+            try {
+                foreach ($this->db->exec('SELECT id, jadwal FROM po_kegiatan WHERE id IN (' . implode(',', $idJd) . ')') as $x) { $jadwalRingkas[(int) $x['id']] = self::ringkasJadwal(isset($x['jadwal']) ? $x['jadwal'] : ''); }
+            } catch (\Throwable $e) { /* kolom jadwal belum ada: lencana lama jadwal dikosongkan */ }
+        }
         // PO Kalibrasi & Pendampingan Teknis: nomor order disimpan di po_kegiatan.order_nomor (satu query untuk semua baris halaman ini)
         $nomorOrderKal = [];
         $idKal = [];
-        foreach ($rows as $r) { if (in_array((string) $r['layanan'], ['kalibrasi', 'pendampingan_teknis', 'uji_profesiensi', 'inspeksi'], true)) { $idKal[] = (int) $r['id']; } }
+        foreach ($rows as $r) { if (in_array((string) $r['layanan'], ['kalibrasi', 'pendampingan_teknis', 'uji_profesiensi', 'inspeksi', 'konsultansi'], true)) { $idKal[] = (int) $r['id']; } }
         if ($idKal) {
             try {
                 $rk = $this->db->exec('SELECT id, order_nomor FROM po_kegiatan WHERE id IN (' . implode(',', $idKal) . ')');
@@ -353,17 +390,17 @@ class PoIndexController extends PoSertifikasiController {
                 foreach ($lstP as $oP) {
                     $oidP = $oP[0];
                     if (!array_key_exists($oidP, $tglOrdPp)) {
-                        $tglOrdPp[$oidP] = ['no' => '', 'tgl' => ''];
+                        $tglOrdPp[$oidP] = ['no' => '', 'tgl' => '', 't' => 0.0, 'b' => 0.0];
                         try {
                             $dO = \PoPendampingan::satu($this->db, $oidP);
                             if ($dO) {
                                 $tO = (string) (!empty($dO['tgl_simpan']) ? $dO['tgl_simpan'] : (isset($dO['tgl_mulai']) ? $dO['tgl_mulai'] : ''));
-                                $tglOrdPp[$oidP] = ['no' => trim((string) ($dO['nomor'] ?? '')), 'tgl' => ($tO !== '' && strtotime($tO)) ? date('d/m/Y', strtotime($tO)) : ''];
+                                $tglOrdPp[$oidP] = ['no' => trim((string) ($dO['nomor'] ?? '')), 'tgl' => ($tO !== '' && strtotime($tO)) ? date('d/m/Y', strtotime($tO)) : '', 't' => (float) ($dO['total_bayar'] ?? 0), 'b' => (float) ($dO['terbayar'] ?? 0)];   // biaya & pembayaran order (total_bayar, total_bayar_terbayar)
                             }
                         } catch (\Throwable $e) { /* order tidak terbaca: tanggal dikosongkan */ }
                     }
                     $noP = $oP[1] !== '' ? $oP[1] : $tglOrdPp[$oidP]['no'];
-                    $ordPp[$pidP][] = ['no' => $noP !== '' ? $noP : '(belum ada No. Order)', 'tgl' => $tglOrdPp[$oidP]['tgl']];
+                    $ordPp[$pidP][] = ['no' => $noP !== '' ? $noP : '(belum ada No. Order)', 'tgl' => $tglOrdPp[$oidP]['tgl'], 't' => $tglOrdPp[$oidP]['t'], 'b' => $tglOrdPp[$oidP]['b']];
                 }
             }
         }
@@ -401,13 +438,15 @@ class PoIndexController extends PoSertifikasiController {
                 }
             }
         }
-        // PO Pengujian: Estimasi Biaya = Total Pengeluaran di RAB (isi manual maupun Excel). Bila RAB belum ada: jumlah biaya struktural (biaya kerja sama) order di PO ini.
+        // PO Pengujian: Estimasi Biaya = jumlah biaya struktural (biaya kerja sama) order di PO ini (database). Hanya bila order belum punya biaya: Total Pengeluaran di RAB (isi manual maupun Excel).
         $estPengujian = [];
+        $petaBiayaPg = []; $petaBayarPg = []; $bayarPg = []; $adaBayarPg = false;   // PO Pengujian: biaya & pembayaran per order (tb_arsipsurat), pembayaran per PO
         $perPo = [];
         $idOrderPg = [];
         $orderPc = [];
         $daftarPc = [];   // PO Pengujian: daftar order (No_order + Tanggal_order) per PO, dipakai lencana "N order"
         $snapNoPg = [];
+        $snapMitraPg = [];   // nama mitra per order (snapshot di po_kegiatan.daftar_order)
         $idPg = [];
         foreach ($rows as $r) { if ((string) $r['layanan'] === \PoPengujian::LAYANAN) { $idPg[] = (int) $r['id']; } }
         if ($idPg) {
@@ -426,9 +465,9 @@ class PoIndexController extends PoSertifikasiController {
                     $dO = json_decode((string) ($x['daftar_order'] ?? ''), true);
                     if ($nilai > 0) { $estPengujian[(int) $x['id']] = $nilai; }
                     if (true) {   // id order PO ini: dipakai biaya struktural (bila belum ada RAB) dan No. & Tgl Order dari tb_penerimaan_contoh
-                        if (is_array($dO) && !empty($dO['items']) && is_array($dO['items'])) { foreach ($dO['items'] as $itO) { if (is_array($itO) && (int) ($itO['id'] ?? 0) > 0) { $idsO[(int) $itO['id']] = true; $snapNoPg[(int) $x['id']][(int) $itO['id']] = trim((string) ($itO['nomor_surat'] ?? '')); } } }
+                        if (is_array($dO) && !empty($dO['items']) && is_array($dO['items'])) { foreach ($dO['items'] as $itO) { if (is_array($itO) && (int) ($itO['id'] ?? 0) > 0) { $idsO[(int) $itO['id']] = true; $snapNoPg[(int) $x['id']][(int) $itO['id']] = trim((string) ($itO['nomor_surat'] ?? '')); $snapMitraPg[(int) $x['id']][(int) $itO['id']] = trim((string) ($itO['mitra'] ?? '')); } } }
                         if (!$idsO && (int) ($x['id_arsip_surat'] ?? 0) > 0) { $idsO[(int) $x['id_arsip_surat']] = true; }
-                        if ($idsO) { $idOrderPg[(int) $x['id']] = array_keys($idsO); if ($nilai <= 0) { $perPo[(int) $x['id']] = array_keys($idsO); } }
+                        if ($idsO) { $idOrderPg[(int) $x['id']] = array_keys($idsO); $perPo[(int) $x['id']] = array_keys($idsO); }   // biaya order di DB selalu dicek dulu; $nilai (RAB) cadangan
                     }
                 }
                 if ($perPo) {
@@ -438,9 +477,23 @@ class PoIndexController extends PoSertifikasiController {
                     foreach ($this->db->exec('SELECT id_arsip, struktural_biaya_kerjasama AS biaya FROM tb_arsipsurat WHERE id_arsip IN (' . implode(',', array_map('intval', array_keys($semuaId))) . ')') as $bO) {
                         $v = \PoPengujian::angkaBiaya($bO['biaya']); if ($v !== null && $v > 0) { $peta[(int) $bO['id_arsip']] = $v; }
                     }
+                    $petaBiayaPg = $peta;
+                    // pembayaran order (struktural_bayar_kerjasama): dibaca terpisah dan hanya bila kolomnya ada, supaya biaya tetap tampil walau kolom ini belum ada
+                    try {
+                        $cxB = $this->db->exec("SHOW COLUMNS FROM tb_arsipsurat LIKE 'struktural_bayar_kerjasama'");
+                        if (!empty($cxB)) {
+                            foreach ($this->db->exec('SELECT id_arsip, struktural_bayar_kerjasama AS bayar FROM tb_arsipsurat WHERE id_arsip IN (' . implode(',', array_map('intval', array_keys($semuaId))) . ')') as $bB) {
+                                $vb = \PoPengujian::angkaBiaya($bB['bayar']); $petaBayarPg[(int) $bB['id_arsip']] = ($vb !== null && $vb > 0) ? $vb : 0.0;
+                            }
+                            $adaBayarPg = true;
+                        }
+                    } catch (\Throwable $e) { $adaBayarPg = false; $petaBayarPg = []; }
                     foreach ($perPo as $pidO => $lst) {
                         $t = 0.0; foreach ($lst as $iO) { if (isset($peta[$iO])) { $t += $peta[$iO]; } }
-                        if ($t > 0) { $estPengujian[$pidO] = $t; }
+                        if ($t > 0) {
+                            $estPengujian[$pidO] = $t;
+                            if ($adaBayarPg) { $bPo = 0.0; foreach ($lst as $iO) { if (isset($petaBayarPg[$iO])) { $bPo += $petaBayarPg[$iO]; } } $bayarPg[$pidO] = $bPo; }
+                        }
                     }
                 }
             } catch (\Throwable $e) { /* kolom belum ada: Estimasi Biaya dikosongkan */ }
@@ -481,6 +534,17 @@ class PoIndexController extends PoSertifikasiController {
                         if (preg_match('#^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})#', $tA, $mT)) { return sprintf('%02d/%02d/%04d', $mT[1], $mT[2], $mT[3]); }
                         return $tA;
                     };
+                    // nama mitra order yang snapshot-nya kosong: dibaca dari tb_arsipsurat -> tb_customer (hanya untuk PO banyak order)
+                    $mitraDbPg = [];
+                    try {
+                        $perluMitra = [];
+                        foreach ($idOrderPg as $pidA => $lstA) { if (count($lstA) < 2) { continue; } foreach ($lstA as $iA) { if (empty($snapMitraPg[$pidA][$iA])) { $perluMitra[(int) $iA] = true; } } }
+                        if ($perluMitra) {
+                            foreach ($this->db->exec('SELECT s.id_arsip, c.nmcustomer, c.pt_cv FROM tb_arsipsurat s LEFT JOIN tb_customer c ON c.id_customer = s.id_customer WHERE s.id_arsip IN (' . implode(',', array_map('intval', array_keys($perluMitra))) . ')') as $mD) {
+                                $mitraDbPg[(int) $mD['id_arsip']] = trim((string) \Customer::formatNamaPerusahaan($mD['pt_cv'] ?? '', $mD['nmcustomer'] ?? ''));
+                            }
+                        }
+                    } catch (\Throwable $e) { $mitraDbPg = []; }
                     foreach ($idOrderPg as $pidA => $lstA) {
                         if (count($lstA) < 2) { continue; }
                         $lstOut = [];
@@ -489,7 +553,7 @@ class PoIndexController extends PoSertifikasiController {
                             $noL = trim((string) ($pcA['No_order'] ?? ''));
                             if ($noL === '' && !empty($snapNoPg[$pidA][$iA])) { $noL = $snapNoPg[$pidA][$iA]; }   // belum ada No_order: pakai nomor surat order
                             if ($noL === '') { $noL = '(belum ada No. Order)'; }
-                            $lstOut[] = ['no' => $noL, 'tgl' => $fmtTglPc($pcA['Tanggal_order'] ?? '')];
+                            $lstOut[] = ['no' => $noL, 'tgl' => $fmtTglPc($pcA['Tanggal_order'] ?? ''), 'mitra' => (!empty($snapMitraPg[$pidA][$iA]) ? $snapMitraPg[$pidA][$iA] : (isset($mitraDbPg[$iA]) ? $mitraDbPg[$iA] : '')), 't' => isset($petaBiayaPg[$iA]) ? (float) $petaBiayaPg[$iA] : 0.0, 'b' => isset($petaBayarPg[$iA]) ? (float) $petaBayarPg[$iA] : 0.0];
                         }
                         $daftarPc[$pidA] = $lstOut;
                     }
@@ -499,7 +563,7 @@ class PoIndexController extends PoSertifikasiController {
         foreach ($rows as $r) {
             $slug = (string) $r['layanan'];
             $order = trim((string) ($r['nomor_order'] ?? ''));
-            if ($order === '' && in_array($slug, ['kalibrasi', 'pendampingan_teknis', 'uji_profesiensi', 'inspeksi'], true)) { $order = isset($nomorOrderKal[(int) $r['id']]) ? $nomorOrderKal[(int) $r['id']] : ''; }
+            if ($order === '' && in_array($slug, ['kalibrasi', 'pendampingan_teknis', 'uji_profesiensi', 'inspeksi', 'konsultansi'], true)) { $order = isset($nomorOrderKal[(int) $r['id']]) ? $nomorOrderKal[(int) $r['id']] : ''; }
             if ($order === '') { $order = trim((string) ($r['no_id_order'] ?? '')); }
             if ($order === '') { $order = trim((string) ($r['nomor_surat'] ?? '')); } // Pengujian: nomor surat permintaan (order dari tb_arsipsurat)
             $tglOrderPg = '';
@@ -538,7 +602,15 @@ class PoIndexController extends PoSertifikasiController {
                 foreach ($listPgOrder as $iL => $itL) {
                     $cocokL = ($kataCari !== '' && stripos($itL['no'], $kataCari) !== false);
                     if ($cocokL) { $orderCocok++; if ($iL > 0) { $cocokSembunyi++; } }
-                    $orderList[] = ['no' => $itL['no'], 'tgl' => $itL['tgl'], 'mitra' => (string) ($itL['mitra'] ?? ''), 'cocok' => $cocokL ? 1 : 0, 'urut' => $iL];
+                    $entL = ['no' => $itL['no'], 'tgl' => $itL['tgl'], 'mitra' => (string) ($itL['mitra'] ?? ''), 'cocok' => $cocokL ? 1 : 0, 'urut' => $iL];
+                    if (($slug === \PoPengujian::LAYANAN || $slug === 'pendampingan_teknis' || $slug === 'uji_profesiensi') && isset($itL['t'])) {   // PO Pengujian & Pendampingan Teknis: biaya + status bayar per order, digabung di popup / daftar No. & Tgl Order
+                        $tL = (float) $itL['t']; $bL = (float) ($itL['b'] ?? 0); $sL = max(0.0, $tL - $bL);
+                        $entL['ada_biaya'] = $tL > 0 ? 1 : 0; $entL['biaya'] = 'Rp ' . number_format($tL, 0, ',', '.');
+                        $entL['ada_bayar'] = (($adaBayarPg || $slug === 'pendampingan_teknis' || $slug === 'uji_profesiensi') && $tL > 0) ? 1 : 0;
+                        $entL['terbayar'] = 'Rp ' . number_format($bL, 0, ',', '.'); $entL['sisa'] = 'Rp ' . number_format($sL, 0, ',', '.');
+                        $entL['lunas'] = ($tL > 0 && $bL >= $tL) ? 1 : 0; $entL['ada_terbayar'] = $bL > 0 ? 1 : 0; $entL['ada_sisa'] = ($tL > 0 && $sL > 0) ? 1 : 0;
+                    }
+                    $orderList[] = $entL;
                 }
                 // yang cocok naik ke atas; sisanya urutan asli
                 usort($orderList, function ($a, $b) { return ($b['cocok'] <=> $a['cocok']) ?: ($a['urut'] <=> $b['urut']); });
@@ -551,6 +623,15 @@ class PoIndexController extends PoSertifikasiController {
                     $pecMit = \PoUjiProfisiensi::pecahTeksMitra(isset($r['nama_perusahaan']) ? $r['nama_perusahaan'] : '');
                     if (count($pecMit) > 1) { $mitraListUp = $pecMit; }
                 }
+            }
+            // Pengujian banyak order: nama perusahaan per order (maksimal 2 tampil, selebihnya "dll.") untuk kolom Judul Kegiatan & Klien
+            $mitraPgList = []; $mitraPgDll = 0;
+            if ($slug === \PoPengujian::LAYANAN && count($listPgOrder) > 1) {
+                foreach ($listPgOrder as $itMp) { $nmMp = trim((string) ($itMp['mitra'] ?? '')); if ($nmMp !== '' && !in_array($nmMp, $mitraPgList, true)) { $mitraPgList[] = $nmMp; } }
+                if (count($mitraPgList) > 2) { $mitraPgDll = 1; $mitraPgList = array_slice($mitraPgList, 0, 2); }
+            }
+            if ($slug === 'uji_profesiensi' && count($mitraListUp) > 1) {   // Uji Profisiensi: nama perusahaan langsung (maksimal 2, selebihnya "dll."), tanpa lencana "N mitra"
+                $mitraPgList = array_slice($mitraListUp, 0, 2); $mitraPgDll = count($mitraListUp) > 2 ? 1 : 0;
             }
             $sudahBernomor = trim((string) ($r['nomor_po'] ?? '')) !== '';
             $sah = function ($v) { $v = (string) $v; return ($v !== '' && strpos($v, '0000') !== 0 && strtotime($v)) ? strtotime($v) : null; };
@@ -594,6 +675,23 @@ class PoIndexController extends PoSertifikasiController {
                     if ($sT - $sB > 0) { $sisaUpFmt = 'Rp ' . number_format($sT - $sB, 0, ',', '.'); }
                 } else { $rinciUp = []; }
             }
+            // PO Pengujian: Terbayar / Sisa untuk kolom Estimasi Biaya (hanya bila angkanya dari biaya order di database dan kolom pembayarannya ada)
+            $terbayarPg = null; $sisaPgFmt = ''; $lunasPg = 0;
+            if ($slug === \PoPengujian::LAYANAN && isset($bayarPg[(int) $r['id']]) && $nilaiK > 0) {
+                $terbayarPg = (float) $bayarPg[(int) $r['id']];
+                if ($nilaiK - $terbayarPg > 0) { $sisaPgFmt = 'Rp ' . number_format($nilaiK - $terbayarPg, 0, ',', '.'); }
+                $lunasPg = ($terbayarPg >= $nilaiK) ? 1 : 0;
+            }
+            // PO Pendampingan Teknis: Estimasi Biaya = jumlah total_bayar order di database (tb_arsip_pelatihan); Total Penerimaan RAB (Excel / isi manual) hanya bila order belum punya biaya
+            if ($slug === 'pendampingan_teknis' && !empty($ordPp[(int) $r['id']])) {
+                $sTp = 0.0; $sBp = 0.0;
+                foreach ($ordPp[(int) $r['id']] as $itP) { $sTp += (float) ($itP['t'] ?? 0); $sBp += (float) ($itP['b'] ?? 0); }
+                if ($sTp > 0) {
+                    $nilaiK = $sTp; $terbayarPg = $sBp;
+                    if ($sTp - $sBp > 0) { $sisaPgFmt = 'Rp ' . number_format($sTp - $sBp, 0, ',', '.'); }
+                    $lunasPg = ($sBp >= $sTp) ? 1 : 0;
+                }
+            }
             $daftar[] = [
                 'no_urut'       => ++$no,
                 'po_id'         => (int) $r['id'],
@@ -604,6 +702,8 @@ class PoIndexController extends PoSertifikasiController {
                 'status'        => (string) $r['status'],
                 'layanan'       => $slug,
                 'jenis'         => trim((string) ($r['jenis'] ?? '')),
+                'jadwal_tampil' => isset($jadwalRingkas[(int) $r['id']]) ? $jadwalRingkas[(int) $r['id']][0] : '',
+                'jadwal_tip'    => isset($jadwalRingkas[(int) $r['id']]) ? $jadwalRingkas[(int) $r['id']][1] : '',
                 'layanan_label' => $semuaLayanan[$slug] ?? ucfirst(str_replace('_', ' ', $slug)),
                 'nomor_order'   => $order,
                 'tanggal_order' => $tglOrderPg,
@@ -616,23 +716,27 @@ class PoIndexController extends PoSertifikasiController {
                 'order_ringkas' => (count($orderList) > 1 && $listPgOrder) ? ((string) $listPgOrder[0]['no'] . ' (+' . (count($orderList) - 1) . ' order lain)') : '',
                 'mitra_ringkas' => (count($mitraListUp) > 1) ? ($mitraListUp[0] . ' (+' . (count($mitraListUp) - 1) . ' mitra lain)') : '',
                 'mitra_pertama' => $mitraListUp ? $mitraListUp[0] : '',
+                'mitra_pg_list' => $mitraPgList,
+                'mitra_pg_dll'  => $mitraPgDll,
                 'order_pertama' => $orderList ? (string) ($listPgOrder[0]['no']) : '',
                 'order_pertama_tgl' => $orderList ? (string) ($listPgOrder[0]['tgl']) : '',
-                'order_cocok_sembunyi' => (count($orderList) > 2) ? $cocokSembunyi : 0,
+                'order_cocok_sembunyi' => (count($orderList) > 1) ? $cocokSembunyi : 0,
                 // nilai kontrak & total terbayar (hanya order Sertifikasi yang punya angkanya; lainnya null)
                 'nilai_kontrak' => $nilaiK,
                 'up_rinci'      => $rinciUp,
                 'up_jml'        => count($rinciUp),
                 'up_sisa_fmt'   => $sisaUpFmt,
                 'up_lunas'      => ($terbayarUp !== null && $nilaiK > 0 && $terbayarUp >= $nilaiK) ? 1 : 0,
-                'terbayar'      => $terbayarUp !== null ? $terbayarUp : ((isset($r['total_bayar_kontrak']) && $r['total_bayar_kontrak'] !== null && $r['total_bayar_kontrak'] !== '') ? (float) $r['total_bayar_kontrak'] : null),
+                'pg_sisa_fmt'   => $sisaPgFmt,
+                'pg_lunas'      => $lunasPg,
+                'terbayar'      => $terbayarUp !== null ? $terbayarUp : ($terbayarPg !== null ? $terbayarPg : ((isset($r['total_bayar_kontrak']) && $r['total_bayar_kontrak'] !== null && $r['total_bayar_kontrak'] !== '') ? (float) $r['total_bayar_kontrak'] : null)),
                 // mitra dari order (tb_customer); PO tanpa order (Pengujian lama): nama perusahaan yang diisi di form PO
                 'mitra'         => ($banyakOrder > 1 && trim((string) ($r['nama_perusahaan'] ?? '')) !== '') ? trim((string) $r['nama_perusahaan'])
                                     : (($r['nmcustomer'] ?? '') !== '' || ($r['pt_cv'] ?? '') !== ''
                                     ? \Customer::formatNamaPerusahaan($r['pt_cv'] ?? '', $r['nmcustomer'] ?? '') : trim((string) ($r['nama_perusahaan'] ?? ''))),
                 // baru layanan sertifikasi & pengujian yang punya form simpan/edit; layanan lain menyusul
-                'url_edit'      => (!$this->isKetuaSertifikasi() && in_array($slug, [\PoSchema::SERTIFIKASI, \PoPengujian::LAYANAN, 'kalibrasi', 'pendampingan_teknis', 'uji_profesiensi', 'inspeksi'], true)) ? $f3->get('BASE') . '/petunjuk-operasional/' . ($slug === 'pendampingan_teknis' ? 'pendampingan' : ($slug === 'uji_profesiensi' ? 'uji-profisiensi' : $slug)) . '/' . (int) $r['id'] . '/edit' : '',
-                'url_lihat'     => in_array($slug, [\PoSchema::SERTIFIKASI, \PoPengujian::LAYANAN, 'kalibrasi', 'pendampingan_teknis', 'uji_profesiensi', 'inspeksi'], true) ? $f3->get('BASE') . '/petunjuk-operasional/' . ($slug === 'pendampingan_teknis' ? 'pendampingan' : ($slug === 'uji_profesiensi' ? 'uji-profisiensi' : $slug)) . '/' . (int) $r['id'] . '/lihat' : '',
+                'url_edit'      => (!$this->isKetuaSertifikasi() && in_array($slug, [\PoSchema::SERTIFIKASI, \PoPengujian::LAYANAN, 'kalibrasi', 'pendampingan_teknis', 'uji_profesiensi', 'inspeksi', 'konsultansi'], true)) ? $f3->get('BASE') . '/petunjuk-operasional/' . ($slug === 'pendampingan_teknis' ? 'pendampingan' : ($slug === 'uji_profesiensi' ? 'uji-profisiensi' : $slug)) . '/' . (int) $r['id'] . '/edit' : '',
+                'url_lihat'     => in_array($slug, [\PoSchema::SERTIFIKASI, \PoPengujian::LAYANAN, 'kalibrasi', 'pendampingan_teknis', 'uji_profesiensi', 'inspeksi', 'konsultansi'], true) ? $f3->get('BASE') . '/petunjuk-operasional/' . ($slug === 'pendampingan_teknis' ? 'pendampingan' : ($slug === 'uji_profesiensi' ? 'uji-profisiensi' : $slug)) . '/' . (int) $r['id'] . '/lihat' : '',
             ];
         }
         return $daftar;
@@ -878,7 +982,7 @@ class PoIndexController extends PoSertifikasiController {
         $this->requireAuth();
         $slug = (string) ($params['layanan'] ?? '');
         $id = (int) ($params['id'] ?? 0);
-        $peta = ['inspeksi' => 'inspeksi', \PoSchema::SERTIFIKASI => \PoSchema::SERTIFIKASI, \PoPengujian::LAYANAN => \PoPengujian::LAYANAN, 'kalibrasi' => 'kalibrasi', 'pendampingan' => 'pendampingan_teknis', 'uji-profisiensi' => 'uji_profesiensi'];
+        $peta = ['inspeksi' => 'inspeksi', 'konsultansi' => 'konsultansi', \PoSchema::SERTIFIKASI => \PoSchema::SERTIFIKASI, \PoPengujian::LAYANAN => \PoPengujian::LAYANAN, 'kalibrasi' => 'kalibrasi', 'pendampingan' => 'pendampingan_teknis', 'uji-profisiensi' => 'uji_profesiensi'];
         if ($id <= 0 || !isset($peta[$slug])) { $this->json(['ok' => false, 'pesan' => 'Alur PO tidak ditemukan.'], 404); return; }
         if ($slug === \PoSchema::SERTIFIKASI && $this->terlarangRoleLayananLain()) { $this->json(['ok' => false, 'pesan' => 'Tidak berhak melihat alur PO ini.'], 403); return; }
         try {

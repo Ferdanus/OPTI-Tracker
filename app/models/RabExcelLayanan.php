@@ -151,6 +151,7 @@ class RabExcelLayanan {
         $opsi = ['tampilan' => (string) ($sumber['tampilan'] ?? 'kolom'), 'rp' => !isset($sumber['rp']) || !empty($sumber['rp'])];
         $tp = self::bacaTampilan($sumber['token'] ?? '');   // hanya ada bila diatur lewat langkah "Pratinjau dokumen" (PO Kalibrasi); layanan lain tidak berubah
         if ($tp !== null) { $opsi['ikutExcel'] = true; $opsi['doc'] = $tp; }
+        if (isset($sumber['fs']) && is_numeric($sumber['fs']) && $sumber['fs'] >= 6 && $sumber['fs'] <= 20) { $opsi['fs'] = (float) $sumber['fs']; }   // ukuran huruf tabel (hanya bila diminta halaman)
         return (string) \RabExcel::htmlDokumen($path, is_array($sumber['sheets'] ?? null) ? $sumber['sheets'] : [], (string) ($sumber['nama'] ?? ''), $opsi);
     }
 }

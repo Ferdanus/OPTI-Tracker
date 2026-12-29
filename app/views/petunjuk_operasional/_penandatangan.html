@@ -310,15 +310,19 @@
             daftarSlot.forEach(function (sd) {
                 if (hanyaKetua && sd.key !== 'ketua') { return; }
                 var d = null;
+                // opt.ketuaNamaDulu (PO Pengujian / Uji Profisiensi): Ketua Tim dari data pengguna layanan itu didahulukan, supaya kalau dua layanan nanti dipegang orang berbeda, masing-masing mendapat Ketua Tim-nya sendiri
+                if (sd.key === 'ketua' && opt.ketuaNamaDulu && ketuaNama.length) {
+                    d = master.filter(function (x) { return /ketua tim/i.test(x.jabatan) && namaKetuaCocok(x, ketuaNama); })[0] || master.filter(function (x) { return namaKetuaCocok(x, ketuaNama); })[0] || null;
+                }
                 // Halaman yang punya Ketua Tim sendiri (mis. PO Pengujian) bisa mengirim opt.ketuaCocok (regex) untuk menemukan pejabatnya di master
-                if (sd.key === 'ketua' && opt.ketuaCocok) {
+                if (!d && sd.key === 'ketua' && opt.ketuaCocok) {
                     d = master.filter(function (x) { return opt.ketuaCocok.test(String(x.jabatan || '') + ' ' + (x.baris || []).join(' ')); })[0] || null;
                 }
                 if (!d && sd.key === 'ketua' && ketuaNama.length) {   // Ketua Tim sesuai layanan (selulosa / lingkungan)
                     d = master.filter(function (x) { return /ketua tim/i.test(x.jabatan) && namaKetuaCocok(x, ketuaNama); })[0] || null;
                     if (!d) { d = master.filter(function (x) { return namaKetuaCocok(x, ketuaNama); })[0] || null; }   // jabatan di master tidak memuat "Ketua Tim": cukup namanya cocok
                 }
-                if (!d) { d = master.filter(sd.bawaan)[0]; }
+                if (!d && !(sd.key === 'ketua' && opt.ketuaTegas)) { d = master.filter(sd.bawaan)[0]; }   // opt.ketuaTegas (PO Inspeksi): Ketua Tim hanya dari data layanannya, bukan sembarang Ketua Tim
                 if (!d) { return; }
                 state[sd.key] = slotBaku({ id: d.id, nama: d.nama, nip: d.nip, jabatan: d.jabatan, baris: d.baris });
                 tulis(sd); ada = true;

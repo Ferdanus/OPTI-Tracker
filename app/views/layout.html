@@ -2413,6 +2413,9 @@
                         <li>
                             <a class="sidebar-link {{ @active_menu == 'po_layanan' || @active_menu == 'po_inspeksi' ? 'active' : '' }}" href="{{ @BASE }}/petunjuk-operasional" title="Daftar PO Inspeksi">
                                 <i class="bi bi-clipboard-check"></i> <span>Daftar PO</span>
+                                <check if="{{ @jumlah_notif_po_pengujian > 0 }}">
+                                    <span class="badge rounded-pill ms-auto sidebar-notif-badge" style="font-size: 0.68rem; padding: 0.25em 0.6em; background-color: #e11d48; color: #ffffff;">{{ @jumlah_notif_po_pengujian }}</span>
+                                </check>
                             </a>
                         </li>
                         <li>

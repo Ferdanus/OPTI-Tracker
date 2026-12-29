@@ -1,0 +1,110 @@
+<style>
+    .kl-lihat { background: #e2e8f0; padding: 16px 12px 40px; border-radius: 12px; }
+    .kl-lihat-bar { max-width: 210mm; margin: 0 auto 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .kl-lihat-bar b { color: #0f172a; font-size: .95rem; }
+    .kl-lihat-bar a { background: #1e293b; color: #fff; border-radius: 999px; padding: 6px 16px; font-size: .8rem; font-weight: 700; text-decoration: none; }
+    .kl-lihat-bar a:hover { background: #0f172a; color: #fff; }
+    .kl-lihat-doc { overflow-x: auto; }
+    /* Panel geser Daftar PO (?embed=1&slide=1): hanya lembar dokumen, sama seperti panel layanan lain; zoom dan tombol PDF ada di panel induk */
+    html.kl-slide, html.kl-slide body { background: #f1f5f9 !important; }
+    html.kl-slide .kl-lihat { background: #f1f5f9; border-radius: 0; padding: 16px 12px 96px; }
+    html.kl-slide .kl-lihat-bar { display: none !important; }
+    /* dibuka di panel yang tinggi bingkainya mengikuti isi dokumen (PPK BLU, Tim Mitra, Kepala Balai): tanpa scrollbar sendiri, yang di-scroll cuma panelnya */
+    html.kl-fit, html.kl-fit body { overflow: hidden !important; }
+    html.kl-fit .kl-lihat { padding-bottom: 12px; }
+    /* judul bagian yang diberi tombol "+ Catatan": tata letak judul tetap seperti dokumen asli (nomor 30px, tanpa celah tambahan), huruf tombol tidak ikut kapital */
+    html#kalSheet .po-section-title.pgc-h { gap: 0; align-items: center; }
+    html#kalSheet .po-section-title .pgc-tools { text-transform: none; font-size: 13px; letter-spacing: 0; margin-top: 0; margin-bottom: 0; }
+</style>
+<div class="kl-lihat" id="pvBox">
+    <div class="po-ubah-banner" id="klUbahBanner" hidden></div>
+    <div class="kl-lihat-bar">
+        <b>PO Konsultansi {{ @po_nomor_judul }}</b>
+        <a href="{{ @url_pdf }}" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf"></i> Buka PDF</a>
+    </div>
+    <div class="kl-lihat-doc" id="klDoc">
+        {{ @dokumen_html | raw }}
+    </div>
+</div>
+<include href="petunjuk_operasional/po_konsultansi/_sorot_katim.html" />
+<include href="katim_kerja/po-kegiatan/panel/catatan_pengujian.html" />
+<script>
+(function () {
+    var dalam = false, slide = false;
+    try {
+        dalam = window.self !== window.top && /[?&]embed=1(&|$)/.test(window.location.search);
+        slide = dalam && /[?&]slide=1(&|$)/.test(window.location.search);
+    } catch (e) {}
+    // Sorotan kuning per kalimat: bagian yang diubah Ketua Tim saat review (dibanding salinan dokumen sebelum diedit)
+    try {
+        var asliKatim = {{ @katim_asli_json | raw }};
+        if (asliKatim && window.PoSorotKatim) {
+            var dokK = document.getElementById('klDoc');
+            PoSorotKatim.banner(document.getElementById('klUbahBanner'), PoSorotKatim.terapkan(dokK, asliKatim), 'lihat', dokK, '{{ @po_draf_katim }}' === '1');
+        }
+    } catch (eSk) {}
+    var doc = document.getElementById('klDoc'), skala = 1, LEBAR = 794;   // 210 mm = 794 px
+    function kabari(o) { try { window.parent.postMessage(o, window.location.origin); } catch (e) {} }
+    // Catatan revisi per bagian (+ Catatan) untuk Ketua Tim, sama seperti slide PO layanan lain. Sistemnya: PoAlurLayananController (alur/catatan)
+    function pasangCatatan(bacaSaja) {
+    var PO_ID = '{{ @po_id_kons }}', PO_STATUS = '{{ @po_status_kons }}';
+    if (window.PgCatatan && PO_ID && PO_STATUS && PO_STATUS !== 'draft') {
+        var AA = window.PO_ALUR_A = { poid: PO_ID, st: null, sibuk: false, pesan: '', pesanErr: false }, terpasang = false;
+        document.documentElement.id = 'kalSheet';   // gaya panel catatan dibatasi ke #kalSheet
+        Array.prototype.forEach.call(doc.querySelectorAll('.po-section-title'), function (el) { el.classList.add('pp-sec'); });
+        Array.prototype.forEach.call(doc.querySelectorAll('.po-signature-row'), function (el) { el.classList.add('pp-ttd'); });
+        var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); };
+        var pasangSt = function (s) {
+            if (bacaSaja && s) { s.catatan_izin = {}; }   // halaman penuh: catatan hanya dibaca (menambah / menandai lewat panel geser atau form Edit PO)
+            AA.st = s;
+            if (!terpasang) { terpasang = true; PgCatatan.pasangDokumen(); } else { PgCatatan.segarkan(); }
+        };
+        PgCatatan.init({
+            base: '{{ @BASE }}', layanan: 'konsultansi', esc: esc, dok: doc,
+            aksi: function () { return AA; },
+            pasang: function (s) { pasangSt(s); if (!bacaSaja) { kabari({ poAlurState: s }); } },
+            gambar: function () { PgCatatan.segarkan(); },
+            galat: function (t) { window.alert(t); }
+        });
+        window.addEventListener('message', function (e) {
+            if (e.origin !== window.location.origin || !e.data || e.data.kalCmd !== 'alurState' || !e.data.state) { return; }
+            pasangSt(e.data.state);   // keadaan terbaru dari panel induk (setelah Setujui / Minta revisi)
+        });
+        fetch('{{ @BASE }}/petunjuk-operasional/konsultansi/' + encodeURIComponent(PO_ID) + '/alur/state', { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } })
+            .then(function (r) { return r.json(); })
+            .then(function (j) { if (j && j.ok && !terpasang) { pasangSt(j); } })
+            .catch(function () {});
+    }
+    }
+    if (!slide) { pasangCatatan(true); return; }
+    document.documentElement.classList.add('kl-slide');
+    try { var fe = window.frameElement; if (fe && fe.id !== 'kalFrame') { document.documentElement.classList.add('kl-fit'); } } catch (eFe) {}   // 'kalFrame' = panel Daftar PO (bingkai penuh, di-scroll sendiri)
+    function terapkan() {
+        doc.style.zoom = skala;
+        kabari({ poPreview: 'zoom', label: Math.round(skala * 100) + '%' });
+    }
+    window.addEventListener('message', function (e) {
+        if (e.origin !== window.location.origin || !e.data || !e.data.kalCmd) { return; }
+        if (e.data.kalCmd === 'zoom') {
+            var k = e.data.k;
+            if (k === '+') { skala = Math.min(2, Math.round((skala + 0.1) * 10) / 10); }
+            else if (k === '-') { skala = Math.max(0.4, Math.round((skala - 0.1) * 10) / 10); }
+            else if (k === 'fit') { skala = Math.max(0.4, Math.min(2, (document.documentElement.clientWidth - 40) / LEBAR)); }
+            else { skala = 1; }
+            terapkan();
+        } else if (e.data.kalCmd === 'cetak') {
+            // Unduh PO: file PDF langsung terunduh (Content-Disposition attachment), tanpa membuka tab baru
+            var aU = document.createElement('a');
+            aU.href = '{{ @url_pdf }}' + ('{{ @url_pdf }}'.indexOf('?') > -1 ? '&' : '?') + 'unduh=1';
+            aU.setAttribute('download', '');
+            aU.style.display = 'none';
+            document.body.appendChild(aU); aU.click();
+            setTimeout(function () { if (aU.parentNode) { aU.parentNode.removeChild(aU); } }, 1500);
+        }
+    });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { kabari({ poPreview: 'tutup' }); } });
+
+    pasangCatatan(false);
+    kabari({ poPreview: 'siap' });
+})();
+</script>

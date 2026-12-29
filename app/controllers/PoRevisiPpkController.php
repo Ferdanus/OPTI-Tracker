@@ -1584,7 +1584,7 @@ class PoRevisiPpkController extends Controller {
      */
     public static function syaratSebelumPpk($db, $alias = 'p') {
         $sql = '';
-        $pg = self::adaKolom($db, 'layanan') ? " OR " . $alias . ".layanan IN ('pengujian', 'kalibrasi', 'sertifikasi', 'pendampingan_teknis', 'uji_profesiensi')" : '';   // Kalibrasi dan Sertifikasi: alur sama dengan Pengujian (tanpa Humas)
+        $pg = self::adaKolom($db, 'layanan') ? " OR " . $alias . ".layanan IN ('pengujian', 'kalibrasi', 'sertifikasi', 'pendampingan_teknis', 'uji_profesiensi', 'inspeksi', 'konsultansi')" : '';   // Kalibrasi dan Sertifikasi: alur sama dengan Pengujian (tanpa Humas)
         foreach (self::kolomSyarat($db) as $k) {
             $sql .= ($k === 'verifikasi_humas_at')
                 ? " AND (" . $alias . "." . $k . " IS NOT NULL" . $pg . ")"
@@ -2051,7 +2051,7 @@ class PoRevisiPpkController extends Controller {
         // PO Kalibrasi tidak boleh ikut jalur PO OPTI ini: order_id-nya = id order Kalibrasi (bukan order_layanan), jadi bisa kebetulan cocok dengan order OPTI lain.
         // Kalibrasi diambil lewat jalur tersendiri di bawah.
         // PO Sertifikasi sama: order_id-nya = id order di database SISERTIFIKASI, bukan order_layanan.
-        $rows = array_values(array_filter($rows, function ($x) { return !in_array(strtolower(trim((string) (isset($x['layanan_po']) ? $x['layanan_po'] : ''))), ['kalibrasi', 'sertifikasi', 'pendampingan_teknis', 'uji_profesiensi'], true); }));
+        $rows = array_values(array_filter($rows, function ($x) { return !in_array(strtolower(trim((string) (isset($x['layanan_po']) ? $x['layanan_po'] : ''))), ['kalibrasi', 'sertifikasi', 'pendampingan_teknis', 'uji_profesiensi', 'inspeksi', 'konsultansi'], true); }));
 
         // PO PENGUJIAN yang TIDAK terjangkau query di atas (JOIN ke order_layanan + tb_customer, sedangkan PO Pengujian dibuat dari surat masuk dan tidak selalu punya order).
         // Hanya baris yang memang terlewat yang diambil di sini (yang punya order tetap lewat query di atas, jadi tidak dobel). Query PO OPTI tidak diubah.
@@ -2174,6 +2174,51 @@ class PoRevisiPpkController extends Controller {
             }
         }
 
+        // PO INSPEKSI (alur Ketua Tim -> Tim Mitra -> PPK BLU -> Kepala Balai, tanpa Humas): order-nya di sil2020.tb_inspeksi_arsip (bukan order_layanan), jadi diambil dari po_kegiatan saja (sama dengan Uji Profisiensi).
+        if ($mode === 'ppk' && $this->kolomAda('layanan')) {
+            $cariI = ['JOIN order_layanan o ON o.id = p.order_id', 'JOIN tb_customer c ON c.id_customer = o.id_customer', 'o.id AS order_id, o.nomor_order, o.jenis_layanan_opti,', 'c.nmcustomer AS nama_perusahaan, c.pt_cv,'];
+            $gantiI = ['LEFT JOIN order_layanan o ON 1 = 0', 'LEFT JOIN tb_customer c ON 1 = 0',
+                       "0 AS order_id, " . ($this->kolomAda('order_nomor') ? "COALESCE(p.order_nomor, '')" : "''") . " AS nomor_order, 'inspeksi' AS jenis_layanan_opti,",
+                       ($this->kolomAda('nama_perusahaan') ? "COALESCE(NULLIF(TRIM(p.nama_perusahaan), ''), '-')" : "'-'") . " AS nama_perusahaan, NULL AS pt_cv,"];
+            try {
+                $rowsIn = $this->db->exec(str_replace($cariI, $gantiI, $sqlDasar) . " AND p.layanan = 'inspeksi' ORDER BY COALESCE(p.ppk_status_at, p.disetujui_at, p.created_at) DESC LIMIT " . (int) self::LIMIT_DAFTAR, $params);
+            } catch (\Throwable $e) {
+                $rowsIn = [];
+                error_log('[PO PPK] PO Inspeksi gagal dimuat: ' . $e->getMessage());
+            }
+            if (!empty($rowsIn)) {
+                $rows = array_merge($rows, $rowsIn);
+                usort($rows, function ($a, $b) {
+                    $ka = (string) (!empty($a['ppk_status_at']) ? $a['ppk_status_at'] : (!empty($a['disetujui_at']) ? $a['disetujui_at'] : $a['dibuat_at']));
+                    $kb = (string) (!empty($b['ppk_status_at']) ? $b['ppk_status_at'] : (!empty($b['disetujui_at']) ? $b['disetujui_at'] : $b['dibuat_at']));
+                    return strcmp($kb, $ka);
+                });
+            }
+        }
+
+        // PO KONSULTANSI (alur Ketua Tim -> Tim Mitra -> PPK BLU -> Kepala Balai, tanpa Humas): order_id-nya = id surat keluar penawaran (bukan order_layanan), jadi diambil dari po_kegiatan saja (sama dengan Inspeksi).
+        if ($mode === 'ppk' && $this->kolomAda('layanan')) {
+            $cariK = ['JOIN order_layanan o ON o.id = p.order_id', 'JOIN tb_customer c ON c.id_customer = o.id_customer', 'o.id AS order_id, o.nomor_order, o.jenis_layanan_opti,', 'c.nmcustomer AS nama_perusahaan, c.pt_cv,'];
+            // nama mitra dari surat penawaran (sil2020.tb_surat_keluar + tb_customer, id surat = p.order_id), cadangan kolom PO
+            $gantiK = ['LEFT JOIN order_layanan o ON 1 = 0', 'LEFT JOIN sil2020.tb_surat_keluar sk ON sk.id_surat_keluar = p.order_id LEFT JOIN sil2020.tb_customer c ON c.id_customer = sk.id_customer',
+                       "0 AS order_id, " . ($this->kolomAda('order_nomor') ? "COALESCE(p.order_nomor, '')" : "''") . " AS nomor_order, 'konsultansi' AS jenis_layanan_opti,",
+                       "COALESCE(NULLIF(TRIM(c.nmcustomer), '')" . ($this->kolomAda('nama_perusahaan') ? ", NULLIF(TRIM(p.nama_perusahaan), '')" : '') . ", '-') AS nama_perusahaan, c.pt_cv,"];
+            try {
+                $rowsKo = $this->db->exec(str_replace($cariK, $gantiK, $sqlDasar) . " AND p.layanan = 'konsultansi' ORDER BY COALESCE(p.ppk_status_at, p.disetujui_at, p.created_at) DESC LIMIT " . (int) self::LIMIT_DAFTAR, $params);
+            } catch (\Throwable $e) {
+                $rowsKo = [];
+                error_log('[PO PPK] PO Konsultansi gagal dimuat: ' . $e->getMessage());
+            }
+            if (!empty($rowsKo)) {
+                $rows = array_merge($rows, $rowsKo);
+                usort($rows, function ($a, $b) {
+                    $ka = (string) (!empty($a['ppk_status_at']) ? $a['ppk_status_at'] : (!empty($a['disetujui_at']) ? $a['disetujui_at'] : $a['dibuat_at']));
+                    $kb = (string) (!empty($b['ppk_status_at']) ? $b['ppk_status_at'] : (!empty($b['disetujui_at']) ? $b['disetujui_at'] : $b['dibuat_at']));
+                    return strcmp($kb, $ka);
+                });
+            }
+        }
+
         $katim = $this->katimPerDivisi();
         $ids = array_values($katim);
         foreach ($rows as $r) { $ids[] = $r['ketua_pelaksana_id']; if (!empty($r['pic_cadangan_id'])) { $ids[] = $r['pic_cadangan_id']; } $ids[] = $r['ppk_validasi_by']; $ids[] = $r['kabalai_validasi_by']; }
@@ -2209,6 +2254,18 @@ class PoRevisiPpkController extends Controller {
             foreach ($rows as $r) { if (strtolower(trim((string) ($r['layanan_po'] ?? ''))) === 'uji_profesiensi') { $idUpOrd[] = (int) $r['id']; } }
             if ($idUpOrd) { $ordListUp = \PoUjiProfisiensi::ordersPerPo($this->db, $idUpOrd); }
         } catch (\Throwable $e) { $ordListUp = []; }
+        $ordListIn = [];   // PO Inspeksi: daftar order (nomor, tanggal, mitra) per PO, tampilan sama dengan Uji Profisiensi
+        try {
+            $idInOrd = [];
+            foreach ($rows as $r) { if (strtolower(trim((string) ($r['layanan_po'] ?? ''))) === 'inspeksi') { $idInOrd[] = (int) $r['id']; } }
+            if ($idInOrd) { $ordListIn = \PoInspeksi::ordersPerPo($this->db, $idInOrd); }
+        } catch (\Throwable $e) { $ordListIn = []; }
+        $ordListPg = [];   // PO Pengujian dengan 2 order atau lebih: daftar order + biaya per PO (panel "N order")
+        try {
+            $idPgOrd = [];
+            foreach ($rows as $r) { if (strtolower(trim((string) ($r['layanan_po'] ?? ''))) === 'pengujian') { $idPgOrd[] = (int) $r['id']; } }
+            if ($idPgOrd) { $ordListPg = \PoPengujian::ordersPerPo($this->db, $idPgOrd); }
+        } catch (\Throwable $e) { $ordListPg = []; }
         foreach ($rows as $r) {
             $idp = (int) $r['ketua_pelaksana_id'];
             $div = (string) $r['jenis_layanan_opti'];
@@ -2218,7 +2275,9 @@ class PoRevisiPpkController extends Controller {
             $kalibrasiPo = strtolower(trim((string) ($r['layanan_po'] ?? ''))) === 'kalibrasi';   // alur Kalibrasi juga tanpa Humas
             $sertifikasiPo = strtolower(trim((string) ($r['layanan_po'] ?? ''))) === 'sertifikasi';   // alur Sertifikasi juga tanpa Humas
             $ujiProfPo = strtolower(trim((string) ($r['layanan_po'] ?? ''))) === 'uji_profesiensi';   // alur Uji Profisiensi juga tanpa Humas; memakai slide yang sama dengan Pendampingan (beda alamat rute: pg_slug)
-            $pendampinganPo = strtolower(trim((string) ($r['layanan_po'] ?? ''))) === 'pendampingan_teknis' || $ujiProfPo;   // alur Pendampingan Teknis juga tanpa Humas
+            $inspeksiPo = strtolower(trim((string) ($r['layanan_po'] ?? ''))) === 'inspeksi';   // alur Inspeksi juga tanpa Humas; memakai slide yang sama dengan Pendampingan (beda alamat rute: pg_slug)
+            $konsultansiPo = strtolower(trim((string) ($r['layanan_po'] ?? ''))) === 'konsultansi';   // alur Konsultansi juga tanpa Humas; memakai slide yang sama dengan Pendampingan (beda alamat rute: pg_slug)
+            $pendampinganPo = strtolower(trim((string) ($r['layanan_po'] ?? ''))) === 'pendampingan_teknis' || $ujiProfPo || $inspeksiPo || $konsultansiPo;   // alur Pendampingan Teknis juga tanpa Humas
             $awalInfo = ($mode === 'ppk') ? self::infoAwal((string) $r['po_status'], (string) $r['status_review_po'], ((string) ($r['humas_ver_at'] ?? '') !== '' || $pengujianPo || $kalibrasiPo || $sertifikasiPo || $pendampinganPo) ? ((string) ($r['humas_ver_at'] ?? '') !== '' ? (string) $r['humas_ver_at'] : '1') : '', (string) ($r['mitra_valid_at'] ?? '')) : null;
             $stt = $awalInfo ? 'awal' : $this->stateDari($r);
             // siklus perbaikan: 'katim' = sedang mengerjakan catatan perbaikan dari Ketua Tim, selain itu catatan PPK BLU
@@ -2234,7 +2293,9 @@ class PoRevisiPpkController extends Controller {
                 'divisi'      => $div,
                 'kalibrasi'   => $kalibrasiPo,   // PO Kalibrasi sama: dikerjakan di Daftar PO layanan Kalibrasi
                 'uji_profisiensi' => $ujiProfPo,
-                'pg_slug'     => $ujiProfPo ? 'uji-profisiensi' : 'pendampingan',
+                'inspeksi'    => $inspeksiPo,
+                'konsultansi' => $konsultansiPo,
+                'pg_slug'     => $ujiProfPo ? 'uji-profisiensi' : ($inspeksiPo ? 'inspeksi' : ($konsultansiPo ? 'konsultansi' : 'pendampingan')),
                 'pendampingan' => $pendampinganPo, // PO Pendampingan Teknis: dikerjakan di slide khusus (sama dengan Kalibrasi), dokumennya dari halaman Lihat PO Pendampingan
                 'sertifikasi' => $sertifikasiPo, // PO Sertifikasi: dikerjakan di panel Daftar PO layanan Sertifikasi; baris di sini hanya mengantar ke sana
                 'pengujian'   => $pengujianPo,   // PO Pengujian dikerjakan di panel Daftar PO layanan Pengujian; baris di daftar gabungan ini hanya mengantar ke sana
@@ -2287,7 +2348,7 @@ class PoRevisiPpkController extends Controller {
                 'url_ttd'     => trim((string) ($r['po_ttd_at'] ?? '')) !== '' ? (\Base::instance()->get('BASE') . '/po-ppk/' . (int) $r['id'] . '/po-ttd') : '',
                 'kontrak_url' => (trim((string) ($r['kontrak_dibuat_at'] ?? '')) !== '' && $this->isSuperadmin()) ? (\Base::instance()->get('BASE') . '/pks/' . (int) $r['id'] . '/unduh') : '',
                 // ---- Map Kendali F.PJT-12-03/1 (kartu di tab Berkas; hanya tanggal, jam tidak dipakai) ----
-                'disiapkan'   => $sertifikasiPo ? 'Tim Kerja Sertifikasi' : ($ujiProfPo ? 'Tim PO Uji Profisiensi' : ($pendampinganPo ? 'Tim PO Pendampingan Teknis' : ($div !== '' ? 'Tim Kerja OPTI ' . ucfirst(strtolower($div)) : 'Tim Kerja OPTI'))),
+                'disiapkan'   => $sertifikasiPo ? 'Tim Kerja Sertifikasi' : ($ujiProfPo ? 'Tim PO Uji Profisiensi' : ($inspeksiPo ? 'Tim PO Inspeksi' : ($konsultansiPo ? 'Tim PO Konsultansi' : ($pendampinganPo ? 'Tim PO Pendampingan Teknis' : ($div !== '' ? 'Tim Kerja OPTI ' . ucfirst(strtolower($div)) : 'Tim Kerja OPTI'))))),
                 'map'         => [
                     'proposal' => self::tanggal((string) ($r['tgl_proposal'] ?? '')),
                     'humas'    => self::tanggal((string) ($r['humas_baca_at'] ?? '')),   // Humas hanya melihat: tanggal pertama kali membuka PO
@@ -2305,9 +2366,9 @@ class PoRevisiPpkController extends Controller {
                 'jml_ubah_baru' => (int) $r['jml_ubah_baru'],   // perubahan PO sejak PO terakhir dikirim/didisposisikan ke penerima
                 'ord'         => ($kalibrasiPo && isset($r['kal_order_id'])) ? $this->ordKalibrasi((int) $r['kal_order_id']) : (isset($ordMap[(int) $r['order_id']]) ? self::ringkasOrder($ordMap[(int) $r['order_id']]) : (($pengujianPo || $sertifikasiPo || $pendampinganPo) ? $this->ordTanpaOrder((int) $r['id'], (int) $r['order_id'], $sertifikasiPo) : null)),
                 'ajuan'       => (!empty($r['ajuan_id']) && isset($infoAjuan[(int) $r['ajuan_id']])) ? $infoAjuan[(int) $r['ajuan_id']] : null,
-                'order_list'  => ($ordListPp[(int) $r['id']] ?? ($ordListUp[(int) $r['id']] ?? [])),
-                'up_rinci'    => isset($ordListUp[(int) $r['id']]) ? \PoUjiProfisiensi::rincianBiaya($ordListUp[(int) $r['id']]) : [],
-                'mitra_list'  => isset($ordListUp[(int) $r['id']]) ? \PoUjiProfisiensi::daftarMitra($ordListUp[(int) $r['id']], $this->formatMitra($r['nama_perusahaan'], $r['pt_cv'])) : [],
+                'order_list'  => ($ordListPp[(int) $r['id']] ?? ($ordListUp[(int) $r['id']] ?? ($ordListIn[(int) $r['id']] ?? ($ordListPg[(int) $r['id']] ?? [])))),
+                'up_rinci'    => isset($ordListUp[(int) $r['id']]) ? \PoUjiProfisiensi::rincianBiaya($ordListUp[(int) $r['id']]) : (isset($ordListIn[(int) $r['id']]) ? \PoInspeksi::rincianBiaya($ordListIn[(int) $r['id']]) : (isset($ordListPp[(int) $r['id']]) ? \PoPendampingan::rincianBiaya($ordListPp[(int) $r['id']]) : (isset($ordListPg[(int) $r['id']]) ? \PoPendampingan::rincianBiaya($ordListPg[(int) $r['id']]) : []))),
+                'mitra_list'  => isset($ordListUp[(int) $r['id']]) ? \PoUjiProfisiensi::daftarMitra($ordListUp[(int) $r['id']], $this->formatMitra($r['nama_perusahaan'], $r['pt_cv'])) : (isset($ordListIn[(int) $r['id']]) ? \PoInspeksi::daftarMitra($ordListIn[(int) $r['id']], $this->formatMitra($r['nama_perusahaan'], $r['pt_cv'])) : []),
             ];
         }
         return $daftar;

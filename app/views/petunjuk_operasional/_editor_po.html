@@ -1336,6 +1336,8 @@ function terapkanUkuranHuruf(editorEl, pt) {
         });
         return;
     }
+    // Satu baris maupun banyak baris: per baris satu langkah insertHTML (undo/redo aman). Cara-cara di bawah hanya cadangan.
+    if (ukuranBlokBaris(editorEl, sel, pt)) return;
     // Blok teks di dalam satu paragraf / butir: dipasang lewat SATU langkah insertHTML supaya Ctrl+Z dan Ctrl+Y bekerja benar
     // (cara lama mengganti elemen <font> secara manual, perubahan itu tidak tercatat di riwayat undo browser sehingga teks jadi dobel dan ukurannya salah)
     var rngU = sel.getRangeAt(0);
@@ -1351,7 +1353,7 @@ function terapkanUkuranHuruf(editorEl, pt) {
         pilihUlangMundur(editorEl, panjangU);   // teks yang baru diubah tetap terblok
         return;
     }
-    // Blok yang melewati beberapa paragraf / butir: tetap pakai cara lama
+    // Blok yang melewati beberapa paragraf / butir dan tidak bisa ditangani di atas: cara lama (Ctrl+Z bisa menggandakan teks)
     document.execCommand('fontSize', false, '7');
     editorEl.querySelectorAll('font[size="7"]').forEach(function (f) {
         var sp = document.createElement('span');
@@ -1360,6 +1362,90 @@ function terapkanUkuranHuruf(editorEl, pt) {
         f.parentNode.replaceChild(sp, f);
     });
     editorEl.querySelectorAll('span[style*="font-size"] span[style*="font-size"]').forEach(function (x) { x.style.removeProperty('font-size'); });
+}
+
+var PO_BLOK_SEL = 'li,p,div,td,th,h1,h2,h3,h4,h5,h6,blockquote';
+// Pasang ukuran huruf pada pilihan (satu baris atau banyak baris). Tiap baris/butir diproses SENDIRI dengan satu langkah insertHTML
+// yang mengganti seluruh isi baris itu (bagian yang dipilih dibungkus <span>), dari baris terakhir ke pertama. Semua langkah tercatat di
+// riwayat undo browser, jadi Ctrl+Z / Ctrl+Y tidak lagi menggandakan teks. Mengembalikan false bila strukturnya tak bisa ditangani.
+function ukuranBlokBaris(editorEl, sel, pt) {
+    var rg = sel.getRangeAt(0).cloneRange();
+    var semua = Array.prototype.slice.call(editorEl.querySelectorAll(PO_BLOK_SEL));
+    var daun = semua.filter(function (b) { return !b.querySelector(PO_BLOK_SEL + ',ul,ol,table'); });
+    // setiap teks yang terpilih harus berada di dalam baris "daun"; kalau tidak (teks lepas / butir bersarang) pakai cara cadangan
+    var tw = document.createTreeWalker(editorEl, NodeFilter.SHOW_TEXT, null, false), tn;
+    while ((tn = tw.nextNode())) {
+        if (!rg.intersectsNode(tn) || String(tn.nodeValue).trim() === '') continue;
+        var p = tn.parentNode;
+        while (p && p !== editorEl && daun.indexOf(p) < 0) p = p.parentNode;
+        if (!p || p === editorEl) return false;
+    }
+    var mulaiChar = document.createRange(); mulaiChar.setStart(editorEl, 0); mulaiChar.setEnd(rg.startContainer, rg.startOffset);
+    var a = mulaiChar.toString().length, b = a + rg.toString().length;
+    var kerja = [];
+    daun.forEach(function (blk) {
+        if (!rg.intersectsNode(blk)) return;
+        var bs = document.createRange(); bs.selectNodeContents(blk);
+        var r = document.createRange();
+        if (rg.compareBoundaryPoints(Range.START_TO_START, bs) > 0) r.setStart(rg.startContainer, rg.startOffset); else r.setStart(bs.startContainer, bs.startOffset);
+        if (rg.compareBoundaryPoints(Range.END_TO_END, bs) < 0) r.setEnd(rg.endContainer, rg.endOffset); else r.setEnd(bs.endContainer, bs.endOffset);
+        if (r.toString().trim() === '') return;
+        var pra = document.createRange(); pra.setStart(blk, 0); pra.setEnd(r.startContainer, r.startOffset);
+        var ca = pra.toString().length;
+        kerja.push({ blk: blk, ca: ca, cb: ca + r.toString().length });
+    });
+    if (!kerja.length) return false;
+    for (var k = kerja.length - 1; k >= 0; k--) {
+        var w = kerja[k], blk = w.blk;
+        var tmp = document.createElement('div');
+        tmp.innerHTML = blk.innerHTML;
+        var tw2 = document.createTreeWalker(tmp, NodeFilter.SHOW_TEXT, null, false), nodes = [], t2;
+        while ((t2 = tw2.nextNode())) nodes.push(t2);
+        var pos = 0;
+        nodes.forEach(function (nd) {
+            var len = nd.nodeValue.length, s0 = Math.max(w.ca, pos), e0 = Math.min(w.cb, pos + len);
+            if (e0 > s0) {
+                var tengah = nd;
+                if (s0 > pos) tengah = nd.splitText(s0 - pos);
+                if (e0 < pos + len) tengah.splitText(e0 - s0);
+                var sp = document.createElement('span');
+                sp.style.fontSize = pt + 'pt';
+                tengah.parentNode.insertBefore(sp, tengah);
+                sp.appendChild(tengah);
+                // span ukuran lama yang isinya hanya bagian ini dibuang supaya tidak menumpuk (ukuran baru yang berlaku)
+                var q = sp.parentNode;
+                while (q && q !== tmp && q.nodeName === 'SPAN' && q.textContent === sp.textContent && q.childNodes.length === 1) {
+                    var up = q.parentNode;
+                    q.style.removeProperty('font-size');
+                    if (!q.getAttribute('style')) { up.replaceChild(sp, q); }
+                    q = up;
+                }
+            }
+            pos += len;
+        });
+        var isi = document.createRange();
+        isi.setStart(blk, 0); isi.setEnd(blk, blk.childNodes.length);
+        sel.removeAllRanges(); sel.addRange(isi);
+        document.execCommand('insertHTML', false, tmp.innerHTML);
+    }
+    pilihRentangChar(editorEl, a, b);
+    return true;
+}
+
+// Pilih ulang teks dari karakter ke-a sampai ke-b (hitungan teks saja, tanpa tag)
+function pilihRentangChar(editorEl, a, b) {
+    var sel = window.getSelection();
+    var tw = document.createTreeWalker(editorEl, NodeFilter.SHOW_TEXT, null, false), tn, pos = 0, s = null, e = null;
+    while ((tn = tw.nextNode())) {
+        var len = tn.nodeValue.length;
+        if (!s && a <= pos + len) s = { n: tn, o: a - pos };
+        if (b <= pos + len) { e = { n: tn, o: b - pos }; break; }
+        pos += len;
+    }
+    if (!s || !e) return;
+    var r = document.createRange();
+    r.setStart(s.n, s.o); r.setEnd(e.n, e.o);
+    sel.removeAllRanges(); sel.addRange(r);
 }
 
 // Pilih ulang n karakter teks tepat sebelum kursor (setelah insertHTML kursor ada di ujung teks yang baru dimasukkan)
@@ -1392,15 +1478,43 @@ function pilihUlangMundur(editorEl, n) {
     sel.addRange(rg);
 }
 
+// true bila rentang benar-benar memuat teks (bukan hanya bersentuhan di batas) dari simpul teks t
+function bersinggungTeks(rg, t) {
+    var nr = document.createRange(); nr.selectNodeContents(t);
+    var r = document.createRange();
+    if (rg.compareBoundaryPoints(Range.START_TO_START, nr) > 0) r.setStart(rg.startContainer, rg.startOffset); else r.setStart(nr.startContainer, nr.startOffset);
+    if (rg.compareBoundaryPoints(Range.END_TO_END, nr) < 0) r.setEnd(rg.endContainer, rg.endOffset); else r.setEnd(nr.endContainer, nr.endOffset);
+    return r.toString().trim() !== '';
+}
+
 function tampilUkuranHuruf(wrap, editorEl) {
     var v = wrap.querySelector('.fs-val');
     if (!v || !editorEl) return;
     var sel = window.getSelection();
-    var n = sel && sel.anchorNode;
-    if (!n || !editorEl.contains(n)) return;
-    if (n.nodeType === 3) n = n.parentNode;
-    var px = parseFloat(window.getComputedStyle(n).fontSize);
-    if (px) v.textContent = Math.round(px * 3 / 4) + ' pt';
+    if (!sel || !sel.rangeCount) return;
+    var rg = sel.getRangeAt(0), awal = rg.startContainer;
+    if (!awal || !editorEl.contains(awal)) return;
+    // ukuran mengikuti teks yang diblok (bukan titik jangkar seleksi, yang bisa berupa elemen pembungkus berukuran bawaan)
+    function ukur(x) {
+        var el = x && x.nodeType === 3 ? x.parentNode : x;
+        if (!el || el.nodeType !== 1) return 0;
+        var px = parseFloat(window.getComputedStyle(el).fontSize);
+        return px ? Math.round(px * 3 / 4) : 0;
+    }
+    var ukuran = [];
+    if (rg.collapsed) {
+        ukuran.push(ukur(awal.nodeType === 1 ? (awal.childNodes[rg.startOffset] || awal) : awal));
+    } else if (rg.commonAncestorContainer.nodeType === 3) {
+        ukuran.push(ukur(rg.commonAncestorContainer));
+    } else {
+        var tw = document.createTreeWalker(rg.commonAncestorContainer, NodeFilter.SHOW_TEXT, null, false), t;
+        while ((t = tw.nextNode())) {
+            if (rg.intersectsNode(t) && bersinggungTeks(rg, t)) { var u = ukur(t); if (ukuran.indexOf(u) < 0) ukuran.push(u); }
+        }
+    }
+    ukuran = ukuran.filter(function (x) { return x > 0; });
+    if (ukuran.length === 1) v.textContent = ukuran[0] + ' pt';
+    else if (ukuran.length > 1) v.textContent = 'Campur';
 }
 
 /* ===== Penomoran satu pintu (galeri format) =====

@@ -30,6 +30,7 @@ abstract class PoDaftarLayanan extends PoIndexController {
             'pendampingan_teknis' => 'PoDaftarPendampingan',
             'uji_profesiensi'     => 'PoDaftarProfisiensi',
             'inspeksi'            => 'PoDaftarInspeksi',
+            'konsultansi'         => 'PoDaftarKonsultansi',
             'lainnya'             => 'PoDaftarLainnya',
             'sertifikasi'         => 'PoDaftarSertifikasi',
             'pengujian'           => 'PoDaftarPengujian',

@@ -348,7 +348,7 @@ class PoSchema
         }
         $kol = ($alias === '' || $alias === null) ? 'layanan' : $alias . '.layanan';
         // PO layanan lain yang ikut tabel po_kegiatan (Sertifikasi, Kalibrasi, Pendampingan Teknis, Uji Profisiensi) bukan PO OPTI
-        return " AND ({$kol} IS NULL OR {$kol} NOT IN ('" . self::SERTIFIKASI . "', 'kalibrasi', 'pendampingan_teknis', 'uji_profesiensi', 'inspeksi'))";
+        return " AND ({$kol} IS NULL OR {$kol} NOT IN ('" . self::SERTIFIKASI . "', 'kalibrasi', 'pendampingan_teknis', 'uji_profesiensi', 'inspeksi', 'konsultansi'))";
     }
 
     /** 'lingkungan' / 'selulosa' -> 'opti-lingkungan' / 'opti-selulosa' (selain itu null). */
@@ -712,6 +712,10 @@ class PoSchema
     {
         $g = function ($k) use ($d) { return isset($d[$k]) ? $d[$k] : null; };
 
+        // poin terakhir Dasar yang diubah sendiri oleh pembuat PO (PO Sertifikasi): dipakai menggantikan kalimat pembayaran otomatis
+        $bayarSendiri = (isset($d['dasarBayar']) && is_string($d['dasarBayar'])) ? $d['dasarBayar'] : '';
+        if (self::teksPolos($bayarSendiri) !== '') { $bayar = self::teksPolos($bayarSendiri); } else { $bayarSendiri = ''; }
+
         $dp = (isset($d['dasarPenawaran']) && is_array($d['dasarPenawaran'])) ? $d['dasarPenawaran'] : array();
         $rt = self::romawiTahunPenawaran(
             isset($dp['tanggal']) ? $dp['tanggal'] : '',
@@ -728,6 +732,7 @@ class PoSchema
             'tentang'       => '',
             'poin'          => self::poinDasar($d),
         );
+        if ($bayarSendiri !== '') { $dasarStruktur['bayar_teks'] = $bayarSendiri; }
 
         $tim = array();
         foreach ((isset($d['tim']) && is_array($d['tim'])) ? $d['tim'] : array() as $t) {
@@ -836,6 +841,7 @@ class PoSchema
                 'nomor'   => (string) (isset($dsRaw['nomor_urut']) ? $dsRaw['nomor_urut'] : ''),
                 'tanggal' => (string) (isset($dsRaw['tanggal']) ? $dsRaw['tanggal'] : ''),
             );
+            if (isset($dsRaw['bayar_teks']) && is_string($dsRaw['bayar_teks']) && $dsRaw['bayar_teks'] !== '') { $S['dasarBayar'] = $dsRaw['bayar_teks']; }
             $S['dasarPoin'] = array();
             foreach ((isset($dsRaw['poin']) && is_array($dsRaw['poin'])) ? $dsRaw['poin'] : array() as $p) {
                 $S['dasarPoin'][] = array('teks' => (string) $p);

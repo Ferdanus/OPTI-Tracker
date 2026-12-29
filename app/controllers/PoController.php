@@ -10,6 +10,7 @@ class PoController extends Controller {
      * Route: GET /po
      */
     public function index($f3) {
+        $this->requirePermission('po:view', '/order');
         $filterBulan        = $f3->get('GET.bulan') ?? '';
         $filterTahun        = $f3->get('GET.tahun') ?? '';
         $filterStatus       = $f3->get('GET.status') ?? '';
@@ -66,6 +67,7 @@ class PoController extends Controller {
      * Route: GET /po/@id
      */
     public function detail($f3, $params) {
+        $this->requirePermission('po:view', '/order');
         $id = (int)($params['id'] ?? 0);
 
         $poModel = new Po($this->db);
@@ -423,30 +425,11 @@ class PoController extends Controller {
             $fileDraf = $poData->file_draf_laporan;
             $fileFinal = $poData->file_laporan_final;
 
-            $uploadDir = 'uploads/laporan/';
-            if (!is_dir($uploadDir)) {
-                @mkdir($uploadDir, 0777, true);
-            }
-
-            // Upload Draf
-            if (!empty($_FILES['file_draf']['name']) && $_FILES['file_draf']['error'] === UPLOAD_ERR_OK) {
-                $ext = strtolower(pathinfo($_FILES['file_draf']['name'], PATHINFO_EXTENSION));
-                $namaFile = 'draf_po_' . $poId . '_' . time() . '.' . $ext;
-                $targetFile = $uploadDir . $namaFile;
-                if (move_uploaded_file($_FILES['file_draf']['tmp_name'], $targetFile)) {
-                    $fileDraf = $targetFile;
-                }
-            }
-
-            // Upload Final
-            if (!empty($_FILES['file_final']['name']) && $_FILES['file_final']['error'] === UPLOAD_ERR_OK) {
-                $ext = strtolower(pathinfo($_FILES['file_final']['name'], PATHINFO_EXTENSION));
-                $namaFile = 'final_po_' . $poId . '_' . time() . '.' . $ext;
-                $targetFile = $uploadDir . $namaFile;
-                if (move_uploaded_file($_FILES['file_final']['tmp_name'], $targetFile)) {
-                    $fileFinal = $targetFile;
-                }
-            }
+            // Upload Draf & Final: whitelist ekstensi + cek isi file + ukuran; disimpan di storage/ (bukan folder publik).
+            $baruDraf = $this->simpanBerkasLaporan(isset($_FILES['file_draf']) ? $_FILES['file_draf'] : null, 'draf_po_' . $poId);
+            if ($baruDraf !== null) { $fileDraf = $baruDraf; }
+            $baruFinal = $this->simpanBerkasLaporan(isset($_FILES['file_final']) ? $_FILES['file_final'] : null, 'final_po_' . $poId);
+            if ($baruFinal !== null) { $fileFinal = $baruFinal; }
 
             $poModel->simpanLaporan($poId, array(
                 'nomor_laporan_hasil' => $nomorLaporan,
@@ -466,6 +449,39 @@ class PoController extends Controller {
             $this->setFlashError('Gagal mengunggah laporan: ' . $e->getMessage());
             $f3->reroute("/po/{$poId}");
         }
+    }
+
+    /**
+     * Validasi & simpan satu berkas laporan PO. Return path relatif (storage/po_laporan/...) atau null kalau tidak ada file.
+     * Lempar Exception kalau file ditolak (ekstensi / isi file / ukuran tidak sesuai).
+     */
+    protected function simpanBerkasLaporan($file, $awalan) {
+        if (!$file || !isset($file['error']) || is_array($file['error']) || $file['error'] === UPLOAD_ERR_NO_FILE) { return null; }
+        if ($file['error'] === UPLOAD_ERR_INI_SIZE || $file['error'] === UPLOAD_ERR_FORM_SIZE) { throw new \Exception('Ukuran berkas terlalu besar (maksimal 30 MB).'); }
+        if ($file['error'] !== UPLOAD_ERR_OK) { throw new \Exception('Terjadi kesalahan saat mengunggah berkas.'); }
+        if ($file['size'] <= 0 || $file['size'] > 30 * 1024 * 1024) { throw new \Exception('Ukuran berkas maksimal 30 MB.'); }
+        if (!is_uploaded_file($file['tmp_name'])) { throw new \Exception('Upload berkas tidak valid.'); }
+
+        $boleh = array(
+            'pdf'  => array('application/pdf'),
+            'doc'  => array('application/msword', 'application/octet-stream', 'application/x-ole-storage', 'application/vnd.ms-office'),
+            'docx' => array('application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/zip', 'application/octet-stream'),
+            'jpg'  => array('image/jpeg'),
+            'jpeg' => array('image/jpeg'),
+            'png'  => array('image/png'),
+        );
+        $ext = strtolower(pathinfo((string) $file['name'], PATHINFO_EXTENSION));
+        if (!isset($boleh[$ext])) { throw new \Exception('Berkas harus berformat PDF, Word (DOC/DOCX), JPG, atau PNG.'); }
+        $fi = finfo_open(FILEINFO_MIME_TYPE);
+        $mime = (string) finfo_file($fi, $file['tmp_name']);
+        finfo_close($fi);
+        if (!in_array($mime, $boleh[$ext], true)) { throw new \Exception('Isi berkas tidak sesuai dengan format ' . strtoupper($ext) . '.'); }
+
+        $dir = dirname(__DIR__, 2) . '/storage/po_laporan/';
+        if (!is_dir($dir)) { @mkdir($dir, 0755, true); }
+        $nama = $awalan . '_' . bin2hex(random_bytes(8)) . '.' . $ext;
+        if (!move_uploaded_file($file['tmp_name'], $dir . $nama)) { throw new \Exception('Gagal menyimpan berkas di server.'); }
+        return 'storage/po_laporan/' . $nama;
     }
 
     /**
@@ -504,6 +520,7 @@ class PoController extends Controller {
      * Route: POST /po/@id/update
      */
     public function update($f3, $params) {
+        $this->requirePermission('po:edit', '/order');
         $id = (int)($params['id'] ?? 0);
         $post = $f3->get('POST');
 
@@ -524,6 +541,8 @@ class PoController extends Controller {
      * Route: POST /po/@id/hapus
      */
     public function hapus($f3, $params) {
+        // Izin 'po:hapus' tidak ada di matriks peran => hanya Superadmin yang boleh menghapus PO lewat jalur lama ini.
+        $this->requirePermission('po:hapus', '/order');
         $id = (int)($params['id'] ?? 0);
 
         try {
@@ -543,6 +562,7 @@ class PoController extends Controller {
      * Route: GET /po/ekspor
      */
     public function ekspor($f3) {
+        $this->requirePermission('po:view', '/order');
         $poModel = new Po($this->db);
         $daftarPo = $poModel->allWithRelasi();
 

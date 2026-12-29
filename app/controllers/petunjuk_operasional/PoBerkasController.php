@@ -31,7 +31,7 @@ class PoBerkasController extends \Controller {
     }
 
     protected function layananSah($slug) {
-        return in_array((string) $slug, array('sertifikasi', 'pengujian', 'kalibrasi', 'pendampingan', 'uji-profisiensi'), true);
+        return in_array((string) $slug, array('sertifikasi', 'pengujian', 'kalibrasi', 'pendampingan', 'uji-profisiensi', 'inspeksi', 'konsultansi'), true);
     }
 
     /** Alamat rute Pendampingan Teknis bisa 'pendampingan' atau 'pendampingan_teknis': disatukan jadi 'pendampingan'. */
@@ -49,7 +49,7 @@ class PoBerkasController extends \Controller {
 
     /** Layanan yang PO-nya Aktif setelah diverifikasi PPK BLU (dan Kepala Balai). */
     protected function verifikasiPpk($slug) {
-        return $slug === 'sertifikasi' || $slug === 'pendampingan' || $slug === 'uji-profisiensi';
+        return $slug === 'sertifikasi' || $slug === 'pendampingan' || $slug === 'uji-profisiensi' || $slug === 'inspeksi' || $slug === 'konsultansi';
     }
 
     /** Peta jenis berkas ke kolom po_kegiatan dan folder penyimpanan. */
@@ -87,6 +87,20 @@ class PoBerkasController extends \Controller {
             $lay = strtolower(trim((string) $this->getUserLayanan()));
             $role = $this->getUserRole();
             return $role === 'tim_kerja_profisiensi' || PoPeranKatim::memegang($this->db, $role, $lay, (int) $this->getUserId(), 'uji_profesiensi');
+        }
+        if ($slug === 'inspeksi') {   // Tim PO dan Ketua Tim Inspeksi
+            $lay = strtolower(trim((string) $this->getUserLayanan()));
+            $role = $this->getUserRole();
+            return $role === 'tim_kerja_inspeksi' || PoPeranKatim::memegang($this->db, $role, $lay, (int) $this->getUserId(), 'inspeksi');
+        }
+        if ($slug === 'konsultansi') {   // Tim PO dan Ketua Tim Konsultansi (masih digabung: Tim Kerja / PJT / Ketua Tim OPTI Lingkungan)
+            $lay = strtolower(trim((string) $this->getUserLayanan()));
+            $role = $this->getUserRole();
+            if (\KonsultansiMode::berdiriSendiri()) {
+                return in_array($role, array('tim_kerja_konsultansi', 'pic_po_konsultansi', 'tim_po_konsultansi', 'ketua_tim_konsultansi', 'katim_konsultansi'), true)
+                    || (in_array($role, array('tim_kerja', 'pic_po', 'ketua_tim'), true) && $lay === 'konsultansi');
+            }
+            return $this->isPjtLingkungan() || PoKonsultansiController::penyusunLingkungan($role, $lay) || ($role === 'ketua_tim' && $lay === 'lingkungan');
         }
         return false;
     }

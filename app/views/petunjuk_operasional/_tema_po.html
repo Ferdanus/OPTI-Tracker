@@ -95,6 +95,17 @@
     .po-live-card .pp-modal-bar .pp-live-tools { margin-left: auto; display: flex; align-items: center; gap: .375rem; flex-wrap: wrap; }
     .po-live-card .pp-modal-bar .pg { padding: 2px 10px; font-size: .74rem; }
     .po-live-badge { display: inline-flex; align-items: center; gap: .375rem; padding: .25rem .6rem; border-radius: 999px; background: rgba(25,135,84,.1); color: #198754; border: 1px solid rgba(25,135,84,.25); font-size: .76rem; font-weight: 600; margin-right: .25rem; }
+    .po-live-badge.ic { padding: 0; width: 24px; height: 24px; gap: 0; justify-content: center; }
+    .po-live-badge.ic #ppLiveText { display: none; }
+    .pp-live-ic { width: 14px; height: 14px; display: block; flex: none; }
+    .pp-live-ic svg { width: 14px; height: 14px; display: block; }
+    .pp-live-ic .ring { stroke: #d97706; stroke-width: 2.2; fill: none; stroke-dasharray: 22 40; transform-origin: center; animation: ppLiveSp .8s linear infinite; display: none; }
+    .pp-live-ic .ck { stroke: #15803d; stroke-width: 2.4; fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 18; stroke-dashoffset: 0; animation: ppLiveDr .45s ease; }
+    .pp-live-ic.syncing .ring { display: block; }
+    .pp-live-ic.syncing .ck { display: none; }
+    .po-live-badge.ic:has(.syncing) { background: rgba(245,158,11,.12); border-color: rgba(245,158,11,.35); }
+    @keyframes ppLiveSp { to { transform: rotate(360deg); } }
+    @keyframes ppLiveDr { from { stroke-dashoffset: 18; } to { stroke-dashoffset: 0; } }
     .po-live-badge .pp-live-dot.syncing { background: #f59e0b; animation: ppPulseSync 1s infinite; }
     @keyframes ppPulseSync { 0% { box-shadow: 0 0 0 0 rgba(245,158,11,.7); } 70% { box-shadow: 0 0 0 6px rgba(245,158,11,0); } 100% { box-shadow: 0 0 0 0 rgba(245,158,11,0); } }
     .pp-zoom { display: inline-flex; align-items: center; border: 1px solid #dee2e6; background: #fff; border-radius: 999px; padding: 2px; }
@@ -289,7 +300,12 @@ document.addEventListener('DOMContentLoaded', function () {
     /* bilah atas pratinjau: Live Sync + loncat halaman + zoom + segarkan + PDF + cetak */
     var lbl = bar.querySelector('.lbl');
     var badge = document.createElement('span'); badge.className = 'po-live-badge'; badge.id = 'ppLiveBadge';
-    badge.innerHTML = '<span class="pp-live-dot" id="ppLiveDot"></span><span id="ppLiveText">' + LIVE_TXT + '</span>';
+    if (window.PP_LIVE_TEXT) {   // halaman PO layanan: badge ikon saja (teks disimpan di tooltip)
+        badge.classList.add('ic'); badge.title = LIVE_TXT;
+        badge.innerHTML = '<span class="pp-live-ic" id="ppLiveDot"><svg viewBox="0 0 16 16"><circle class="ring" cx="8" cy="8" r="6"/><path class="ck" d="M3.5 8.5l3 3 6-7"/></svg></span><span id="ppLiveText">' + LIVE_TXT + '</span>';
+    } else {
+        badge.innerHTML = '<span class="pp-live-dot" id="ppLiveDot"></span><span id="ppLiveText">' + LIVE_TXT + '</span>';
+    }
     if (lbl) { lbl.parentNode.replaceChild(badge, lbl); } else { bar.insertBefore(badge, bar.firstChild); }
     var tools = document.createElement('div'); tools.className = 'pp-live-tools';
     tools.innerHTML = '<div class="pp-zoom"><button type="button" data-z="-" title="Perkecil"><i class="bi bi-zoom-out"></i></button>' +

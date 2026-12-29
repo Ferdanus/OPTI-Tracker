@@ -468,7 +468,25 @@
     .hm-fv-back:hover { background: #e2e8f0; transform: translateX(-2px); }
     .hm-fv-foot { display: none; }
     @media (max-width: 575.98px) { .hm-fv-top .hm-btn span { display: none; } }
-    </style>
+    
+    /* Periode (gaya Daftar PO Superadmin): satu tombol + panel Per bulan / Rentang bulan / Semua data */
+    .pdr-btn { padding: 0 12px 0 0; gap: 8px; align-items: center; cursor: pointer; font: inherit; font-size: .85rem; color: #0f172a; text-align: left; display: inline-flex; }
+    .pdr-btn .pdr-k { font-size: .66rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #64748b; padding-left: 2px; }
+    .pdr-btn .pdr-v { font-weight: 600; white-space: nowrap; }
+    .pdr-btn .pdr-c { font-size: .7rem; color: #64748b; transition: transform .2s; }
+    .pdr-btn[aria-expanded="true"] { border-color: #334155; }
+    .pdr-btn[aria-expanded="true"] .pdr-c { transform: rotate(180deg); }
+    .pdr-panel { position: absolute; top: 44px; left: 0; z-index: 30; width: 360px; max-width: calc(100vw - 32px); background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 14px; box-shadow: 0 10px 30px rgba(15, 23, 42, .15); }
+    .pdr-panel.d-none { display: none !important; }
+    .pdr-lbl { font-size: .68rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #64748b; margin-bottom: 8px; }
+    .pdr-seg { display: flex; border: 1px solid #cbd5e1; border-radius: 9px; overflow: hidden; margin-bottom: 10px; }
+    .pdr-seg button { flex: 1; border: 0; background: #fff; padding: 7px 4px; font: inherit; font-size: .8rem; font-weight: 600; color: #475569; cursor: pointer; }
+    .pdr-seg button.on { background: #1e293b; color: #fff; }
+    .pdr-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+    .pdr-row > span { width: 52px; color: #64748b; font-size: .8rem; flex-shrink: 0; }
+    .pdr-row .sel-a { flex: 1; }
+    .pdr-panel [data-periode].d-none { display: none !important; }
+</style>
 
 <style>
     /* Tampilan daftar disamakan dengan halaman Daftar PO lain (kartu, filter, tab, tabel, pagination) */
@@ -502,6 +520,33 @@
     .dpo-pager-container .pagination .page-item.active .page-link { background: linear-gradient(135deg, #1e293b 0%, #334155 100%) !important; border-color: #1e293b !important; color: #ffffff !important; font-weight: 700; box-shadow: 0 3px 8px -1px rgba(15, 23, 42, 0.28); cursor: default; }
     .dpo-pager-container .pagination .page-item.disabled .page-link { color: #94a3b8; background-color: #f8fafc; border-color: #e2e8f0; box-shadow: none; cursor: not-allowed; pointer-events: none; opacity: 0.65; }
     /* Lencana "N order" PO Pendampingan Teknis (daftar order per PO) */
+    .po-rinci-btn { display: inline-flex; align-items: center; gap: 6px; border: 1.5px solid #0f172a; background: #fff; color: #0f172a; border-radius: 999px; padding: 2px 12px 2px 9px; font-size: .75rem; font-weight: 700; cursor: pointer; white-space: nowrap; margin-top: 4px; }
+    .po-rinci-btn svg { width: 13px; height: 13px; flex: none; }
+    .po-rinci-btn:hover { background: #0f172a; color: #fff; }
+    .po-rd-seg { display: flex; gap: 6px; padding: 10px 18px 0; }
+    .po-rd-seg button { border: 1.5px solid #cbd5e1; background: #fff; border-radius: 999px; padding: 4px 12px; font-size: .75rem; font-weight: 700; cursor: pointer; color: #334155; }
+    .po-rd-seg button.on { background: #0f172a; color: #fff; border-color: #0f172a; }
+    .po-rd-bd { position: fixed; inset: 0; background: rgba(15,23,42,.45); z-index: 2090; opacity: 0; pointer-events: none; transition: opacity .2s; }
+    .po-rd-bd.show { opacity: 1; pointer-events: auto; }
+    .po-rd { position: fixed; top: 0; right: 0; bottom: 0; width: min(400px, 94vw); background: #fff; z-index: 2100; display: flex; flex-direction: column; box-shadow: -18px 0 40px rgba(15,23,42,.25); transform: translateX(100%); transition: transform .25s; text-align: left; white-space: normal; }
+    .po-rd.show { transform: none; }
+    .po-rd-h { padding: 16px 18px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; gap: 10px; }
+    .po-rd-h b { font-size: 1rem; display: block; }
+    .po-rd-h small { color: #64748b; word-break: break-all; }
+    .po-rd-x { border: 0; background: #f1f5f9; border-radius: 50%; width: 28px; height: 28px; flex: none; cursor: pointer; font-size: 1rem; line-height: 1; }
+    .po-rd-b { padding: 12px 18px; overflow: auto; flex: 1; }
+    .po-rd-c { border: 1px solid #e2e8f0; border-radius: 12px; padding: 11px 12px; margin-bottom: 10px; }
+    .po-rd-c .r1 { display: flex; justify-content: space-between; gap: 10px; }
+    .po-rd-r { padding: 9px 0; border-bottom: 1px solid #f1f5f9; }
+    .po-rd-r:last-child { border-bottom: 0; }
+    .po-rd-r .r1 { display: flex; justify-content: space-between; gap: 10px; }
+    .po-rd-t { font-size: .75rem; color: #64748b; }
+    .po-rd-bar { height: 6px; border-radius: 9px; background: #e2e8f0; overflow: hidden; margin-top: 5px; }
+    .po-rd-bar i { display: block; height: 100%; background: #0f172a; }
+    .po-rd-bar i.ok { background: #15803d; }
+    .po-rd-n { width: 26px; height: 26px; border-radius: 50%; background: #0f172a; color: #fff; font-size: .75rem; font-weight: 700; display: flex; align-items: center; justify-content: center; flex: none; }
+    .po-rd-f { padding: 14px 18px; background: #f8fafc; border-top: 1px solid #e2e8f0; font-size: .82rem; }
+    .po-rd-f div { display: flex; justify-content: space-between; padding: 2px 0; }
     .po-ogd { position: relative; display: inline-block; }
     .po-ogd > summary { list-style: none; cursor: pointer; border: 1.5px solid #0f172a; border-radius: 999px; padding: 0 10px; font-size: .75rem; font-weight: 700; color: #0f172a; background: #fff; }
     .po-ogd > summary::-webkit-details-marker { display: none; }
@@ -600,8 +645,8 @@
                     <div class="col-12 col-sm-auto d-flex justify-content-sm-end">
                         <div class="sel-a"><span class="sel-a-ic"><i class="bi bi-grid"></i></span><select name="divisi" id="hmDivisi" class="sel-a-select" aria-label="Filter Divisi">
                             <option value="">Semua Layanan</option>
-                            <option value="selulosa">Selulosa</option>
-                            <option value="lingkungan">Lingkungan</option>
+                            <option value="selulosa">OPTI Selulosa</option>
+                            <option value="lingkungan">OPTI Lingkungan</option>
                             <option value="sertifikasi">Sertifikasi</option>
                             <option value="pengujian">Pengujian</option>
                             <option value="kalibrasi">Kalibrasi</option>
@@ -611,12 +656,27 @@
                             <option value="uji_profesiensi">Uji Profesiensi</option>
                         </select></div>
                     </div>
-                    <div class="col-6 col-sm-auto">
-                        <div class="sel-a"><span class="sel-a-ic"><i class="bi bi-calendar3"></i></span><select name="bulan" id="hmBulan" class="sel-a-select" aria-label="Bulan"></select></div>
-                    </div>
-                    <div class="col-6 col-sm-auto">
-                        <div class="sel-a"><span class="sel-a-ic"><i class="bi bi-clock-history"></i></span><select name="tahun" id="hmTahun" class="sel-a-select" aria-label="Tahun"></select></div>
-                    </div>
+                    <div class="col-12 col-sm-auto position-relative" id="hmPeriodeWrap">
+                            <button type="button" class="sel-a pdr-btn" id="hmBtnPeriode" aria-expanded="false" aria-haspopup="true">
+                                <span class="sel-a-ic"><i class="bi bi-calendar3"></i></span><span class="pdr-k">Periode</span><span class="pdr-v" id="hmPeriodeLabel"></span><i class="bi bi-chevron-down pdr-c"></i>
+                            </button>
+                            <div class="pdr-panel d-none" id="hmPeriodePanel" role="dialog" aria-label="Tampilkan data berdasarkan">
+                                <div class="pdr-lbl">Tampilkan data berdasarkan</div>
+                                <div class="pdr-seg" id="hmPeriodeSeg"><button type="button" data-m="bulan">Per bulan</button><button type="button" data-m="rentang">Rentang bulan</button><button type="button" data-m="semua">Semua data</button></div>
+                                <div class="pdr-row" data-periode="bulan">
+                                    <div class="sel-a"><span class="sel-a-ic"><i class="bi bi-calendar3"></i></span><select name="bulan" id="hmBulan" class="sel-a-select" aria-label="Bulan"></select></div>
+                                    <div class="sel-a"><span class="sel-a-ic"><i class="bi bi-clock-history"></i></span><select name="tahun" id="hmTahun" class="sel-a-select" aria-label="Tahun"></select></div>
+                                </div>
+                                <div data-periode="rentang">
+                                    <div class="pdr-row"><span>Dari</span><div class="sel-a"><select id="hmDariB" class="sel-a-select" aria-label="Dari bulan"></select></div><div class="sel-a"><select id="hmDariT" class="sel-a-select" aria-label="Dari tahun"></select></div></div>
+                                    <div class="pdr-row"><span>Sampai</span><div class="sel-a"><select id="hmSampaiB" class="sel-a-select" aria-label="Sampai bulan"></select></div><div class="sel-a"><select id="hmSampaiT" class="sel-a-select" aria-label="Sampai tahun"></select></div></div>
+                                    <div class="small fw-semibold text-danger d-none" id="hmRentangErr">Bulan awal tidak boleh setelah bulan akhir.</div>
+                                </div>
+                                <div class="small text-muted" data-periode="semua">Semua data ditampilkan tanpa batas bulan.</div>
+                                <input type="checkbox" id="hmSemua" hidden>
+                                <div class="small text-muted mt-2">Berlaku untuk Sedang Berjalan, PO Aktif, dan PO Selesai. Perlu Tindakan bawaannya menampilkan semua data.</div>
+                            </div>
+                        </div>
                     <div class="col-6 col-sm-auto" id="hmBacaWrap">
                         <div class="sel-a"><span class="sel-a-ic"><i class="bi bi-envelope-open"></i></span><select id="hmBaca" class="sel-a-select" aria-label="Status baca">
                             <option value="">Semua Pesan</option>
@@ -633,12 +693,6 @@
                             <option value="ppk">Verifikasi PPK BLU</option>
                             <option value="revisi">Sedang Direvisi</option>
                         </select></div>
-                    </div>
-                    <div class="col-12 col-sm-auto">
-                        <div class="form-check form-switch mb-0">
-                            <input class="form-check-input" type="checkbox" role="switch" id="hmSemua">
-                            <label class="form-check-label small" for="hmSemua">Tampilkan semua data</label>
-                        </div>
                     </div>
                     <div class="col-auto">
                         <button type="button" id="hmReset" class="btn-reset-filter" title="Reset filter" aria-label="Reset filter" hidden><i class="bi bi-arrow-counterclockwise"></i></button>
@@ -824,7 +878,7 @@
     var tab = 'perlu', q = '', divisi = '', baca = '', statusF = '', periodeDiubah = false, hal = 1;
     // Periode: tab Perlu Tindakan = semua data (yang menunggu jangan sampai tersembunyi), tab lain = bulan berjalan.
     // semuaEks = pilihan eksplisit saklar "Tampilkan semua data" (null = ikut bawaan tab).
-    var bulan = String(BULAN_INI), tahun = String(TAHUN_INI), semuaEks = null;
+    var bulan = String(BULAN_INI), tahun = String(TAHUN_INI), semuaEks = null, rentang = null;   // rentang = {db,dt,sb,st,d,s} (mode Rentang bulan)
     var current = null, shTab = 'po', detail = null, detailGalat = '', openTicket = 0, zoomVal = null, zoomLim = { min: 1, max: 2 }, fitRO = null, catatanDiubah = false;
 
     function $(id) { return document.getElementById(id); }
@@ -892,6 +946,11 @@
         return DATA_DISETUJUI.filter(function (p) { return !!(p.ppk_valid_at && !p.order_selesai); });   // PO Aktif = sudah disetujui PPK BLU, order belum selesai
     }
     // Tanggal acuan bulan/tahun per tab: masuk ke Tim Mitra (perlu diverifikasi), diverifikasi Tim Mitra (sudah disetujui), diverifikasi PPK BLU (PO selesai)
+    function urutPo(a, b) {   // urutan Daftar PO: nomor PO terbesar dulu (tahun, lalu nomor urut); PO tanpa nomor paling bawah
+        function kunci(p) { var s = String(p.nomor || ''), n = /^\s*(\d+)/.exec(s), y = /(\d{4})\s*$/.exec(s); return { y: y ? parseInt(y[1], 10) : 0, n: n ? parseInt(n[1], 10) : 0 }; }
+        var A = kunci(a), B = kunci(b);
+        return A.y !== B.y ? B.y - A.y : B.n - A.n;
+    }
     function tglAcuan(p, t) { t = tabAsal(p, t); return (t === 'perlu' ? p.dikirim : (t === 'disetujui' ? (p.tgl_validasi || p.kirim_at || p.dikirim) : (t === 'selesai' ? (p.order_selesai_at || p.ppk_valid_at || p.ttd_at) : (p.ppk_valid_at || p.ttd_at)))) || ''; }
     function bulanTahun(s) { var m = /^(\d{4})-(\d{2})/.exec(s || ''); return m ? { b: String(+m[2]), t: m[1] } : null; }
     function semuaAktif(t) { return semuaEks === null ? (t === 'perlu' || tab === 'semua') : semuaEks; }   // di tab Semua, semua tab dihitung tanpa filter bulan supaya angkanya cocok
@@ -912,6 +971,7 @@
         $('hmStatus').value = statusF;
         $('hmDivisi').value = divisi;
         $('hmSemua').checked = semuaAktif(tab);
+        segarkanPeriode();
     }
     function cocokTeks(p) { return !q || (p.nomor + ' ' + p.order + ' ' + p.mitra + ' ' + p.judul).toLowerCase().indexOf(q) !== -1; }
     function cocokDivisi(p) { return !divisi || p.divisi === divisi; }
@@ -923,14 +983,15 @@
     function cocokPeriode(p, t) {
         if (p.awal) { return true; }   // PO yang masih di Ketua Tim / Humas selalu terlihat, tidak dibatasi bulan
         if (t === 'semua' && !semuaAktif('semua')) { return cocokPeriode(p, tabAsal(p, t)); }   // tab Semua mengikuti aturan periode tab asal tiap baris
-        if (semuaAktif(t) || cariLintasBulan(t)) { return true; }
+        if (rentang) { var br = bulanTahun(tglAcuan(p, t)); return !!br && (+br.t * 12 + +br.b) >= rentang.d && (+br.t * 12 + +br.b) <= rentang.s; }   // mode Rentang bulan
+    if (semuaAktif(t) || cariLintasBulan(t)) { return true; }
         var bt = bulanTahun(tglAcuan(p, t));
         return !!bt && bt.b === bulan && bt.t === tahun;
     }
     function dasarTab(t) { return dataTab(t).filter(cocokTeks).filter(cocokDivisi).filter(function (p) { return cocokPeriode(p, t); }); }
-    function filterAktif() { return !!(q || divisi || baca || statusF || periodeDiubah || semuaEks !== null); }
+    function filterAktif() { return !!(q || divisi || baca || statusF || periodeDiubah || rentang || semuaEks !== null); }
     function resetFilter() {
-        q = ''; divisi = ''; baca = ''; statusF = ''; periodeDiubah = false; semuaEks = null; bulan = String(BULAN_INI); tahun = String(TAHUN_INI); hal = 1;
+        q = ''; divisi = ''; baca = ''; statusF = ''; periodeDiubah = false; rentang = null; semuaEks = null; bulan = String(BULAN_INI); tahun = String(TAHUN_INI); hal = 1;
         $('hmSearch').value = '';
         isiOpsiFilter();
     }
@@ -938,7 +999,7 @@
         var bawa = (tab === 'semua' && t !== 'semua') && semuaAktif('semua');   // dari Semua ke tab lain: tetap tanpa filter bulan, supaya isi tab = angkanya
         tab = t;
         Array.prototype.forEach.call(document.querySelectorAll('#hmTabs .po-tab'), function (b) { b.classList.toggle('active', b.getAttribute('data-tab') === t); });
-        baca = ''; statusF = ''; periodeDiubah = false; semuaEks = bawa ? true : null; bulan = String(BULAN_INI); tahun = String(TAHUN_INI); hal = 1;   // tiap tab mulai dari filter bawaannya
+        baca = ''; statusF = ''; periodeDiubah = false; rentang = null; semuaEks = bawa ? true : null; bulan = String(BULAN_INI); tahun = String(TAHUN_INI); hal = 1;   // tiap tab mulai dari filter bawaannya
         isiOpsiFilter(); render();
     }
 
@@ -978,8 +1039,11 @@
     }
     // Kolom No. & Tgl Order (sama dengan Daftar Order): nomor order, nomor permintaan, tanggal order, durasi
     function mitraBlok(p, satu) {
-        // Klien PO Uji Profisiensi (banyak mitra): 1-2 mitra tampil langsung, 3 atau lebih = mitra pertama + tombol "N mitra" (daftar lengkap); layanan lain: satu nama
+        // PO banyak order: mitra pertama + "dan N lainnya" (daftar lengkap ada di panel "N order"); PO lain: 1-2 mitra tampil langsung, 3 atau lebih = mitra pertama + tombol "N mitra"
         var ml = p.mitra_list || [];
+        if (p.order_list && p.order_list.length > 1 && ml.length > 1) {
+            return satu(ml[0]) + '<div class="text-muted mb-1" style="font-size: 0.72rem;">dan ' + (ml.length - 1) + ' mitra lainnya</div>';
+        }
         if (ml.length > 2) {
             return satu(ml[0]) + '<details class="po-ogd mb-1"><summary>' + ml.length + ' mitra</summary><div class="po-ogd-box shadow"><div class="fw-bold small mb-2">' + ml.length + ' mitra di PO ini</div>'
                 + ml.map(function (x) { return '<div class="po-ogd-it"><span class="small fw-semibold">' + esc(x) + '</span></div>'; }).join('') + '</div></details>';
@@ -987,17 +1051,15 @@
         if (ml.length === 2) { return ml.map(satu).join(''); }
         return satu(p.mitra || '-');
     }
-    function ordListHtml(list) {
+    function ordListHtml(list, p) {
         var tg = function (t) { return t ? '<div class="text-muted" style="font-size: 0.75rem;"><i class="bi bi-calendar3 me-1"></i>' + esc(t) + '</div>' : ''; };
-        if (list.length > 2) {
-            return '<div class="fw-bold text-primary small font-monospace">' + esc(list[0].no) + '</div>' + tg(list[0].tgl)
-                + '<details class="po-ogd mt-1"><summary>' + list.length + ' order</summary><div class="po-ogd-box shadow"><div class="fw-bold small mb-2">' + list.length + ' order di PO ini</div>'
-                + list.map(function (x) { return '<div class="po-ogd-it"><span class="fw-bold font-monospace small">' + esc(x.no) + '</span>' + tg(x.tgl) + '</div>'; }).join('') + '</div></details>';
-        }
-        return list.map(function (x) { return '<div class="mb-1"><div class="fw-bold text-primary small font-monospace">' + esc(x.no) + '</div>' + tg(x.tgl) + '</div>'; }).join('');
+        // PO dengan lebih dari satu order: order pertama + satu tombol "N order" (panel samping berisi semua order, klien/mitra, dan biaya)
+        window.RINCI_PO = window.RINCI_PO || {}; window.RINCI_PO[p.id] = { nomor: p.nomor || '', ord: p.order_list || [], mitra: p.mitra_list || [], rinci: p.up_rinci || [] };
+        return '<div class="fw-bold text-primary small font-monospace">' + esc(list[0].no) + '</div>' + tg(list[0].tgl)
+            + '<div class="mt-1 text-start"><button type="button" class="po-rinci-btn" data-rinci="' + esc(String(p.id)) + '"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 1.8h5.5L13 5.3V14a.2.2 0 0 1-.2.2H4a.2.2 0 0 1-.2-.2V2a.2.2 0 0 1 .2-.2z"/><path d="M9.5 1.8v3.5H13M6 8.5h4M6 11h4"/></svg>' + list.length + ' order</button></div>';
     }
     function orderCell(p) {
-        if (p.order_list && p.order_list.length > 1) { return ordListHtml(p.order_list); }   // PO Pendampingan Teknis dengan banyak order
+        if (p.order_list && p.order_list.length > 1) { return ordListHtml(p.order_list, p); }   // PO Pendampingan Teknis dengan banyak order
         var h = '<div class="fw-bold text-primary small font-monospace">' + esc(p.order || '-') + '</div>';
         if (p.nomor_permintaan) { h += '<div class="text-muted font-monospace" style="font-size: 0.72rem;">' + esc(p.nomor_permintaan) + '</div>'; }
         var tgO = p.tanggal_order || ((p.order_list && p.order_list[0]) ? p.order_list[0].tgl : '');
@@ -1021,16 +1083,13 @@
     }
     // Kolom Estimasi Biaya: nilai, terbayar, sisa (sama dengan Daftar Order)
     function rinciBiaya(p) {
-        // PO Uji Profisiensi dengan 2 order atau lebih: rincian total / terbayar / sisa per order (sama dengan Daftar PO)
+        // PO Uji Profisiensi dengan 2 order atau lebih: tombol pembuka panel rincian total / terbayar / sisa per order
+        if (p.order_list && p.order_list.length > 1) { return ''; }   // sudah ada tombol "N order" di kolom Order
         var r = p.up_rinci || [];
         if (r.length < 2) { return ''; }
-        return '<div class="mt-1 text-start"><details class="po-ogd"><summary>Rincian ' + r.length + ' order</summary><div class="po-ogd-box shadow" style="left: auto; right: 0; width: 320px; white-space: normal;"><div class="fw-bold small mb-2">Rincian per order</div>'
-            + r.map(function (x) {
-                return '<div class="po-ogd-it"><div class="d-flex justify-content-between gap-2"><span class="fw-bold font-monospace small text-primary">' + esc(x.no) + '</span><span class="fw-bold small">' + esc(x.total) + '</span></div>'
-                    + (x.mitra ? '<div class="text-muted" style="font-size: 0.72rem;">' + esc(x.mitra) + '</div>' : '')
-                    + '<div style="font-size: 0.72rem;">' + (x.lunas ? '<span class="badge bg-success-subtle text-success border border-success-subtle">LUNAS</span>'
-                        : ((x.ada_terbayar ? '<span class="text-success">Terbayar ' + esc(x.terbayar) + '</span> &middot; ' : '') + (x.ada_sisa ? '<span class="text-danger fw-semibold">Sisa ' + esc(x.sisa) + '</span>' : ''))) + '</div></div>';
-            }).join('') + '</div></details></div>';
+        window.RINCI_PO = window.RINCI_PO || {};
+        window.RINCI_PO[p.id] = { nomor: p.nomor || '', r: r };
+        return '<div class="mt-1 text-start"><button type="button" class="po-rinci-btn" data-rinci="' + esc(String(p.id)) + '">Rincian ' + r.length + ' order</button></div>';
     }
     function biayaCell(p) {
         var h = '<div class="fw-bold text-dark small">Rp ' + esc(p.eb_acuan || '0') + '</div>';
@@ -1105,7 +1164,7 @@
         $('hmBacaWrap').hidden = tab !== 'perlu';
         $('hmStatusWrap').hidden = tab !== 'disetujui';
         $('hmReset').hidden = !filterAktif();
-        $('hmSemua').checked = semuaAktif(tab);
+        $('hmSemua').checked = semuaAktif(tab); segarkanPeriode();
         if (tab === 'disetujui') {   // jumlah per posisi ditampilkan di pilihan filter, supaya bisa memantau sekilas
             var hit = { katim: 0, revisi_po: 0, humas: 0, ppk: 0, revisi: 0 };
             dasar.disetujui.forEach(function (p) { var c = posisiRinci(p).key; if (hit[c] !== undefined) { hit[c]++; } });
@@ -1114,8 +1173,10 @@
         }
         var rows = dasar[tab].filter(tab === 'perlu' ? cocokBaca : function () { return true; }).filter(tab === 'disetujui' ? cocokStatus : function () { return true; });
         rows = rows.slice().sort(function (a, b) {
+            // Perlu Tindakan: yang belum dibaca dulu, lalu waktu masuk terbaru; tab lain: nomor PO terbesar ke terkecil
+            if (tab !== 'perlu') { var dn = urutPo(a, b); if (dn) { return dn; } }
             var ua = isUnread(a) ? 0 : 1, ub = isUnread(b) ? 0 : 1;
-            if (ua !== ub) { return ua - ub; }
+            if (tab === 'perlu' && ua !== ub) { return ua - ub; }
             var ka = tglAcuan(a, tab), kb = tglAcuan(b, tab);
             return ka < kb ? 1 : (ka > kb ? -1 : 0);
         });
@@ -1135,12 +1196,14 @@
                 '<h6 class="fw-bold text-dark mt-2 mb-1">Tidak Ada Data PO</h6><p class="text-muted small mb-0">' + pesan + '</p></div>';
             return;
         }
+        // Filter Layanan = Inspeksi: susunan kolom disamakan dengan Daftar PO Superadmin (Status PO di tab Perlu Tindakan, label "Layanan", Status Alur tidak di tab PO Aktif / Selesai); layanan lain tidak berubah
+        var SA = ($('hmDivisi') && $('hmDivisi').value === 'inspeksi');
+        var statusPo = SA && t === 'perlu', kolAlurSt = SA ? (t === 'disetujui' || t === 'semua') : (t !== 'perlu');
         var alur = (t !== 'perlu');   // tab Perlu Tindakan: kolom Status Alur & Keterangan tidak ditampilkan
         var tbl = '<div class="table-responsive"><table class="table table-hover align-middle mb-0 hm-idx-table" data-page-size="5"><thead class="bg-light"><tr>' +
             '<th class="text-center" style="width: 40px;">No</th><th style="width: 155px;">No. &amp; Tgl Order</th><th style="width: 185px;">Nomor PO</th>' +
-            '<th style="min-width: 260px;">Judul Kegiatan &amp; Klien</th><th class="text-center" style="width: 110px;">Divisi OPTI</th>' +
-            '<th class="text-end text-nowrap" style="width: 150px;">Estimasi Biaya</th>' + (alur ? '<th class="text-center" style="width: 150px;">Status Alur</th>' +
-            '<th style="min-width: 190px;">Keterangan</th>' : '') + '<th class="text-center" style="width: 175px;">Aksi</th></tr></thead><tbody>' +
+            '<th style="min-width: 260px;">Judul Kegiatan &amp; Klien</th>' + (statusPo ? '<th class="text-center" style="width: 140px;">Status PO</th>' : '') + '<th class="text-center text-nowrap" style="width: 110px;">Layanan</th>' +
+            '<th class="text-end text-nowrap" style="width: 150px;">Estimasi Biaya</th>' + (alur && kolAlurSt ? '<th class="text-center text-nowrap" style="width: 150px;">Status Alur</th>' : '') + (alur ? '<th style="min-width: 190px;">Keterangan</th>' : '') + '<th class="text-center" style="width: 175px;">Aksi</th></tr></thead><tbody>' +
             rows.map(function (p, i) {
                 var ta = tabAsal(p, t);
                 var tombol = ta === 'perlu'
@@ -1153,9 +1216,10 @@
                     '<td>' + orderCell(p) + '</td>' +
                     '<td>' + dokCell(p, ta) + '</td>' +
                     '<td>' + judulCell(p) + '</td>' +
-                    '<td class="text-center"><span class="badge rounded-pill bg-light text-dark border px-2.5 py-1 fw-semibold text-nowrap" style="font-size: 0.75rem;">' + esc(divisiLabel(p.divisi) || 'Belum Ditentukan') + '</span></td>' +
+                    (statusPo ? '<td class="text-center">' + alurPill(p) + '</td>' : '') +
+                    '<td class="text-center"><span class="badge rounded-pill bg-light text-dark border px-2.5 py-1 fw-semibold text-nowrap" style="font-size: 0.75rem;">' + esc((p.divisi === 'selulosa' || p.divisi === 'lingkungan' ? 'OPTI ' : '') + (divisiLabel(p.divisi) || 'Belum Ditentukan')) + '</span></td>' +
                     '<td class="text-end text-nowrap">' + biayaCell(p) + '</td>' +
-                    (alur ? '<td class="text-center">' + alurPill(p) + '</td><td>' + posisiCell(p) + '</td>' : '') +
+                    (alur && kolAlurSt ? '<td class="text-center">' + alurPill(p) + '</td>' : '') + (alur ? '<td>' + posisiCell(p) + '</td>' : '') +
                     '<td class="text-center"><div class="d-inline-flex gap-1 align-items-center">' + tombol + detail + '</div></td></tr>';
             }).join('') + '</tbody></table></div>';
         $('hmList').innerHTML = tbl;
@@ -2068,9 +2132,120 @@
     });
     $('hmSearch').addEventListener('input', function () { q = this.value.trim().toLowerCase(); hal = 1; render(); });
     $('hmDivisi').addEventListener('change', function () { divisi = this.value; hal = 1; render(); });
-    $('hmBulan').addEventListener('change', function () { bulan = this.value; periodeDiubah = true; semuaEks = false; hal = 1; render(); });
-    $('hmTahun').addEventListener('change', function () { tahun = this.value; periodeDiubah = true; semuaEks = false; hal = 1; render(); });
-    $('hmSemua').addEventListener('change', function () { semuaEks = this.checked; periodeDiubah = false; hal = 1; render(); });
+    // Banyak order dalam satu PO: satu tombol "N order" + satu panel samping (order, klien/mitra, biaya), tidak terpotong tabel dan tidak menumpuk di atas lembar verifikasi
+    (function () {
+        var bd = null, pn = null, cur = null, tab = 'order';
+        function escR(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+        function angka(s) { var n = parseInt(String(s == null ? '' : s).replace(/[^0-9]/g, ''), 10); return isNaN(n) ? 0 : n; }
+        function rp(n) { return 'Rp ' + String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+        function bangun() {
+            if (pn) { return; }
+            bd = document.createElement('div'); bd.className = 'po-rd-bd';
+            pn = document.createElement('aside'); pn.className = 'po-rd'; pn.setAttribute('role', 'dialog'); pn.setAttribute('aria-label', 'Rincian order');
+            pn.innerHTML = '<div class="po-rd-h"><div><b id="poRdT"></b><small id="poRdS"></small></div><button type="button" class="po-rd-x" aria-label="Tutup">&times;</button></div><div class="po-rd-seg" id="poRdSeg" style="display:none"></div><div class="po-rd-b" id="poRdB"></div><div class="po-rd-f" id="poRdF"></div>';
+            document.body.appendChild(bd); document.body.appendChild(pn);
+            bd.addEventListener('click', tutup);
+            pn.querySelector('.po-rd-x').addEventListener('click', tutup);
+            pn.addEventListener('click', function (e) { var t = e.target.closest ? e.target.closest('[data-rd-tab]') : null; if (t) { tab = t.getAttribute('data-rd-tab'); isi(); } });
+        }
+        function tutup() { if (pn) { pn.classList.remove('show'); bd.classList.remove('show'); } }
+        function isi() {
+            var d = cur, rinci = d.rinci || [], peta = {};
+            rinci.forEach(function (x) { peta[x.no] = x; });
+            var ord = (d.ord && d.ord.length) ? d.ord : rinci.map(function (x) { return { no: x.no, mitra: x.mitra, tgl: '' }; });
+            var om = []; ord.forEach(function (x) { if (x.mitra && om.indexOf(x.mitra) < 0) { om.push(x.mitra); } });
+            var ml = d.mitra || [];
+            var beda = ml.length > 1 && (ml.length !== om.length || ml.some(function (m) { return om.indexOf(m) < 0; }));
+            if (!beda) { tab = 'order'; }
+            var seg = document.getElementById('poRdSeg');
+            seg.style.display = beda ? 'flex' : 'none';
+            seg.innerHTML = beda ? '<button type="button" data-rd-tab="order" class="' + (tab === 'order' ? 'on' : '') + '">Order (' + ord.length + ')</button><button type="button" data-rd-tab="mitra" class="' + (tab === 'mitra' ? 'on' : '') + '">Mitra (' + ml.length + ')</button>' : '';
+            document.getElementById('poRdT').textContent = tab === 'mitra' ? ml.length + ' mitra di PO ini' : ord.length + ' order di PO ini';
+            document.getElementById('poRdS').textContent = 'PO ' + (d.nomor || '');
+            var B = document.getElementById('poRdB'), F = document.getElementById('poRdF');
+            if (tab === 'mitra') {
+                B.innerHTML = ml.map(function (m, i) { return '<div class="po-rd-c"><div class="d-flex align-items-center gap-2"><span class="po-rd-n">' + (i + 1) + '</span><b class="small">' + escR(m) + '</b></div></div>'; }).join('');
+                F.style.display = 'none'; B.scrollTop = 0; return;
+            }
+            var T = 0, Bt = 0;
+            B.innerHTML = ord.map(function (x) {
+                var r = peta[x.no], t = r ? angka(r.total) : 0, b = 0;
+                if (r) { b = r.lunas ? t : (r.ada_terbayar ? angka(r.terbayar) : 0); T += t; Bt += b; }
+                var lunas = !!(r && r.lunas && t > 0), p = t > 0 ? Math.min(100, Math.round(b / t * 100)) : 0;
+                var sub = [x.mitra ? escR(x.mitra) : '', x.tgl ? escR(x.tgl) : '', (t > 0) ? (lunas ? 'LUNAS' : p + '% terbayar') : ''].filter(function (s) { return s; }).join(' &middot; ');
+                return '<div class="po-rd-r"><div class="r1"><span class="fw-bold font-monospace small text-primary">' + escR(x.no) + '</span><b class="small">' + (t > 0 ? rp(t) : '-') + '</b></div>'
+                    + '<div class="po-rd-t">' + sub + '</div>'
+                    + (t > 0 ? '<div class="po-rd-bar"><i class="' + (lunas ? 'ok' : '') + '" style="width:' + p + '%"></i></div>' : '<div class="po-rd-t fst-italic">Biaya belum terisi di sistem</div>') + '</div>';
+            }).join('');
+            if (T > 0) { document.getElementById('poRdS').textContent = 'PO ' + (d.nomor || '') + ' \u00b7 ' + rp(T); }
+            F.style.display = 'none';
+            B.scrollTop = 0;
+        }
+        function buka(key) {
+            var d = (window.RINCI_PO || {})[key]; if (!d) { return; }
+            cur = d; tab = 'order'; bangun(); isi();
+            bd.classList.add('show'); pn.classList.add('show');
+        }
+        document.addEventListener('click', function (e) {
+            var b = e.target.closest ? e.target.closest('[data-rinci]') : null;
+            if (!b) { return; }
+            e.stopPropagation(); e.preventDefault(); buka(b.getAttribute('data-rinci'));
+        }, true);
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { tutup(); } });
+    })();
+    // Popup rincian (Rincian N order / N mitra / N order): dipasang fixed supaya tidak terpotong / tertumpuk di bawah tabel (table-responsive memotong elemen absolute)
+    document.addEventListener('toggle', function (e) {
+        var d = e.target; if (!d || !d.classList || !d.classList.contains('po-ogd')) { return; }
+        var box = d.querySelector('.po-ogd-box'); if (!box) { return; }
+        if (!d.open) { return; }
+        Array.prototype.forEach.call(document.querySelectorAll('details.po-ogd[open]'), function (o) { if (o !== d) { o.open = false; } });
+        if (box.dataset.ar === undefined) { box.dataset.ar = box.style.right === '0px' ? '1' : '0'; }
+        var r = d.getBoundingClientRect();
+        box.style.position = 'fixed'; box.style.zIndex = '1080';
+        var w = box.offsetWidth || 300, left = r.left;
+        if (box.dataset.ar === '1') { left = r.right - w; }
+        left = Math.max(8, Math.min(left, window.innerWidth - w - 8));
+        box.style.left = left + 'px'; box.style.right = 'auto';
+        var bawah = window.innerHeight - r.bottom - 14, atas = r.top - 14, butuh = Math.min(280, box.scrollHeight + 4);
+        if (bawah < butuh && atas > bawah) { box.style.maxHeight = Math.min(280, atas) + 'px'; box.style.top = 'auto'; box.style.bottom = (window.innerHeight - r.top + 6) + 'px'; }
+        else { box.style.maxHeight = Math.min(280, Math.max(120, bawah)) + 'px'; box.style.top = (r.bottom + 6) + 'px'; box.style.bottom = 'auto'; }
+    }, true);
+    function tutupRincian(e) { if (e && e.target && e.target.closest && e.target.closest('.po-ogd-box')) { return; } Array.prototype.forEach.call(document.querySelectorAll('details.po-ogd[open]'), function (o) { o.open = false; }); }
+    window.addEventListener('scroll', tutupRincian, true);
+    window.addEventListener('resize', tutupRincian);
+    document.addEventListener('click', function (e) { if (!(e.target.closest && e.target.closest('details.po-ogd'))) { tutupRincian(); } });
+    // Periode gaya Superadmin: Per bulan / Rentang bulan / Semua data (satu tombol + panel)
+    function segarkanPeriode() {
+        var m = rentang ? 'rentang' : (semuaAktif(tab) ? 'semua' : 'bulan');
+        $('hmSemua').checked = (m === 'semua');
+        var lbl = m === 'semua' ? 'Semua data' : (m === 'rentang'
+            ? BULAN_PANJANG[rentang.db - 1].substring(0, 3) + ' ' + rentang.dt + ' - ' + BULAN_PANJANG[rentang.sb - 1].substring(0, 3) + ' ' + rentang.st
+            : BULAN_PANJANG[(+bulan) - 1] + ' ' + tahun);
+        $('hmPeriodeLabel').textContent = lbl;
+        $('hmRentangErr').classList.add('d-none');
+        Array.prototype.forEach.call($('hmPeriodeSeg').children, function (b) { b.classList.toggle('on', b.getAttribute('data-m') === m); });
+        Array.prototype.forEach.call($('hmPeriodePanel').querySelectorAll('[data-periode]'), function (el) { el.classList.toggle('d-none', el.getAttribute('data-periode') !== m); });
+        var optB = BULAN_PANJANG.map(function (n, i) { return '<option value="' + (i + 1) + '">' + n + '</option>'; }).join(''), optT = $('hmTahun').innerHTML;
+        var r = rentang || { db: +bulan, dt: +tahun, sb: +bulan, st: +tahun };
+        [['hmDariB', optB, r.db], ['hmDariT', optT, r.dt], ['hmSampaiB', optB, r.sb], ['hmSampaiT', optT, r.st]].forEach(function (x) { $(x[0]).innerHTML = x[1]; $(x[0]).value = String(x[2]); });
+    }
+    function setPeriodeRentang() {
+        var db = +$('hmDariB').value, dt = +$('hmDariT').value, sb = +$('hmSampaiB').value, st = +$('hmSampaiT').value;
+        if (dt * 12 + db > st * 12 + sb) { $('hmRentangErr').classList.remove('d-none'); return; }
+        $('hmRentangErr').classList.add('d-none');
+        rentang = { db: db, dt: dt, sb: sb, st: st, d: dt * 12 + db, s: st * 12 + sb }; semuaEks = false; periodeDiubah = true; hal = 1; render();
+    }
+    $('hmBtnPeriode').addEventListener('click', function (e) { e.stopPropagation(); var pn = $('hmPeriodePanel'); var buka = pn.classList.contains('d-none'); pn.classList.toggle('d-none', !buka); this.setAttribute('aria-expanded', buka ? 'true' : 'false'); });
+    document.addEventListener('click', function (e) { var pn = $('hmPeriodePanel'); if (!pn.classList.contains('d-none') && !$('hmPeriodeWrap').contains(e.target)) { pn.classList.add('d-none'); $('hmBtnPeriode').setAttribute('aria-expanded', 'false'); } });
+    $('hmPeriodeSeg').addEventListener('click', function (e) {
+        var m = e.target.getAttribute && e.target.getAttribute('data-m'); if (!m) { return; }
+        if (m === 'semua') { rentang = null; semuaEks = true; periodeDiubah = false; hal = 1; render(); }
+        else if (m === 'bulan') { rentang = null; semuaEks = (tab === 'perlu' || tab === 'semua') ? false : null; periodeDiubah = false; hal = 1; render(); }
+        else { var r = { db: +bulan, dt: +tahun, sb: +bulan, st: +tahun }; rentang = { db: r.db, dt: r.dt, sb: r.sb, st: r.st, d: r.dt * 12 + r.db, s: r.st * 12 + r.sb }; semuaEks = false; periodeDiubah = true; hal = 1; render(); }
+    });
+    ['hmDariB', 'hmDariT', 'hmSampaiB', 'hmSampaiT'].forEach(function (id) { $(id).addEventListener('change', setPeriodeRentang); });
+    $('hmBulan').addEventListener('change', function () { bulan = this.value; rentang = null; periodeDiubah = true; semuaEks = false; hal = 1; render(); });
+    $('hmTahun').addEventListener('change', function () { tahun = this.value; rentang = null; periodeDiubah = true; semuaEks = false; hal = 1; render(); });
     $('hmStatus').addEventListener('change', function () { statusF = this.value; hal = 1; render(); });
     $('hmBaca').addEventListener('change', function () { baca = this.value; hal = 1; render(); });
     $('hmReset').addEventListener('click', function () { resetFilter(); render(); });

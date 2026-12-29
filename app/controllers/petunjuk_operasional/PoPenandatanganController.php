@@ -20,7 +20,7 @@ class PoPenandatanganController extends \Controller {
         header('Cache-Control: no-store');
         try {
             $layanan = strtolower(trim((string) $f3->get('GET.layanan')));
-            if (!in_array($layanan, array('selulosa', 'lingkungan', 'kalibrasi'), true)) {
+            if (!in_array($layanan, array('selulosa', 'lingkungan', 'kalibrasi', 'inspeksi', 'pengujian', 'profisiensi'), true)) {
                 $layanan = strtolower((string) $this->getUserLayanan());
             }
             $out = array('ok' => true, 'layanan' => $layanan, 'ketua' => $this->namaKetuaTim($layanan));
@@ -37,6 +37,27 @@ class PoPenandatanganController extends \Controller {
 
     /** Nama Ketua Tim aktif untuk satu layanan (opti_user_map). Layanan khusus didahulukan; 'semua' hanya bila tidak ada. */
     protected function namaKetuaTim($layanan) {
+        // layanan non-OPTI ditulis bermacam-macam (pendampingan / pendampingan_teknis, profisiensi / uji_profesiensi): samakan dulu lewat PoPeranKatim
+        $slug = \petunjuk_operasional\PoPeranKatim::normal($layanan);
+        if ($slug === 'pendampingan_teknis') {
+            return $this->namaKetuaPendampingan();
+        }
+        if ($slug === 'uji_profesiensi') {
+            // Ketua Tim Uji Profisiensi sendiri; selama belum ada, yang memegangnya sementara (PoPeranKatim::PEMEGANG_SEMENTARA, mis. Ketua Tim Pengujian).
+            // Begitu UP punya Ketua Tim sendiri di Data Pengguna, otomatis dia yang tampil dan Ketua Tim Pengujian tidak ikut.
+            $own = $this->namaKetuaSpesifik(array('uji_profesiensi', 'profisiensi', 'profesiensi', 'uji_profisiensi'));
+            if ($own) { return $own; }
+            $sumber = \petunjuk_operasional\PoPeranKatim::sumberSementara($this->db, 'uji_profesiensi');
+            if ($sumber === 'pengujian') {
+                $pg = $this->namaKetuaSpesifik(array('pengujian'));
+                return $pg ? $pg : $this->namaKetuaPengujian();
+            }
+            return array();
+        }
+        if ($slug === 'pengujian') {
+            $pg = $this->namaKetuaSpesifik(array('pengujian'));
+            if ($pg) { return $pg; }
+        }
         if ($layanan === 'kalibrasi') {
             return $this->namaKetuaKalibrasi();
         }
@@ -79,6 +100,38 @@ class PoPenandatanganController extends \Controller {
                 error_log('[PoPenandatangan] ketua tim: ' . $e->getMessage());
             }
             if ($nama) { break; }
+        }
+        return $nama;
+    }
+
+    /** Nama Ketua Tim aktif yang tercatat khusus untuk layanan ini (role ketua_tim_x / katim_x, atau ketua_tim + jenis_layanan x). Tanpa aturan jabatan struktural, jadi tidak ikut Ketua Tim layanan lain. */
+    protected function namaKetuaSpesifik(array $varian) {
+        $nama = array();
+        try {
+            $akun = array();
+            foreach ($varian as $v) { $akun[] = 'ketua_tim_' . $v; $akun[] = 'katim_' . $v; }
+            $p = array(); $i = 1;
+            $likes = array();
+            foreach ($akun as $a) { $likes[] = 'u.si_opti LIKE ?'; $p[$i++] = '%' . $a . '%'; }
+            $inAkun = implode(',', array_fill(0, count($akun), '?'));
+            foreach ($akun as $a) { $p[$i++] = $a; }
+            $inLay = implode(',', array_fill(0, count($varian), '?'));
+            foreach ($varian as $v) { $p[$i++] = $v; }
+            $rows = $this->db->exec(
+                "SELECT DISTINCT u.nama_user FROM tb_arsipuser u
+                  WHERE (u.status = 1 OR u.status = '1' OR u.status = 'aktif')
+                    AND (" . implode(' OR ', $likes) . "
+                         OR u.id_user IN (SELECT m.id_user FROM opti_user_map m
+                                           WHERE m.is_active = 1 AND m.status_tampil = 'show'
+                                             AND (m.role IN ($inAkun) OR (m.role = 'ketua_tim' AND m.jenis_layanan IN ($inLay)))))",
+                $p
+            );
+            foreach ($rows as $r) {
+                $n = trim((string) $r['nama_user']);
+                if ($n !== '') { $nama[] = $n; }
+            }
+        } catch (\Throwable $e) {
+            error_log('[PoPenandatangan] ketua tim spesifik: ' . $e->getMessage());
         }
         return $nama;
     }
@@ -182,8 +235,7 @@ class PoPenandatanganController extends \Controller {
             $rows = $this->db->exec(
                 "SELECT DISTINCT u.nama_user FROM tb_arsipuser u
                   WHERE (u.status = 1 OR u.status = '1' OR u.status = 'aktif')
-                    AND (u.id_struktural_tim = 150
-                         OR u.si_opti LIKE '%ketua_tim_inspeksi%' OR u.si_opti LIKE '%katim_inspeksi%'
+                    AND (u.si_opti LIKE '%ketua_tim_inspeksi%' OR u.si_opti LIKE '%katim_inspeksi%'
                          OR u.id_user IN (SELECT m.id_user FROM opti_user_map m
                                            WHERE m.is_active = 1 AND m.status_tampil = 'show'
                                              AND (m.role IN ('ketua_tim_inspeksi', 'katim_inspeksi')

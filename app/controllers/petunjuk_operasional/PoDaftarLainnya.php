@@ -11,11 +11,11 @@ class PoDaftarLainnya extends PoDaftarUmum {
     public function __construct() {
         parent::__construct();
         // layanan yang punya kelas sendiri tidak ikut diambil di sini
-        $this->lewatiLayanan = ['pengujian', 'sertifikasi', 'kalibrasi', 'pendampingan_teknis', 'uji_profesiensi', 'inspeksi'];
+        $this->lewatiLayanan = ['pengujian', 'sertifikasi', 'kalibrasi', 'pendampingan_teknis', 'uji_profesiensi', 'inspeksi', 'konsultansi'];
     }
 
-    /** Konsultansi dipilih lewat filter; filter kosong = semua layanan lain. */
-    public function melayani($filter) { return $filter === '' || $filter === 'konsultansi'; }
+    /** Konsultansi sudah punya kelas sendiri (PoDaftarKonsultansi): di sini hanya slug lama / tak dikenal; filter kosong = semuanya. */
+    public function melayani($filter) { return $filter === ''; }
 
-    protected function layananCari(array $c) { return $c['layananFilter'] === 'konsultansi' ? 'konsultansi' : ''; }
+    protected function layananCari(array $c) { return ''; }
 }

@@ -90,6 +90,11 @@ class PoDaftarPengujian extends PoDaftarLayanan {
         } else {   // lain: hanya melihat
             $cond['revisi'] = '1 = 0';
         }
+        // Ketua Tim ikut menyusun PO: draf buatannya sendiri tampil di Perlu Tindakan (tab Draft tidak dipakai tampilan Ketua Tim)
+        if ($peran === 'katim') {
+            $uidDraf = (int) (isset($_SESSION['user_id']) ? $_SESSION['user_id'] : 0);
+            if ($uidDraf > 0) { $cond['tindakan'] = '(' . $cond['tindakan'] . " OR ({$stEf} = 'draft' AND COALESCE(p.created_by, 0) = {$uidDraf}))"; }
+        }
         if ($sembunyiDraft) { $cond['draft'] = '1 = 0'; }
         if (!empty($o['gabungPerlu']) && $peran === 'superadmin') { $cond['revisi'] = '((' . $cond['revisi'] . ') OR ' . $cond['tindakan'] . ')'; }   // daftar gabungan: tab Perlu Tindakan memakai kolom 'revisi'; di sini ditambah yang menunggu tindakan peran mana pun
 

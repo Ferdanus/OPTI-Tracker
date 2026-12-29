@@ -7,8 +7,8 @@
         </div>
         <div class="d-flex gap-2">
             <check if="{{ @bisa_buat_po }}">
-            <a href="{{ @BASE }}/po-kegiatan/pilih?asal=petunjuk" class="btn btn-primary shadow-sm" id="btnTambahPo">
-                <i class="bi bi-plus-lg me-1"></i> Tambah PO Baru
+            <a href="{{ @BASE }}/po-kegiatan/pilih?asal=petunjuk" class="btn btn-primary shadow-sm po-fab-tambah" id="btnTambahPo" title="Tambah PO Baru" aria-label="Tambah PO Baru">
+                <i class="bi bi-plus-lg me-1"></i><span class="po-fab-lbl"> Tambah PO Baru</span>
             </a>
             </check>
         </div>
@@ -521,3 +521,4 @@ function pilihKartuTab(tab) {
     .dpx-pill input:focus-visible + span { outline: 2px solid var(--color-primary, #334155); outline-offset: 2px; }
     .dpx-pager { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 </style>
+<include href="katim_kerja/po-kegiatan/_mobil_filter.html" />

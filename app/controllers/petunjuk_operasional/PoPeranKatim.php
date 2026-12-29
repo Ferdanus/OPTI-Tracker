@@ -111,6 +111,18 @@ class PoPeranKatim {
         return self::$cache[$kunci] = $set;
     }
 
+    /**
+     * Pengguna PO layanan mana pun (Tim PO / Tim Kerja / Ketua Tim): boleh MELIHAT dokumen PO layanan lain dari slide Daftar PO (hanya dokumennya).
+     * Hanya dipakai di jalur lihat / pratinjau; berkas, alur, tindakan, unduh, dan edit tetap mengikuti izin layanannya masing-masing.
+     */
+    public static function penggunaPo($role) {
+        $r = strtolower(trim((string) $role));
+        foreach (array('tim_kerja', 'ketua_tim', 'pic_po', 'tim_po') as $awal) {
+            if ($r !== '' && strpos($r, $awal) === 0) { return true; }
+        }
+        return false;
+    }
+
     /** Apakah pengguna ini Ketua Tim layanan $slug? */
     public static function memegang($db, $role, $layananSesi, $uid, $slug) {
         return in_array(self::normal($slug), self::layananDipegang($db, $role, $layananSesi, $uid), true);
@@ -118,7 +130,7 @@ class PoPeranKatim {
 
     /** Kondisi SQL (alias p) PO layanan itu yang menunggu Ketua Tim -- sama dengan isi tab Perlu Tindakan; '' kalau layanan tidak punya alur ini. */
     public static function kondisiPerlu($slug) {
-        $map = ['kalibrasi' => 'PoDaftarKalibrasi', 'pendampingan_teknis' => 'PoDaftarPendampingan', 'sertifikasi' => 'PoDaftarSertifikasi', 'uji_profesiensi' => 'PoDaftarProfisiensi'];
+        $map = ['kalibrasi' => 'PoDaftarKalibrasi', 'pendampingan_teknis' => 'PoDaftarPendampingan', 'sertifikasi' => 'PoDaftarSertifikasi', 'uji_profesiensi' => 'PoDaftarProfisiensi', 'inspeksi' => 'PoDaftarInspeksi', 'konsultansi' => 'PoDaftarKonsultansi'];
         if ($slug === 'pengujian') {
             return "p.layanan = 'pengujian' AND p.status IN ('terkirim', 'disetujui_mitra') AND p.validasi_keuangan_at IS NULL AND (COALESCE(p.status_review, '') NOT IN ('disetujui', 'perlu_revisi')
                 OR (p.status = 'disetujui_mitra' AND p.status_review = 'disetujui' AND p.ppk_status = 'minta')

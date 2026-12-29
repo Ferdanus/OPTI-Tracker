@@ -1,0 +1,103 @@
+<!-- Sorotan kuning per kalimat untuk bagian PO Konsultansi yang diubah Ketua Tim saat review.
+     Isi dokumen sekarang dibandingkan dengan salinan dokumen sebelum Ketua Tim mengedit (kolom po_kegiatan.katim_asli). Dipakai: form edit Ketua Tim (pratinjau live) dan halaman lihat (panel geser Daftar PO). -->
+<style>
+    mark.po-ubah { background: #fef08a; color: inherit; border-radius: 2px; padding: 0 1px; }
+    .po-sorot-off mark.po-ubah { background: transparent !important; }
+    @media print { mark.po-ubah { background: transparent !important; } }
+    .po-ubah-banner { margin: 8px auto 12px; max-width: 794px; padding: 10px 14px; border: 1px solid #fde68a; background: #fffbeb; color: #78350f; border-radius: 10px; font: 13px/1.5 system-ui, -apple-system, 'Segoe UI', sans-serif; }
+    .po-ubah-banner[hidden] { display: none; }
+    .po-ubah-banner ul { margin: 4px 0 6px; padding-left: 20px; }
+    .po-ubah-banner label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 12px; }
+</style>
+<script>
+window.PoSorotKatim = (function () {
+    var BLOK = 'p,li,td,th,div,table,ul,ol,tr,h1,h2,h3,h4,h5,h6';
+    function norm(t) { return String(t || '').replace(/[\s\u00a0]+/g, ' ').trim(); }
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
+
+    // unit dokumen = elemen paling dalam yang berisi teks (paragraf, butir, sel tabel, judul bagian)
+    function unit(root) {
+        var out = [];
+        Array.prototype.forEach.call(root.querySelectorAll('p,li,td,th,div,h1,h2,h3,h4,h5,h6'), function (el) {
+            if (el.closest('.pgc-notes,.pgc-umum,.po-ubah-banner')) { return; }
+            if (el.querySelector(BLOK)) { return; }
+            var t = norm(el.textContent);
+            if (!t) { return; }
+            out.push({ el: el, key: t, judul: el.classList.contains('po-section-title') });
+        });
+        return out;
+    }
+
+    // teks (kalimat) pada unit baru yang tidak ada di teks lama sekitarnya diberi <mark>
+    function sorotKalimat(el, lamaGab, lamaKunci) {
+        var ada = false, walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null), nodes = [];
+        while (walker.nextNode()) { nodes.push(walker.currentNode); }
+        nodes.forEach(function (tn) {
+            var txt = tn.nodeValue;
+            if (!norm(txt)) { return; }
+            var bagian = txt.match(/[^.!?]+[.!?]*\s*/g) || [txt], frag = document.createDocumentFragment(), ubah = false;
+            bagian.forEach(function (p) {
+                var n = norm(p).replace(/^[\u2022\-]\s*/, '');
+                var sama = !n || !n.replace(/[.!?,;:\s]/g, '') || (n.length < 4 ? lamaKunci.indexOf(n) > -1 : lamaGab.indexOf(n) > -1);
+                if (sama) { frag.appendChild(document.createTextNode(p)); }
+                else { var mk = document.createElement('mark'); mk.className = 'po-ubah'; mk.textContent = p; frag.appendChild(mk); ubah = true; }
+            });
+            if (ubah) { tn.parentNode.replaceChild(frag, tn); ada = true; }
+        });
+        return ada;
+    }
+
+    // Bandingkan root (dokumen sekarang) dengan asliHtml (dokumen sebelum diedit Ketua Tim). Mengembalikan daftar nama bagian yang berubah.
+    function terapkan(root, asliHtml) {
+        window.PoUbahJml = 0;
+        if (!root || !asliHtml) { return []; }
+        var daftar = [];
+        try {
+            var lamaDoc = new DOMParser().parseFromString(String(asliHtml), 'text/html');
+            var lama = unit(lamaDoc.body), baru = unit(root);
+            var A = lama.map(function (u) { return u.key; }), B = baru.map(function (u) { return u.key; }), n = A.length, m = B.length, L = [], i, j;
+            for (i = 0; i <= n; i++) { L.push(new Array(m + 1).fill(0)); }
+            for (i = n - 1; i >= 0; i--) { for (j = m - 1; j >= 0; j--) { L[i][j] = A[i] === B[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]); } }
+            var pasang = new Array(m).fill(-1);
+            i = 0; j = 0;
+            while (i < n && j < m) {
+                if (A[i] === B[j]) { pasang[j] = i; i++; j++; }
+                else if (L[i + 1][j] >= L[i][j + 1]) { i++; } else { j++; }
+            }
+            var label = 'Kepala dokumen';
+            baru.forEach(function (u, jj) {
+                if (u.judul) { label = u.key.replace(/^\d+\s*[.)]\s*/, ''); }
+                if (pasang[jj] > -1) { return; }
+                // teks lama di antara dua unit yang cocok di kiri dan kanan unit ini
+                var kiri = -1, kanan = n, k;
+                for (k = jj - 1; k >= 0; k--) { if (pasang[k] > -1) { kiri = pasang[k]; break; } }
+                for (k = jj + 1; k < m; k++) { if (pasang[k] > -1) { kanan = pasang[k]; break; } }
+                var kunciLama = A.slice(kiri + 1, kanan);
+                if (sorotKalimat(u.el, kunciLama.join(' '), kunciLama)) {
+                    if (daftar.indexOf(label) < 0) { daftar.push(label); }
+                }
+            });
+        } catch (e) { daftar = []; }
+        window.PoUbahJml = daftar.length;
+        window.PoUbahDaftar = daftar;
+        return daftar;
+    }
+
+    // mode: 'edit' (Ketua Tim sedang mengedit) | 'lihat' (semua yang membuka dokumen). docEl = elemen yang dipakai menyembunyikan sorotan.
+    function banner(el, daftar, mode, docEl, draf) {
+        if (!el) { return; }
+        if (!daftar || !daftar.length) { el.hidden = true; el.innerHTML = ''; return; }
+        var off = docEl && docEl.classList.contains('po-sorot-off');
+        el.hidden = false;
+        el.innerHTML = '<b>' + (mode === 'edit' ? 'Bagian yang kamu ubah' : 'Ketua Tim memperbaiki ' + daftar.length + ' bagian PO ini' + (draf ? ' (belum disetujui)' : '')) + '</b>'
+            + (mode === 'edit' ? '' : '. Kalimat yang diubah ditandai kuning di dokumen:')
+            + '<ul>' + daftar.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>'
+            + (mode === 'edit' ? '<div style="font-size:12px;margin-bottom:4px">Tim Kerja (PIC) sudah bisa melihat perubahan ini setelah kamu menyimpan draft.</div>' : '')
+            + '<label><input type="checkbox" class="po-sorot-cb"' + (off ? '' : ' checked') + '> Tampilkan sorotan kuning</label>';
+        var cb = el.querySelector('.po-sorot-cb');
+        if (cb && docEl) { cb.addEventListener('change', function () { docEl.classList.toggle('po-sorot-off', !cb.checked); }); }
+    }
+
+    return { terapkan: terapkan, banner: banner };
+})();
+</script>

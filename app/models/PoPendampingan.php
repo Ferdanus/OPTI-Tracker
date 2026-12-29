@@ -327,20 +327,35 @@ class PoPendampingan
             foreach ($lst as $o) {
                 $oid = $o[0];
                 if (!array_key_exists($oid, $cache)) {
-                    $cache[$oid] = array('no' => '', 'tgl' => '');
+                    $cache[$oid] = array('no' => '', 'tgl' => '', 'mitra' => '', 't' => 0.0, 'b' => 0.0);
                     try {
                         $d = self::satu($db, $oid);
                         if ($d) {
                             $t = (string) (!empty($d['tgl_simpan']) ? $d['tgl_simpan'] : (isset($d['tgl_mulai']) ? $d['tgl_mulai'] : ''));
-                            $cache[$oid] = array('no' => trim((string) ($d['nomor'] ?? '')), 'tgl' => ($t !== '' && strtotime($t)) ? date('d/m/Y', strtotime($t)) : '');
+                            $cache[$oid] = array('no' => trim((string) ($d['nomor'] ?? '')), 'tgl' => ($t !== '' && strtotime($t)) ? date('d/m/Y', strtotime($t)) : '', 'mitra' => trim((string) ($d['mitra'] ?? '')), 't' => (float) ($d['total_bayar'] ?? 0), 'b' => (float) ($d['terbayar'] ?? 0));   // total_bayar & total_bayar_terbayar dari tabel order
                         }
                     } catch (\Throwable $e) { /* order tidak terbaca */ }
                 }
                 $no = $o[1] !== '' ? $o[1] : $cache[$oid]['no'];
-                $out[$pid][] = array('no' => $no !== '' ? $no : '(belum ada No. Order)', 'tgl' => $cache[$oid]['tgl']);
+                $out[$pid][] = array('no' => $no !== '' ? $no : '(belum ada No. Order)', 'tgl' => $cache[$oid]['tgl'], 'mitra' => $cache[$oid]['mitra'], 't' => $cache[$oid]['t'], 'b' => $cache[$oid]['b']);
             }
         }
         return $out;
+    }
+
+    /** Rincian biaya per order (total, terbayar, sisa, lunas) untuk panel "N order"; kosong bila order kurang dari 2 atau tidak ada angkanya. */
+    public static function rincianBiaya(array $orderList)
+    {
+        $out = array();
+        $ada = false;
+        foreach ($orderList as $it) {
+            $t = (float) (isset($it['t']) ? $it['t'] : 0); $b = (float) (isset($it['b']) ? $it['b'] : 0);
+            if ($t > 0 || $b > 0) { $ada = true; }
+            $sisa = max(0.0, $t - $b);
+            $out[] = array('no' => (string) $it['no'], 'mitra' => (string) (isset($it['mitra']) ? $it['mitra'] : ''), 'total' => 'Rp ' . number_format($t, 0, ',', '.'), 'terbayar' => 'Rp ' . number_format($b, 0, ',', '.'),
+                           'sisa' => 'Rp ' . number_format($sisa, 0, ',', '.'), 'ada_terbayar' => $b > 0 ? 1 : 0, 'lunas' => ($t > 0 && $b >= $t) ? 1 : 0, 'ada_sisa' => $sisa > 0 ? 1 : 0);
+        }
+        return ($ada && count($out) > 1) ? $out : array();
     }
 
     /** Satu order, atau null. */

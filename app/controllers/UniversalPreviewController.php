@@ -1210,18 +1210,30 @@ class UniversalPreviewController extends Controller
         }
 
         // Cari lokasi binary soffice (LibreOffice)
-        $sofficeCandidates = [
+        // SOFFICE_PATH (config.ini / env) lebih dulu, lalu lokasi umum Windows & Linux, terakhir cari lewat PATH
+        // ("where" di Windows, "command -v" di Linux/Mac).
+        $sofficeCandidates = [];
+        $cfgSoffice = $this->f3->get('SOFFICE_PATH');
+        if (is_string($cfgSoffice) && $cfgSoffice !== '') { $sofficeCandidates[] = $cfgSoffice; }
+        $envSoffice = getenv('SOFFICE_PATH');
+        if (is_string($envSoffice) && $envSoffice !== '') { $sofficeCandidates[] = $envSoffice; }
+        foreach ([
             'C:\\Program Files\\LibreOffice\\program\\soffice.exe',
             'C:\\Program Files (x86)\\LibreOffice\\program\\soffice.exe',
-            'soffice',
-            'libreoffice',
-        ];
+            '/usr/bin/soffice', '/usr/bin/libreoffice', '/usr/local/bin/soffice', '/opt/libreoffice/program/soffice',
+            '/Applications/LibreOffice.app/Contents/MacOS/soffice',
+        ] as $lokasi) { $sofficeCandidates[] = $lokasi; }
 
         $sofficeBin = null;
         foreach ($sofficeCandidates as $bin) {
-            if (is_file($bin) || @exec("where " . escapeshellarg($bin))) {
-                $sofficeBin = $bin;
-                break;
+            if (is_file($bin)) { $sofficeBin = $bin; break; }
+        }
+        if (!$sofficeBin && function_exists('exec')) {
+            $adaWin = (strtoupper(substr(PHP_OS, 0, 3)) === 'WIN');
+            foreach (['soffice', 'libreoffice'] as $nama) {
+                $out = [];
+                @exec(($adaWin ? 'where ' : 'command -v ') . escapeshellarg($nama) . ($adaWin ? ' 2>NUL' : ' 2>/dev/null'), $out);
+                if (!empty($out[0]) && is_file(trim($out[0]))) { $sofficeBin = trim($out[0]); break; }
             }
         }
 
@@ -1229,7 +1241,12 @@ class UniversalPreviewController extends Controller
             return null;
         }
 
-        $cmd = escapeshellarg($sofficeBin) . ' --headless --convert-to pdf --outdir ' . escapeshellarg(str_replace('/', DIRECTORY_SEPARATOR, $cacheDir)) . ' ' . escapeshellarg(str_replace('/', DIRECTORY_SEPARATOR, $filePath));
+        // Profil LibreOffice sendiri di storage/cache: user web server (www-data) sering tidak punya HOME yang bisa ditulis.
+        $profilDir = $appRoot . '/storage/cache/lo_profile';
+        if (!is_dir($profilDir)) { @mkdir($profilDir, 0777, true); }
+        $profilUrl = 'file:///' . ltrim(str_replace('\\', '/', $profilDir), '/');
+
+        $cmd = escapeshellarg($sofficeBin) . ' --headless --norestore --nologo ' . escapeshellarg('-env:UserInstallation=' . $profilUrl) . ' --convert-to pdf --outdir ' . escapeshellarg(str_replace('/', DIRECTORY_SEPARATOR, $cacheDir)) . ' ' . escapeshellarg(str_replace('/', DIRECTORY_SEPARATOR, $filePath));
 
         @exec($cmd, $output, $returnVar);
 

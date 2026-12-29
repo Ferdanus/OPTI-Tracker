@@ -633,19 +633,15 @@ class PembayaranController extends Controller {
             return;
         }
 
-        // Upload bukti bayar jika ada
+        // Upload bukti bayar (opsional): whitelist ekstensi + cek isi file (MIME) + batas ukuran,
+        // disimpan dengan nama acak di storage/pembayaran/ (tidak bisa dibuka langsung lewat URL).
         $buktiBayarPath = null;
-        if (!empty($_FILES['bukti_bayar']['name']) && $_FILES['bukti_bayar']['error'] === UPLOAD_ERR_OK) {
-            $uploadDir = 'uploads/bukti_bayar/';
-            if (!is_dir($uploadDir)) {
-                mkdir($uploadDir, 0777, true);
-            }
-            $ext = pathinfo($_FILES['bukti_bayar']['name'], PATHINFO_EXTENSION);
-            $fileName = 'bukti_' . $orderId . '_' . time() . '.' . $ext;
-            $targetFile = $uploadDir . $fileName;
-            if (move_uploaded_file($_FILES['bukti_bayar']['tmp_name'], $targetFile)) {
-                $buktiBayarPath = $targetFile;
-            }
+        try {
+            $buktiBayarPath = $this->validateAndStoreBuktiBayar(isset($_FILES['bukti_bayar']) ? $_FILES['bukti_bayar'] : null);
+        } catch (\Exception $e) {
+            $this->setFlashError('Gagal mengunggah bukti bayar: ' . $e->getMessage());
+            $f3->reroute("/order/{$orderId}/pembayaran/tambah");
+            return;
         }
 
         try {

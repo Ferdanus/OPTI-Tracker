@@ -543,6 +543,68 @@ class PoPengujian
         }
     }
 
+    /**
+     * Daftar order tiap PO Pengujian dengan 2 order atau lebih, untuk panel "N order" di halaman verifikasi:
+     * [po_id => [['no' => No_order, 'tgl' => dd/mm/YYYY, 't' => biaya, 'b' => terbayar], ...]].
+     * PO dengan satu order tidak dimasukkan (tampilan lama tetap). Gagal membaca = daftar kosong.
+     */
+    public static function ordersPerPo($db, array $poIds)
+    {
+        $out = array();
+        $ids = array();
+        foreach ($poIds as $v) { $v = (int) $v; if ($v > 0) { $ids[$v] = $v; } }
+        if (!$ids) { return $out; }
+        try {
+            $perPo = array(); $snap = array(); $semua = array();
+            foreach ($db->exec('SELECT id, id_arsip_surat, daftar_order FROM po_kegiatan WHERE id IN (' . implode(',', $ids) . ')') as $x) {
+                $pid = (int) $x['id']; $lst = array();
+                $d = json_decode((string) (isset($x['daftar_order']) ? $x['daftar_order'] : ''), true);
+                if (is_array($d) && !empty($d['items']) && is_array($d['items'])) {
+                    foreach ($d['items'] as $it) {
+                        if (is_array($it) && (int) (isset($it['id']) ? $it['id'] : 0) > 0) { $lst[(int) $it['id']] = true; $snap[$pid][(int) $it['id']] = trim((string) (isset($it['nomor_surat']) ? $it['nomor_surat'] : '')); }
+                    }
+                }
+                if (count($lst) < 2) { continue; }
+                $perPo[$pid] = array_keys($lst);
+                foreach ($lst as $k => $v) { $semua[$k] = true; }
+            }
+            if (!$perPo) { return $out; }
+            $in = implode(',', array_map('intval', array_keys($semua)));
+            $pc = array();
+            foreach ($db->exec('SELECT id_arsip, No_order, Tanggal_order FROM tb_penerimaan_contoh WHERE id_arsip IN (' . $in . ') ORDER BY id_pc ASC') as $r) {
+                $k = (int) $r['id_arsip'];
+                if (!isset($pc[$k])) { $pc[$k] = array('no' => '', 'tgl' => ''); }
+                if (trim((string) $r['No_order']) !== '') { $pc[$k]['no'] = trim((string) $r['No_order']); }
+                $tg = trim((string) $r['Tanggal_order']);
+                if ($tg !== '' && strpos($tg, '0000') !== 0) { $pc[$k]['tgl'] = $tg; }
+            }
+            $biaya = array(); $bayar = array();
+            foreach ($db->exec('SELECT id_arsip, struktural_biaya_kerjasama AS biaya FROM tb_arsipsurat WHERE id_arsip IN (' . $in . ')') as $r) {
+                $v = self::angkaBiaya($r['biaya']); if ($v !== null && $v > 0) { $biaya[(int) $r['id_arsip']] = $v; }
+            }
+            try {
+                $cx = $db->exec("SHOW COLUMNS FROM tb_arsipsurat LIKE 'struktural_bayar_kerjasama'");
+                if (!empty($cx)) {
+                    foreach ($db->exec('SELECT id_arsip, struktural_bayar_kerjasama AS bayar FROM tb_arsipsurat WHERE id_arsip IN (' . $in . ')') as $r) {
+                        $v = self::angkaBiaya($r['bayar']); $bayar[(int) $r['id_arsip']] = ($v !== null && $v > 0) ? $v : 0.0;
+                    }
+                }
+            } catch (\Throwable $e) { $bayar = array(); }
+            foreach ($perPo as $pid => $lst) {
+                foreach ($lst as $iA) {
+                    $no = isset($pc[$iA]) ? $pc[$iA]['no'] : '';
+                    if ($no === '' && !empty($snap[$pid][$iA])) { $no = $snap[$pid][$iA]; }
+                    if ($no === '') { $no = '(belum ada No. Order)'; }
+                    $tg = isset($pc[$iA]) ? $pc[$iA]['tgl'] : '';
+                    if (preg_match('#^(\d{4})-(\d{1,2})-(\d{1,2})#', $tg, $m)) { $tg = sprintf('%02d/%02d/%04d', $m[3], $m[2], $m[1]); }
+                    elseif (preg_match('#^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})#', $tg, $m)) { $tg = sprintf('%02d/%02d/%04d', $m[1], $m[2], $m[3]); }
+                    $out[$pid][] = array('no' => $no, 'tgl' => $tg, 't' => isset($biaya[$iA]) ? (float) $biaya[$iA] : 0.0, 'b' => isset($bayar[$iA]) ? (float) $bayar[$iA] : 0.0);
+                }
+            }
+        } catch (\Throwable $e) { return array(); }
+        return $out;
+    }
+
     /** Angka rupiah dari isi kolom biaya (boleh '1.500.000', '1500000.00', 'Rp 1.500.000'); kosong/tidak terbaca -> null. */
     public static function angkaBiaya($v)
     {

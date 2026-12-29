@@ -40,7 +40,7 @@ class PoKalibrasiController extends \Controller {
 
     /** Superadmin dan Tim PO Kalibrasi (penyusun PO layanan ini). */
     protected function izinKalibrasi() {
-        return $this->isSuperadmin() || $this->isTimKalibrasi();
+        return $this->isSuperadmin() || $this->isTimKalibrasi() || $this->isKatimKal();   // Ketua Tim Kalibrasi juga boleh membuat PO
     }
 
     /** Ketua Tim Kalibrasi (role ketua_tim dengan layanan kalibrasi). */
@@ -69,7 +69,9 @@ class PoKalibrasiController extends \Controller {
             $pembuat = (int) ($po['created_by'] ?? 0);
             return $pembuat <= 0 || $pembuat === (int) $this->getUserId();
         }
-        return $this->isTimKalibrasi();
+        if ($this->isTimKalibrasi()) { return true; }
+        // Ketua Tim membuat PO sendiri: draf dan revisi hanya bisa diubah pembuatnya
+        return $this->isKatimKal() && (int) ($po['created_by'] ?? 0) === (int) $this->getUserId();
     }
 
     protected function json($data, $status = 200) {
@@ -89,7 +91,7 @@ class PoKalibrasiController extends \Controller {
     public function daftarOrder($f3) {
         $this->requireAuth();
         if (!$this->izinKalibrasi()) {
-            return $this->json(['ok' => false, 'message' => 'PO Kalibrasi hanya bisa diakses Superadmin dan Tim PO Kalibrasi.'], 403);
+            return $this->json(['ok' => false, 'message' => 'PO Kalibrasi hanya bisa diakses Superadmin, Ketua Tim, dan Tim PO Kalibrasi.'], 403);
         }
         $kendala = \PoKalibrasi::kendala($this->db);
         if ($kendala !== '') {
@@ -121,7 +123,7 @@ class PoKalibrasiController extends \Controller {
     public function create($f3) {
         $this->requireAuth();
         if (!$this->izinKalibrasi()) {
-            $this->setFlashError('PO Kalibrasi hanya bisa diakses Superadmin dan Tim PO Kalibrasi.');
+            $this->setFlashError('PO Kalibrasi hanya bisa diakses Superadmin, Ketua Tim, dan Tim PO Kalibrasi.');
             $f3->reroute('/dashboard');
             return;
         }
@@ -390,7 +392,7 @@ class PoKalibrasiController extends \Controller {
                 return array('Data PO belum lengkap, semua isian wajib diisi kecuali alamat.', null);
             }
         }
-        if ($judul === '') { return array('Judul Kegiatan wajib diisi.', null); }
+        if ($judul === '' && ((string) ($post['aksi'] ?? '')) === 'kirim') { return array('Judul Kegiatan wajib diisi.', null); }   // draft boleh tanpa judul
         $judul = function_exists('mb_substr') ? mb_substr($judul, 0, 255) : substr($judul, 0, 255);
 
         // Tanggal PO = hari PO pertama kali disimpan (WIB), lalu TETAP; bulan/tahun Nomor PO = hari PO dikirim
@@ -427,7 +429,7 @@ class PoKalibrasiController extends \Controller {
     public function simpan($f3) {
         $this->requireAuth();
         if (!$this->izinKalibrasi()) {
-            return $this->json(array('ok' => false, 'message' => 'PO Kalibrasi hanya bisa diakses Superadmin dan Tim PO Kalibrasi.'), 403);
+            return $this->json(array('ok' => false, 'message' => 'PO Kalibrasi hanya bisa diakses Superadmin, Ketua Tim, dan Tim PO Kalibrasi.'), 403);
         }
         $kendala = $this->kendalaSkema();
         if ($kendala !== '') { return $this->json(array('ok' => false, 'message' => $kendala), 500); }
@@ -513,7 +515,7 @@ class PoKalibrasiController extends \Controller {
     public function update($f3, $params) {
         $this->requireAuth();
         if (!$this->izinKalibrasi() && !$this->isKatimKal()) {
-            return $this->json(array('ok' => false, 'message' => 'PO Kalibrasi hanya bisa diakses Superadmin dan Tim PO Kalibrasi.'), 403);
+            return $this->json(array('ok' => false, 'message' => 'PO Kalibrasi hanya bisa diakses Superadmin, Ketua Tim, dan Tim PO Kalibrasi.'), 403);
         }
         $kendala = $this->kendalaSkema();
         if ($kendala !== '') { return $this->json(array('ok' => false, 'message' => $kendala), 500); }
@@ -624,12 +626,14 @@ class PoKalibrasiController extends \Controller {
      * Sama konsepnya dengan klaim di OPTI, tapi memakai penanda SENDIRI untuk Kalibrasi supaya tidak mengganggu klaim OPTI:
      *   dipilih_kalibrasi ('N' default -> 'Y' saat diklaim), tgl_klaim_kalibrasi, id_user_klaim_kalibrasi, id_order_klaim_kalibrasi.
      * Yang tampil di daftar: surat_penawaran='Y', dipilih_kalibrasi='N', dan belum dipilih untuk layanan lain
-     * (dipilih_opti / dipilih_sis_opti / dipilih_sis_pengujian / dipilih_sis_sertifikasi bukan 'Y').
+     * (semua penanda layanan lain: dipilih_opti, dipilih_sis_*, dipilih_pendampingan, dipilih_profisiensi, dipilih_inspeksi, dipilih_po_* dst bukan 'Y').
      * Satu order = satu surat; klaim ulang (Ganti) otomatis melepas klaim lama order itu.
      * Input surat manual (ketik + upload) SENGAJA belum ada.
      * ================================================================ */
 
     protected static $kolomKlaimSiap = false;
+    /** Nama kolom penanda layanan lain yang ada di tb_surat_keluar (diisi pastikanKolomKlaim). */
+    protected static $kolomLain = array();
     protected static $kolomKlaim = array(
         'dipilih_kalibrasi'        => "ENUM('Y','N') NOT NULL DEFAULT 'N'",
         'tgl_klaim_kalibrasi'      => 'DATETIME NULL',
@@ -655,12 +659,20 @@ class PoKalibrasiController extends \Controller {
             if ($kurang) {
                 return 'Kolom klaim Kalibrasi di tb_surat_keluar belum berhasil dibuat otomatis. Cek hak ALTER TABLE user MySQL, atau jalankan manual: ALTER TABLE sil2020.tb_surat_keluar ' . implode(', ', $kurang) . ';';
             }
+            self::$kolomLain = array_values(array_intersect(array('dipilih_opti', 'dipilih_sis_opti', 'dipilih_sis_pengujian', 'dipilih_sis_sertifikasi', 'dipilih_pendampingan', 'dipilih_profisiensi', 'dipilih_inspeksi', 'dipilih_po_pengujian', 'dipilih_po_sertifikasi', 'dipilih_konsultansi'), $ada));
             self::$kolomKlaimSiap = true;
         } catch (\Throwable $e) {
             error_log('[PO Kalibrasi] ' . $e->getMessage());
             return 'Gagal memeriksa kolom tb_surat_keluar.';
         }
         return '';
+    }
+
+    /** Potongan SQL "surat belum dipilih layanan lain" (alias tabel $a); kolom yang belum ada di tabel dilewati. */
+    protected function sqlBebasLayananLain($a = 'sk') {
+        $s = '';
+        foreach (self::$kolomLain as $k) { $s .= " AND COALESCE({$a}.`{$k}`, 'N') <> 'Y'"; }
+        return $s;
     }
 
     /** Satu baris tb_surat_keluar (+ nama customer) -> bentuk untuk JSON. */
@@ -717,7 +729,7 @@ class PoKalibrasiController extends \Controller {
     protected function cekAkses() {
         $this->requireAuth();
         if (!$this->izinKalibrasi()) {
-            $this->json(array('ok' => false, 'message' => 'PO Kalibrasi hanya bisa diakses Superadmin dan Tim PO Kalibrasi.'), 403);
+            $this->json(array('ok' => false, 'message' => 'PO Kalibrasi hanya bisa diakses Superadmin, Ketua Tim, dan Tim PO Kalibrasi.'), 403);
             return false;
         }
         return true;
@@ -744,11 +756,7 @@ class PoKalibrasiController extends \Controller {
                 FROM sil2020.tb_surat_keluar sk
                 LEFT JOIN sil2020.tb_customer c ON c.id_customer = sk.id_customer
                 WHERE sk.surat_penawaran = 'Y'
-                  AND sk.dipilih_kalibrasi = 'N'
-                  AND COALESCE(sk.dipilih_opti, 'N') <> 'Y'
-                  AND COALESCE(sk.dipilih_sis_opti, 'N') <> 'Y'
-                  AND COALESCE(sk.dipilih_sis_pengujian, 'N') <> 'Y'
-                  AND COALESCE(sk.dipilih_sis_sertifikasi, 'N') <> 'Y'";
+                  AND sk.dipilih_kalibrasi = 'N'" . $this->sqlBebasLayananLain('sk');
         $args = array(); $i = 1;
         if ($q !== '') {
             $sql .= ' AND (sk.no_surat LIKE ? OR sk.perihal_surat LIKE ? OR c.nmcustomer LIKE ? OR sk.keterangan LIKE ?)';
@@ -794,9 +802,8 @@ class PoKalibrasiController extends \Controller {
             if (empty($r)) { $this->db->rollback(); return $this->json(array('ok' => false, 'message' => 'Surat tidak ditemukan di arsip surat keluar.'), 404); }
             $sk = $r[0];
             if (($sk['surat_penawaran'] ?? 'N') !== 'Y') { $this->db->rollback(); return $this->json(array('ok' => false, 'message' => 'Surat yang dipilih bukan kategori Surat Penawaran.'), 422); }
-            $dipakaiLain = (($sk['dipilih_kalibrasi'] ?? 'N') === 'Y' && (int) ($sk['id_order_klaim_kalibrasi'] ?? 0) !== $orderId)
-                || ($sk['dipilih_opti'] ?? 'N') === 'Y' || ($sk['dipilih_sis_opti'] ?? 'N') === 'Y'
-                || ($sk['dipilih_sis_pengujian'] ?? 'N') === 'Y' || ($sk['dipilih_sis_sertifikasi'] ?? 'N') === 'Y';
+            $dipakaiLain = (($sk['dipilih_kalibrasi'] ?? 'N') === 'Y' && (int) ($sk['id_order_klaim_kalibrasi'] ?? 0) !== $orderId);
+            foreach (self::$kolomLain as $kl) { if (($sk[$kl] ?? 'N') === 'Y') { $dipakaiLain = true; } }
             if ($dipakaiLain) { $this->db->rollback(); return $this->json(array('ok' => false, 'message' => 'Surat ini sudah diklaim / dipilih untuk layanan atau order lain. Muat ulang daftar.'), 409); }
 
             // lepas klaim lama order ini (kalau Ganti)
@@ -876,7 +883,7 @@ class PoKalibrasiController extends \Controller {
     public function berkas($f3, $params) {
         // Humas / Admin PKS boleh MELIHAT berkas PO (tab Berkas di slide Lihat PO), seperti halaman lihatnya
         $this->requireAuth();
-        if (!$this->izinLihat()) { $this->json(array('ok' => false, 'message' => 'PO Kalibrasi hanya bisa diakses Superadmin dan Tim PO Kalibrasi.'), 403); return; }
+        if (!$this->izinLihat()) { $this->json(array('ok' => false, 'message' => 'PO Kalibrasi hanya bisa diakses Superadmin, Ketua Tim, dan Tim PO Kalibrasi.'), 403); return; }
         $po = null;
         try { $po = $this->ambilPo((int) $params['id']); } catch (\Throwable $e) { $po = null; }
         if (!$po) { $this->json(array('ok' => false, 'message' => 'PO Kalibrasi tidak ditemukan.'), 404); return; }
@@ -934,8 +941,8 @@ class PoKalibrasiController extends \Controller {
     protected function tampilkan($f3, $params, $lihat) {
         $this->requireAuth();
         // Humas / Admin PKS / Ketua Tim / pihak alur persetujuan: boleh MELIHAT PO (halaman lihat saja); mengedit mengikuti izinEditPo() di bawah
-        if (!($lihat ? $this->izinLihat() : ($this->izinKalibrasi() || $this->isKatimKal()))) {
-            $this->setFlashError('PO Kalibrasi hanya bisa diakses Superadmin dan Tim PO Kalibrasi.');
+        if (!($lihat ? ($this->izinLihat() || PoPeranKatim::penggunaPo($this->getUserRole())) : ($this->izinKalibrasi() || $this->isKatimKal()))) {
+            $this->setFlashError('PO Kalibrasi hanya bisa diakses Superadmin, Ketua Tim, dan Tim PO Kalibrasi.');
             $f3->reroute('/dashboard');
             return;
         }
@@ -994,5 +1001,22 @@ class PoKalibrasiController extends \Controller {
             $lihat ? 'Preview PO Kalibrasi' : 'Edit PO Kalibrasi',
             'po_kalibrasi'
         );
+    }
+
+    /* ===== Master Tim / Jabatan Pelaksana PO: pegawai atau jabatan yang belum ada di master dicatat otomatis saat dipilih di form PO (logika bersama: PoMasterTim) ===== */
+    public function masterPegawai($f3) {
+        if (!$this->cekAkses()) { return; }
+        $r = \PoMasterTim::pegawai($this->db, 'kalibrasi', (string) $f3->get('GET.q'));
+        return $this->json($r[1], $r[0]);
+    }
+    public function masterTimTambah($f3) {
+        if (!$this->cekAkses()) { return; }
+        $r = \PoMasterTim::timTambah($this->db, 'kalibrasi', $f3->get('POST.id_user'), (int) $this->getUserId());
+        return $this->json($r[1], $r[0]);
+    }
+    public function masterJabatanTambah($f3) {
+        if (!$this->cekAkses()) { return; }
+        $r = \PoMasterTim::jabatanTambah($this->db, 'kalibrasi', (string) $f3->get('POST.nama'));
+        return $this->json($r[1], $r[0]);
     }
 }

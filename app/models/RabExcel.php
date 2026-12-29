@@ -1380,7 +1380,8 @@ class RabExcel {
         $twPos = (isset($dk['tbl']['pos']) && in_array($dk['tbl']['pos'], ['l', 'c', 'r'], true)) ? $dk['tbl']['pos'] : 'c';
         $twMargin = $twLebar >= 100 ? '0' : ($twPos === 'l' ? '0 auto 0 0' : ($twPos === 'r' ? '0 0 0 auto' : '0 auto'));
         // 3. HTML
-        $tb = 'border:1px solid #444;padding:1px 3px;font-size:7.5pt;line-height:1.25;vertical-align:middle;';
+        $fsDasar = (isset($opsi['fs']) && is_numeric($opsi['fs']) && $opsi['fs'] >= 6 && $opsi['fs'] <= 20) ? rtrim(rtrim(number_format((float) $opsi['fs'], 1, '.', ''), '0'), '.') : '7.5';   // ukuran huruf dasar tabel (bawaan 7,5pt; PO Inspeksi meminta 12pt)
+        $tb = 'border:1px solid #444;padding:1px 3px;font-size:' . $fsDasar . 'pt;line-height:1.25;vertical-align:middle;';
         $o = '<table data-sh="' . htmlspecialchars((string) $sh['nama'], ENT_QUOTES, 'UTF-8') . '" style="border-collapse:collapse;width:' . $twLebar . '%;table-layout:fixed;margin:' . $twMargin . ';"><colgroup>';
         foreach ($lebar as $w) { $o .= '<col style="width:' . $w . '%;">'; }
         // baris judul di awal tabel (judul tabel + judul kolom) dimasukkan ke <thead>: pemecah halaman pratinjau dan PDF mengulangnya di tiap halaman

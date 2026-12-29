@@ -68,7 +68,9 @@ class PoPengujianController extends \Controller {
         if ($this->isSuperadmin()) { return true; }
         $katimKerja = \petunjuk_operasional\PoAlurLayananController::sedangRevisi($po) && \petunjuk_operasional\PoAlurLayananController::katimMengerjakan($po);
         if ($katimKerja) { return $this->izinKatimPengujian(); }
-        return $this->izinPengujian();
+        if ($this->izinPengujian()) { return true; }
+        // Ketua Tim membuat PO sendiri: hanya draf buatannya sendiri yang bisa diubah
+        return $this->izinKatimPengujian() && in_array((string) ($po['status'] ?? ''), array('', 'draft'), true) && (int) ($po['created_by'] ?? 0) === (int) $this->getUserId();
     }
 
     /** Humas dan Admin PKS: hanya boleh MELIHAT PO semua layanan (halaman lihat / pratinjau / PDF), tidak boleh mengubah. */
@@ -87,8 +89,8 @@ class PoPengujianController extends \Controller {
     /** Untuk halaman: bila tidak berhak, alihkan ke dashboard. Return true bila boleh lanjut. */
     protected function wajibIzinHalaman($f3) {
         $this->requireAuth();
-        if (!$this->izinPengujian()) {
-            $this->setFlashError('PO Pengujian hanya bisa diakses Superadmin dan Tim Kerja Pengujian.');
+        if (!$this->izinPengujian() && !$this->izinKatimPengujian()) {   // Ketua Tim Pengujian juga boleh membuat PO
+            $this->setFlashError('PO Pengujian hanya bisa diakses Superadmin, Ketua Tim, dan Tim Kerja Pengujian.');
             $f3->reroute('/dashboard');
             return false;
         }
@@ -487,7 +489,6 @@ class PoPengujianController extends \Controller {
 
         if (!$isi($d['jenis'] ?? '')) { $m[] = 'Jenis pengujian belum diisi'; }
         if (!$isi($d['perusahaan'] ?? '')) { $m[] = 'Nama perusahaan / mitra belum diisi'; }
-        if (!$isi($d['lokasi'] ?? '')) { $m[] = 'Lokasi belum diisi'; }
         // surat penawaran OPSIONAL: boleh kosong (seluruh order, atau sebagian order). Kalau satu order mengisinya, nomor + tanggal harus lengkap
         $ord = (isset($d['orders']) && is_array($d['orders'])) ? array_values($d['orders']) : [];
         foreach ($ord as $i => $o) {
@@ -972,7 +973,7 @@ class PoPengujianController extends \Controller {
             if ($kurang) {
                 return 'Kolom klaim PO Pengujian di tb_surat_keluar belum berhasil dibuat otomatis. Cek hak ALTER TABLE user MySQL, atau jalankan manual: ALTER TABLE sil2020.tb_surat_keluar ' . implode(', ', $kurang) . ';';
             }
-            self::$kolomLain = array_values(array_intersect(array('dipilih_opti', 'dipilih_sis_opti', 'dipilih_sis_pengujian', 'dipilih_sis_sertifikasi', 'dipilih_kalibrasi', 'dipilih_pendampingan', 'dipilih_profisiensi', 'dipilih_inspeksi'), $ada));
+            self::$kolomLain = array_values(array_intersect(array('dipilih_opti', 'dipilih_sis_opti', 'dipilih_sis_pengujian', 'dipilih_sis_sertifikasi', 'dipilih_kalibrasi', 'dipilih_pendampingan', 'dipilih_profisiensi', 'dipilih_inspeksi', 'dipilih_po_sertifikasi', 'dipilih_konsultansi'), $ada));
             self::$kolomKlaimSiap = true;
         } catch (\Throwable $e) {
             error_log('[PO Pengujian] ' . $e->getMessage());
@@ -1069,8 +1070,8 @@ class PoPengujianController extends \Controller {
 
     protected function cekAksesKlaim() {
         $this->requireAuth();
-        if (!$this->izinPengujian()) {
-            $this->json(array('ok' => false, 'message' => 'PO Pengujian hanya bisa diakses Superadmin dan Tim Kerja Pengujian.'), 403);
+        if (!$this->izinPengujian() && !$this->izinKatimPengujian()) {
+            $this->json(array('ok' => false, 'message' => 'PO Pengujian hanya bisa diakses Superadmin, Ketua Tim, dan Tim Kerja Pengujian.'), 403);
             return false;
         }
         return true;
@@ -1240,7 +1241,7 @@ class PoPengujianController extends \Controller {
     /** GET /petunjuk-operasional/pengujian/@id/preview -- fragmen HTML dokumen PO tersimpan, untuk modal pratinjau di Daftar PO. */
     public function previewTersimpan($f3, $params) {
         $this->requireAuth();
-        if (!$this->izinLihatPo()) {
+        if (!($this->izinLihatPo() || \petunjuk_operasional\PoPeranKatim::penggunaPo($this->getUserRole()))) {   // pengguna PO layanan lain: hanya melihat dokumen
             http_response_code(403);
             echo '<div class="text-center text-danger py-5">Anda tidak berhak melihat PO Pengujian.</div>';
             return;
@@ -1253,12 +1254,46 @@ class PoPengujianController extends \Controller {
         }
         try {
             $S = \PoPengujianDokumen::dariBaris($po);
-            echo \PoPengujianDokumen::fragmen($S, ['nomor' => (string) ($po['nomor_po'] ?? ''), 'libur' => $this->daftarLibur()]);
+            echo \PoPengujianDokumen::fragmen($S, ['nomor' => (string) ($po['nomor_po'] ?? ''), 'libur' => $this->daftarLibur(), 'batas_harian' => 25]);
         } catch (\Throwable $e) {
             error_log('[PO Pengujian] gagal menyiapkan pratinjau tersimpan: ' . $e->getMessage());
             http_response_code(500);
             echo '<div class="text-center text-danger py-5">Gagal memuat data PO.</div>';
         }
+    }
+
+    /** GET /petunjuk-operasional/pengujian/@id/berkas -- tab Berkas di slide Lihat PO (JSON): surat penawaran per order + biaya dan pembayaran dari data order (sama bentuknya dengan Uji Profisiensi). */
+    public function berkas($f3, $params) {
+        $this->requireAuth();
+        if (!($this->izinLihatPo() || \petunjuk_operasional\PoPeranKatim::penggunaPo($this->getUserRole()))) { $this->json(['ok' => false, 'message' => 'Anda tidak berhak melihat berkas PO Pengujian.'], 403); return; }
+        $po = $this->poUntukPratinjau($params['id']);
+        if (!$po) { $this->json(['ok' => false, 'message' => 'PO Pengujian tidak ditemukan.'], 404); return; }
+        $out = []; $ids = $this->idOrderPo($po);
+        foreach ($ids as $idO) {
+            $k = $this->klaimUntukView((int) $idO);
+            if ($k) {
+                $out[] = ['jenis' => 'Surat Penawaran', 'no_surat' => $k['no_surat'], 'tanggal_fmt' => $k['tanggal_fmt'], 'customer' => $k['customer'], 'perihal' => $k['perihal'], 'berkas' => $k['berkas'], 'preview_url' => $k['preview_url']];
+            }
+        }
+        // acuan biaya + pembayaran dari data order (kolom struktural_biaya_kerjasama dan, bila ada, struktural_bayar_kerjasama)
+        $biaya = null; $galat = '';
+        try {
+            if ($ids) {
+                $in = implode(',', array_map('intval', $ids)); $tot = 0.0; $byr = 0.0; $ada = false;
+                foreach ($this->db->exec('SELECT id_arsip, struktural_biaya_kerjasama AS b FROM tb_arsipsurat WHERE id_arsip IN (' . $in . ')') as $r) {
+                    $v = \PoPengujian::angkaBiaya($r['b']); if ($v !== null && $v > 0) { $tot += $v; $ada = true; }
+                }
+                $cx = $this->db->exec("SHOW COLUMNS FROM tb_arsipsurat LIKE 'struktural_bayar_kerjasama'");
+                if (!empty($cx)) {
+                    foreach ($this->db->exec('SELECT id_arsip, struktural_bayar_kerjasama AS b FROM tb_arsipsurat WHERE id_arsip IN (' . $in . ')') as $r) {
+                        $v = \PoPengujian::angkaBiaya($r['b']); if ($v !== null && $v > 0) { $byr += $v; }
+                    }
+                }
+                if ($ada) { $biaya = ['kerjasama' => $tot, 'petugas' => 0, 'insitu' => 0, 'transportasi' => 0, 'pembulatan' => 0, 'total' => $tot, 'bayar_kerjasama' => $byr, 'bayar_petugas' => 0]; }
+                else { $galat = 'Biaya order belum terisi.'; }
+            }
+        } catch (\Throwable $e) { $galat = $e->getMessage(); error_log('[PO Pengujian] gagal baca biaya order: ' . $e->getMessage()); }
+        $this->json(['ok' => true, 'berkas' => $out, 'biaya' => $biaya, 'biaya_galat' => $galat]);
     }
 
     /** GET /petunjuk-operasional/pengujian/@id/cetak -- PDF PO tersimpan (tombol Download PDF di modal pratinjau). */
@@ -1282,7 +1317,7 @@ class PoPengujianController extends \Controller {
         try {
             $nomor = (string) ($po['nomor_po'] ?? '');
             $S = \PoPengujianDokumen::dariBaris($po);
-            $html = \PoPengujianDokumen::htmlPdf($S, ['nomor' => $nomor, 'libur' => $this->daftarLibur()]);
+            $html = \PoPengujianDokumen::htmlPdf($S, ['nomor' => $nomor, 'libur' => $this->daftarLibur(), 'batas_harian' => 25]);
 
             $options = new \Dompdf\Options();
             $options->set('isRemoteEnabled', false);
@@ -1312,7 +1347,7 @@ class PoPengujianController extends \Controller {
         }
         try {
             $S = \PoPengujianDokumen::dariPost($this->postDenganTanggal($f3));
-            echo \PoPengujianDokumen::fragmen($S, ['nomor' => $this->nomorTersimpan($f3), 'libur' => $this->daftarLibur()]);
+            echo \PoPengujianDokumen::fragmen($S, ['nomor' => $this->nomorTersimpan($f3), 'libur' => $this->daftarLibur(), 'batas_harian' => 25]);
         } catch (\Throwable $e) {
             error_log('[PO Pengujian] gagal menyiapkan pratinjau: ' . $e->getMessage());
             http_response_code(500);
@@ -1335,7 +1370,7 @@ class PoPengujianController extends \Controller {
         try {
             $S = \PoPengujianDokumen::dariPost($this->postDenganTanggal($f3));
             $nomor = $this->nomorTersimpan($f3);
-            $html = \PoPengujianDokumen::htmlPdf($S, ['nomor' => $nomor, 'libur' => $this->daftarLibur()]);
+            $html = \PoPengujianDokumen::htmlPdf($S, ['nomor' => $nomor, 'libur' => $this->daftarLibur(), 'batas_harian' => 25]);
 
             $options = new \Dompdf\Options();
             $options->set('isRemoteEnabled', false);
@@ -1361,7 +1396,7 @@ class PoPengujianController extends \Controller {
         if (!$this->izinPengujian() && !$this->izinKatimPengujian()) {
             return $this->json(['mode' => null, 'kolom' => [], 'bulan_header' => []], 403);
         }
-        $hasil = \PoPengujianDokumen::kolomJadwal((string) ($f3->get('GET.mulai') ?? ''), (string) ($f3->get('GET.selesai') ?? ''), $this->daftarLibur());
+        $hasil = \PoPengujianDokumen::kolomJadwal((string) ($f3->get('GET.mulai') ?? ''), (string) ($f3->get('GET.selesai') ?? ''), $this->daftarLibur(), 25);   // PO Pengujian: <= 25 hari harian, lebih dari itu mingguan
         return $this->json($hasil);
     }
 
@@ -1382,5 +1417,22 @@ class PoPengujianController extends \Controller {
             'Review PO Pengujian',
             'review_po_pengujian'
         );
+    }
+
+    /* ===== Master Tim / Jabatan Pelaksana PO: pegawai atau jabatan yang belum ada di master dicatat otomatis saat dipilih di form PO (logika bersama: PoMasterTim) ===== */
+    public function masterPegawai($f3) {
+        if (!$this->cekAksesKlaim()) { return; }
+        $r = \PoMasterTim::pegawai($this->db, 'pengujian', (string) $f3->get('GET.q'));
+        return $this->json($r[1], $r[0]);
+    }
+    public function masterTimTambah($f3) {
+        if (!$this->cekAksesKlaim()) { return; }
+        $r = \PoMasterTim::timTambah($this->db, 'pengujian', $f3->get('POST.id_user'), (int) $this->getUserId());
+        return $this->json($r[1], $r[0]);
+    }
+    public function masterJabatanTambah($f3) {
+        if (!$this->cekAksesKlaim()) { return; }
+        $r = \PoMasterTim::jabatanTambah($this->db, 'pengujian', (string) $f3->get('POST.nama'));
+        return $this->json($r[1], $r[0]);
     }
 }
