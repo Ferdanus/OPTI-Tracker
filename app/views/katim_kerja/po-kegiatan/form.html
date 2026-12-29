@@ -1281,7 +1281,8 @@ html.rabxl-lock { overflow: hidden !important; }
 .rabxl-dw-pan.st2 .rabxl-ftl .xg-pill { flex: none; margin-left: 0; }
 .rabxl-dw-pan.st2 .rabxl-ftr { flex: none; }
 .rabxl-dw-pan.st2 .rabxl-ftr .rabxl-foot { flex-wrap: nowrap; padding: 6px 0; white-space: nowrap; }
-.rabxl-dw-pan.st2 .rabxl-ftr .rabxl-foot .info { margin-right: 10px; }
+.rabxl-dw-pan.st2 .rabxl-ftr .rabxl-foot .info { margin-right: 10px; min-width: 0; max-width: 34vw; overflow: hidden; text-overflow: ellipsis; }
+.rabxl-dw-pan.st2 .rabxl-ftr .rabxl-foot .btn { flex: none; }
 .rabxl-dw-pan.st2 .rabxl-dw-bd { padding-bottom: 0; }
 .rabxl-dw-pan.st2 .xg-wrap > .xlg { border-bottom-left-radius: 0; border-bottom-right-radius: 0; border-bottom: 0; }
 .rabxl-dw-pan.st2 .rabxl-xtop:empty { display: none; }
@@ -1370,6 +1371,13 @@ html.rabxl-fslock { overflow: hidden !important; }
 #rabXlPXl.rabxl-fs .rabxl-prev-foot { position: absolute; right: 14px; bottom: 10px; z-index: 25; padding: 3px 6px; background: rgba(255,255,255,.96); border: 1px solid #cbd5e1; border-radius: 999px; box-shadow: 0 4px 14px rgba(15,23,42,.14); }
 #rabXlPXl.rabxl-fs #rabXlPXlRingkas { display: none; }
 #rabXlFsVbar, #rabXlFsHint { display: none; }
+/* Edit tabel: tab Tabel Excel / Pratinjau dokumen (Pratinjau memakai editor langkah 3 di wadah layar penuh), sama dengan PO Konsultansi */
+#rabXlFsMode { display: none; }
+#rabXlPXl.rabxl-fs #rabXlFsMode:not([hidden]) { display: inline-flex; }
+#rabXlPXl.rabxl-fs.rabxl-editing .rabxl-fshd #rabXlFsMode { order: 0; }
+#rabXlPvFsW { display: none; }
+#rabXlPXl.rabxl-fs[data-mode="pv"] #rabXlPvFsW { display: block; flex: 1; min-height: 0; overflow: auto; padding: 14px 16px 30px; background: #f1f5f9; }
+#rabXlPXl.rabxl-fs[data-mode="pv"] .rabxl-prev, #rabXlPXl.rabxl-fs[data-mode="pv"] #rabXlFsVbar, #rabXlPXl.rabxl-fs[data-mode="pv"] #rabXlFsHint { display: none; }
 #rabXlPXl.rabxl-fs #rabXlFsVbar { display: block; position: absolute; right: 3px; top: 56px; bottom: 56px; width: 4px; background: #e2e8f0; border-radius: 3px; z-index: 20; pointer-events: none; }
 #rabXlFsVbar i { position: absolute; left: 0; right: 0; background: #64748b; border-radius: 3px; }
 #rabXlPXl.rabxl-fs #rabXlFsHint { display: block; position: absolute; left: 50%; transform: translateX(-50%); bottom: 46px; z-index: 25; background: rgba(30,41,59,.88); color: #fff; border-radius: 8px; padding: 4px 12px; font-size: .74rem; pointer-events: none; animation: rabxlHint 7s forwards; }
@@ -5330,7 +5338,7 @@ function masterPost(url, data) {
 }
 function masterToast(teks, galat) {
     if (!galat) { return; }   // pencatatan ke master berjalan diam-diam; hanya kegagalan yang diberi tahu
-    if (window.Swal && Swal.fire) { Swal.fire({ toast: true, position: 'top-end', icon: galat ? 'error' : 'success', title: teks, showConfirmButton: false, timer: 3200, timerProgressBar: true }); }
+    if (window.Swal && Swal.fire) { Swal.fire({ toast: true, position: 'top-end', icon: galat ? 'error' : 'success', title: teks, showConfirmButton: false, timer: galat ? 7000 : 3200, timerProgressBar: true }); }
 }
 var tugasMenuEl = null;
 function tugasEsc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
@@ -5610,7 +5618,8 @@ function tambahkanPilihanTim() {
         var ok = hs.filter(function (h) { return h.j && h.j.ok; }), gagal = hs.length - ok.length;
         ok.forEach(function (h) { if (!(daftarMasterPelaksana || []).some(function (p) { return p && p.nama === h.n; })) { (daftarMasterPelaksana = daftarMasterPelaksana || []).push({ nama: h.n }); } });
         if (ok.length) { masterToast(ok.length === 1 ? ok[0].n + ' tercatat ke Master Tim Pelaksana PO' : ok.length + ' orang tercatat ke Master Tim Pelaksana PO'); }
-        if (gagal) { setTimeout(function () { masterToast(gagal + ' orang belum bisa dicatat ke master (tetap ada di PO ini)', true); }, ok.length ? 3600 : 0); }
+        var alasan = ''; hs.forEach(function (h) { if (!alasan && !(h.j && h.j.ok)) { alasan = (h.j && h.j.message) || ''; } });
+        if (gagal) { setTimeout(function () { masterToast(gagal + ' orang belum bisa dicatat ke master (tetap ada di PO ini)' + (alasan ? '. Alasan: ' + alasan : ''), true); }, ok.length ? 3600 : 0); }
     });
 }
 
@@ -7059,6 +7068,8 @@ function hitungRabLive() {
 
         totalPengeluaran += subtotal;
     });
+    // RAB dari Excel yang tabelnya tidak dikenali: Total Pengeluaran = angka di baris "Total Pengeluaran" Excel
+    if (totalPengeluaran === 0 && typeof rabXl !== 'undefined' && rabXl && rabXl.tahap === 'terapkan' && rabXl.totalBaris > 0) { totalPengeluaran = rabXl.totalBaris; }
 
     var dispPeng = document.getElementById('disp_total_pengeluaran');
     if (dispPeng) dispPeng.textContent = rupiah(totalPengeluaran);
@@ -7097,7 +7108,7 @@ function rabXlCsrf() { var tk = document.querySelector('#formPo [name="csrf_toke
 function rabXlAdapter() { return window.RabXlAdapter || null; }
 function rabXlDok() { return !!window.RabXlDok; }
 function rabXlIdPanel(i) { return i === 3 ? 'rabXlPv' : 'rabXlP' + i; }
-window.RabXlAdapter = { pratinjauDokumen: true, tanpaLangkahTerapkan: true, reviewGayaOpti: true, gayaPo: true, nomorBagian: '{{ @nomor_rab ?: 5 }}' };
+window.RabXlAdapter = { ukuranHurufDok: 12, pratinjauDokumen: true, tanpaLangkahTerapkan: true, reviewGayaOpti: true, gayaPo: true, nomorBagian: '{{ @nomor_rab ?: 5 }}' };
 var rabXl = { mode: '', tahap: 'kosong', busy: false, galat: '', token: '', nama: '', ukuran: 0, waktu: '', hasil: null, pilih: {}, dipakai: [], koreksi: [], masalah: [],
               payload: null, wb: null, xg: null, laci: null, edited: {}, sheetNama: '', pustaka: null, manual: false, tab: 'ring', memuat: false, simpanBusy: false, ulang: false, berubah: false, kembali: false, ver: 0, timer: null, hitungBusy: false, status: '', statusGalat: false, terapBusy: false, edit: false, fs: false, fsPrev: false, snap: null };
 
@@ -7115,6 +7126,13 @@ function rabXlSetHidden() {
     if (n) n.value = (rabXl.tahap === 'terapkan') ? rabXl.nama : '';
     rabXlSegarkanPratinjau();
 }
+// Tabel biaya tidak dikenali: Total RAB diambil dari baris "Total Pengeluaran" di Excel (dicari server), Nilai Kontrak dari baris "Nilai Kontrak".
+function rabXlNormHasil(h) {
+    if (!h || (h.kategori || []).length) return h;
+    var tp = h.total_pengeluaran_excel, nilai = tp ? Number(tp.nilai) : 0;
+    if (tp && isFinite(nilai) && nilai > 0) { h.total = nilai; h.total_dari_baris = tp; }
+    return h;
+}
 function rabXlInit(sumber) {
     var box = document.getElementById('rabExcelBox'); if (!box) return;
     box.hidden = !pakaiRabBaru; if (!pakaiRabBaru) return;
@@ -7122,6 +7140,7 @@ function rabXlInit(sumber) {
         rabXl.mode = 'excel'; rabXl.tahap = 'terapkan'; rabXl.token = sumber.token; rabXl.nama = sumber.nama || 'RAB.xlsx'; rabXl.waktu = sumber.waktu || '';
         rabXl.koreksi = sumber.koreksi || []; rabXl.masalah = sumber.masalah || []; rabXl.sheetsPakai = sumber.sheets || [];
         rabXl.dipakai = (sumber.kategori || []).map(function (k) { return { nama: k.nama, rekap: (k.rekap === null || k.rekap === undefined) ? null : k.rekap }; });
+        rabXl.totalBaris = (sumber.kategori || []).length ? 0 : (Number(sumber.total_pengeluaran) || 0);   // tanpa kategori: total dari baris Total Pengeluaran Excel
     } else if (rabXlAdaIsiKategori()) {
         rabXl.mode = 'manual'; // PO lama yang sudah berisi kategori manual langsung tampil seperti biasa
     }
@@ -7185,7 +7204,7 @@ function rabXlUnggah(file) {
             if (rabXl.tahap === 'terapkan' && rabXl.token && !rabXl.lama) {
                 rabXl.lama = { token: rabXl.token, nama: rabXl.nama, ukuran: rabXl.ukuran, waktu: rabXl.waktu, hasil: rabXl.hasil, pilih: rabXl.pilih, dipakai: rabXl.dipakai, koreksi: rabXl.koreksi, masalah: rabXl.masalah, sheetsPakai: rabXl.sheetsPakai, manual: rabXl.manual, tab: rabXl.tab };
             }
-            rabXl.busy = false; rabXl.tahap = 'dibaca'; rabXl.token = j.token; rabXl.nama = j.nama || file.name; rabXl.ukuran = j.ukuran || file.size; rabXl.hasil = j.hasil;
+            rabXl.busy = false; rabXl.tahap = 'dibaca'; rabXl.token = j.token; rabXl.nama = j.nama || file.name; rabXl.ukuran = j.ukuran || file.size; rabXl.hasil = rabXlNormHasil(j.hasil);
             rabXlMuatGrid(j.grid);
             rabXl.kembali = false; rabXl.drawer = true; rabXl.langkah = 1;
             rabXlSetHidden(); rabXlGambar();
@@ -7203,6 +7222,7 @@ function rabXlIsiKategori() {
         dipakai.push({ nama: k.nama, rekap: (k.rekap === null || k.rekap === undefined) ? null : k.rekap }); sheetPakai[k.sheet] = true;
     });
     rabXl.dipakai = dipakai;
+    rabXl.totalBaris = (!dipakai.length && h.total_dari_baris && Number(h.total_dari_baris.nilai) > 0) ? Number(h.total_dari_baris.nilai) : 0;
     rabXl.koreksi = (h.koreksi || []).filter(function (x) { return sheetPakai[x.sheet]; });
     rabXl.masalah = (h.masalah || []).filter(function (x) { return sheetPakai[x.sheet]; });
     rabXlSegarkanPratinjau();
@@ -7259,7 +7279,7 @@ function rabExcelRekam() {
         ((rabXl.hasil && rabXl.hasil.kategori) || []).forEach(function (k) { if (rabXl.pilih && rabXl.pilih[k.sheet] && shDipakai.indexOf(k.sheet) < 0) shDipakai.push(k.sheet); });
     }
     if (shDipakai.length) { rabXl.sheetsPakai = shDipakai; }
-    inp.value = JSON.stringify({ sheets: rabXl.sheetsPakai || [], waktu: rabXl.waktu, total_pengeluaran: window.rabPengeluaranTerakhir || 0, total_penerimaan: window.rabPenerimaanTerakhir || 0, kategori: kat, koreksi: rabXl.koreksi || [], masalah: rabXl.masalah || [] });
+    inp.value = JSON.stringify({ sheets: rabXl.sheetsPakai || [], waktu: rabXl.waktu, total_pengeluaran: window.rabPengeluaranTerakhir || 0, total_penerimaan: window.rabPenerimaanTerakhir || 0, kategori: kat, koreksi: rabXl.koreksi || [], masalah: rabXl.masalah || [], fs: 12 });
     var cek = document.getElementById('rabXlCek'); if (cek) cek.innerHTML = rabXlCekHtml();
 }
 function rabXlCekHtml() {
@@ -7303,6 +7323,7 @@ function rabXlDipilih() { return rabXl.wb ? rabXl.wb.order.filter(function (n) {
 function rabXlInfoSheet(nama) { var r = null; ((rabXl.hasil && rabXl.hasil.sheets) || []).forEach(function (s) { if (s.nama === nama) r = s; }); return r; }
 function rabXlCatatUbah(ev) {
     if (ev && ev.reset) return;
+    if (rabXl.fs && rabXl.fsMode === 'pv') { rabXl.pvUbah = true; }   // ubahan dari tab Pratinjau dokumen: pengaturan tampilan ikut disimpan
     rabXl.berubah = true; rabXl.ver++; rabXl.edited = (rabXl.xg && rabXl.xg.edited) || {}; rabXl.status = 'Mengubah...'; rabXl.statusGalat = false; rabXlStatusGambar();
     clearTimeout(rabXl.timer); rabXl.timer = setTimeout(function () { if (rabXl.tahap === 'terapkan' && !rabXl.edit) { rabXlSimpanTerap(); } else { rabXlHitung(false); } }, 600);
 }
@@ -7326,7 +7347,7 @@ function rabXlHitung(simpan) {
             var j; try { j = JSON.parse(t); } catch (e) { throw new Error('Server tidak membalas dengan benar.'); }
             if (!j.ok) { throw new Error(j.pesan || 'Gagal memeriksa isi tabel.'); }
             if (simpan || ver === rabXl.ver) {
-                rabXl.hasil = j.hasil; if (j.ukuran) rabXl.ukuran = j.ukuran;
+                rabXl.hasil = rabXlNormHasil(j.hasil); if (j.ukuran) rabXl.ukuran = j.ukuran;
                 rabXl.status = simpan ? 'Tersimpan' : ''; rabXl.statusGalat = false;
                 rabXlSegar(); rabXlStatusGambar();
             }
@@ -7348,6 +7369,13 @@ function rabXlCatatan() {
         var pk = window.rabPenerimaanTerakhir || 0;
         if (pk > 0 && Math.abs(pk - hs.nilai_kontrak) < 1) { oke.push({ t: 'ok', h: 'Nilai Kontrak di Excel <b>' + rupiah(hs.nilai_kontrak) + '</b> sama dengan Nilai Kontrak di form.', w: 'Nilai Kontrak' }); }
         else if (pk > 0) { perlu.push({ t: 'warn', h: 'Nilai Kontrak di Excel <b>' + rupiah(hs.nilai_kontrak) + '</b> beda dengan Nilai Kontrak di form (' + rupiah(pk) + '). Periksa dulu sebelum diterapkan.', w: 'Nilai Kontrak' }); }
+    }
+    if (!(hs.kategori || []).length && hs.total_dari_baris) {   // tanpa tabel biaya terbaca: Total Pengeluaran Excel dicocokkan dengan Nilai Kontrak
+        var tbx = Number(hs.total_dari_baris.nilai), nkx = (hs.nilai_kontrak !== null && hs.nilai_kontrak !== undefined) ? Number(hs.nilai_kontrak) : (window.rabPenerimaanTerakhir || 0);
+        if (nkx > 0) {
+            if (Math.abs(tbx - nkx) < 1) { oke.push({ t: 'ok', sh: hs.total_dari_baris.sheet, r: hs.total_dari_baris.baris, h: 'Total Pengeluaran di Excel <b>' + rupiah(tbx) + '</b> sama dengan Nilai Kontrak.', w: 'Total Pengeluaran' }); }
+            else { perlu.push({ t: 'warn', sh: hs.total_dari_baris.sheet, r: hs.total_dari_baris.baris, h: 'Total Pengeluaran di Excel <b>' + rupiah(tbx) + '</b> ' + (tbx > nkx ? 'lebih ' : 'kurang ') + rupiah(Math.abs(tbx - nkx)) + ' dari Nilai Kontrak (' + rupiah(nkx) + ').', w: 'Total Pengeluaran' }); }
+        }
     }
     // pengecekan utama: total persen kategori di ringkasan (di bawah Nilai Kontrak) harus 100% = Nilai Kontrak
     var cr = hs.cek_ringkasan;
@@ -7471,20 +7499,23 @@ function rabXlBarisLink(sheet, no) { return '<button type="button" class="rabxl-
 function rabXlFootGambar() {
     var foot = document.getElementById('rabXlFoot'); if (!foot || !rabXl.hasil) return;
     var hs = rabXl.hasil, nKat = (hs.kategori || []).length, adaIsi = rabXlAdaIsiKategori(), st = rabXl.langkah || 1;
-    var ringkas = nKat ? ('Terbaca <b>' + nKat + ' kategori</b>, total <b>' + rupiah(hs.total) + '</b>. ') : '<span style="color:#b91c1c">Belum ada sheet berisi tabel biaya yang dikenali. Centang sheet yang berisi tabel biaya (judul kolom Uraian, Volume, Harga Satuan). </span>';
+    var nPilih = rabXlDipilih().length, bisa = nKat > 0 || nPilih > 0;
+    var ringkas = nKat ? ('Terbaca <b>' + nKat + ' kategori</b>, total <b>' + rupiah(hs.total) + '</b>. ')
+        : (nPilih ? '<span style="color:#b45309">Tabel biaya tidak dikenali, sheet yang dicentang dipakai apa adanya. </span>' + (hs.total_dari_baris ? 'Total Pengeluaran <b>' + rupiah(hs.total_dari_baris.nilai) + '</b>. ' : '')
+            : '<span style="color:#b91c1c">Belum ada sheet yang dicentang. Centang sheet yang mau dipakai. </span>');
     var info = ringkas + ((st === 3 && adaIsi) ? 'RAB yang sudah terisi akan diganti dengan isi Excel ini.' : '');
     var tombol = '';
     if (st === 1) {
         tombol = '<button type="button" class="btn btn-sm btn-outline-dark rounded-pill px-3" id="rabXlGanti2">Ganti file</button>'
-            + '<button type="button" class="btn btn-sm btn-dark rounded-pill px-3" id="rabXlLanjut"' + (nKat === 0 ? ' disabled' : '') + '>Lanjut: Periksa isi &rsaquo;</button>';
+            + '<button type="button" class="btn btn-sm btn-dark rounded-pill px-3" id="rabXlLanjut"' + (!bisa ? ' disabled' : '') + '>Lanjut: Periksa isi &rsaquo;</button>';
     } else if (st === 2) {
         tombol = '<button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" id="rabXlKembaliLg">&lsaquo; Kembali</button>'
-            + '<button type="button" class="btn btn-sm btn-dark rounded-pill px-3" id="rabXlLanjut"' + (nKat === 0 ? ' disabled' : '') + '>Lanjut: Pratinjau dokumen &rsaquo;</button>';
+            + '<button type="button" class="btn btn-sm btn-dark rounded-pill px-3" id="rabXlLanjut"' + (!bisa ? ' disabled' : '') + '>Lanjut: Pratinjau dokumen &rsaquo;</button>';
     } else {
         tombol = '<button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" id="rabXlKembaliLg">&lsaquo; Kembali</button>'
-            + '<button type="button" class="btn btn-sm btn-dark rounded-pill px-3" id="rabXlTerapkan"' + ((nKat === 0 || rabXl.terapBusy) ? ' disabled' : '') + '>' + (rabXl.terapBusy ? 'Menyimpan...' : 'Terapkan ke RAB') + '</button>';
+            + '<button type="button" class="btn btn-sm btn-dark rounded-pill px-3" id="rabXlTerapkan"' + ((!bisa || rabXl.terapBusy) ? ' disabled' : '') + '>' + (rabXl.terapBusy ? 'Menyimpan...' : 'Terapkan ke RAB') + '</button>';
     }
-    foot.innerHTML = '<div class="rabxl-foot"><span class="info">' + info + '</span>' + tombol + '</div>';
+    foot.innerHTML = '<div class="rabxl-foot"><span class="info" title="' + info.replace(/<[^>]+>/g, '').replace(/"/g, '&quot;') + '">' + info + '</span>' + tombol + '</div>';
     var reset = function () { clearTimeout(rabXl.timer); rabXl.payload = null; rabXl.wb = null; rabXl.xg = null; rabXl.laci = null; rabXl.berubah = false; rabXl.galat = ''; };
     var g = foot.querySelector('#rabXlGanti2'); if (g) g.addEventListener('click', function () { if (rabXl.lama || rabXl.kembali) { rabXlBatalTinjau(); document.getElementById('rabXlFile').click(); return; } reset(); rabXl.drawer = false; rabXl.tahap = 'kosong'; rabXl.hasil = null; rabXl.kembali = false; rabXlSetHidden(); rabXlGambar(); document.getElementById('rabXlFile').click(); });
     var lj = foot.querySelector('#rabXlLanjut'); if (lj) lj.addEventListener('click', function () { rabXlLangkah((rabXl.langkah || 1) + 1); });
@@ -7538,7 +7569,7 @@ function rabXlLangkahTanda() {
 }
 function rabXlLangkah(n) {
     n = Math.max(1, Math.min(3, n));
-    if (n === 3 && !(((rabXl.hasil && rabXl.hasil.kategori) || []).length)) return;
+    if (n === 3 && !(((rabXl.hasil && rabXl.hasil.kategori) || []).length) && !rabXlDipilih().length) return;
     rabXl.langkah = n; rabXlLangkahTanda();
     if (n === 2 && rabXl.xg) { try { rabXl.xg.render(); } catch (e) { /* tabel dibangun ulang saat digambar */ } }
     if (n === 3 && rabXlDok()) { window.RabXlDok.buka(); }
@@ -7557,7 +7588,7 @@ function rabXlRingkasIsi() {
         + '</div>';
     h += '<h6>Kategori yang akan dimasukkan ke RAB</h6>';
     kat.forEach(function (k) { h += '<div class="rabxl-row"><span class="n" style="min-width:0;flex:1">' + e(k.nama) + '</span><span class="d" style="flex:none;min-width:0">' + e(k.sheet || '') + '</span><b>' + rupiah(k.total || 0) + '</b></div>'; });
-    if (!kat.length) { h += '<div class="rabxl-galat">Belum ada kategori yang terbaca. Kembali ke langkah 1 dan centang sheet yang berisi tabel biaya.</div>'; }
+    if (!kat.length) { h += rabXlDipilih().length ? '<div class="rabxl-sub">Tabel biaya tidak dikenali otomatis, jadi tidak ada kategori yang diisi ke form. Sheet yang dicentang tetap tampil apa adanya di dokumen PO.</div>' : '<div class="rabxl-galat">Belum ada sheet yang dicentang. Kembali ke langkah 1 dan centang sheet yang mau dipakai.</div>'; }
     if (C.perlu.length) {
         h += '<h6 style="margin-top:14px">Perlu dicek</h6>';
         C.perlu.forEach(function (x) { h += '<div class="rabxl-cek ' + (x.t === 'bad' ? 'bad' : 'warn') + '"><span>' + (x.w ? '<b>' + e(x.w) + ':</b> ' : '') + x.h + '</span></div>'; });
@@ -7617,7 +7648,7 @@ function rabXlTerapkanKlik() {
 }
 function rabXlTerapkanKlik0() {
     if (rabXl.terapBusy) return;
-    if (!rabXl.hasil || !(rabXl.hasil.kategori || []).length) { rabXl.galat = 'Centang minimal satu sheet yang berisi tabel biaya.'; rabXlGambar(); return; }
+    if (!rabXl.hasil || (!(rabXl.hasil.kategori || []).length && !rabXlDipilih().length)) { rabXl.galat = 'Centang minimal satu sheet yang mau dipakai.'; rabXlGambar(); return; }
     // ada perubahan di tabel: simpan dulu hasil editnya ke berkas Excel di server, baru diterapkan
     if (rabXl.wb && rabXl.berubah) {
         rabXl.terapBusy = true; rabXlFootGambar();
@@ -7639,7 +7670,7 @@ function rabXlBukaEditor() {
         .then(function (t) {
             var j; try { j = JSON.parse(t); } catch (e) { throw new Error('Server tidak membalas dengan benar.'); }
             if (!j.ok) { throw new Error(j.pesan || 'Berkas tidak bisa dibuka.'); }
-            rabXl.busy = false; rabXl.hasil = j.hasil; rabXl.ukuran = j.ukuran || rabXl.ukuran; rabXlMuatGrid(j.grid);
+            rabXl.busy = false; rabXl.hasil = rabXlNormHasil(j.hasil); rabXl.ukuran = j.ukuran || rabXl.ukuran; rabXlMuatGrid(j.grid);
             rabXl.tahap = 'dibaca'; rabXl.kembali = true; rabXl.drawer = true; rabXl.langkah = 2; rabXlSetHidden(); rabXlGambar();
         })
         .catch(function (e) { rabXl.busy = false; rabXl.galat = e.message || 'Berkas tidak bisa dibuka.'; rabXlGambar(); });
@@ -7754,7 +7785,7 @@ function rabXlMuatTerap() {
         .then(function (t) {
             var j; try { j = JSON.parse(t); } catch (e) { throw new Error('Server tidak membalas dengan benar.'); }
             if (!j.ok) { throw new Error(j.pesan || 'Berkas tidak bisa dibuka.'); }
-            rabXl.memuat = false; rabXl.hasil = j.hasil; rabXl.ukuran = j.ukuran || rabXl.ukuran; rabXlMuatGrid(j.grid); rabXl.gagalMuat = false;
+            rabXl.memuat = false; rabXl.hasil = rabXlNormHasil(j.hasil); rabXl.ukuran = j.ukuran || rabXl.ukuran; rabXlMuatGrid(j.grid); rabXl.gagalMuat = false;
             // sheet yang dipakai waktu RAB disimpan (termasuk yang ditambah lewat + Sheet) dipulihkan, bukan hanya tabel biaya dan rekap
             if (rabXl.wb === null && rabXl.payload && rabXl.sheetsPakai && rabXl.sheetsPakai.length) {
                 var nm0 = {}, ada0 = false; (rabXl.payload.sheets || []).forEach(function (sh) { nm0[sh.nama] = true; });
@@ -7852,14 +7883,34 @@ function rabXlFsLihat(k) {
 // Ada perubahan di Mode edit yang belum disimpan (isi sel atau pilihan sheet)?
 function rabXlAdaUbah() {
     if (!rabXl.snap || !rabXl.wb) return false;
-    return rabXl.wb.state() !== rabXl.snap.state || JSON.stringify(rabXl.pilih || {}) !== JSON.stringify(rabXl.snap.pilih || {});
+    return !!rabXl.pvUbah || (rabXlDok() && !!window.RabXlDok.berubah && window.RabXlDok.berubah()) || rabXl.wb.state() !== rabXl.snap.state || JSON.stringify(rabXl.pilih || {}) !== JSON.stringify(rabXl.snap.pilih || {});
 }
 // Tombol Edit tabel di kartu file: buka tabel Excel layar penuh langsung dalam Mode edit
-function rabXlBukaFs() {
+function rabXlBukaFs(m) {
     rabXlPustaka(function () {
         if (!rabXl.xg || !rabXl.wb || rabXl.tahap !== 'terapkan') return;
         rabXlTab('xl'); rabXlFsSet(true);
+        if (m === 'pv') { rabXlFsModeSet('pv'); }
     });
+}
+// Tab di layar penuh Edit tabel: Tabel Excel atau Pratinjau dokumen (editor yang sama dengan langkah 3)
+function rabXlFsModeGambar() {
+    var s = document.getElementById('rabXlFsMode'); if (!s) return;
+    var ada = !!(rabXl.fs && rabXlDok());
+    s.hidden = !ada;
+    if (!ada) { s.innerHTML = ''; return; }
+    var m = rabXl.fsMode === 'pv' ? 'pv' : 'xl';
+    s.innerHTML = '<button type="button" data-fm="xl"' + (m === 'xl' ? ' class="on"' : '') + '>Tabel Excel</button><button type="button" data-fm="pv"' + (m === 'pv' ? ' class="on"' : '') + '>Pratinjau dokumen</button>';
+    s.querySelectorAll('button').forEach(function (b) { b.addEventListener('click', function () { rabXlFsModeSet(b.dataset.fm); }); });
+}
+function rabXlFsModeSet(m) {
+    var x = document.getElementById('rabXlPXl'); if (!x) return;
+    if (m === 'pv' && !(rabXlDok() && rabXl.fs && rabXl.edit && rabXl.token)) { m = 'xl'; }
+    if (rabXl.xg && rabXl.xg.editing) { rabXl.xg.commit(); }   // sel yang sedang diketik ikut masuk sebelum pindah tab
+    rabXl.fsMode = m; x.setAttribute('data-mode', m);
+    rabXlFsModeGambar();
+    if (m === 'pv') { rabXl.pvBuka = true; window.RabXlDok.buka('rabXlPvFs'); }
+    else { try { rabXl.xg.render(); } catch (e) { /* digambar ulang */ } rabXlFsRender(120); }
 }
 /* ---------- Edit tabel langsung di tab Excel (tanpa buka laci) ---------- */
 // Tombol Edit tabel membuka tabel untuk diketik. Selama mode edit tidak ada simpan otomatis: angka total tetap dihitung ulang (tanpa menyimpan),
@@ -7911,8 +7962,22 @@ function rabXlEditSimpan() {
     rabXl.edit = false; rabXl.xg.o.readonly = true; rabXl.snap = null;
     rabXlRibbonSinkron();
     rabXlEditGambar();
-    if (rabXl.berubah) { rabXlSimpanTerap(); } else { rabXl.status = ''; rabXlStatusGambar(); }
-    if (rabXl.fs) { rabXlFsSet(false); }   // selesai: kembali ke form (hanya kartu file)
+    var tamp = !!(rabXl.pvUbah || (rabXlDok() && window.RabXlDok.berubah && window.RabXlDok.berubah()));
+    var lanjut = function () {
+        if (rabXl.berubah) { rabXlSimpanTerap(); } else { rabXl.status = ''; rabXlStatusGambar(); if (tamp) { rabXlSegarkanPratinjau(); } }
+        if (rabXl.fs) { rabXlFsSet(false); }   // selesai: kembali ke form (hanya kartu file)
+    };
+    // ubahan tampilan dokumen disimpan dulu (tampilan.json), supaya dokumen yang dimuat sesudah RAB diterapkan sudah memakainya
+    if (tamp && rabXl.token) {
+        rabXl.pvUbah = false; rabXl.pvBuka = false;
+        window.RabXlDok.simpan().then(function (ok) {
+            if (!ok) { rabXl.status = 'Pengaturan tampilan dokumen belum tersimpan. Buka Edit pratinjau lalu coba lagi.'; rabXl.statusGalat = true; rabXlStatusGambar(); }
+            lanjut();
+        });
+        return;
+    }
+    rabXl.pvBuka = false;
+    lanjut();
 }
 function rabXlEditBatal() {
     if (!rabXl.edit || !rabXl.xg || !rabXl.snap) return;
@@ -7928,6 +7993,7 @@ function rabXlEditBatal() {
     rabXl.edit = false; xg.o.readonly = true; rabXl.berubah = sn.berubah; rabXl.snap = null; rabXl.ver++;
     try { xg.clampSel(); } catch (e) { /* posisi sel tidak penting */ }
     xg.render(); rabXlRibbonSinkron(); rabXlEditGambar();
+    if (rabXl.pvBuka || rabXl.pvUbah) { rabXl.pvBuka = false; rabXl.pvUbah = false; if (rabXlDok() && window.RabXlDok.lepas) { window.RabXlDok.lepas(); } }   // pengaturan tampilan kembali ke yang tersimpan
     if (ubah) {
         rabXlHitung(false).then(function () { rabXl.status = 'Perubahan dibatalkan'; rabXl.statusGalat = false; rabXlStatusGambar(); });
     } else { rabXl.status = ''; rabXlStatusGambar(); }
@@ -7984,6 +8050,7 @@ function rabXlFsSet(on, cepat) {
     if (!on) { rabXl._fsAuto = false; rabXlFsLihat('xl'); }
     var x = document.getElementById('rabXlPXl'), pill = document.getElementById('rabXlPill');
     rabXl.fs = on;
+    if (!on) { rabXl.fsMode = 'xl'; if (x) { x.setAttribute('data-mode', 'xl'); } }
     if (on) {
         document.body.classList.add('rabxl-fslock');
         if (x) { x.classList.add('rabxl-fs'); void x.offsetWidth; requestAnimationFrame(function () { x.classList.add('go'); }); }
@@ -8004,6 +8071,7 @@ function rabXlFsSet(on, cepat) {
     if (on && !rabXl.edit && rabXl.xg && rabXl.wb && rabXl.tahap === 'terapkan') { rabXl._fsAuto = true; rabXlEditMulai(); }
     rabXlAksiPindah(!!rabXl.fs);
     rabXlRibbonSinkron();
+    rabXlFsModeGambar();
     rabXlLebarGambar(); rabXlFsRender(360);
 }
 document.addEventListener('keydown', function (ev) {
@@ -8029,11 +8097,11 @@ function rabXlTerapHtml() {
     h += '<div id="rabXlPRing"></div>';
     h += '<div id="rabXlPRinci" hidden><div class="rabxl-doc"><table class="rabxl-doctbl" id="rabXlDoc"></table></div></div>';
     var nKatP = (rabXl.hasil.kategori || []).length;
-    h += '<div id="rabXlPXl" hidden><div class="rabxl-fshd"><b>Excel RAB</b><span class="rabxl-sub" style="margin:0" id="rabXlFsNama"></span><span class="rabxl-st" id="rabXlStatus3"></span><div id="rabXlTiles2"></div><div class="rabxl-xtool"><div class="rabxl-xban" id="rabXlXBan" style="flex:1 1 280px"></div><span class="rabxl-st" id="rabXlStatus2"></span><span class="rabxl-xbtn" id="rabXlEditBox"></span><span class="rabxl-lebar" id="rabXlLebarBox"></span></div><span style="flex:1"></span><span class="rabxl-tabs3" id="rabXlFsSeg"><button type="button" data-fl="ring">Ringkasan</button><button type="button" data-fl="rinci">Rincian</button><button type="button" data-fl="xl" class="on">Excel</button></span><span id="rabXlFsPill"></span><span id="rabXlFsPv"></span><button type="button" class="btn btn-sm btn-outline-dark rounded-pill px-3" id="rabXlFsTutup">Kecilkan (Esc)</button></div>' +
+    h += '<div id="rabXlPXl" hidden><div class="rabxl-fshd"><b>Excel RAB</b><span class="rabxl-sub" style="margin:0" id="rabXlFsNama"></span><span class="rabxl-st" id="rabXlStatus3"></span><div id="rabXlTiles2"></div><div class="rabxl-xtool"><div class="rabxl-xban" id="rabXlXBan" style="flex:1 1 280px"></div><span class="rabxl-st" id="rabXlStatus2"></span><span class="rabxl-xbtn" id="rabXlEditBox"></span><span class="rabxl-lebar" id="rabXlLebarBox"></span></div><span style="flex:1"></span><span class="rabxl-tabs3" id="rabXlFsSeg"><button type="button" data-fl="ring">Ringkasan</button><button type="button" data-fl="rinci">Rincian</button><button type="button" data-fl="xl" class="on">Excel</button></span><span class="rabxl-tabs3" id="rabXlFsMode" hidden></span><span id="rabXlFsPill"></span><span id="rabXlFsPv"></span><button type="button" class="btn btn-sm btn-outline-dark rounded-pill px-3" id="rabXlFsTutup">Kecilkan (Esc)</button></div>' +
          '<div class="rabxl-prev"><div class="rabxl-prev-bar" id="rabXlPrevBar"></div><div class="xg-wrap" id="rabXlWrap"><div id="rabXlGrid"></div></div>' +
          '<div class="rabxl-prev-foot"><span id="rabXlPXlRingkas">' + (rabXl.nama ? escHtmlRab(rabXl.nama) + ' · ' : '') + nKatP + ' kategori · ' + rupiah(rabXl.hasil.total || 0) + '</span><span class="rabxl-prev-btn">' +
          '<a class="btn btn-sm btn-outline-dark rounded-pill px-3" href="' + RAB_XL_BASE + '/po-rab-excel/' + escHtmlRab(rabXl.token) + '?unduh=1">Unduh</a>' +
-         '</span></div></div><div id="rabXlFsVbar"><i></i></div><div id="rabXlFsHint">Gulir: roda mouse, panah, atau PageUp / PageDown</div></div>';
+         '</span></div></div><div id="rabXlPvFsW"><div id="rabXlPvFs"></div></div><div id="rabXlFsVbar"><i></i></div><div id="rabXlFsHint">Gulir: roda mouse, panah, atau PageUp / PageDown</div></div>';
     h += '<div class="rabxl-bawah"><button type="button" class="rabxl-link" id="rabXlUbahSheet">Ubah sheet yang dipakai</button><span>·</span><button type="button" class="rabxl-link" id="rabXlManual">Perlu mengubah tanpa Excel? Edit manual (lanjutan)</button></div>';
     return h;
 }
@@ -8096,7 +8164,7 @@ function rabXlGambar() {
         h += '<div class="rabxl-sub">' + (nKatK ? 'Terbaca <b>' + nKatK + ' kategori</b>, total <b>' + rupiah(hsK.total) + '</b>. ' : '') + 'Isi RAB di form belum berubah. Klik "Tinjau dan terapkan" untuk memeriksa Excel-nya dulu.</div>';
     } else if (rabXl.tahap === 'terapkan') {
         h += rabXlFileKartu('<span class="rabxl-tag ok">Diimpor dari Excel</span>',
-            ((rabXl.payload && rabXl.hasil && !rabXl.manual) ? '<button type="button" class="btn btn-sm btn-dark rounded-pill px-3" id="rabXlEditKartu" title="Buka tabel Excel untuk diubah">Edit tabel</button>' : '') +
+            ((rabXl.payload && rabXl.hasil && !rabXl.manual) ? '<button type="button" class="btn btn-sm btn-dark rounded-pill px-3" id="rabXlEditKartu" title="Buka tabel Excel untuk diubah">Edit tabel</button>' + (rabXlDok() ? '<button type="button" class="btn btn-sm btn-dark rounded-pill px-3" id="rabXlEditPv" title="Atur tampilan tabel di dokumen PO">Edit pratinjau</button>' : '') : '') +
             '<a class="btn btn-sm btn-outline-dark rounded-pill px-3" href="' + RAB_XL_BASE + '/po-rab-excel/' + escHtmlRab(rabXl.token) + '?unduh=1">Unduh</a>' +
             '<button type="button" class="btn btn-sm btn-outline-dark rounded-pill px-3" id="rabXlGanti">Ganti file</button>' +
             '<button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3" id="rabXlHapus">Hapus</button>');
@@ -8108,7 +8176,8 @@ function rabXlGambar() {
     if (q('#rabXlPilih')) q('#rabXlPilih').addEventListener('click', pilihFile);
     if (q('#rabXlGanti')) q('#rabXlGanti').addEventListener('click', function () { rabXl.galat = ''; pilihFile(); });
     if (rabXl.tahap === 'terapkan' && !rabXl.busy) { rabXlTerapPasang(p); }
-    if (q('#rabXlEditKartu')) q('#rabXlEditKartu').addEventListener('click', rabXlBukaFs);
+    if (q('#rabXlEditKartu')) q('#rabXlEditKartu').addEventListener('click', function () { rabXlBukaFs(); });
+    if (q('#rabXlEditPv')) q('#rabXlEditPv').addEventListener('click', function () { rabXlBukaFs('pv'); });
     if (q('#rabXlTinjau')) q('#rabXlTinjau').addEventListener('click', function () { rabXl.drawer = true; rabXl.langkah = rabXl.kembali ? 2 : 1; rabXlGambar(); });
     if (q('#rabXlHapus')) q('#rabXlHapus').addEventListener('click', rabXlHapus);
     if (q('#rabXlGantiK')) q('#rabXlGantiK').addEventListener('click', function () { rabXl.galat = ''; pilihFile(); });

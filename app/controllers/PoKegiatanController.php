@@ -2581,6 +2581,8 @@ $f3->set('jadwal_auto_json', json_encode($jadwalAuto, JSON_UNESCAPED_UNICODE | J
             'masalah'  => [],
             'sheets'   => [],
         ];
+        // ukuran huruf dasar tabel Excel di dokumen PO (sama dengan yang dipakai di Pratinjau dokumen)
+        if (isset($info['fs']) && is_numeric($info['fs']) && $info['fs'] >= 6 && $info['fs'] <= 20) { $hasil['fs'] = round((float) $info['fs'], 1); }
         foreach (array_slice(is_array($info['sheets'] ?? null) ? $info['sheets'] : [], 0, 20) as $sn) {
             if (is_string($sn) && trim($sn) !== '') { $hasil['sheets'][] = $potong($sn, 80); }
         }
@@ -2653,13 +2655,38 @@ $f3->set('jadwal_auto_json', json_encode($jadwalAuto, JSON_UNESCAPED_UNICODE | J
             'ok' => true, 'token' => $token,
             'nama' => mb_substr(preg_replace('/[\x00-\x1f\\\\\/]+/u', '', $nama), 0, 200),
             'ukuran' => (int) $f['size'], 'jumlah_sheet' => count($buku['sheets']),
-            'hasil' => $this->rabExcelSiapkanHasil($an),
+            'hasil' => $this->rabExcelSiapkanHasil($an, $buku),
             'grid' => \RabExcel::gridDariBuku($buku),
         ]);
     }
 
     /** Hasil analisis -> bentuk untuk browser: tiap kategori membawa `form` (format form RAB), rincian kegiatan dibuang. */
-    protected function rabExcelSiapkanHasil(array $an) {
+    /** Nilai Kontrak dari baris berlabel "Nilai Kontrak" (angka paling kanan > 0 di baris itu, baris pertama dari atas). Dipakai bila tabel biaya tidak punya judul kolom yang dikenali. */
+    protected static function nilaiKontrakDariBaris(array $buku) {
+        foreach ($buku['sheets'] as $sh) {
+            if (empty($sh['baris']) || !is_array($sh['baris'])) { continue; }
+            $nos = array_keys($sh['baris']); sort($nos, SORT_NUMERIC);
+            foreach ($nos as $no) {
+                $cells = $sh['baris'][$no];
+                if (!is_array($cells) || !$cells) { continue; }
+                $ada = false;
+                foreach ($cells as $v) { if (is_string($v) && preg_match('/\bnilai\s+kontrak\b/iu', preg_replace('/\s+/u', ' ', $v))) { $ada = true; break; } }
+                if (!$ada) { continue; }
+                $kol = array_keys($cells); rsort($kol, SORT_NUMERIC);
+                foreach ($kol as $k) {
+                    $v = $cells[$k];
+                    if (is_string($v)) { $t = preg_replace('/[^0-9,.\-]/', '', $v); $t = str_replace('.', '', $t); $t = str_replace(',', '.', $t); $v = is_numeric($t) ? (float) $t : null; }
+                    if (is_int($v) || is_float($v)) { if ($v > 0) { return (float) $v; } }
+                }
+            }
+        }
+        return null;
+    }
+
+    protected function rabExcelSiapkanHasil(array $an, $buku = null) {
+        if ($buku && is_array($buku) && ($an['nilai_kontrak'] ?? null) === null) {
+            try { $nkb = self::nilaiKontrakDariBaris($buku); if ($nkb !== null) { $an['nilai_kontrak'] = $nkb; } } catch (\Throwable $e) { /* tanpa Nilai Kontrak dari baris */ }
+        }
         foreach ($an['kategori'] as $i => $k) { $an['kategori'][$i]['form'] = \RabExcel::keFormKategori($k); $an['kategori'][$i]['ringkas'] = \RabExcel::ringkasKategori($k); unset($an['kategori'][$i]['kegiatan']); }
         return $an;
     }
@@ -2675,7 +2702,7 @@ $f3->set('jadwal_auto_json', json_encode($jadwalAuto, JSON_UNESCAPED_UNICODE | J
         } catch (\Throwable $e) {
             $this->rabExcelJson(['ok' => false, 'pesan' => 'Berkas tidak bisa dibaca. Unggah ulang file-nya.'], 422);
         }
-        $this->rabExcelJson(['ok' => true, 'ukuran' => (int) @filesize($path), 'hasil' => $this->rabExcelSiapkanHasil($an), 'grid' => \RabExcel::gridDariBuku($buku)]);
+        $this->rabExcelJson(['ok' => true, 'ukuran' => (int) @filesize($path), 'hasil' => $this->rabExcelSiapkanHasil($an, $buku), 'grid' => \RabExcel::gridDariBuku($buku)]);
     }
 
     /**
@@ -2717,7 +2744,7 @@ $f3->set('jadwal_auto_json', json_encode($jadwalAuto, JSON_UNESCAPED_UNICODE | J
             }
             clearstatcache(true, $path); $ukuran = (int) @filesize($path);
         }
-        $this->rabExcelJson(['ok' => true, 'ukuran' => $ukuran, 'hasil' => $this->rabExcelSiapkanHasil($an)]);
+        $this->rabExcelJson(['ok' => true, 'ukuran' => $ukuran, 'hasil' => $this->rabExcelSiapkanHasil($an, $bukuAn)]);
     }
 
     /** GET /po-rab-excel/@token[?unduh=1] -- pratinjau (atau unduh) berkas Excel yang baru diunggah di form. */
